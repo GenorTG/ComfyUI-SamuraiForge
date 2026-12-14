@@ -1614,25 +1614,30 @@ function director(node) {
     stored.options = { ...(stored.options || {}), hidden: true };
     if (stored.element) stored.element.style.display = "none";
   }
-  // ComfyUI's run text adds a status widget under the panel, which leaves a big empty strip; the Director
-  // has its own status line, so keep that widget zero-height if the frontend ever adds it
-  const addWidget = node.addWidget?.bind(node);
-  if (addWidget) node.addWidget = function (type, name, ...rest) {
-    const made = addWidget(type, name, ...rest);
-    if (made && (type === "progressText" || name === "progress_text" || name === "$$node-text-preview")) {
-      made.hidden = true;
-      made.computeSize = () => [0, -4];
-      if (made.element) made.element.style.display = "none";
+  // ComfyUI shows a run's text in a widget it adds under the panel, which squeezes the timeline and leaves an empty strip:
+  // the Director says it on its own status line, and the widget takes no room
+  const hideRunText = () => {
+    for (const entry of node.widgets || []) {
+      if (entry.type !== "progressText" || entry.hidden) continue;
+      entry.hidden = true;
+      entry.options = { ...(entry.options || {}), hidden: true };
+      entry.computeSize = () => [0, -4];
+      if (entry.element) entry.element.style.display = "none";
+      node.setDirtyCanvas(true, true);
     }
-    return made;
   };
-  for (const existing of node.widgets || []) {
-    if (existing.type === "progressText" || existing.name === "progress_text" || existing.name === "$$node-text-preview") {
-      existing.hidden = true;
-      existing.computeSize = () => [0, -4];
-      if (existing.element) existing.element.style.display = "none";
-    }
+  let runText = false;
+  api.addEventListener("progress_text", ({ detail }) => {
+    if (String(detail?.nodeId) !== String(node.id)) return;
+    clearTimeout(messageTimer);
+    message.textContent = detail.text;
+    runText = true;
+    requestAnimationFrame(hideRunText);
+  });
+  for (const name of ["execution_success", "execution_error", "execution_interrupted"]) {
+    api.addEventListener(name, () => { if (runText) message.textContent = ""; runText = false; });
   }
+  hideRunText();
   node.addDOMWidget("director", "samuraiforge_v2", frame, { serialize: false, getMinHeight: () => 980 });
   // the timeline is fitted to its width, which is only known once the node is on screen
   const sized = new ResizeObserver(() => { if (node.graph && !state.zoom && track.width()) redrawTimeline(); });
