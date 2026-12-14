@@ -17,6 +17,7 @@ import importlib.util
 import inspect
 import os
 import re
+import shutil
 import struct
 import time
 import urllib.error
@@ -53,7 +54,7 @@ from .minimax_decode import NODE_CLASS_MAPPINGS as DECODE_CLASS_MAPPINGS, NODE_D
 from . import image_library, image_actions, h3_actions  # noqa: F401  (register their routes)
 from .preview_override import NODE_CLASS_MAPPINGS as PREVIEW_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as PREVIEW_DISPLAY_NAMES
 from .load_image import NODE_CLASS_MAPPINGS as IMAGE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as IMAGE_DISPLAY_NAMES
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, hf_hub_download
 import transformers
 from transformers import AutoModelForCausalLM, AutoProcessor, AutoTokenizer, BitsAndBytesConfig
 from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
@@ -979,6 +980,8 @@ def _catalog_entry(item, kind):
         "base_dir": item.get("base_dir"),
         "quant_files": item.get("quant_files") or {},
         "mmproj_file": item.get("mmproj_file"),
+        "mtp_repo": item.get("mtp_repo"),
+        "mtp_file": item.get("mtp_file"),
         "local_path": item.get("local_path") or "",
     }
 
@@ -1323,13 +1326,13 @@ def _auto_batch(budget):
     return 512, 128
 
 
-def _auto_gguf_fit(path, mmproj_path, budget):
+def _auto_gguf_fit(path, mmproj_path, budget, sidecar=None):
     profile = _gguf_kv_profile(path)
     if profile is None:
         return None
     _, kv_per_token, swa = profile
     weights = path.stat().st_size
-    extra = mmproj_path.stat().st_size if mmproj_path is not None else 0
+    extra = sum(file.stat().st_size for file in (mmproj_path, sidecar) if file is not None)
     scales = {"f16": 1.0, "q8_0": 0.5, "q4_0": 0.28}
     for ctx in (16384, 12288, 8192, 6144, 4096):
         for kind in ("f16", "q8_0", "q4_0"):
@@ -1342,7 +1345,7 @@ def _auto_gguf_fit(path, mmproj_path, budget):
 def _auto_gguf_settings(entry, mmproj_path=None):
     budget = _gpu_budget_bytes()
     path = _find_gguf(entry, download=False)
-    fit = _auto_gguf_fit(path, mmproj_path, budget) if path is not None and budget > 0 else None
+    fit = _auto_gguf_fit(path, mmproj_path, budget, _local_mtp(path, entry)) if path is not None and budget > 0 else None
     if fit is None:
         return {}
     batch, ubatch = _auto_batch(budget)
@@ -1429,7 +1432,6 @@ def _find_gguf(entry, download=True):
     found = next((Path(path) for path in _scanned_ggufs() if Path(path).name == filename), None)
     if found is not None or not download or not entry.get("repo_id"):
         return found
-    from huggingface_hub import hf_hub_download
     say(f"downloading {filename} into {base_dir} (first use).")
     return Path(hf_hub_download(repo_id=entry["repo_id"], filename=filename, local_dir=_model_dir(entry)))
 
@@ -1463,6 +1465,29 @@ def _local_mmproj(gguf_path, entry):
     return matches[0] if matches else None
 
 
+def _local_mtp(gguf_path, entry):
+    name = (entry or {}).get("mtp_file")
+    return gguf_path.parent / name if name and gguf_path is not None and (gguf_path.parent / name).is_file() else None
+
+
+def _resolve_mtp(gguf_path, entry):
+    """The multi-token-prediction head a catalog GGUF drafts with, downloaded beside it on first use; None runs without it."""
+    name, repo_id = (entry or {}).get("mtp_file"), (entry or {}).get("mtp_repo")
+    if not name or not repo_id:
+        return None
+    local = _local_mtp(gguf_path, entry)
+    if local is not None:
+        return local
+    say(f"downloading the writer's speed-up head {name} ({repo_id}); it is used from now on.")
+    try:
+        path = Path(hf_hub_download(repo_id=repo_id, filename=name, local_dir=gguf_path.parent))
+    except OSError as exc:
+        say(f"could not download {name} ({exc}); the writer runs without it.", "warn")
+        return None
+    shutil.rmtree(gguf_path.parent / ".cache", ignore_errors=True)
+    return path
+
+
 def _resolve_mmproj(gguf_path, entry, override=""):
     """Pick the mmproj for a vision GGUF: override, matching catalog file, HF download, then any local."""
     if override:
@@ -1478,7 +1503,6 @@ def _resolve_mmproj(gguf_path, entry, override=""):
     repo_id = (entry or {}).get("repo_id")
     if repo_id and name:
         try:
-            from huggingface_hub import hf_hub_download
             return Path(hf_hub_download(repo_id=repo_id, filename=name, local_dir=gguf_path.parent))
         except Exception as exc:
             raise ValueError(f"[Samurai Forge] Could not download mmproj '{name}' from {repo_id}: {exc}") from exc
@@ -2611,10 +2635,14 @@ class SAMURAI_PromptEnhancer:
             llama_kwargs["flash_attn_type"] = flash_type
         metadata = _gguf_metadata(gguf_path)
         architecture = str(metadata.get("general.architecture", ""))
-        if architecture == "qwen35" and metadata.get("qwen35.nextn_predict_layers") and "speculative" in llama_parameters:
-            # llama.cpp drafts with the file's multi-token-prediction head and checks every drafted token: the same sampling, written faster
+        embedded = architecture == "qwen35" and metadata.get("qwen35.nextn_predict_layers")
+        sidecar = None if embedded or "speculative" not in llama_parameters else _resolve_mtp(gguf_path, entry)
+        if (embedded or sidecar) and "speculative" in llama_parameters:
+            # llama.cpp drafts with a multi-token-prediction head, in the file or beside it, and checks every drafted token: the same
+            # sampling, written faster (the 9B's head on a 3080 Laptop: 45 -> 64 tok/s)
             from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
-            llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=2)
+            llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=3 if sidecar else 2,
+                                                     **({"draft_model_path": str(sidecar), "draft_n_gpu_layers": "all"} if sidecar else {}))
         if images:
             from llama_cpp import llama_chat_format
             model_name_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
@@ -2638,7 +2666,7 @@ class SAMURAI_PromptEnhancer:
                 free_bytes = torch.cuda.mem_get_info()[0]
             except Exception:
                 free_bytes = 0
-            required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj)
+            required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj) + (sidecar.stat().st_size if sidecar else 0)
             if free_bytes < required:
                 _free_vram(needed=int(required))
                 try:
@@ -2648,7 +2676,8 @@ class SAMURAI_PromptEnhancer:
                 if free_bytes < required:
                     _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
 
-        say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
+        say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}"
+            f"{' and its speed-up head' if sidecar else ''}...")
         loading = time.time()
         try:
             llm = Llama(**llama_kwargs)

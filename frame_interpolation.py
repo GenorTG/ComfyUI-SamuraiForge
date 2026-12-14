@@ -81,15 +81,33 @@ def _stream(patcher, frames, multiplier, out, small):
     multi = getattr(net, "forward_multi_timestep", None)
     times = [step / multiplier for step in range(1, multiplier)]
 
+    # the copies to and from the GPU go through pinned buffers, two of each, so the CPU stages the next frame and stores the
+    # last result while the GPU works on the current pair instead of waiting on blocking copies
+    pinned = device.type == "cuda"
+    if pinned:
+        staged = [torch.empty((1, height, width, frames.shape[3]), dtype=frames.dtype).pin_memory() for _ in range(2)]
+        landed = [torch.empty((multiplier - 1, height, width, 3), dtype=out.dtype).pin_memory() for _ in range(2)]
+        uploaded = [None, None]
+
     def prepare(index):
-        frame = frames[index:index + 1].to(device).movedim(-1, 1).to(dtype)
+        if pinned:
+            slot = index % 2
+            if uploaded[slot] is not None:
+                uploaded[slot].synchronize()
+            staged[slot].copy_(frames[index:index + 1])
+            frame = staged[slot].to(device, non_blocking=True)
+            uploaded[slot] = torch.cuda.Event()
+            uploaded[slot].record()
+        else:
+            frame = frames[index:index + 1].to(device)
+        frame = frame.movedim(-1, 1).to(dtype)
         if small:
             frame = F.interpolate(frame.float(), size=small, mode="bilinear", align_corners=False).to(dtype)
         if align > 1:
             frame = pad_to_patch_size(frame, (align, align), padding_mode="reflect")
         return frame, net.extract_features(frame)
 
-    def between(first, second):
+    def between(first, second, slot):
         (img0, features0), (img1, features1) = first, second
         cache = {"img0": features0, "img1": features1}
         if multi is not None and len(times) > 1:
@@ -99,24 +117,45 @@ def _stream(patcher, frames, multiplier, out, small):
         mids = mids[:, :, :small[0], :small[1]] if small else mids[:, :, :height, :width]
         if small:
             mids = F.interpolate(mids.float(), size=(height, width), mode="bilinear", align_corners=False)
-        return mids.clamp(0, 1).to(out.dtype).movedim(1, -1).cpu()
+        mids = mids.clamp(0, 1).to(out.dtype).movedim(1, -1)
+        if not pinned:
+            return mids.cpu()
+        buffer = landed[slot]
+        buffer.copy_(mids, non_blocking=True)
+        done = torch.cuda.Event()
+        done.record()
+        return buffer, done
 
-    previous, unloaded, blended = None, False, 0
+    def store(at, result):
+        """Puts a pair's frames into the clip; a pinned result is waited for here, after the next pair was queued."""
+        if isinstance(result, tuple):
+            buffer, done = result
+            done.synchronize()
+            result = buffer
+        out[at:at + len(result)] = result
+
+    previous, unloaded, blended, pending = None, False, 0, None
     pbar = comfy.utils.ProgressBar(count - 1)
     out[0] = frames[0]
     index = 0
+    # loaded once: asking again for every pair costs more than the pair itself; an out-of-memory unload loads it again
+    def load():
+        model_management.load_models_gpu([patcher], memory_required=net.memory_used_forward(frames.shape, dtype))
+    load()
     # a console bar for the run: while one is open, core logs its model-prepared line once instead of for every frame pair
     with tqdm(total=count - 1, desc="frame interpolation") as console:
         while index < count - 1:
             model_management.throw_exception_if_processing_interrupted()
             mids = None
             try:
-                model_management.load_models_gpu([patcher], memory_required=net.memory_used_forward(frames.shape, dtype))
                 previous = previous or prepare(index)
                 current = prepare(index + 1)
-                mids = between(previous, current)
+                mids = between(previous, current, index % 2)
             except Exception as exc:
                 model_management.raise_non_oom(exc)
+            if pending:
+                store(*pending)
+                pending = None
             if mids is None:
                 previous = current = None
                 gc.collect()
@@ -125,15 +164,18 @@ def _stream(patcher, frames, multiplier, out, small):
                     say("frame interpolation ran out of memory; unloading the other models.")
                     model_management.unload_all_models()
                     unloaded = True
+                    load()
                     continue
                 blended += 1
                 mids = _blend(frames[index:index + 2], multiplier)[1:-1]
-            out[index * multiplier + 1:(index + 1) * multiplier] = mids
+            pending = (index * multiplier + 1, mids)
             out[(index + 1) * multiplier] = frames[index + 1]
             previous = current
             index += 1
             pbar.update_absolute(index)
             console.update(1)
+    if pending:
+        store(*pending)
     if blended:
         say(f"frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
 

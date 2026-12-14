@@ -34,7 +34,9 @@
       "avail_match": [
         "Distill-uncensored-heretic"
       ],
-      "recommended": "q4"
+      "recommended": "q4",
+      "mtp_repo": "srmiles/Qwen3.8-9B-Distill-MTP-GGUF",
+      "mtp_file": "mtp-Qwen3.8-9B-Distill-head-Q8_0.gguf"
     },
     {
       "key": "gguf_qwen38_4b_distill_heretic",
