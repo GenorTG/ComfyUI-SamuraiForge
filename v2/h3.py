@@ -293,8 +293,10 @@ def encode(pipe, seconds=0.0):
         fmt = {**fmt, "frames": frames, "seconds": frames / 24, "requested_seconds": seconds}
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
-    text = repaired(text, pipe, mode)
-    check_syntax(text, mode)
+    # a LoRA's own template (body_swap:, vfx_edit: ...) is sent as written: rebuilt into H3's sections it loses its trigger
+    if not prompt.get("exact"):
+        text = repaired(text, pipe, mode)
+        check_syntax(text, mode)
     a = pipe["artifacts"]
     args = {"clip": clip, "vae": vae, "prompt": text, "width": fmt["width"], "height": fmt["height"], "length": fmt["frames"]}
     if mode == "ref2v":

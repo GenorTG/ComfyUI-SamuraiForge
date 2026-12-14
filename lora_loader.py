@@ -87,7 +87,7 @@ def _repair(name):
 
 
 # the H3 swap LoRAs belong to the Director's Edit video mode, which puts them on itself: the picker does not offer them
-SWAPS = {"character": "minimax_h3_character_swap", "head": "minimax_h3_head_swap"}
+SWAPS = {"character": "minimax_h3_character_swap", "head": "minimax_h3_head_swap", "vfx": "minimax_h3_vfx_edit_v1.0_r128", "style": "minimax_h3_style_transfer"}
 
 
 def managed(name):

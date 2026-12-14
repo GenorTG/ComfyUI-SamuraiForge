@@ -38,7 +38,10 @@ SECTIONS = {"format": ImageFormat, "references": H3References, "sampling": H3Sam
 # both at strength 1. The Director picks the file; the LoRA picker does not offer them.
 SWAPS = lora_loader.SWAPS
 # fetched from that repo when this machine has no swap LoRA of the kind
-SWAP_FILES = {"character": "loras/minimax_h3_character_swap_v1.1_ref2va_fro.safetensors", "head": "loras/minimax_h3_head_swap_v1.0_r32.safetensors"}
+SWAP_FILES = {"character": "loras/minimax_h3_character_swap_v1.1_ref2va_fro.safetensors", "head": "loras/minimax_h3_head_swap_v1.0_r32.safetensors",
+              "vfx": "loras/minimax_h3_vfx_edit_v1.0_r128.safetensors", "style": "loras/minimax_h3_style_transfer_v1.0_r64.safetensors"}
+# the trigger each edit LoRA was trained on; the user's words follow it unchanged
+EDIT_TRIGGERS = {"vfx": "vfx_edit:", "style": "style_transfer:"}
 CHARACTER_SWAP = ("body_swap: subject_definitions: <Subject 1> is the {details} shown in <Picture 1>, whose identity, face, head, hair or fur, skin, body shape, proportions and clothing define the character in the target video. "
                   "The guide video provides the scene and the performance: its background, environment, lighting, camera, framing, body pose, hand and arm movement, head rotation, gaze direction, lip movement and facial expression, frame by frame; "
                   "only the main subject of the guide video is replaced: its face, hair, body and clothing become <Subject 1>.  summary: [video generation + reference] Replace the guide subject with <Subject 1>, keeping the scene, camera and the complete motion and performance of the guide video.  "
@@ -122,6 +125,20 @@ def with_swap_lora(pipe, kind, seed):
         artifacts["second_pass"] = (patched, loader.load(pair[1], stack, seed, True, second_pass=True)[0])
     say(f"Director edit video: {found[0]} at 1.0.")
     return evolve(pipe, artifacts=artifacts)
+
+
+def edit_lengths(frames, slice_seconds, carried):
+    """New frames of each part of an edited video, so every part renders exactly the guide frames it has: the first on
+    H3's 17k + 5 grid, the next ones in steps of 17 on top of the carried 17k + 5. A last sliver under 17 frames is dropped."""
+    grid = lambda count: count - (count - 5) % 17  # noqa: E731
+    carried = grid(max(5, carried))
+    longest = grid(max(5, round(slice_seconds * 24)))
+    lengths = [min(grid(frames), longest)]
+    left = frames - lengths[0]
+    while left >= 17 and longest > carried:
+        lengths.append(min(left, longest - carried) // 17 * 17)
+        left -= lengths[-1]
+    return lengths
 
 
 def capped(items):
@@ -299,7 +316,11 @@ class H3Director(io.ComfyNode):
         if saved.get("performance"):
             pipe = Performance.execute(pipe, **settings_for(Performance, saved["performance"])).args[0]
         if saved.get("speedup"):
-            pipe = H3Speedup.execute(pipe, **settings_for(H3Speedup, saved["speedup"])).args[0]
+            speedup = saved["speedup"]
+            # sparse attention drops the picture and guide tokens an edit LoRA works from: the video comes back unedited
+            if saved.get("scene", {}).get("mode") == "edit":
+                speedup = dict(speedup, sol_attention=False)
+            pipe = H3Speedup.execute(pipe, **settings_for(H3Speedup, speedup)).args[0]
         # one preview only: an upstream Live Preview node has already patched the sampler, so the
         # Director's saved copy must not patch it again (two decoders drawing two different frame sets)
         if saved.get("preview") and not pipe["settings"].get("preview"):
@@ -334,9 +355,13 @@ class H3Director(io.ComfyNode):
         edit_source = None
         if mode == "edit":
             character, edit_source = role("identity"), role("source")
-            if character is None or edit_source is None:
-                raise ValueError("Edit video needs the video to edit and the picture of the new character.")
-            referenced = [dict(character, ref=True)]
+            if edit_source is None:
+                raise ValueError("Add the video to edit to the scene.")
+            kind = scene.get("swap", "character")
+            if character is None and kind in ("character", "head"):
+                raise ValueError("A swap needs the picture of the new character.")
+            # the standard VFX Edit LoRA was trained without a picture; for a restyle the picture is the style
+            referenced = [dict(character, ref=True)] if character is not None and kind != "vfx" else []
             # the source runs the whole length as a guide from frame 0, its sound with it
             frames = load(edit_source)[0].shape[0]
             clips = [({"id": "edit-source", "asset": edit_source["id"], "track": "video", "start": 0, "length": frames / 24, "trim": 0, "use": "guide", "sound": True}, edit_source)]
@@ -396,14 +421,19 @@ class H3Director(io.ComfyNode):
         run = settings_for(H3Sequence, saved.get("run", {}))
         auto = saved.get("auto", {})
         if edit_source is not None:
-            # the swap LoRA's own prompt, the same in every clip; the character is described from its picture when the scene does not
-            kind = scene.get("swap", "character")
+            # one prompt for every part, sent as written: a swap LoRA's own template, or the user's edit after its LoRA's trigger
+            script = auto.get("script", "").strip()
+            if kind in ("character", "head"):
+                details = script.rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, seed, writer_model)
+                text = (CHARACTER_SWAP if kind == "character" else HEAD_SWAP).replace("{details}", details)
+            elif not script:
+                raise ValueError("Write what the edit changes in the Director's prompt.")
+            else:
+                text = f"{EDIT_TRIGGERS[kind]} {script}"
             pipe = with_swap_lora(pipe, kind, seed)
-            details = auto.get("script", "").strip().rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, seed, writer_model)
-            text = (CHARACTER_SWAP if kind == "character" else HEAD_SWAP).replace("{details}", details)
-            total = load(edit_source)[0].shape[0] / 24
-            parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": seconds}
-                                     for seconds in h3_plan.clip_lengths(total, float(auto.get("slice", 8)))])
+            carried = saved.get("continuity", {}).get("carried_frames", 22)
+            parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": (frames - .5) / 24}
+                                     for frames in edit_lengths(load(edit_source)[0].shape[0], float(auto.get("slice", 8)), carried)])
             story = ""
         # one prompt for the whole video, planned into clips by the writer; the review step can still change each clip
         automatic = edit_source is None

@@ -87,12 +87,12 @@ const MODES = [
   ["fl2v", "First and last frame", "The video starts on one picture and ends on another."],
   ["l2v", "Last frame", "The video ends on a picture of yours."],
   ["continue", "Continue a video", "The video goes on from the end of a video you have."],
-  ["edit", "Edit a video", "Swap the character or the head in a video you have. The swap LoRA is put on for you."],
+  ["edit", "Edit a video", "Change a video you have: swap its character or head, apply any change you describe, or restyle it. Each kind puts its own LoRA on."],
   ["ref2v", "References", "People, places, voices and clips as references: up to 9 pictures, 3 videos and 3 sounds."],
 ];
 const SLOTS = {
   i2v: [["first", "image", "First frame"]], fl2v: [["first", "image", "First frame"], ["last", "image", "Last frame"]], l2v: [["last", "image", "Last frame"]],
-  continue: [["continue", "video", "Video to continue"]], edit: [["source", "video", "Video to edit"], ["identity", "image", "New character"]],
+  continue: [["continue", "video", "Video to continue"]], edit: [["source", "video", "Video to edit"], ["identity", "image", "Picture"]],
 };
 // the most references MiniMax H3 takes at once
 const LIMITS = { image: 9, video: 3, audio: 3 };
@@ -164,7 +164,9 @@ function director(node) {
   const scene = () => section("scene");
   const mode = () => scene().mode || "";
   // one prompt for the whole video, planned into clips; an edited video takes the swap LoRA's own prompt instead
+  // an edited video takes one prompt as written, never a plan
   const automatic = () => mode() !== "edit";
+  const editKind = () => scene().swap || "character";
   const wanted = () => ({ script: (auto().script || "").trim(), seconds: Number(auto().seconds ?? 60), slice: Number(auto().slice ?? 8) });
   const planned = () => auto().planned === true;
   const equalClips = ({ seconds, slice }) => {
@@ -611,8 +613,11 @@ function director(node) {
   const slots = element("div", "display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;flex:none");
   const modeHint = element("div", "opacity:.7;line-height:1.4;flex:none");
   const swapChoice = element("select", FIELD + ";width:auto");
-  for (const [value, label] of [["character", "Whole character (body swap)"], ["head", "Head only (head swap)"]]) swapChoice.append(new Option(label, value));
-  swapChoice.addEventListener("change", () => set("scene", "swap", swapChoice.value));
+  for (const [value, label] of [["character", "Whole character (Character Swap LoRA)"], ["head", "Head only (Head Swap LoRA)"],
+    ["vfx", "Any change you describe (VFX Edit LoRA)"], ["style", "Restyle the video (Style Transfer LoRA)"]]) {
+    swapChoice.append(new Option(label, value));
+  }
+  swapChoice.addEventListener("change", () => { set("scene", "swap", swapChoice.value); refresh(); });
   function pickRole(role, kind, label) {
     const take = (file) => {
       const item = { id: newId(), kind, file, name: label.toLowerCase(), description: "", enabled: true, ref: false, role };
@@ -645,7 +650,9 @@ function director(node) {
       const holder = element("div", "display:flex;flex-direction:column;gap:6px;width:240px");
       swapChoice.value = scene().swap || "character";
       holder.append(element("b", "font-size:12px", { textContent: "What changes" }), swapChoice,
-        note("The guide video gives the scene, camera and motion; the picture gives the character. The parts follow the video's length."));
+        note({ vfx: "Write one sentence: the change, then what stays the same. No picture is used.",
+          style: "Write the style, or add a style picture and call it <Picture 1>." }[swapChoice.value]
+          || "The guide video gives the scene, camera and motion; the picture gives the character. The parts follow the video's length."));
       slots.append(holder);
     }
     modeHint.textContent = MODES.find(([id]) => id === key)?.[2] || "";
@@ -715,7 +722,7 @@ function director(node) {
   const go = button("▶ Generate video", "Queue the workflow", () => {
     const missing = (SLOTS[mode()] || []).find(([role]) => !read().assets.some((item) => item.role === role && item.enabled !== false));
     if (missing) return say(`Choose the ${missing[2].toLowerCase()} first.`);
-    if (mode() !== "edit" && !wanted().script) return say("Write the video prompt first.");
+    if ((automatic() || !["character", "head"].includes(editKind())) && !wanted().script) return say("Write the video prompt first.");
     runDefault();
     app.queuePrompt(0);
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 18px");
@@ -729,13 +736,16 @@ function director(node) {
   function paintWriting(model = read()) {
     const want = wanted(), done = planned(), count = equalClips(want).length, editing = mode() === "edit";
     paintSlots(model);
-    scriptTitle.textContent = editing ? "The new character, head to toe" : "The video, in your words";
-    script.placeholder = editing
+    const swap = editing && ["character", "head"].includes(editKind());
+    scriptTitle.textContent = swap ? "The new character, head to toe" : editing ? "The edit, sent as written" : "The video, in your words";
+    script.placeholder = swap
       ? "e.g. Female, tall, slim build, oval face, freckles, green eyes, long red wavy hair, black leather jacket, white t-shirt, blue jeans, white sneakers. Empty: the writer describes the picture."
-      : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
+      : editing ? { vfx: "e.g. Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.",
+        style: "e.g. Transform this video into a watercolour painting with soft washes and visible paper texture." }[editKind()]
+        : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
     planningLine.style.display = editing ? "none" : "flex";
-    length.disabled = editing;
-    length.title = editing ? "An edited video is as long as the video it edits" : "";
+    length.disabled = mode() === "edit";
+    length.title = mode() === "edit" ? "An edited video is as long as the video it edits" : "";
     if (document.activeElement !== script) script.value = auto().script || "";
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== slice) slice.value = want.slice;
@@ -743,7 +753,7 @@ function director(node) {
     cutInto.textContent = `→ ${count} clip${count === 1 ? "" : "s"} of ${(want.seconds / count).toFixed(1)} s`;
     for (const holder of asks) holder.paint();
     planMode.paint();
-    planState.textContent = editing ? "Every clip uses the swap LoRA's prompt with this character." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
+    planState.textContent = editing ? "Every part uses the same prompt, sent as written." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
     replan.style.display = done && !editing ? "" : "none";
     holdsBox.style.display = done && !editing ? "flex" : "none";
     if (document.activeElement !== holds) holds.value = auto().plan_story || "";

@@ -358,12 +358,13 @@ def written(working, part, brief, writer_model, seed):
     prompt.update(text=part["text"], source=part.get("source", "raw"))
     prompt.update({key: part[name] for name, key in (("sound", "soundscape"), ("music", "music")) if part.get(name)})
     prompt.pop("brief", None)
+    prompt.pop("exact", None)
     # words quoted as speech have to reach the written prompt, or nobody says them
     spoken = _SPOKEN.findall(part["text"])
     if spoken and prompt["source"] != "raw" and not prompt.get("speech"):
         prompt["speech"] = spoken
     if prompt["source"] == "raw":
-        working = evolve(working, section="prompt", settings=prompt, invalidate=("writer",))
+        working = evolve(working, section="prompt", settings=dict(prompt, exact=bool(part.get("exact"))), invalidate=("writer",))
         text = part["text"]
         # a finished prompt, section headings included, or a LoRA's own template is used as written
         if not part.get("exact") and not re.search(r"(?m)^overall_soundscape:", text):
