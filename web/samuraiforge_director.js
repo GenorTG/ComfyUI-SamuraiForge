@@ -30,7 +30,7 @@ const SECTIONS = [
   { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model") },
   { group: "Size and sampling", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
   { group: "Size and sampling", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
-  { group: "Joining clips", title: "How one clip runs into the next", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
+  { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
   { group: "Prompt writer", title: "Prompt writer", presets: true,
     fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p",
                    "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries",
@@ -58,9 +58,9 @@ const LABELS = {
   "upscale.megapixels": "second pass MP", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.source": "parts are", "notes.negative_goes_to": "negative goes to",
   "writer.writer_preset": "template", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
-  "run.max_parts": "clips per run (0 = all)", "speedup.sol_attention": "sol attention",
+  "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
   "writer.llm_backend": "use API writer (off = local model)",
-  "parts.seed_policy": "seed per clip", "run.prompts_only": "write the prompts only, no video",
+  "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
 };
 // settings that mean nothing with the others as they are
 const SHOWN = {
@@ -82,7 +82,7 @@ const BUTTON = "cursor:pointer;font:12px sans-serif;padding:4px 10px;border-radi
 const ON = ";border-color:#9bd4ff;background:#2d6da3;color:#fff;font-weight:600;box-shadow:inset 0 -3px 0 #9bd4ff";
 // what a scene makes, and the inputs each one reads; the Director shows only those
 const MODES = [
-  ["t2v", "Text to video", "Only words: the writer plans the clips from your prompt."],
+  ["t2v", "Text to video", "Only words: the writer plans the parts from your prompt."],
   ["i2v", "Image to video", "The video starts on a picture of yours."],
   ["fl2v", "First and last frame", "The video starts on one picture and ends on another."],
   ["l2v", "Last frame", "The video ends on a picture of yours."],
@@ -299,7 +299,7 @@ function director(node) {
     },
     addPart() {
       const model = read();
-      if (model.pending) return say("The clips appear once the video is planned. For more video, raise its length.");
+      if (model.pending) return say("The parts appear once the video is planned. For more video, raise its length.");
       commit({ parts: [...model.parts, { text: "", seconds: model.parts.at(-1)?.seconds ?? model.fallback }] });
       select({ type: "part", index: model.parts.length });
     },
@@ -339,7 +339,7 @@ function director(node) {
   }
   function duplicate() {
     const model = read(), selected = state.selected;
-    if (selected?.type === "part" && model.pending) return say("The clips appear once the video is planned.");
+    if (selected?.type === "part" && model.pending) return say("The parts appear once the video is planned.");
     if (selected?.type === "part") {
       state.selected = { type: "part", index: selected.index + 1 };
       reshape((parts) => { const copy = { ...parts[selected.index] }; delete copy.seed; parts.splice(selected.index + 1, 0, copy); return parts; });
@@ -352,7 +352,7 @@ function director(node) {
   }
   function split() {
     const model = read(), index = partAt(model.spans, Math.round(state.playhead * FPS)), span = model.spans[index];
-    if (model.pending) return say("The clips appear once the video is planned.");
+    if (model.pending) return say("The parts appear once the video is planned.");
     const first = Math.round((state.playhead - span.start / FPS) * 2) / 2;
     const whole = Number(model.parts[index].seconds ?? model.fallback);
     if (first < 1 || whole - first < 1) return say("Put the playhead at least a second inside a part to split it.");
@@ -415,7 +415,7 @@ function director(node) {
     return select;
   };
   storeRow.append(button("Save prompt", "Store the video prompt and its sound directions in the local store", () => storeSave("prompts")),
-    button("Save plan", "Store the clips on the timeline and the plan story", () => storeSave("plans")),
+    button("Save plan", "Store the parts on the timeline and the plan story", () => storeSave("plans")),
     storeMenu("prompts"), storeMenu("plans"), storeStatus);
   // holds the keyboard for the timeline: ComfyUI leaves keys alone while a text field has focus, so Ctrl+Z does not undo the graph too
   const keys = element("textarea", "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none", { readOnly: true, tabIndex: -1 });
@@ -451,9 +451,9 @@ function director(node) {
     refresh();
     keys.focus({ preventScroll: true });
   });
-  const autoTab = button("Write", "The video prompt: the writer plans it into clips, and you can change each clip on the timeline", () => { state.view = "plan"; state.centre = "write"; refresh(); });
-  const previewModeTab = button("Live preview", "Watch the sampling in progress and the clips already made", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
-  const settingsModeTab = button("Settings", "Size, sampling, second pass, joining clips, the prompt writer and the run", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
+  const autoTab = button("Write", "The video prompt: the writer plans it into parts, and you can change each part on the timeline", () => { state.view = "plan"; state.centre = "write"; refresh(); });
+  const previewModeTab = button("Live preview", "Watch the sampling in progress and the parts already made", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
+  const settingsModeTab = button("Settings", "Size, sampling, second pass, joining parts, the prompt writer and the run", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
   toolbar.append(autoTab, previewModeTab, settingsModeTab, message, summary, full);
   // ---- scenes: each piece of work is a scene, saved under a name in models/SamuraiForge/scenes ----
   const sceneBar = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none;padding:6px 8px;border-radius:8px;background:#1b2229;border:1px solid #2f3b46");
@@ -645,7 +645,7 @@ function director(node) {
       const holder = element("div", "display:flex;flex-direction:column;gap:6px;width:240px");
       swapChoice.value = scene().swap || "character";
       holder.append(element("b", "font-size:12px", { textContent: "What changes" }), swapChoice,
-        note("The guide video gives the scene, camera and motion; the picture gives the character. Clips match the video's length."));
+        note("The guide video gives the scene, camera and motion; the picture gives the character. The parts follow the video's length."));
       slots.append(holder);
     }
     modeHint.textContent = MODES.find(([id]) => id === key)?.[2] || "";
@@ -686,7 +686,7 @@ function director(node) {
   topBar.append(element("b", "font-size:13px", { textContent: "Settings" }),
     element("span", "opacity:.75", { textContent: "Seed" }), seedField,
     element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
-    element("span", "opacity:.75", { textContent: "Clip length (s)" }), slice, cutInto);
+    element("span", "opacity:.75", { textContent: "Part length (s)" }), slice, cutInto);
   toolbar.append(element("span", "width:10px"), topBar);
   const ask = (label, read, write) => {
     const holder = element("label", "display:flex;gap:6px;align-items:center;cursor:pointer");

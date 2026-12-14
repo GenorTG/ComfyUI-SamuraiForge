@@ -1,11 +1,10 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-// The Preview node and the image Save node: one viewer for the passes of a run. Each saved pass (first pass, final,
-// downscaled) is a button; a second one can be laid over it and the mouse wipes between the two, videos playing in step.
-// The Preview node also shows the sampling live, only for runs this page queued.
+// The Preview node: one viewer for the passes of a run. Each saved pass (first pass, final, downscaled) is a button;
+// a second one can be laid over it and the mouse wipes between the two, videos playing in step.
+// It also shows the sampling live, only for runs this page queued.
 const PREVIEW = "SAMURAI_V2_PREVIEW";
-const SAVE = "SAMURAI_V2_IMAGE_SAVE";
 const LIVE = "live";
 const BUTTON = "padding:3px 9px;border-radius:4px;border:1px solid #555;background:#222;color:#ddd;font-size:12px;cursor:pointer";
 const PICKED = "padding:3px 9px;border-radius:4px;border:1px solid #9bd4ff;background:#2d6da3;color:#fff;font-size:12px;cursor:pointer;font-weight:600";
@@ -24,12 +23,12 @@ function element(tag, style, props = {}) {
   return node;
 }
 
-function addViewer(node, live) {
+function addViewer(node) {
   const root = element("div", "display:flex;flex-direction:column;gap:6px;width:100%;height:100%;box-sizing:border-box");
   const bar = element("div", "display:flex;flex-wrap:wrap;gap:4px;align-items:center");
   const stage = element("div", "position:relative;flex:1;min-height:240px;background:#000;border-radius:4px;overflow:hidden;cursor:col-resize;touch-action:none");
   const blank = element("div", "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#888;font-size:13px;text-align:center;padding:12px",
-    { textContent: live ? "Run the workflow: the sampling shows here, then each pass." : "The saved picture shows here." });
+    { textContent: "Run the workflow: the sampling shows here, then each pass." });
   const line = element("div", "position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 3px #000;display:none;pointer-events:none;z-index:2");
   const leftTag = element("div", TAG + ";left:6px"), rightTag = element("div", TAG + ";right:6px");
   stage.append(blank, line, leftTag, rightTag);
@@ -74,7 +73,7 @@ function addViewer(node, live) {
 
   function paintBar() {
     bar.replaceChildren();
-    const names = [...(live ? [LIVE] : []), ...state.views.map((view) => view.name)];
+    const names = [LIVE, ...state.views.map((view) => view.name)];
     for (const name of names) {
       const button = element("button", state.base === name ? PICKED : BUTTON, { textContent: name });
       button.onclick = () => { state.base = name; if (state.over === name) state.over = ""; paint(); };
@@ -112,26 +111,11 @@ function addViewer(node, live) {
     if (base?.tagName === "VIDEO" && layers[1]) (base.paused ? base.play().catch(() => {}) : base.pause());
   });
 
-  // on Save the viewer is there only while its viewer switch says compare
-  const shown = () => live || node.widgets?.find((entry) => entry.name === "viewer")?.value === "compare with first pass";
-  const widget = node.addDOMWidget("viewer", "samuraiforge_viewer", root, { serialize: false, hideOnZoom: false, getMinHeight: () => (shown() ? 320 : 0) });
-  const switcher = node.widgets?.find((entry) => entry.name === "viewer");
-  if (switcher) {
-    const callback = switcher.callback;
-    switcher.callback = function () {
-      const answer = callback?.apply(this, arguments);
-      root.style.display = shown() ? "flex" : "none";
-      node.setSize([node.size[0], node.computeSize()[1]]);
-      node.setDirtyCanvas(true, true);
-      return answer;
-    };
-  }
+  const widget = node.addDOMWidget("viewer", "samuraiforge_viewer", root, { serialize: false, hideOnZoom: false, getMinHeight: () => 320 });
   Object.defineProperty(widget, "width", { get: () => node.size[0], set: () => {}, configurable: true });
 
   const viewer = {
     node,
-    live,
-    fit() { root.style.display = shown() ? "flex" : "none"; },
     show(views) {
       if (!views?.length) return;
       state.views = views;
@@ -142,7 +126,6 @@ function addViewer(node, live) {
       paint();
     },
     started() {
-      if (!live) return;
       state.base = LIVE;
       state.liveURL = "";
       paint();
@@ -156,7 +139,6 @@ function addViewer(node, live) {
     },
   };
   paintBar();
-  root.style.display = shown() ? "flex" : "none";
   return viewer;
 }
 
@@ -173,7 +155,7 @@ async function poll() {
       if (reply.status === 200 && ownRuns.has(reply.headers.get("X-Preview-Prompt")) && time !== stamp) {
         stamp = time;
         const blob = await reply.blob();
-        for (const viewer of viewers) if (viewer.live) viewer.frame(URL.createObjectURL(blob));
+        for (const viewer of viewers) viewer.frame(URL.createObjectURL(blob));
       } else {
         reply.body?.cancel?.();
       }
@@ -187,29 +169,22 @@ app.registerExtension({
   setup() {
     api.addEventListener("execution_start", ({ detail }) => {
       ownRuns.add(detail.prompt_id);
-      const watching = [...viewers].filter((viewer) => viewer.live && app.graph.getNodeById(viewer.node.id) === viewer.node);
+      const watching = [...viewers].filter((viewer) => app.graph.getNodeById(viewer.node.id) === viewer.node);
       for (const viewer of watching) viewer.started();
       if (watching.length) poll();
     });
     for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => { polling = false; });
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
-    if (nodeData.name !== PREVIEW && nodeData.name !== SAVE) return;
+    if (nodeData.name !== PREVIEW) return;
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const result = created?.apply(this, arguments);
-      this.samuraiforgeViewer = addViewer(this, nodeData.name === PREVIEW);
+      this.samuraiforgeViewer = addViewer(this);
       viewers.add(this.samuraiforgeViewer);
-      if (nodeData.name === PREVIEW) this.setSize([Math.max(this.size[0], 640), Math.max(this.size[1], 560)]);
+      this.setSize([Math.max(this.size[0], 640), Math.max(this.size[1], 560)]);
       const removed = this.onRemoved;
       this.onRemoved = function () { viewers.delete(this.samuraiforgeViewer); return removed?.apply(this, arguments); };
-      return result;
-    };
-    // a loaded workflow sets the viewer switch without its callback
-    const configure = nodeType.prototype.onConfigure;
-    nodeType.prototype.onConfigure = function () {
-      const result = configure?.apply(this, arguments);
-      this.samuraiforgeViewer?.fit();
       return result;
     };
     const executed = nodeType.prototype.onExecuted;

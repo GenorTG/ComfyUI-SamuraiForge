@@ -6,12 +6,12 @@
       "id": 1,
       "type": "SAMURAI_V2_IMAGE_MODEL",
       "pos": [
-        40,
-        40
+        30,
+        86
       ],
       "size": [
-        340,
-        448
+        960,
+        390
       ],
       "flags": {},
       "order": 0,
@@ -126,8 +126,8 @@
         false,
         "off"
       ],
-      "color": "#2b5278",
-      "bgcolor": "#1d3347",
+      "color": "#335577",
+      "bgcolor": "#172636",
       "widgets_values_named": {
         "family": "minimax_image",
         "model": "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
@@ -145,12 +145,12 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        40,
-        856
+        30,
+        536
       ],
       "size": [
-        959,
-        636
+        960,
+        640
       ],
       "flags": {},
       "order": 1,
@@ -254,8 +254,8 @@
         false,
         0.0
       ],
-      "color": "#2b5278",
-      "bgcolor": "#1d3347",
+      "color": "#335577",
+      "bgcolor": "#172636",
       "widgets_values_named": {
         "loras": "{\"filter\":\"all\",\"items\":[]}",
         "layer_controls": "auto",
@@ -269,12 +269,12 @@
       "id": 3,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        440,
-        40
+        1140,
+        86
       ],
       "size": [
         340,
-        490
+        510
       ],
       "flags": {},
       "order": 2,
@@ -403,8 +403,8 @@
         "fixed",
         "32"
       ],
-      "color": "#8a6d2f",
-      "bgcolor": "#4a3b1b",
+      "color": "#7a6230",
+      "bgcolor": "#372c16",
       "widgets_values_named": {
         "sizing": "megapixels",
         "preset": "minimax portrait 4:3 1760x2368",
@@ -423,12 +423,12 @@
       "id": 5,
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
-        840,
-        1542
+        1630,
+        86
       ],
       "size": [
         620,
-        1314
+        1320
       ],
       "flags": {},
       "order": 4,
@@ -580,8 +580,8 @@
         "",
         "none"
       ],
-      "color": "#2a6b5f",
-      "bgcolor": "#1b403a",
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a",
       "widgets_values_named": {
         "source": "raw",
         "text": "",
@@ -605,12 +605,12 @@
       "id": 6,
       "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        1520,
-        856
+        2660,
+        86
       ],
       "size": [
         520,
-        850
+        1100
       ],
       "flags": {},
       "order": 5,
@@ -872,8 +872,8 @@
         true,
         false
       ],
-      "color": "#4a7a35",
-      "bgcolor": "#2c4421",
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a",
       "widgets_values_named": {
         "writer_preset": "auto",
         "seed": 1,
@@ -911,12 +911,12 @@
       "id": 7,
       "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
-        40,
-        2260
+        3210,
+        86
       ],
       "size": [
         520,
-        502
+        510
       ],
       "flags": {},
       "order": 6,
@@ -954,20 +954,20 @@
         "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
-      "color": "#4a7a35",
-      "bgcolor": "#2c4421",
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a",
       "widgets_values_named": {}
     },
     {
       "id": 8,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
-        440,
-        2812
+        3880,
+        776
       ],
       "size": [
         340,
-        266
+        210
       ],
       "flags": {},
       "order": 7,
@@ -1086,8 +1086,8 @@
         1,
         "Moss-Image-Edit"
       ],
-      "color": "#8a3b3b",
-      "bgcolor": "#4a2222",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {
         "task": "t2i",
         "clip_skip": -1,
@@ -1102,12 +1102,12 @@
       "id": 9,
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        40,
-        2812
+        3880,
+        86
       ],
       "size": [
         340,
-        682
+        630
       ],
       "flags": {},
       "order": 8,
@@ -1305,8 +1305,8 @@
         50.0,
         true
       ],
-      "color": "#8a6d2f",
-      "bgcolor": "#4a3b1b",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {
         "seed": 0,
         "steps": 6,
@@ -1337,12 +1337,12 @@
       "id": 10,
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
-        840,
-        2906
+        3880,
+        1046
       ],
       "size": [
         340,
-        278
+        110
       ],
       "flags": {},
       "order": 9,
@@ -1395,20 +1395,20 @@
         "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
-      "color": "#8a3b3b",
-      "bgcolor": "#4a2222",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {}
     },
     {
       "id": 11,
       "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
-        1240,
-        2906
+        3880,
+        1216
       ],
       "size": [
         340,
-        214
+        180
       ],
       "flags": {},
       "order": 10,
@@ -1483,8 +1483,8 @@
         400.0,
         2.0
       ],
-      "color": "#7a3b8a",
-      "bgcolor": "#3d2248",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {
         "method": "auto",
         "scale": 1.41,
@@ -1497,12 +1497,12 @@
       "id": 12,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        2040,
-        2700
+        4250,
+        236
       ],
       "size": [
         340,
-        110
+        100
       ],
       "flags": {},
       "order": 11,
@@ -1554,8 +1554,8 @@
       "widgets_values": [
         1.0
       ],
-      "color": "#7a3b8a",
-      "bgcolor": "#3d2248",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {
         "output_scale": 1.0
       }
@@ -1564,12 +1564,12 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        40,
-        3562
+        4740,
+        86
       ],
       "size": [
-        440,
-        480
+        640,
+        130
       ],
       "flags": {},
       "order": 12,
@@ -1621,33 +1621,30 @@
         "samuraiforge_role": "save_image",
         "samuraiforge_v2_widget_values": {
           "filename_prefix": "Samurai Forge/minimax_t2i",
-          "save": true,
-          "viewer": "hidden"
+          "save": true
         }
       },
       "widgets_values": [
         "Samurai Forge/minimax_t2i",
-        true,
-        "hidden"
+        true
       ],
-      "color": "#3b7a8a",
-      "bgcolor": "#223d48",
+      "color": "#2f6475",
+      "bgcolor": "#152d35",
       "widgets_values_named": {
         "filename_prefix": "Samurai Forge/minimax_t2i",
-        "save": true,
-        "viewer": "hidden"
+        "save": true
       }
     },
     {
       "id": 14,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        1160,
-        4212
+        5410,
+        86
       ],
       "size": [
         420,
-        456
+        460
       ],
       "flags": {},
       "order": 13,
@@ -1698,8 +1695,8 @@
         "{\"schema_version\":2,\"presets\":{}}",
         false
       ],
-      "color": "#3b7a8a",
-      "bgcolor": "#223d48",
+      "color": "#2f6475",
+      "bgcolor": "#152d35",
       "widgets_values_named": {
         "preset_name": "",
         "presets": "{\"schema_version\":2,\"presets\":{}}",
@@ -1710,12 +1707,12 @@
       "id": 15,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        1640,
-        3562
+        4740,
+        696
       ],
       "size": [
-        520,
-        524
+        640,
+        530
       ],
       "flags": {},
       "order": 14,
@@ -1746,16 +1743,16 @@
         "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
-      "color": "#3b7a8a",
-      "bgcolor": "#223d48",
+      "color": "#2f6475",
+      "bgcolor": "#152d35",
       "widgets_values_named": {}
     },
     {
       "id": 16,
       "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
-        1640,
-        2700
+        4250,
+        86
       ],
       "size": [
         340,
@@ -1805,8 +1802,8 @@
         "Node name for S&R": "SAMURAI_V2_IMAGE_REFINE"
       },
       "widgets_values": [],
-      "color": "#7a3b8a",
-      "bgcolor": "#3d2248",
+      "color": "#7a3838",
+      "bgcolor": "#371919",
       "widgets_values_named": {}
     },
     {
@@ -1824,8 +1821,8 @@
       "color": "#432",
       "bgcolor": "#653",
       "pos": [
-        -930,
-        0
+        -990,
+        30
       ],
       "size": [
         900,
@@ -1839,12 +1836,12 @@
       "id": 19,
       "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
-        440,
-        1542
+        2280,
+        86
       ],
       "size": [
-        340,
-        514
+        350,
+        520
       ],
       "flags": {},
       "order": 0,
@@ -1897,18 +1894,20 @@
         "image": "example.png",
         "enabled": false,
         "instructions": ""
-      }
+      },
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a"
     },
     {
       "id": 20,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        540,
-        3562
+        4740,
+        276
       ],
       "size": [
         640,
-        600
+        360
       ],
       "flags": {},
       "order": 17,
@@ -1933,7 +1932,9 @@
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PREVIEW"
       },
-      "widgets_values": []
+      "widgets_values": [],
+      "color": "#2f6475",
+      "bgcolor": "#152d35"
     }
   ],
   "links": [
@@ -2068,57 +2069,78 @@
   ],
   "groups": [
     {
+      "id": 1,
       "title": "01 Model & LoRAs",
       "bounding": [
-        10,
-        -30,
-        790,
-        580
+        0,
+        0,
+        1020,
+        1240
       ],
-      "color": "#3f5159",
-      "font_size": 24
+      "color": "#335577",
+      "font_size": 24,
+      "flags": {}
     },
     {
-      "title": "02 Intent",
+      "id": 2,
+      "title": "02 References & Format",
       "bounding": [
-        10,
-        786,
-        2050,
-        2090
+        1110,
+        0,
+        400,
+        660
       ],
-      "color": "#3f5159",
-      "font_size": 24
+      "color": "#7a6230",
+      "font_size": 24,
+      "flags": {}
     },
     {
-      "title": "03 Render",
+      "id": 3,
+      "title": "03 Prompt",
       "bounding": [
-        10,
-        2630,
-        2390,
-        884
+        1600,
+        0,
+        2160,
+        1470
       ],
-      "color": "#3f5159",
-      "font_size": 24
+      "color": "#3d6e3a",
+      "font_size": 24,
+      "flags": {}
     },
     {
-      "title": "04 Output",
+      "id": 4,
+      "title": "04 Render",
       "bounding": [
-        10,
-        3492,
-        2170,
-        1196
+        3850,
+        0,
+        770,
+        1460
       ],
-      "color": "#3f5159",
-      "font_size": 24
+      "color": "#7a3838",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "05 Output",
+      "bounding": [
+        4710,
+        0,
+        1150,
+        1290
+      ],
+      "color": "#2f6475",
+      "font_size": 24,
+      "flags": {}
     }
   ],
   "config": {},
   "extra": {
     "ds": {
-      "scale": 0.32,
+      "scale": 0.55,
       "offset": [
-        30,
-        30
+        1030,
+        60
       ]
     },
     "samuraiforge_v2": {

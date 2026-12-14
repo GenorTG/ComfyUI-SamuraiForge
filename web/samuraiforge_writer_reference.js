@@ -4,6 +4,7 @@ import { openLibrary, upload, viewUrl } from "./samuraiforge_refs.js";
 import { pasteNode, readClipboard } from "./samuraiforge_paste.js";
 
 const NODE = "SAMURAI_V2_PROMPT_WRITER_REFERENCE";
+const NONE = "(none)";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const element = (tag, props = {}) => Object.assign(document.createElement(tag), props);
@@ -37,11 +38,15 @@ function picker(node) {
   const browse = element("button", { type: "button", textContent: "Choose / browse images…" });
   const uploadButton = element("button", { type: "button", textContent: "Upload…" });
   const paste = element("button", { type: "button", textContent: "Paste clipboard image" });
-  for (const control of [browse, uploadButton, paste]) control.style.cssText = style;
-  row.append(browse, uploadButton, paste);
+  const clear = element("button", { type: "button", textContent: "Clear", title: "No picture: the writer writes from your text alone" });
+  for (const control of [browse, uploadButton, paste, clear]) control.style.cssText = style;
+  row.append(browse, uploadButton, paste, clear);
   root.append(picture, row, status);
 
-  const name = () => widget(node, "image")?.value || "";
+  const name = () => {
+    const value = widget(node, "image")?.value;
+    return value && value !== NONE ? value : "";
+  };
   function apply(saved) {
     change(node, () => {
       const target = widget(node, "image");
@@ -52,7 +57,8 @@ function picker(node) {
   }
   function refresh() {
     const current = name();
-    picture.src = current ? viewUrl(current) : "";
+    if (current) picture.src = viewUrl(current);
+    else picture.removeAttribute("src");
     status.textContent = current ? current : "No picture yet: the writer writes from your text alone. The picture is never encoded or sampled.";
   }
   async function chooseFile(file) {
@@ -67,6 +73,7 @@ function picker(node) {
       async (saved) => { apply(saved); cleanup(); refresh(); },
       async (files) => { apply(await upload(files[0])); cleanup(); refresh(); });
   }
+  clear.addEventListener("click", () => { apply(NONE); refresh(); });
   browse.addEventListener("click", modal);
   picture.addEventListener("click", modal);
   const file = element("input", { type: "file", accept: "image/*" });

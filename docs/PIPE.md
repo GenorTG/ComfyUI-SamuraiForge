@@ -17,10 +17,10 @@ The pipe is a single line: one output feeds exactly one input, one input takes e
 
 ```
 Model → Format → LoRA Stack → Load Image(s) → Image References
-      → Prompt Writer Reference → Prompt → Lorebook → Prompt Writer
+      → Prompt Writer Reference → Prompt → Prompt Writer
       → Prompt Inspect → Sampling Settings → Krea Edit Prepare
       → Encode → Sample → Latent Upscale → Refine → Decode → Save
-      → Compare → Presets → Run Inspect
+      → Preview → Presets → Run Inspect
 ```
 
 Two rules make this robust:

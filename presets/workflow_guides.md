@@ -101,19 +101,18 @@ The nodes always run in this order: **Model** > **LoRA Stack** > **References** 
 - **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.
 - **Sampling Settings**: `second stage` turns the upscale and refine on or off.
 - **Preview**: live sampling, then the first pass and the final. Pick one, pick another under "compare with…", and move the mouse to wipe between them.
-- **Save**: `viewer` shows the result, the same compare, or nothing.
 
 === h3_director
 # MiniMax H3: the Director
 1. Pick what to make on the right of the top bar: text to video, references, image to video, first and last frame, last frame, continue or edit a video. Only the inputs that mode uses are shown.
 2. Write the **whole video** in the box: what happens, in order, who, where, what is said and heard.
-3. Set **Video length**, **Clip length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
-4. **Generate video**. The writer splits the video into clips and shows **the plan**. Edit it, accept it, or have it split again.
-5. Before each clip you see **its prompt**; after it renders you **judge the clip**. Untick what you do not want to be asked.
+3. Set **Video length**, **Part length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
+4. **Generate video**. The writer splits the video into parts and shows **the plan**. Edit it, accept it, or have it split again.
+5. Before each part you see **its prompt**; after it renders you **judge the part**. Untick what you do not want to be asked.
 
 - **Scenes**: the top bar saves everything (prompt, media, timeline, settings) by name. **Save on every run** keeps it current.
 - **Edit a video**: pick the video and the new character's picture, then whole character or head only. The swap LoRA downloads by itself if it is missing.
-- **Timeline**: after planning, click a clip to edit its text, drag its edge for length, **S** splits at the playhead.
+- **Timeline**: after planning, click a part to edit its text, drag its edge for length, **S** splits at the playhead.
 - **Settings** tab: size, sampling, second pass, speed and the prompt writer.
 
 === h3

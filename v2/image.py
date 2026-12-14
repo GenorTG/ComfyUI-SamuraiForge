@@ -669,15 +669,12 @@ class ImageSave(io.ComfyNode):
         return schema("SAVE", "Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
                       io.String.Input("filename_prefix", default="SamuraiForgeV2",
                                       tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
-                      io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
-                      io.Combo.Input("viewer", options=["compare with first pass", "result", "hidden"], default="compare with first pass", optional=True,
-                                     tooltip="compare: the first pass under the result, the mouse wipes between them (after a second stage). "
-                                             "hidden: nothing shown here, for a workflow whose Preview node shows the passes.")],
+                      io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output.")],
                       outputs=[Pipe.Output("pipe"), io.Image.Output("images")],
                       output=True, hidden=[io.Hidden.prompt, io.Hidden.extra_pnginfo])
 
     @classmethod
-    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True, viewer="compare with first pass"):
+    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True):
         pipe = take(image_pipe(ensure_pipe(pipe)), images=images)
         images = require(pipe, "images")
         a = pipe["artifacts"]
@@ -686,16 +683,15 @@ class ImageSave(io.ComfyNode):
         saved = saver.save_images(images, expand_tokens(filename_prefix, pipe), prompt=getattr(hidden, "prompt", None),
                                   extra_pnginfo=getattr(hidden, "extra_pnginfo", None))["ui"]["images"]
         views = {"final": dict(saved[0], kind="image")}
-        # the first pass, decoded only when a second stage made something to compare it with
-        if viewer != "result" and pipe["settings"].get("sampling", {}).get("second_stage") and a.get("vae") is not None and a.get("first_pass_latent") is not None:
+        # the first pass for the Preview node to compare, decoded only when a second stage made something to compare it with
+        if pipe["settings"].get("sampling", {}).get("second_stage") and a.get("vae") is not None and a.get("first_pass_latent") is not None:
             first = nodes.VAEDecode().decode(a["vae"], a["first_pass_latent"])[0][:1]
             if first.shape[1:3] != images.shape[1:3]:
                 first = comfy.utils.common_upscale(first.movedim(-1, 1), images.shape[2], images.shape[1], "bicubic", "disabled").movedim(1, -1)
             views["first pass"] = dict(nodes.PreviewImage().save_images(first, "SamuraiForgeCompare")["ui"]["images"][0], kind="image")
         pipe = evolve(pipe, artifacts={"views": {**a.get("views", {}), **views}})
-        # the saved images always reach ComfyUI, so the queue, job history and assets list them;
-        # the page hides ComfyUI's own preview on the node unless the viewer is "result"
-        return io.NodeOutput(pipe, images, ui={"images": saved, "samuraiforge_views": [dict(entry, name=name) for name, entry in views.items()]})
+        # the saved images always reach ComfyUI, so the queue, job history and assets list them
+        return io.NodeOutput(pipe, images, ui={"images": saved})
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_" + key: node for key, node in (

@@ -58,7 +58,7 @@ TITLE_HEIGHT, GAP = 30, 20
 # Settings, switches, model and LoRA picks, names of technical things and all wiring stay readable.
 HIDDEN_TEXT = {"text", "negative", "idea", "request", "instructions", "description", "descriptions", "prompt",
                "prompt_text", "story", "plan", "plan_story", "notes", "soundscape", "music", "lyrics", "dialogue",
-               "caption", "subject_1", "subject_2", "subject_3", "writer_reference", "remembered", "memory"}
+               "caption", "subject_1", "subject_2", "subject_3", "writer_reference", "remembered", "memory", "script", "plan_about", "sound"}
 HIDDEN_MEDIA = re.compile(r"\.(png|jpe?g|webp|gif|bmp|tiff?|mp4|webm|mov|m4v|mkv|avi|wav|mp3|flac|ogg|m4a)$", re.I)
 SECRET_NAME = re.compile(r"(key|token|secret|password)", re.I)
 
@@ -74,21 +74,24 @@ def visible(name, value):
     return "blob" if value.strip()[:1] in "{[" else "yes"
 
 
-def shown(value):
+def shown(value, name=""):
     """A value as the tool prints it: hidden parts folded, everything else as it is."""
     if isinstance(value, str) and value.strip()[:1] in "{[":
         try:
-            return json.dumps(folded(json.loads(value)), ensure_ascii=False)
+            return json.dumps(folded(json.loads(value), name), ensure_ascii=False)
         except ValueError:
             pass
     return json.dumps(value, ensure_ascii=False)
 
 
-def folded(part):
+def folded(part, name=""):
+    """Saved settings inside a value: a field not known to be text still hides any long string, and LoRA picks stay hidden."""
     if isinstance(part, dict):
-        return {key: ("<hidden>" if visible(key, value) == "no" else folded(value)) for key, value in part.items()}
+        return {key: ("<hidden>" if visible(key, value) == "no" else folded(value, name if "lora" in name.lower() else key)) for key, value in part.items()}
     if isinstance(part, list):
-        return [folded(item) for item in part]
+        return [folded(item, name) for item in part]
+    if isinstance(part, str) and (len(part) > 48 or "lora" in name.lower()):
+        return "<hidden>"
     return part
 
 
@@ -288,7 +291,7 @@ def show(catalogue, data):
         mapped = catalogue.mapped(node)
         if mapped is not None:
             for name, kind, options, value in mapped:
-                print(f"    {name} = {shown(value) if visible(name, value) != 'no' else masked(value)}")
+                print(f"    {name} = {shown(value, name) if visible(name, value) != 'no' else masked(value)}")
             added = [name for name, _, _ in catalogue.widgets(node.get("type"))[len(mapped):]]
             if added:
                 print(f"    not saved yet: {', '.join(added)}")

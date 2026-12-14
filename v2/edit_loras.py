@@ -4,6 +4,7 @@ Only LoRAs the modes *require* live here. Anything optional (anatomy, style, det
 never auto-added. A missing file is fetched from HuggingFace into the lora folder under the name the stack expects.
 """
 import os
+import shutil
 from pathlib import Path
 
 import folder_paths
@@ -66,6 +67,9 @@ def fetch(repo, filename, subfolder):
     if path.parent != target:
         # a file in a repo folder lands in that folder; the stack looks for it directly in the subfolder
         os.replace(path, target / path.name)
+        path.parent.rmdir()
+    # the downloader's lock and metadata files are of no use once the file is there
+    shutil.rmtree(target / ".cache", ignore_errors=True)
     folder_paths.cache_helper.clear()
     return f"{subfolder}/{path.name}"
 

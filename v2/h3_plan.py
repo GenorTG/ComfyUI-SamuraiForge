@@ -343,7 +343,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                 if part.get("sound"):
                     part["sound"] = _drop_clauses(part["sound"], sources)
         return planned
-    raise ValueError(f"The writer model could not split the video into {len(lengths)} clips. Use a longer clip length, a stronger writer, or raise its max_tokens.")
+    raise ValueError(f"The writer model could not split the video into {len(lengths)} parts. Use a longer part length, a stronger writer, or raise its max_tokens.")
 
 
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
@@ -353,7 +353,7 @@ def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
     seed, rejected = seed % (2**32 - 1), ""
     while True:
         if node_id is not None and progress_text:
-            PromptServer.instance.send_progress_text(f"Planning {len(lengths)} clips", node_id)
+            PromptServer.instance.send_progress_text(f"Planning {len(lengths)} parts", node_id)
         planned = write(pipe, auto, lengths, assets, seed, rejected, writer_model)
         if not asks:
             return planned

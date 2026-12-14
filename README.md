@@ -2,21 +2,37 @@
 
 Samurai Forge is a set of pipe-based workflow nodes for image and video generation in ComfyUI. Each stage
 (model, LoRAs, references, format, prompt, prompt writer, encode, sampling, upscale, refine, decode, save) is
-its own node, and the stages pass one `SAMURAI_V2_PIPE` link between them. A local or API-based prompt
-writer turns a short idea into a model-specific prompt.
+its own node, and the stages pass one `SAMURAI_V2_PIPE` link between them. A local or API prompt writer turns
+a short idea into a prompt written for the model you use, and can look at your reference pictures.
 
-Supported model families:
-
-- **Images:** Krea 2, MOSS Image, MiniMax H3 Image and Anima (text-to-image, plus edit for Krea 2, MOSS and MiniMax H3 Image)
-- **Video:** MiniMax H3, through the **Director** node (text, image, first/last frame, reference and continue modes, long videos in parts)
+- **Images:** Krea 2, MOSS Image, MiniMax H3 Image and Anima. Text to image for all four, edit for Krea 2,
+  MOSS Image and MiniMax H3 Image.
+- **Video:** MiniMax H3 through the **Director**: text, references, image to video, first and last frame,
+  last frame, continue a video and edit a video. Long videos are planned and rendered in parts that join
+  into one take.
 
 MIT licensed, see `LICENSE`. Vendored code in `gguf_native/`, `nn_latent_upscale/` and `steppe/` keeps
 its upstream license.
 
+## Quick start
+
+1. **Install the pack** (see [Install](#install)) and restart ComfyUI.
+2. **Open a template:** the **Templates** list in the Samurai Forge sidebar, or ComfyUI's template browser
+   under Samurai Forge. Pick the workflow you want (see [Workflows](#workflows)).
+3. **Get the models.** Every template opens with a note on the left listing its model, text encoder and VAE,
+   the folder each goes in and a download link. The model pickers are preset to those file names.
+   Put the files in place, then press **R** in ComfyUI to refresh the lists.
+4. **Write a prompt and queue.** The **Preview** node shows the sampling live, then the result. The first
+   run downloads the prompt writer (about 6 GB for the default) and any edit LoRA the job needs.
+
+Workflows are laid out left to right in coloured groups: **Model & LoRAs**, **References & Format**,
+**Prompt**, **Render**, **Output**. Inside a group the nodes run top to bottom.
+
 ## Install
 
-**ComfyUI Manager / Comfy registry.** Search for *SamuraiForge* in ComfyUI Manager and restart ComfyUI. The
-registry id is `ComfyUI-PromptForge` (the pack's old name, kept so updates keep working), so with the CLI:
+**ComfyUI Manager / Comfy registry.** Search for *SamuraiForge* in ComfyUI Manager, install, and restart
+ComfyUI. The registry id is `ComfyUI-PromptForge` (the pack's old name, kept so updates keep working), so
+with the CLI:
 
 ```
 comfy node install ComfyUI-PromptForge
@@ -31,58 +47,133 @@ python -m pip install -r ComfyUI-SamuraiForge/requirements.txt
 ```
 
 Run pip with the Python that runs ComfyUI (`python_embeded\python.exe` on the Windows portable build), then
-restart ComfyUI. On startup the pack prints any missing optional package and the install command.
+restart ComfyUI. On startup the pack prints any missing optional package with its install command.
+
+**Update** through ComfyUI Manager, or `git pull` in the pack folder, then restart. Load the templates again
+after an update: templates from an older release can reference inputs that changed.
 
 ## Requirements
 
-- A current ComfyUI with native support for the model you use (Krea 2, MOSS Image, MiniMax H3, Anima) and
-  the V3 node API. The pack calls ComfyUI's own loaders, samplers and model code.
-- Python packages from `requirements.txt`. What needs what:
+- A current ComfyUI with native support for the model you use and the V3 node API. The pack calls
+  ComfyUI's own loaders, samplers and model code.
+- An NVIDIA GPU is the tested setup; 16 GB of VRAM runs every workflow.
+- Python packages from `requirements.txt`:
 
 | Package | Needed for |
 |---|---|
-| `transformers`, `accelerate` | the safetensors prompt writer models; `transformers` is imported at startup |
-| `llama-cpp-python` | the local GGUF prompt writer; not needed when you always write through an API |
+| `transformers`, `accelerate` | safetensors prompt writer models; `transformers` is imported at startup |
+| `llama-cpp-python` | the local GGUF prompt writer (the default); not needed when you always write through an API |
 | `gguf` | GGUF diffusion models, text encoders and writer models |
-| `bitsandbytes` | quantized writer models |
-| `av` | video encoding with sound, mp4 live previews |
+| `bitsandbytes` | quantized safetensors writer models |
+| `av` | video encoding with sound, mp4 previews |
 | `flash-linear-attention` | some Anima builds |
 
-`llama-cpp-python` compiles on install. If that fails, use a prebuilt wheel, for example
-`pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu`
-(replace `cpu` with your CUDA tag such as `cu124` to match your torch build).
+`llama-cpp-python` compiles on install and needs a CUDA build to run on the GPU. If the build fails, use a
+prebuilt wheel, for example
+`pip install llama-cpp-python --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124`
+(pick the tag that matches your CUDA version, or `cpu`).
+
+## Workflows
+
+`example_workflows/` holds one template per workflow. Each one's note lists the exact model files with
+links and the settings it was tuned for; below is the short version.
+
+### Krea 2: text to image (`V2_krea_t2i.json`)
+
+Fast photographic pictures. Type what you want in **Prompt** and queue. 8 steps, CFG 1, `euler` / `simple`,
+then a 4-step refine at 0.25 on a 2× upscale. Start at 1–1.5 MP.
+
+Models: Krea 2 photographic turbo (`diffusion_models`, [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084)),
+Huihui Qwen3-VL 4B Q8 GGUF text encoder (`text_encoders`, [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF)),
+`qwen_image_vae` (`vae`, [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors)).
+
+### Krea 2: edit (`V2_krea_edit.json`)
+
+Change a picture you give it. Pick the job in the **Edit** row of **Prompt** (`in-place`, `add object`,
+`person into scene`, `two people` and more), put the picture on **References** as Picture A (and B for
+two-picture jobs), say what changes and queue. **Edit Prepare** picks the edit LoRA and how strongly each
+picture is kept. Same models as Krea 2 text to image; the edit LoRAs download by themselves.
+
+### MOSS Image: text to image and edit (`V2_moss_t2i.json`, `V2_moss_edit.json`)
+
+Detailed pictures with strong prompt following. 25 steps, CFG 2.5, `er_sde` / `simple`, refine 10 steps at
+0.50. For edits, put the picture on **References** and say what changes; the MOSS edit LoRA downloads by
+itself.
+
+Models: a MOSS Image model such as Dirty-MossV3 (`diffusion_models`, [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181)),
+Qwen3.5 9B text encoder (`text_encoders`, [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8)),
+`flux2-vae` (`vae`, [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors)).
+
+### MiniMax H3 Image: text to image and edit (`V2_minimax_t2i.json`, `V2_minimax_edit.json`)
+
+High resolution pictures and multi-picture edits. 6 steps, CFG 1, `lcm` / `simple`, refine 3 steps at 0.50;
+start at 4 MP. For edits, put the picture to change first on **References**, then the pictures it takes
+people, clothes or objects from, and name them in the prompt as `<Picture 1>`, `<Picture 2>`, …
+
+Models: an H3 image model such as binyuan H3image edit (`diffusion_models`, [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707)),
+Qwen3-VL 32B text encoder (`text_encoders`, [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4)),
+`minimax_h3_image_vae_fp16` (`vae`, [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors)).
+
+### Anima: text to image (`V2_anima_t2i.json`)
+
+Anime and illustration. Type tags or a plain description; with `source` on `idea` the writer turns a
+description into Anima tags. 40 steps, CFG 3.5, `er_sde` / `simple`, refine 5 steps at 0.30; start at 1 MP.
+
+Models: an Anima model such as AnimaIka (`diffusion_models`, [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574)),
+`qwen_0.6b_ace15` (`text_encoders`, [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors)),
+`wan_2.1_vae` (`vae`, [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors)).
+
+### MiniMax H3 video: the Director (`V2_h3_long_video.json`)
+
+Video with sound, from a few seconds to minutes.
+
+1. Pick the mode on the right of the Director's top bar: text to video, references, image to video, first
+   and last frame, last frame, continue or edit a video. Only the inputs that mode uses are shown.
+2. Write the **whole video**: what happens in order, who, where, what is said and heard.
+3. Set **Video length**, **Part length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
+4. **Generate video.** The writer splits the video into parts and shows **the plan**: edit it, accept it,
+   or have it split again.
+5. Before each part you see its prompt; after it renders you judge it. Each part goes on from the end of
+   the one before, so motion, light and sound carry across the joins.
+
+**Scenes** in the top bar save everything (prompt, media, timeline, settings) by name. The **Settings** tab
+holds size, sampling, the second pass, how parts join, speed and the prompt writer. *Edit a video* swaps a
+character or a head; its swap LoRA downloads by itself.
+
+Models: an H3 checkpoint such as 10Eros Max (`checkpoints`, [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max)),
+the Qwen3-VL 32B text encoder above, the H3 video and audio VAEs (`vae`, [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)).
+For the full quality also: the 2× decode VAE ([Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE)),
+the H3 latent upscaler (`latent_upscale_models`, [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY))
+and RIFE 4.26 (`frame_interpolation`, [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation)).
+
+## The prompt writer
+
+`source` on the **Prompt** node decides who writes: `raw` uses your words as they are, `idea` and `action`
+are written by the writer. **Prompt Inspect** shows exactly what gets encoded. **Writer Reference** gives the
+writer a picture that nothing else in the workflow sees; **Clear** takes it away again.
+
+- **Local** (default): the picker lists Qwen3.8-9B Distill Heretic Q4 (the default for every task) and Q8,
+  Qwen3.8-4B Distill Heretic Q4 and Q8 for 8–12 GB cards, and both as safetensors. GGUF models run through
+  `llama-cpp-python`, safetensors through `transformers` (the quantization setting applies to those only).
+  The model and its vision file download the first time they are used. **Add Hugging Face model…** adds any
+  other repo. A GGUF that does not fit in VRAM stops with an error saying what to free or pick instead.
+- **API:** any OpenAI-compatible or Anthropic endpoint, set up as an API profile on the writer. Keys are
+  kept in `models/SamuraiForge/` and only sent to the endpoint they were saved with. See [SECURITY.md](SECURITY.md).
 
 ## Nodes
 
-All nodes are under **Samurai Forge V2** in the node menu. A full reference with every input is in
-[docs/NODES.md](docs/NODES.md).
+All nodes are under **Samurai Forge V2** in the node menu. Every input is described in [docs/NODES.md](docs/NODES.md).
 
-- **Image pipeline:** Model, Image References, Format, Image Prompt, Image Prompt Writer, Encode, Sampling
-  Settings, Sample, Latent Upscale, Refine, Decode, Save, Compare, and Krea 2 Edit Prepare.
-- **MiniMax H3 video:** Video Model, Director, Sampling Settings, Upscale Settings, First Pass Preview,
-  Preview / Save, Experimental Speedup. The Director lays a long video out on a timeline of parts and runs
-  the prompt, encode, sample, upscale, refine, decode and join stages for each part.
-- **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Workflow Presets, Live
-  Preview, Performance, Frame Interpolate, Video Cleanup, Prompt Inspect, Run Inspect, Writer Reference.
+- **Image:** Model, Image References, Format, Image Prompt, Image Prompt Writer, Sampling Settings, Encode,
+  Sample, Latent Upscale, Refine, Decode, Save; **Krea 2:** Edit Prepare.
+- **MiniMax H3:** Video Model, Director, Sampling Settings, Upscale Settings, First Pass Preview,
+  Preview / Save, Experimental Speedup.
+- **Prompts:** Prompt Inspect, Writer Reference.
+- **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
+  Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
 
-The pack also adds a sidebar with input/output browsers, the workflow templates, saved prompts and a live
-preview of the running sampler.
-
-## Example workflows
-
-`example_workflows/` holds the templates for the current release; they also appear in the sidebar's
-templates list:
-
-| File | Family | Mode |
-|---|---|---|
-| `V2_krea_t2i.json`, `V2_krea_edit.json` | Krea 2 | text-to-image, edit |
-| `V2_moss_t2i.json`, `V2_moss_edit.json` | MOSS Image | text-to-image, edit |
-| `V2_minimax_t2i.json`, `V2_minimax_edit.json` | MiniMax H3 Image | text-to-image, edit |
-| `V2_anima_t2i.json` | Anima | text-to-image |
-| `V2_h3_long_video.json` | MiniMax H3 video | Director (every video mode) |
-
-The templates ship blank: no prompt, no LoRAs, and the model dropdowns need your files. Use the templates
-from the same release as the installed pack; older templates can reference nodes or inputs that changed.
+The pack also adds a sidebar with input and output browsers, the templates, saved prompts and a live view
+of the running sampler.
 
 ## Where models go
 
@@ -91,32 +182,33 @@ The pack uses ComfyUI's normal model folders (and `extra_model_paths.yaml`):
 | Folder | Contents |
 |---|---|
 | `checkpoints/`, `diffusion_models/` | image and video models; `.gguf` diffusion models are listed from `diffusion_models/` too |
-| `text_encoders/` | text encoders (`.gguf` included) and local prompt writer models |
+| `text_encoders/` | text encoders, `.gguf` included |
 | `vae/` | image, video and audio VAEs |
-| `loras/` | LoRAs, including the edit LoRAs the edit modes use |
+| `loras/` | your LoRAs, and the edit and swap LoRAs the pack downloads |
+| `LLM/` | the prompt writer models the pack downloads |
 | `vae_approx/` | tiny preview decoders (for example `taeh3` for MiniMax H3 live previews) |
-| `latent_upscale_models/` | learned latent upscalers (Steppe, SesquiLSR) |
+| `latent_upscale_models/` | learned latent upscalers |
 | `frame_interpolation/` | frame interpolation models |
 | `sam3/` or `checkpoints/` | a SAM3 checkpoint for reference focus and subject masks |
 
-The edit LoRAs an edit mode needs, the Director's swap LoRAs, the prompt writer and the Steppe upscalers are
-downloaded from Hugging Face only when a run needs them. Each shipped workflow's note links its model, text
-encoder and VAE files.
+Only the prompt writer, the edit LoRAs, the Director's swap LoRAs and the Steppe upscalers download by
+themselves, from Hugging Face, when a run needs them. Models, text encoders and VAEs you download yourself
+(many are behind a Civitai login).
 
 Your own data (writer presets, model profiles, API profiles, saved prompts, image descriptions) is stored in
 `models/SamuraiForge/`. Outputs go to ComfyUI's output folder.
 
-## Prompt writer backends
+## Speed
 
-- **Local:** a GGUF model through `llama-cpp-python`, or a safetensors model through `transformers`. The picker
-  lists the curated models in `catalog/models.json`, one entry per GGUF quant: Qwen3.8-9B Distill Heretic Q4
-  (the default) and Q8, and Qwen3.8-4B Distill Heretic Q4 and Q8, plus both as safetensors. **Add Hugging Face
-  model…** on the writer adds any other repo for this ComfyUI (saved in `models/SamuraiForge/writer_models.json`).
-  The quantization setting applies to safetensors models only. A GGUF that does not fit in VRAM stops with an
-  error instead of running slowly on the CPU.
-- **API:** any OpenAI-compatible or Anthropic endpoint, set up as an API profile on the writer node. Keys
-  are kept in `models/SamuraiForge/` and only sent to the endpoint they were saved with. See
-  [SECURITY.md](SECURITY.md).
+ComfyUI launch options that helped on an RTX 3080 Laptop GPU:
+
+- **`--use-ck-attention`** (Comfy Kitchen int8 attention): about 30% faster attention than PyTorch, which
+  shows most in the Director's video parts. `--use-sage-attention` is close behind.
+- **`--cache-ram 16`**: ComfyUI keeps models in RAM between runs; this keeps 16 GB free, so a long session
+  does not push them into swap and slow every step.
+- **Laptops:** let the GPU use its full power. On Linux, `sudo systemctl enable --now nvidia-powerd` turns on
+  NVIDIA Dynamic Boost; on the 3080 Laptop that raised the limit from 80 W to 95 W and cut step times by about
+  a fifth.
 
 ## Documentation
 

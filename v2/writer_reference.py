@@ -14,6 +14,7 @@ from .media import input_path
 Pipe = io.Custom(PIPE)
 # a different writer reference writes a different prompt
 INVALIDATE = ("text", "writer", "positive", "negative")
+NONE = "(none)"
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")
 
 
@@ -33,8 +34,8 @@ class WriterReference(io.ComfyNode):
                         "the positions of the people or the mood.",
             inputs=[Pipe.Input("pipe"),
                     # no upload flag: the frontend would draw a second preview under the node's own picker
-                    io.Combo.Input("image", options=input_images() or ["(no pictures in input)"],
-                                   tooltip="Picture the writer looks at. Never encoded, never edited, never sampled."),
+                    io.Combo.Input("image", options=[NONE, *input_images()], default=NONE,
+                                   tooltip="Picture the writer looks at. Never encoded, never edited, never sampled. (none): the writer writes from the text alone."),
                     io.Image.Input("image_in", optional=True, tooltip="Use this picture instead of the file picked above."),
                     io.Boolean.Input("enabled", default=True, tooltip="Off passes the pipe through unchanged."),
                     io.String.Input("instructions", default="", multiline=True,
@@ -47,27 +48,27 @@ class WriterReference(io.ComfyNode):
         return True
 
     @classmethod
-    def fingerprint_inputs(cls, image="", enabled=True, **kwargs):
+    def fingerprint_inputs(cls, image=NONE, enabled=True, **kwargs):
         from .media import changed
+        if image in (NONE, ""):
+            return (NONE, enabled)
         try:
             return changed(image, enabled)
         except ValueError:
             return "missing"
 
     @classmethod
-    def execute(cls, pipe, image="", image_in=None, enabled=True, instructions=""):
+    def execute(cls, pipe, image=NONE, image_in=None, enabled=True, instructions=""):
         pipe = ensure_pipe(pipe)
         settings = {"enabled": bool(enabled), "instructions": instructions or ""}
         picture = None
         if enabled:
             if image_in is not None:
                 picture = image_in[:1]
-            elif image:
+            elif image not in (NONE, ""):
                 with node_helpers.pillow(Image.open, str(input_path(image))) as opened:
                     frame = node_helpers.pillow(ImageOps.exif_transpose, opened)
                     picture = torch.from_numpy(np.array(frame.convert("RGB"), dtype=np.float32) / 255.0)[None]
-            else:
-                raise ValueError("Pick a picture for the writer, connect one, or switch the node off.")
         return io.NodeOutput(evolve(pipe, section="writer_reference", settings=settings,
                                     artifacts={"writer_reference_image": picture}, invalidate=INVALIDATE))
 

@@ -701,7 +701,7 @@ class H3Sequence(io.ComfyNode):
             io.Boolean.Input("prompts_only", default=False, optional=True, tooltip="Write every part's prompt and stop before sampling: a fast test of the writer and the templates."),
             Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True),
             io.String.Input("run_name", default="", optional=True,
-                            tooltip="Name it to save every part under output/samuraiforge_runs. Queue again after a stop, crash or edit: unchanged parts are loaded, "
+                            tooltip="Name it to keep every part in ComfyUI's temp/samuraiforge_runs (cleared when ComfyUI starts). Queue again after a stop, crash or edit: unchanged parts are loaded, "
                                     "the first changed part and those after it render. A new name starts over. A new Sampling Settings seed alone does not redo saved parts."),
             io.Boolean.Input("review", default=False, optional=True, label_on="ask after each part", label_off="run through",
                              tooltip="Wait after each part: approve it, change its prompt or seed and render it again, have it rewritten, or stop there. Needs the ComfyUI page.")],

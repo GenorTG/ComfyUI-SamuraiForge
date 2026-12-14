@@ -172,7 +172,7 @@ const area = (value, height, placeholder = "") => element("textarea", FIELD + `;
 // what is usually wrong, worded so the writer is told how to put it right
 const FAULTS = [
   ["Colours washed out", "the colours wash out: keep light, colour and contrast the same to the last frame, with no fade, glow or haze"],
-  ["Jumps at the start", "it jumps where it begins: open on exactly the view, positions and motion the clip before ended with"],
+  ["Jumps at the start", "it jumps where it begins: open on exactly the view, positions and motion the part before ended with"],
   ["Wrong camera", "the camera is wrong: say its distance and angle at the start, how it moves, and where it stops"],
   ["Action missing", "an asked action is missing: show every asked action step by step, in order"],
   ["Person changed", "a person changed: repeat the same face, hair, body and clothes for each person"],
@@ -204,9 +204,9 @@ function showPlan(detail) {
   };
   const shared = {
     about: labelled("What the video is about (the writer keeps this in mind)", detail.about, 50),
-    characters: labelled("Characters: added to every clip", detail.characters, 62),
-    place: labelled("Place: added to every clip", detail.place, 50),
-    look: labelled("Light and look: added to every clip", detail.look, 44),
+    characters: labelled("Characters: added to every part", detail.characters, 62),
+    place: labelled("Place: added to every part", detail.place, 50),
+    look: labelled("Light and look: added to every part", detail.look, 44),
     soundscape: labelled("Background sound (fills your soundscape when that is empty)", detail.soundscape, 44),
     music: labelled("Music (N/A for none)", detail.music, 44),
   };
@@ -219,7 +219,7 @@ function showPlan(detail) {
     label.append(cut, "cut to a new scene");
     if (!index) label.style.display = "none";
     const box = element("div", "display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #fff2;border-radius:6px;flex:none");
-    box.append(row(element("b", "", { textContent: `Clip ${index + 1}` }), element("span", "opacity:.7", { textContent: `${start.toFixed(1)} s to ${(start + part.seconds).toFixed(1)} s` }), label), text, sound);
+    box.append(row(element("b", "", { textContent: `Part ${index + 1}` }), element("span", "opacity:.7", { textContent: `${start.toFixed(1)} s to ${(start + part.seconds).toFixed(1)} s` }), label), text, sound);
     start += part.seconds;
     list.append(box);
     return () => {
@@ -231,10 +231,10 @@ function showPlan(detail) {
   });
   const accepted = () => ({ ...Object.fromEntries(Object.entries(shared).map(([name, input]) => [name, input.value.trim()])),
     references: Object.fromEntries(references.map(([name, input]) => [name, input.value.trim()])), parts: clips.map((read) => read()) });
-  panel.append(element("b", "font-size:15px", { textContent: `The plan: ${detail.parts.length} clips, ${start.toFixed(1)} s` }),
+  panel.append(element("b", "font-size:15px", { textContent: `The plan: ${detail.parts.length} parts, ${start.toFixed(1)} s` }),
     element("div", "opacity:.7", { textContent: "Nothing is rendered yet. Edit anything, then accept it." }), list,
     criticism("Plan it again", (change) => send("rewrite", { change })),
-    row(button("Accept this plan", "Go on to the first clip", () => send("approve", { plan: accepted() }), ACCENT),
+    row(button("Accept this plan", "Go on to the first part", () => send("approve", { plan: accepted() }), ACCENT),
       button("Cancel", "Stop without rendering", () => send("cancel"))), status);
 }
 
@@ -242,10 +242,10 @@ function showPlan(detail) {
 function showPrompt(detail) {
   const { status, send } = popup(detail, 820, "left:50%;top:50%;transform:translate(-50%,-50%)");
   const text = area(detail.text, 280);
-  const answers = row(button("Generate this clip", "Render the prompt as it reads here", () => send("render", { text: text.value }), ACCENT),
+  const answers = row(button("Generate this part", "Render the prompt as it reads here", () => send("render", { text: text.value }), ACCENT),
     button("Generate all without asking", "Render this and stop showing prompts", () => send("render_all", { text: text.value })),
-    button("Stop here", "Finish the video with the clips made so far. Queue again to go on.", () => send("stop")));
-  panel.append(element("b", "font-size:15px", { textContent: `Clip ${detail.index + 1} of ${detail.total}: about to generate` }),
+    button("Stop here", "Finish the video with the parts made so far. Queue again to go on.", () => send("stop")));
+  panel.append(element("b", "font-size:15px", { textContent: `Part ${detail.index + 1} of ${detail.total}: about to generate` }),
     element("div", "opacity:.8;white-space:pre-wrap;max-height:90px;overflow:auto;flex:none", { textContent: detail.beat }), text,
     ...(detail.can_rewrite ? [criticism("Write it again", (change) => send("rewrite", { change }))] : []),
     answers, status);
@@ -271,8 +271,8 @@ function showTake(detail) {
   const redo = row(button("Try another seed", "Same prompt, new seed", () => render(newSeed())),
     button("Render my changes", "Render the prompt and seed as they are written here", () => render(seed.value)));
   redo.append(element("span", "opacity:.7;margin-left:auto", { textContent: "seed" }), seed);
-  panel.append(element("b", "", { textContent: `Clip ${detail.index + 1} of ${detail.total}` }),
-    ...(detail.index ? [element("div", "opacity:.7;font-size:12px", { textContent: "The video starts with the end of the previous clip, so you can judge the join." })] : []),
+  panel.append(element("b", "", { textContent: `Part ${detail.index + 1} of ${detail.total}` }),
+    ...(detail.index ? [element("div", "opacity:.7;font-size:12px", { textContent: "The video starts with the end of the previous part, so you can judge the join." })] : []),
     video, status, keep, text, redo, ...(detail.can_rewrite ? [criticism("Write a better prompt and render again", (change) => send("rewrite", { change }))] : []));
 }
 

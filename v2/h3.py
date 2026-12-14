@@ -259,8 +259,15 @@ def add_guides(pipe, positive, latent, mode):
         count = carried_count(pipe, min(source.shape[0], pipe["settings"]["format"]["frames"]))
         if audio is not None:
             audio = dict(audio, waveform=audio["waveform"][..., -round(count / 24 * audio["sample_rate"]):].clone())
+        image = source[-count:]
+        video = latent["samples"].tensors[0]
+        height, width = video.shape[3] * 16, video.shape[4] * 16
+        # a part's ending comes out of an upscale that rounds width and height apart (640x832 -> 864x1152 stretches it 2.6% taller);
+        # the guide's centre crop kept that stretch, and the next part replayed it as a jump in scale at the join: stretch it back
+        if abs(math.log(image.shape[2] * height / (image.shape[1] * width))) < .05:
+            image = comfy.utils.common_upscale(image.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1)
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
-            audio_vae=a.get("audio_vae"), image=source[-count:], audio=audio).args[0]
+            audio_vae=a.get("audio_vae"), image=image, audio=audio).args[0]
         # a single carried still replays nothing, so the join keeps it
         if mode != "continue" and source.shape[0] == 1:
             count = 0
@@ -654,7 +661,12 @@ class H3LatentUpscale(io.ComfyNode):
         else:
             scale = (settings["megapixels"] * 1e6 / (width * height)) ** 0.5
         step = pipe["settings"]["format"].get("divisible_by", 32)
-        width, height = max(64, snap(width * scale, step)), max(64, snap(height * scale, step))
+        # rounding the sides apart changes the shape (640x832 -> 864x1152 is 2.6% taller): of the widths next to the target,
+        # take the one whose rounded height keeps the first pass's shape best
+        shape = height / width
+        sizes = [(w, max(64, snap(w * shape, step))) for w in (max(64, snap(width * scale, step) + k * step) for k in (-1, 0, 1))]
+        area = width * height * scale * scale
+        width, height = min(sizes, key=lambda size: (round(abs(math.log(size[1] / size[0] / shape)), 3), abs(size[0] * size[1] - area)))
         # the upscaler loads its own checkpoint; give it every byte the sampler held
         free_vram()
         model = nodes_hunyuan.LatentUpscaleModelLoader.execute(settings["model"]).args[0]
@@ -808,6 +820,35 @@ def fill_hole(wave, start, rate):
     return filled
 
 
+def match_sound(wave, start, rate):
+    """Where its replay ends H3's sound picks up again at another level and colour (measured: steps of 2 to 5 dB, most in the highs, and
+    a 5 dB drop): each octave of the second after `start` is moved onto the second before it, then eased out over 1.5 s."""
+    window, span = round(.05 * rate), round(2.5 * rate)
+    if start < rate or wave.shape[-1] < start + span:
+        return wave
+
+    def unsteady(part):
+        level = part.mean((0, 1)).unfold(0, window, window).square().mean(-1).sqrt()
+        return float(level.std() / level.median().clamp(min=1e-6)) > .5
+
+    # speech or music that comes or goes is its own level
+    if unsteady(wave[..., start - rate:start]) or unsteady(wave[..., start:start + rate]):
+        return wave
+    size, hop = 2048, 512
+    part = wave[..., start - rate:start + span]
+    spec = torch.stft(part.flatten(0, 1), size, hop, window=torch.hann_window(size, device=wave.device), return_complex=True)
+    power = spec.abs().square().mean(0)
+    seconds = torch.arange(spec.shape[-1], device=wave.device) * hop / rate
+    octave = (torch.fft.rfftfreq(size, 1 / rate, device=wave.device) / 125).clamp(min=1).log2().floor().clamp(max=7).long()
+    bands = torch.zeros(8, spec.shape[-1], device=wave.device).index_add_(0, octave, power)
+    gain = (bands[:, seconds < 1].median(-1).values / bands[:, (seconds >= 1) & (seconds < 2)].median(-1).values.clamp(min=1e-10)).sqrt().clamp(.5, 2)
+    weight = torch.where(seconds < 1, 0, (1 + span / rate - seconds) / 1.5).clamp(0, 1)
+    spec = spec * gain[octave][:, None].pow(weight)
+    matched = wave.clone()
+    matched[..., start - rate:start + span] = torch.istft(spec, size, hop, window=torch.hann_window(size, device=wave.device), length=part.shape[-1]).view(part.shape)
+    return matched
+
+
 def join_audio(left, right, shared, rate):
     """The two tracks as one: the first `shared` samples of the new one replay the end of the old one."""
     if not shared:
@@ -834,7 +875,7 @@ def join_audio(left, right, shared, rate):
     # copies of one sound add in amplitude, unrelated ones in power
     fall, rise = (1 - weight, weight) if alike > .5 else ((1 - weight).sqrt(), weight.sqrt())
     blended = torch.cat((left[..., :-shared], left[..., -shared:] * fall + right[..., :shared] * rise, right[..., shared:]), -1)
-    return fill_hole(blended, left.shape[-1], rate)
+    return fill_hole(match_sound(blended, left.shape[-1], rate), left.shape[-1], rate)
 
 
 def join(previous, current, overlap_frames=0, transition="crossfade", level=True, out=None):
