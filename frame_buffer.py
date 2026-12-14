@@ -13,6 +13,7 @@ import torch
 
 import comfy.model_management as model_management
 import folder_paths
+from .console import say
 
 HEADROOM = 3 * 1024 ** 3  # RAM left for everything else in the run
 DISK_SPARE = 2 * 1024 ** 3
@@ -38,7 +39,7 @@ def empty(shape, dtype, device="cpu"):
     if buffer is None:
         free = shutil.disk_usage(folder_paths.get_temp_directory()).free
         raise ValueError(f"[Samurai Forge] a {size / 1024 ** 3:.1f} GB clip fits neither in free RAM nor on the disk of the temp folder ({free / 1024 ** 3:.1f} GB free).")
-    print(f"[Samurai Forge] low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
+    say(f"low RAM: keeping a {size / 1024 ** 3:.1f} GB clip in the temp folder instead.")
     return buffer
 
 

@@ -9,10 +9,8 @@ import os
 import re
 import time
 import zipfile
-from pathlib import Path
 
 import aiohttp
-import folder_paths
 from .. import data_store
 from .net_guard import require_secure_url
 from aiohttp import web

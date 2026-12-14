@@ -2,13 +2,11 @@
 and one shared mask refinement. Krea 2 takes the first two pictures and their masks through its own
 Edit Prepare; MOSS Image and MiniMax H3 Image read every picture from the pipe."""
 import json
-import math
 
 import torch
-import comfy.model_management
 from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt_reset
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
 from . import focus, masking, media
 from .h3 import grown
 
@@ -40,39 +38,6 @@ def sockets(group):
 
 def at(values, index):
     return values[index] if len(values) > index else None
-
-
-def finish_frame(pipe, images):
-    """Format ran before the pictures existed: size the edit to the first picture now, latent included."""
-    fmt = pipe["settings"].get("format") or {}
-    if not fmt.get("frame_pending") or not images:
-        return pipe
-    from . import image as image_stage
-    base = images[0]
-    height, width = base.shape[1:3]
-    ratio = max(width, height) / min(width, height)
-    aspect = min(image_stage.ASPECTS, key=lambda name: abs(math.log(image_stage.ASPECTS[name] / ratio)))
-    orientation = "portrait" if height > width else "landscape"
-    megapixels = float(fmt.get("megapixels") or 1.0) or 1.0
-    value = image_stage.ASPECTS[aspect] if orientation == "landscape" else 1 / image_stage.ASPECTS[aspect]
-    w = math.sqrt(megapixels * 1_000_000 * value)
-    h = math.sqrt(megapixels * 1_000_000 / value)
-    step = max(int(fmt.get("divisible_by") or 32), 8)
-    w, h = int(image_stage.snap(w, step)), int(image_stage.snap(h, step))
-    settings = {**fmt, "aspect": aspect, "orientation": orientation, "width": w, "height": h}
-    settings.pop("frame_pending", None)
-    result = evolve(pipe, section="format", settings=settings, invalidate=("positive", "negative", "latent", "images"))
-    model_obj = pipe["artifacts"].get("model")
-    if model_obj is not None:
-        latent_format = model_obj.model.latent_format
-        latent_ratio = latent_format.spacial_downscale_ratio
-        shape = [int(fmt.get("batch_size") or 1), latent_format.latent_channels, h // latent_ratio, w // latent_ratio]
-        latent = {"samples": torch.zeros(shape, device=comfy.model_management.intermediate_device(),
-                                         dtype=comfy.model_management.intermediate_dtype()),
-                  "downscale_ratio_spacial": latent_ratio}
-        result = evolve(result, artifacts={"latent": latent})
-    print(f"[Samurai Forge] edit frame follows the base picture: {w}x{h} ({aspect}, {orientation})", flush=True)
-    return result
 
 
 class ImageReferences(io.ComfyNode):
@@ -167,7 +132,6 @@ class ImageReferences(io.ComfyNode):
             entry["mask"] = mask
         images = [entry["image"] for entry in entries]
         masks = [entry["mask"] for entry in entries]
-        pipe = finish_frame(pipe, images)
         refs = dict(pipe["settings"].get("references", {}), selected_names=[entry["name"] for entry in entries], descriptions=descriptions)
         out = evolve(pipe, section="references", settings=refs, invalidate=DIRTY if (pipe["settings"].get("prompt") or {}).get("source") == "raw" else DIRTY_PROMPT,
                      artifacts={"reference_images": images, "reference_masks": masks})

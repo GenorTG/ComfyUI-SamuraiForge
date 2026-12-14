@@ -1,70 +1,6 @@
 import { app } from "../../scripts/app.js";
 
-async function post(path, body) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(await response.text());
-  return response.json();
-}
-
-function widgetValues(node) {
-  const values = {};
-  for (const widget of node.widgets || []) {
-    if (widget.name && widget.value !== undefined) values[widget.name] = widget.value;
-  }
-  return values;
-}
-
-function setWidgets(node, values) {
-  for (const [name, value] of Object.entries(values)) {
-    const widget = (node.widgets || []).find((item) => item.name === name);
-    if (widget) widget.value = value;
-  }
-  node.setDirtyCanvas(true, true);
-}
-
-function showReport(text) {
-  if (app.ui?.dialog?.show) {
-    app.ui.dialog.show(text);
-  } else {
-    alert(text);
-  }
-}
-
-app.registerExtension({
-  name: "Samurai Forge.TestLoad",
-  async beforeRegisterNodeDef(nodeType, nodeData) {
-    if (!["SAMURAI_Model", "SAMURAI_ConfigFinder"].includes(nodeData.name)) return;
-    const onCreated = nodeType.prototype.onNodeCreated;
-    nodeType.prototype.onNodeCreated = function () {
-      onCreated?.apply(this, arguments);
-      const isModel = nodeData.name === "SAMURAI_Model";
-      this.addWidget("button", isModel ? "Test load & apply" : "Scan local models", null, async () => {
-        try {
-          const body = widgetValues(this);
-          if (isModel) {
-            showReport("Loading the selected model to verify the settings...");
-            const result = await post("/samuraiforge/test", body);
-            if (result.ok) {
-              setWidgets(this, result.settings || {});
-            }
-            showReport((result.ok ? "Verified. " : "Failed. ") + (result.message || ""));
-          } else {
-            const result = await post("/samuraiforge/scan", body);
-            showReport(result.report);
-          }
-        } catch (error) {
-          showReport("Samurai Forge: " + (error?.message || error));
-        }
-      });
-    };
-  },
-});
-
-// Workflows saved by older versions keep input slots that a node no longer has (the Enhancer used to take a clip).
+// Workflows saved by older versions keep input slots that a node no longer has.
 app.registerExtension({
   name: "Samurai Forge.StaleInputs",
   async beforeRegisterNodeDef(nodeType, nodeData) {
@@ -77,21 +13,6 @@ app.registerExtension({
         if (!known.has(this.inputs[index].name)) this.removeInput(index);
       }
       return result;
-    };
-  },
-});
-
-// Nodes with a PIPE input learn from the Samurai Forge Loader wired to it (family, recommended settings).
-app.registerExtension({
-  name: "Samurai Forge.Pipe",
-  async beforeRegisterNodeDef(nodeType, nodeData) {
-    if (!nodeData.name.startsWith("SAMURAI_") || !nodeData.input?.optional?.pipe) return;
-    const onConnections = nodeType.prototype.onConnectionsChange;
-    nodeType.prototype.onConnectionsChange = function (type, index, connected, link) {
-      onConnections?.apply(this, arguments);
-      if (type !== LiteGraph.INPUT || !connected || this.inputs?.[index]?.name !== "pipe" || !link) return;
-      const origin = this.graph?.getNodeById(link.origin_id);
-      if (origin?.samuraiforgeFamily) this.samuraiforgeOnPipe?.(origin);
     };
   },
 });

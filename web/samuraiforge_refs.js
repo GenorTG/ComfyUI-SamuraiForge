@@ -1,7 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { createLibrary } from "./samuraiforge_library.js";
-import { pasteNode, pasteWindow } from "./samuraiforge_paste.js";
+import { pasteNode, pasteWindow, readClipboard } from "./samuraiforge_paste.js";
 
 const NODE = "SAMURAI_V2_REFERENCES_MANAGER";
 const CARD = "application/x-samuraiforge-reference"; // the drag type of a card being reordered
@@ -303,20 +303,35 @@ function replace(node, index, kind, redraw) {
     write(node, items);
     redraw();
   };
-  const picker = element("input", { type: "file", accept: LANES.find(([name]) => name === kind)[2] });
-  picker.addEventListener("change", async () => { if (picker.files[0]) set(await upload(picker.files[0])); });
-  const own = element("button", { textContent: "Upload a file…", type: "button" });
   if (kind !== "image") {
-    const closeMedia = openMediaLibrary(kind, "Click one to use instead.", (name) => { set(name); closeMedia(); }, [own]);
-    return own.addEventListener("click", () => { picker.addEventListener("change", closeMedia, { once: true }); picker.click(); });
+    const close = openMediaLibrary(kind, "Click one to use instead.", (name) => { set(name); close(); });
+    return;
   }
   const close = openLibrary("Click the picture to use instead, or paste one with Ctrl+V.", (name) => { set(name); close(); },
-    async ([file]) => { set(await upload(file)); close(); }, [own]);
-  own.addEventListener("click", () => { picker.addEventListener("change", close, { once: true }); picker.click(); });
+    async ([file]) => { set(await upload(file)); close(); });
+}
+
+// Upload… and Paste side by side, for every picker window; both hand over the chosen files
+function fileButtons(kinds, accept, take, status) {
+  const picker = element("input", { type: "file", accept, multiple: true });
+  picker.addEventListener("change", async () => {
+    try { if (picker.files.length) await take([...picker.files]); }
+    catch (error) { status.textContent = error.message; }
+    picker.value = "";
+  });
+  const own = element("button", { textContent: "Upload…", type: "button", title: "Upload files from this computer" });
+  const paste = element("button", { textContent: "Paste from clipboard", type: "button", title: "Use the file on the clipboard (Ctrl+V works too)" });
+  for (const control of [own, paste]) control.style.cssText = "padding:7px 14px;font:13px sans-serif";
+  own.addEventListener("click", () => picker.click());
+  paste.addEventListener("click", async () => {
+    try { await take([await readClipboard(kinds)]); }
+    catch (error) { status.textContent = error.message; }
+  });
+  return [own, paste];
 }
 
 // the videos or voices already in the input folder: search, hover a video to preview it, press ▶ to hear a voice
-export function openMediaLibrary(kind, hint, onPick, extraControls = []) {
+export function openMediaLibrary(kind, hint, onPick) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
@@ -329,7 +344,8 @@ export function openMediaLibrary(kind, hint, onPick, extraControls = []) {
   search.style.cssText = "flex:1 1 220px;min-width:140px;padding:7px;font:13px sans-serif;background:var(--comfy-input-bg,#333);color:inherit;border:1px solid var(--border-color,#555);border-radius:4px";
   const status = element("span", { textContent: hint });
   status.style.cssText = "opacity:.75";
-  bar.append(close, search, ...extraControls, status);
+  const files = fileButtons([kind], `${kind}/*`, async (chosen) => { for (const file of chosen) onPick(await upload(file), status); }, status);
+  bar.append(close, search, ...files, status);
   const grid = element("div");
   grid.style.cssText = `flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(${kind === "video" ? 240 : 320}px,1fr))`;
   card.append(bar, grid);
@@ -345,8 +361,9 @@ export function openMediaLibrary(kind, hint, onPick, extraControls = []) {
       lazy.unobserve(video);
     }
   }, { root: grid, rootMargin: "300px" });
-  const cleanup = () => { sound.pause(); lazy.disconnect(); backdrop.remove(); };
+  const cleanup = () => { sound.pause(); lazy.disconnect(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
+  const unpaste = pasteWindow([kind], async ([file]) => onPick(await upload(file), status));
 
   let names = [];
   const draw = () => {
@@ -409,7 +426,8 @@ export function openMediaLibrary(kind, hint, onPick, extraControls = []) {
   return cleanup;
 }
 
-export function openLibrary(hint, onPick, onPaste, extraControls = []) {
+// pictures in the input folder; onFiles takes uploaded or pasted files
+export function openLibrary(hint, onPick, onFiles) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
@@ -423,9 +441,10 @@ export function openLibrary(hint, onPick, onPaste, extraControls = []) {
   card.append(bar);
   backdrop.append(card);
   let library;
-  const unpaste = pasteWindow(["image"], (files) => onPaste(files, count));
+  const unpaste = pasteWindow(["image"], (files) => onFiles(files, count));
   const cleanup = () => { library?.destroy(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
+  const extraControls = fileButtons(["image"], "image/*", (files) => onFiles(files, count), count);
   library = createLibrary(card, { current: "", extraControls, onPick: (name) => onPick(name, count) });
   backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
@@ -461,17 +480,11 @@ function pickFromLibrary(node, redraw) {
 }
 
 function pickFromMedia(node, kind, redraw) {
-  const own = element("button", { textContent: "Upload…", type: "button" });
-  const picker = element("input", { type: "file", accept: LANES.find(([name]) => name === kind)[2], multiple: true });
-  const added = (name, status) => {
+  openMediaLibrary(kind, "Click to add; Close when done.", (name, status) => {
     append(node, kind, name);
     redraw();
     status.textContent = `Added ${name.split("/").pop()}. Click more or Close.`;
-  };
-  openMediaLibrary(kind, "Click to add; Close when done.", added, [own]);
-  const status = element("span");
-  own.addEventListener("click", () => picker.click());
-  picker.addEventListener("change", async () => { for (const file of picker.files || []) added(await upload(file), status); });
+  });
 }
 
 export function referenceBoard(node, options = {}) {

@@ -2,7 +2,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-const NODES = ["SAMURAI_PromptEnhancer", "SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER", "SAMURAI_V2_H3_WRITER_SETTINGS"];
+const NODES = ["SAMURAI_PromptEnhancer", "SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER"];
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 
 async function loadModels(node, button) {

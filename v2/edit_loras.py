@@ -3,16 +3,21 @@
 Only LoRAs the modes *require* live here. Anything optional (anatomy, style, detail) stays the user's own choice and is
 never auto-added. A missing file is fetched from HuggingFace into the lora folder under the name the stack expects.
 """
+import os
 from pathlib import Path
 
 import folder_paths
+from huggingface_hub import hf_hub_download
+from ..console import say
 
-# the name the stack uses -> (HuggingFace repo, file in that repo, folder inside models/loras)
+# the name the stack uses -> (HuggingFace repo, file in that repo, folder inside models/loras); the file keeps its own name
 REQUIRED = {
     "Krea 2/tool/krea2_identity_edit_v2.safetensors": ("conradlocke/krea2-identity-edit", "krea2_identity_edit_v2.safetensors", "Krea 2/tool"),
     "Krea 2/tool/krea2_general_edit_v2.safetensors": ("conradlocke/krea2-identity-edit", "krea2_general_edit_v2.safetensors", "Krea 2/tool"),
-    "MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors": ("PedroMarinhoDev/Moss-Image-Edit-ComfyUI", "moss_image_edit_lora_bf16.safetensors", "MOSS Image/tool"),
+    "MOSS Image/tool/moss_image_edit_lora_bf16.safetensors": ("PedroMarinhoDev/Moss-Image-Edit-ComfyUI", "moss_image_edit_lora_bf16.safetensors", "MOSS Image/tool"),
 }
+# the same LoRA saved under another name by an earlier download: a file already here is used, not fetched again
+ALIASES = {"MOSS Image/tool/moss_image_edit_lora_bf16.safetensors": ("MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors",)}
 # what each edit mode needs to exist at all
 MODE_LORAS = {
     "krea2": {"in-place": ("Krea 2/tool/krea2_general_edit_v2.safetensors",),
@@ -23,7 +28,7 @@ MODE_LORAS = {
               "person into scene": ("Krea 2/tool/krea2_identity_edit_v2.safetensors",),
               "two people": ("Krea 2/tool/krea2_identity_edit_v2.safetensors",),
               "two references": ("Krea 2/tool/krea2_general_edit_v2.safetensors",)},
-    "moss_image": {"in-place": ("MOSS Image/tool/moss_image_edit_lora_rank_64_bf16.safetensors",)},
+    "moss_image": {"in-place": ("MOSS Image/tool/moss_image_edit_lora_bf16.safetensors",)},
 }
 
 
@@ -36,7 +41,12 @@ def lora_for(family, mode, wanted=""):
         names = tuple(name for name in family_loras if "identity" in name.lower()) or names
     elif wanted == "general":
         names = tuple(name for name in family_loras if "general" in name.lower()) or names
-    return names[0] if names else ""
+    return present(names[0]) or names[0] if names else ""
+
+
+def present(name):
+    """The name this machine has the LoRA under, or "" when it has none of them."""
+    return next((each for each in (name, *ALIASES.get(name, ())) if folder_paths.get_full_path("loras", each) is not None), "")
 
 
 def needed(family, mode):
@@ -44,25 +54,32 @@ def needed(family, mode):
 
 
 def missing(family, mode):
-    return [name for name in needed(family, mode) if folder_paths.get_full_path("loras", name) is None]
+    return [name for name in needed(family, mode) if not present(name)]
+
+
+def fetch(repo, filename, subfolder):
+    """Download one LoRA into models/loras/<subfolder> under its own name; returns the name the stack uses."""
+    target = Path(folder_paths.get_folder_paths("loras")[0]) / subfolder
+    target.mkdir(parents=True, exist_ok=True)
+    say(f"downloading the LoRA {Path(filename).name} from HuggingFace ({repo}), needed for this edit.")
+    path = Path(hf_hub_download(repo_id=repo, filename=filename, local_dir=target))
+    if path.parent != target:
+        # a file in a repo folder lands in that folder; the stack looks for it directly in the subfolder
+        os.replace(path, target / path.name)
+    folder_paths.cache_helper.clear()
+    return f"{subfolder}/{path.name}"
 
 
 def ensure(family, mode):
     """Make sure every LoRA this mode needs is on disk; returns the names that could not be fetched."""
     broken = []
     for name in missing(family, mode):
-        repo, filename, subfolder = REQUIRED[name]
-        target = Path(folder_paths.get_folder_paths("loras")[0]) / subfolder
-        target.mkdir(parents=True, exist_ok=True)
         try:
-            from huggingface_hub import hf_hub_download
-            print(f"[Samurai Forge] the edit mode needs {name}; fetching it from HuggingFace ({repo}).", flush=True)
-            hf_hub_download(repo_id=repo, filename=filename, local_dir=target)
+            fetch(*REQUIRED[name])
         except Exception as error:
-            print(f"[Samurai Forge] could not fetch {name}: {error}", flush=True)
+            say(f"could not fetch {name}: {error}", "warn")
             broken.append(name)
             continue
-        folder_paths.cache_helper.clear()
-        if folder_paths.get_full_path("loras", name) is None:
+        if not present(name):
             broken.append(name)
     return broken

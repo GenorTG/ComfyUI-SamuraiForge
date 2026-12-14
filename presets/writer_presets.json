@@ -1,206 +1,94 @@
 {
  "distill-daily": {
-  "label": "Distill Heretic 3.8 · daily (thinks)",
+  "label": "Qwen3.8-9B Distill Heretic · daily (thinks)",
   "source": "tuned on 2026-12-10: 0.7 / 0.9 / top-k 30 / min-p 0.04, thinking on",
   "model": [
-   "Distill Heretic",
-   "Distill-uncensored-heretic"
+   "Qwen3.8-9B Distill Heretic"
   ],
   "settings": {
    "temperature": 0.7,
    "top_p": 0.9,
    "top_k": 30,
+   "min_p": 0.04,
    "repetition_penalty": 1.05,
    "presence_penalty": 0.5,
-   "thinking": "on",
+   "thinking": true,
    "thinking_tokens": 2048,
-   "checks": "strict",
+   "checks": true,
    "retries": "1",
-   "agentic": false,
-   "revisions": 1,
    "max_tokens": 4096,
    "length_words": 0,
    "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "min_p": 0.04
+   "llm_context_size": 0
   }
  },
  "distill-fast": {
-  "label": "Distill Heretic 3.8 · fast (no thinking)",
-  "source": "same tuned sampling without the reasoning pass; about 40% faster and shallower",
+  "label": "Qwen3.8-9B Distill Heretic · fast (no thinking)",
+  "source": "same sampling without the reasoning pass: about 40% faster, shallower",
   "model": [
-   "Distill Heretic",
-   "Distill-uncensored-heretic"
+   "Qwen3.8-9B Distill Heretic"
   ],
   "settings": {
    "temperature": 0.7,
    "top_p": 0.9,
    "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "thinking": "off",
-   "checks": "strict",
-   "retries": "1",
-   "agentic": false,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
    "min_p": 0.04,
+   "repetition_penalty": 1.05,
+   "presence_penalty": 0.5,
+   "thinking": false,
    "thinking_tokens": 2048,
-   "label": "Distill Heretic 3.8 · fast (no thinking)"
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0
   }
  },
- "distill-checked": {
-  "label": "Distill Heretic 3.8 · thinks + checker",
-  "source": "tuned sampling plus the agentic check-and-fix pass",
+ "distill-4b": {
+  "label": "Qwen3.8-4B Distill Heretic · thinks",
+  "source": "the 9B sampling on the 4B: for 8 GB cards or a faster writer",
   "model": [
-   "Distill Heretic",
-   "Distill-uncensored-heretic"
+   "Qwen3.8-4B Distill Heretic"
   ],
   "settings": {
    "temperature": 0.7,
    "top_p": 0.9,
    "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "thinking": "on",
-   "thinking_tokens": 2048,
-   "checks": "strict",
-   "retries": "1",
-   "agentic": true,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "min_p": 0.04
-  }
- },
- "qwen3vl-4b": {
-  "label": "Qwen3-VL 4B abliterated · fast",
-  "source": "Qwen3-VL instruct card: 0.7 / 0.8 / top-k 20",
-  "model": [
-   "Qwen3-VL-4B"
-  ],
-  "settings": {
-   "temperature": 0.7,
-   "top_p": 0.9,
-   "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "thinking": "on",
-   "checks": "strict",
-   "retries": "1",
-   "agentic": false,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
    "min_p": 0.04,
-   "thinking_tokens": 2048
+   "repetition_penalty": 1.05,
+   "presence_penalty": 0.5,
+   "thinking": true,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0
   }
  },
- "qwen3-4b-text": {
-  "label": "Qwen3 4B abliterated · fast (text)",
-  "source": "Qwen3 card, no thinking: 0.7 / 0.8 / top-k 20",
+ "distill-4b-fast": {
+  "label": "Qwen3.8-4B Distill Heretic · fast (no thinking)",
+  "source": "the quickest writer: 4B without the reasoning pass",
   "model": [
-   "Qwen3-4B-abliterated"
+   "Qwen3.8-4B Distill Heretic"
   ],
   "settings": {
    "temperature": 0.7,
    "top_p": 0.9,
    "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "thinking": "on",
-   "checks": "strict",
-   "retries": "1",
-   "agentic": false,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
    "min_p": 0.04,
-   "thinking_tokens": 2048
-  }
- },
- "qwen35-9b-heretic": {
-  "label": "Qwen3.5 9B heretic · thinks",
-  "source": "Qwen3.5 card, thinking: 0.6 / 0.95 / top-k 20",
-  "model": [
-   "qwen3.5-9b-heretic"
-  ],
-  "settings": {
-   "temperature": 0.7,
-   "top_p": 0.9,
-   "top_k": 30,
    "repetition_penalty": 1.05,
    "presence_penalty": 0.5,
-   "thinking": "on",
+   "thinking": false,
    "thinking_tokens": 2048,
-   "checks": "strict",
+   "checks": true,
    "retries": "1",
-   "agentic": false,
-   "revisions": 1,
    "max_tokens": 4096,
    "length_words": 0,
    "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "min_p": 0.04
-  }
- },
- "qwen38-9b-heretic": {
-  "label": "Qwen3.8 9B Heretic · daily",
-  "source": "same family as the distill: 0.6 / 0.95 / top-k 20, thinking on",
-  "model": [
-   "Qwen3.8-9B Heretic"
-  ],
-  "settings": {
-   "temperature": 0.7,
-   "top_p": 0.9,
-   "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "thinking": "on",
-   "thinking_tokens": 2048,
-   "checks": "strict",
-   "retries": "1",
-   "agentic": false,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "min_p": 0.04
-  }
- },
- "defiant-fable-9b": {
-  "label": "Qwen3.5 9B Defiant Fable · thinks",
-  "source": "Qwen3.5 card, thinking: 0.6 / 0.95 / top-k 20",
-  "model": [
-   "Defiant Fable"
-  ],
-  "settings": {
-   "temperature": 0.7,
-   "top_p": 0.9,
-   "top_k": 30,
-   "repetition_penalty": 1.05,
-   "presence_penalty": 0.5,
-   "thinking": "on",
-   "thinking_tokens": 2048,
-   "checks": "strict",
-   "retries": "1",
-   "agentic": false,
-   "revisions": 1,
-   "max_tokens": 4096,
-   "length_words": 0,
-   "llm_quantization": "auto",
-   "llm_context_size": 0,
-   "min_p": 0.04
+   "llm_context_size": 0
   }
  }
 }

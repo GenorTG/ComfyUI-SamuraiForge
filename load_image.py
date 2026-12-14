@@ -7,7 +7,6 @@ the node wins over the stored one, which makes the node usable with one-off text
 """
 import asyncio
 import hashlib
-from pathlib import Path
 
 import numpy as np
 import torch

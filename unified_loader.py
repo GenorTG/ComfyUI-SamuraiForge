@@ -5,7 +5,7 @@ model types and loader fixes in ComfyUI apply here automatically. Its own jobs a
 from the model family, picking baked-in components, and choosing weight settings for this machine.
 
 File choices carry a source tag: "[ckpt] x", "[unet] x", "[gguf] x" for models and "[te] x", "[gguf] x" for
-text encoders. web/samuraiforge_loader.js narrows the lists by family; the node accepts any tagged name.
+text encoders. The node accepts any tagged name.
 """
 import os
 import re

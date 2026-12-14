@@ -1,0 +1,150 @@
+"""Prompt Inspect and Run Inspect: one markdown report of what the model was given and why.
+
+Prompt Inspect sits after the writer and shows what is on the pipe there; Run Inspect sits at the end and adds the settings
+the run used. The page draws the markdown as one white-on-black report.
+"""
+import json
+import re
+
+from comfy_api.latest import io, ui
+
+from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require
+from .prompting import validation_issues
+
+Pipe = io.Custom(PIPE)
+SECRET = re.compile(r"key|token|secret|password|url|profile", re.I)
+# shown in sections of their own, or text that does not belong in a settings list
+NOT_SETTINGS = {"text", "negative", "avoid", "brief", "plan", "story", "descriptions", "loras", "items", "speech", "facts", "context", "soundscape", "music",
+                "subject_1", "subject_2", "subject_3", "notes", "idea_advanced", "origin"}
+
+
+def _short(name):
+    return str(name).replace("\\", "/").split("/")[-1].removesuffix(".safetensors")
+
+
+def _fence(text):
+    return ["```text", str(text).strip().replace("```", "'''"), "```"]
+
+
+def _tokens(pipe, text):
+    counts, clip = {}, pipe["artifacts"].get("clip")
+    if clip is not None:
+        tokens = clip.tokenize(text)
+        if isinstance(tokens, dict):
+            for name, chunks in tokens.items():
+                if isinstance(chunks, list) and all(isinstance(chunk, list) for chunk in chunks):
+                    counts[name] = sum(len(chunk) for chunk in chunks)
+    return counts
+
+
+def _loras(pipe, writer):
+    lines = []
+    items = [item for item in ((pipe["settings"].get("loras") or {}).get("loras") or {}).get("items", []) if item.get("on", True)]
+    edit = pipe["artifacts"].get("edit_lora")
+    for item in items:
+        role = f"edit LoRA for `{edit_mode(pipe)}`" if item.get("name") == edit else "LoRA stack"
+        lines.append(f"- **{_short(item.get('name'))}** · strength {item.get('model', 1)} · {role}")
+    if edit and not any(item.get("name") == edit for item in items):
+        lines.append(f"- **{_short(edit)}** · strength 1 · edit LoRA, put on by {pipe['artifacts'].get('edit_lora_by', 'the edit stage')}")
+    if not edit and pipe["family"] == "krea2" and edit_mode(pipe) != "off":
+        lines.append("- Edit LoRA: chosen on **Krea Edit Prepare**, which runs after this point; **Run Inspect** at the end names it.")
+    for entry in writer.get("auto_loras") or []:
+        lines.append(f"- **{_short(entry.get('name'))}** · strength {entry.get('strength')} · picked by the writer: {entry.get('why') or 'no reason given'}")
+    triggers = str(pipe["artifacts"].get("lora_triggers") or "").strip()
+    if triggers:
+        lines.append(f"- Trigger words added to the prompt: `{triggers}`")
+    return lines or ["- None."]
+
+
+def _settings(pipe):
+    lines = []
+    for section, values in metadata(pipe)["settings"].items():
+        if not isinstance(values, dict):
+            continue
+        shown = [f"{name.replace('_', ' ')} {json.dumps(value, ensure_ascii=False) if not isinstance(value, str) else value}"
+                 for name, value in values.items()
+                 if name not in NOT_SETTINGS and not SECRET.search(name) and isinstance(value, (str, int, float, bool)) and len(str(value)) <= 80 and value != ""]
+        if shown:
+            lines.append(f"- **{section.replace('_', ' ')}**: " + " · ".join(shown))
+    return lines
+
+
+def markdown(pipe, title, settings=False):
+    text = pipe["artifacts"].get("text")
+    writer = pipe["artifacts"].get("writer") or {}
+    prompt = pipe["settings"].get("prompt") or {}
+    head = [f"**Family** {pipe['family']}"]
+    if edit_mode(pipe) != "off":
+        head.append(f"**Edit** {edit_mode(pipe)}")
+    fmt = pipe["settings"].get("format") or {}
+    if fmt.get("width"):
+        head.append(f"**Size** {fmt['width']}×{fmt['height']}")
+    lines = [f"# {title}", " · ".join(head), ""]
+    if text:
+        lines += ["## Prompt sent to the model", *_fence(text), ""]
+    if prompt.get("negative"):
+        lines += ["## Negative prompt (encoder)", *_fence(prompt["negative"]), ""]
+    if prompt.get("avoid"):
+        lines += ["## Kept out by the writer", f"The writer wrote around these instead of naming them: {prompt['avoid']}", ""]
+    lines += ["## LoRAs", *_loras(pipe, writer), ""]
+    if writer:
+        status = {"valid": "passed its checks", "unchecked": "used without passing every check", "raw": "your own text, not written by the writer"}.get(writer.get("status"), writer.get("status") or "-")
+        lines += ["## How the prompt was written",
+                  " · ".join(filter(None, (f"**Writer** {writer['model']}" if writer.get("model") else "", f"**Template** {writer['preset']}" if writer.get("preset") else "",
+                                           f"**Result** {status}"))), ""]
+        attempts = writer.get("attempts") or []
+        for number, record in enumerate(attempts, 1):
+            lines.append(f"### Attempt {number} of {len(attempts)} · seed {record.get('seed')}")
+            thought = str(record.get("thinking") or "").strip()
+            lines += [thought[:6000] if thought else "_No reasoning text: thinking was off._", ""]
+            if record.get("validation"):
+                lines += ["Problems found in this attempt:", *(f"- {issue}" for issue in record["validation"]), ""]
+        if attempts and attempts[-1].get("request"):
+            lines += ["### What the writer was asked", *_fence(attempts[-1]["request"]), ""]
+        if writer.get("lorebook"):
+            lines += ["### Lorebook entries used", *(f"- {entry}" for entry in writer["lorebook"]), ""]
+        if writer.get("preset_mismatch"):
+            lines += [f"_Template note: {writer['preset_mismatch']}_", ""]
+    if text:
+        issues = validation_issues(text, pipe["family"])
+        lines += ["## Checks", *([f"- {issue}" for issue in issues] if issues else ["No problems found."]), ""]
+        counts = _tokens(pipe, text)
+        if counts:
+            lines += ["## Tokens", " · ".join(f"{name}: {count}" for name, count in counts.items()) + " (the generation model's text encoder, padding included)", ""]
+    if settings:
+        lines += ["## Settings of this run", *_settings(pipe), ""]
+    return "\n".join(lines).strip()
+
+
+class PromptInspect(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("PROMPT", "INSPECT", "Prompt Inspect",
+                            inputs=[Pipe.Input("pipe", optional=True), io.String.Input("text", optional=True, force_input=True)],
+                            outputs=[Pipe.Output("pipe"), io.String.Output("report")], output=True)
+
+    @classmethod
+    def execute(cls, pipe=None, text=None):
+        pipe = ensure_pipe(pipe, family="image")
+        if text:
+            pipe = evolve(pipe, artifacts={"text": text})
+        require(pipe, "text")
+        report = markdown(pipe, "Prompt report")
+        return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
+
+
+class RunInspect(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("RUN", "INSPECT", "Run Inspect", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")])
+
+    @classmethod
+    def execute(cls, pipe=None):
+        pipe = ensure_pipe(pipe)
+        report = markdown(pipe, "Run report", settings=True)
+        return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
+
+
+NODES = [PromptInspect, RunInspect]
+NODE_CLASS_MAPPINGS = {node.define_schema().node_id: node for node in NODES}
+NODE_DISPLAY_NAME_MAPPINGS = {node.define_schema().node_id: node.define_schema().display_name for node in NODES}

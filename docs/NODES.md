@@ -83,7 +83,7 @@ Writes or rewrites the image prompt locally or through an external API, with pre
 
 **Inputs:** `writer_preset` (COMBO = auto), `seed` (INT = 1), `max_tokens` (INT = 4096), `style_prefix` (STRING), `temperature` (FLOAT = 0.7), `top_p` (FLOAT = 0.9), `top_k` (INT = 30), `repetition_penalty` (FLOAT = 1.05), `presence_penalty` (FLOAT = 0.5), `thinking` (BOOLEAN = True), `checks` (BOOLEAN = True), `retries` (COMBO = 1)
 
-**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `length_words`, `thinking_tokens`, `agentic`, `revisions`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`
+**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`
 
 **Outputs:** `pipe`, `text`
 
@@ -255,7 +255,7 @@ Writes or rewrites the H3 video prompt locally or through an external API.
 
 **Inputs:** `writer_preset` (COMBO = auto), `seed` (INT = 1), `max_tokens` (INT = 4096), `style_prefix` (STRING), `temperature` (FLOAT = 0.7), `top_p` (FLOAT = 0.9), `top_k` (INT = 30), `repetition_penalty` (FLOAT = 1.05), `presence_penalty` (FLOAT = 0.5), `thinking` (BOOLEAN = True), `checks` (BOOLEAN = True), `retries` (COMBO = 1)
 
-**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `length_words`, `thinking_tokens`, `agentic`, `revisions`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`
+**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`
 
 **Outputs:** `pipe`, `text`
 

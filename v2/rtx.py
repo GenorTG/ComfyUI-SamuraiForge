@@ -13,6 +13,7 @@ import torch.nn.functional as F
 import comfy.model_management as mm
 
 from .. import frame_buffer
+from ..console import say
 
 QUALITIES = ["Low", "Medium", "High", "Ultra"]
 
@@ -47,7 +48,7 @@ def clean(frames, denoise=False, denoise_quality="High", deblur=False, deblur_qu
     mm.soft_empty_cache()
     cuda = torch.device(f"cuda:{device}")
     passes = " + ".join(name for name, on in (("denoise", denoise), ("deblur", deblur)) if on)
-    print(f"[Samurai Forge] RTX cleanup {passes} on {count} frames at {width}x{height}", flush=True)
+    say(f"RTX cleanup {passes} on {count} frames at {width}x{height}")
     padded = aligned_width(width)
     out = frame_buffer.empty((count, height, width, 3), frames.dtype, frames.device)
     with contextlib.ExitStack() as stack:

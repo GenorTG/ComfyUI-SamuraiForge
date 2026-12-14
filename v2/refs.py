@@ -2,16 +2,14 @@
 descriptions, filled from the node's own panel and handed to the writer/encoder.
 """
 import json
-import math
 
-import torch
-import comfy.model_management
 
 from comfy_api.latest import io
 
 from .contracts import schema, PIPE, ensure_pipe, evolve
 from . import focus, media
 from .h3 import DIRTY, grown, video_at_24
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 
@@ -54,41 +52,6 @@ def _pictures_allowed(pipe):
     """How many pictures the current reference mode uses: one for a first frame, two with a last one, up to H3's nine for references."""
     mode = str(pipe["settings"].get("references", {}).get("mode", "t2v")).lower().split(" - ")[0]
     return {"t2v": 0, "l2v": 0, "i2v": 1, "fl2v": 2, "ref2v": 9, "continue": 9}.get(mode, 9)
-
-
-def _finish_frame(pipe, images):
-    """Format ran before the pictures were known: size the edit to the base reference now."""
-    fmt = pipe["settings"].get("format") or {}
-    if not fmt.get("frame_pending") or not images:
-        return pipe
-    from . import image as image_stage
-    base = images[0]
-    height, width = base.shape[1:3]
-    ratio = max(width, height) / min(width, height)
-    aspect = min(image_stage.ASPECTS, key=lambda name: abs(math.log(image_stage.ASPECTS[name] / ratio)))
-    orientation = "portrait" if height > width else "landscape"
-    megapixels = float(fmt.get("megapixels") or 1.0) or 1.0
-    value = image_stage.ASPECTS[aspect] if orientation == "landscape" else 1 / image_stage.ASPECTS[aspect]
-    w = math.sqrt(megapixels * 1_000_000 * value)
-    h = math.sqrt(megapixels * 1_000_000 / value)
-    step = max(int(fmt.get("divisible_by") or 32), 8)
-    w, h = image_stage.snap(w, step), image_stage.snap(h, step)
-    settings = {**fmt, "aspect": aspect, "orientation": orientation, "width": int(w), "height": int(h)}
-    settings.pop("frame_pending", None)
-    result = evolve(pipe, section="format", settings=settings,
-                    invalidate=("positive", "negative", "latent", "images"))
-    # the Format node already built its latent at the placeholder size: rebuild it for the real frame
-    model_obj = pipe["artifacts"].get("model")
-    if model_obj is not None:
-        latent_format = model_obj.model.latent_format
-        ratio = latent_format.spacial_downscale_ratio
-        shape = [int(fmt.get("batch_size") or 1), latent_format.latent_channels, int(h) // ratio, int(w) // ratio]
-        latent = {"samples": torch.zeros(shape, device=comfy.model_management.intermediate_device(),
-                                         dtype=comfy.model_management.intermediate_dtype()),
-                  "downscale_ratio_spacial": ratio}
-        result = evolve(result, artifacts={"latent": latent})
-    print(f"[Samurai Forge] edit frame follows the base picture: {int(w)}x{int(h)} ({aspect}, {orientation})", flush=True)
-    return result
 
 
 class ReferenceManager(io.ComfyNode):
@@ -135,7 +98,7 @@ class ReferenceManager(io.ComfyNode):
                 pipe, entry, _ = _load(pipe, item, sam3_checkpoint, loaded)
             except (OSError, ValueError) as error:
                 # a row can outlive its file (deleted or replaced): skip it instead of failing the whole run
-                print(f"[Samurai Forge] reference {item.get('file')!r} skipped: {error}", flush=True)
+                say(f"reference {item.get('file')!r} skipped: {error}", "warn")
                 continue
             entries.append({**entry, "name": item.get("name") or "", "description": item.get("description", "")})
         for batch in _sockets(extra_images):
@@ -164,7 +127,6 @@ class ReferenceManager(io.ComfyNode):
         videos = [entry for entry in entries if entry["kind"] == "video"]
         audios = [entry["data"] for entry in entries if entry["kind"] == "audio"]
         clips = [video_at_24(entry["data"], entry.get("fps", 24)) for entry in videos]
-        pipe = _finish_frame(pipe, images)
         refs = dict(pipe["settings"].get("references", {}), selected_names=[entry["name"] for entry in entries], descriptions=descriptions)
         return io.NodeOutput(evolve(pipe, section="references", settings=refs, invalidate=DIRTY + ("reference_video", "reference_audio"), artifacts={
             "reference_images": images, "reference_masks": image_masks,

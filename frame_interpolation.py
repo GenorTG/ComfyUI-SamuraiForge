@@ -24,6 +24,7 @@ from comfy.ldm.common_dit import pad_to_patch_size
 from comfy_extras.nodes_frame_interpolation import FrameInterpolate, FrameInterpolationModelLoader
 
 from . import frame_buffer
+from .console import say
 
 BLEND = "blend (no model, instant)"
 NO_CKPT = "(no frame interpolation model found)"
@@ -121,7 +122,7 @@ def _stream(patcher, frames, multiplier, out, small):
                 gc.collect()
                 model_management.soft_empty_cache()
                 if not unloaded:
-                    print("[Samurai Forge] frame interpolation ran out of memory; unloading the other models.")
+                    say("frame interpolation ran out of memory; unloading the other models.")
                     model_management.unload_all_models()
                     unloaded = True
                     continue
@@ -134,7 +135,7 @@ def _stream(patcher, frames, multiplier, out, small):
             pbar.update_absolute(index)
             console.update(1)
     if blended:
-        print(f"[Samurai Forge] frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
+        say(f"frame interpolation did not fit for {blended} frame pairs; those were cross-faded.")
 
 
 class SAMURAI_FrameInterpolate:
@@ -206,15 +207,15 @@ class SAMURAI_FrameInterpolate:
                     gc.collect()
                     model_management.soft_empty_cache()
                     if not unloaded:
-                        print("[Samurai Forge] frame interpolation ran out of memory; unloading the other models.")
+                        say("frame interpolation ran out of memory; unloading the other models.")
                         model_management.unload_all_models()
                         unloaded = True
                         continue
                     if span > 2:
                         span = max(2, span // 2)
-                        print(f"[Samurai Forge] frame interpolation ran out of memory; continuing in runs of {span} frames.")
+                        say(f"frame interpolation ran out of memory; continuing in runs of {span} frames.")
                         continue
-                    print(f"[Samurai Forge] frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
+                    say(f"frame interpolation ran out of memory even for two frames; cross-fading frames {start + 1} to {end}.")
                     result = _blend(run, multiplier)
                 if small:
                     result = _resize(result, (height, width))

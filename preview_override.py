@@ -11,7 +11,6 @@ optional suppression of ComfyUI's own preview); the code here is new.
 """
 import base64
 import io
-import logging
 import queue
 import threading
 
@@ -25,6 +24,7 @@ import comfy.utils
 import comfy.model_prefetch
 
 from . import preview_decoder
+from .console import say
 
 try:
     import av
@@ -53,7 +53,7 @@ class _Encoder:
             try:
                 job()
             except Exception as error:
-                logging.warning(f"[Samurai Forge] preview could not be sent: {error}")
+                say(f"preview could not be sent: {error}", "warn")
 
     def stop(self):
         self.jobs.put(None)
@@ -84,7 +84,7 @@ def encode(frames, fps, quality):
             if data:
                 return "video/mp4", data
         except Exception as error:  # PyAV raises its own error types
-            logging.warning(f"[Samurai Forge] mp4 preview failed ({error}); using animated WebP.")
+            say(f"mp4 preview failed ({error}); using animated WebP.", "warn")
         buffer = io.BytesIO()
         pictures = [Image.fromarray(frame) for frame in frames]
         pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, fps)), loop=0, quality=quality)
@@ -126,7 +126,7 @@ class PreviewOverrideWrapper:
                     with comfy.model_prefetch.pause_malloc_graph():
                         rgb = decoder.frames(video, indices)
                 except RuntimeError as error:
-                    logging.warning(f"[Samurai Forge] the preview decoder failed ({error}); using latent2rgb.")
+                    say(f"the preview decoder failed ({error}); using latent2rgb.", "warn")
                     decoder = None
             if rgb is None:
                 if factors is None:
@@ -138,14 +138,15 @@ class PreviewOverrideWrapper:
             if scale != 1:
                 rgb = F.interpolate(rgb.permute(0, 3, 1, 2), scale_factor=scale, mode="area" if scale < 1 else "bilinear").permute(0, 2, 3, 1)
             frames = (rgb.clamp(0, 1) * 255).byte().numpy()
-            payload = {"node": self.node_id, "label": self.label, "step": step + 1, "total": total, "fps": self.fps, "w": frames.shape[2], "h": frames.shape[1]}
+            # the prompt lets a page tell its own run from other people's: the Director shows only its own
+            payload = {"node": self.node_id, "prompt_id": PromptServer.instance.last_prompt_id, "label": self.label, "step": step + 1, "total": total, "fps": self.fps, "w": frames.shape[2], "h": frames.shape[1]}
 
             def send():
                 from .v2 import live
                 try:
                     live.set_frames(frames, self.fps, self.quality)
                 except Exception as error:
-                    logging.warning(f"[Samurai Forge] live tab frame failed: {error}")
+                    say(f"live tab frame failed: {error}", "warn")
                 mime, data = encode(frames, self.fps, self.quality)
                 PromptServer.instance.send_sync("samuraiforge.preview", {**payload, "mime": mime, "image": base64.b64encode(data).decode()}, PromptServer.instance.client_id)
             encoder.submit(send)
@@ -155,7 +156,7 @@ class PreviewOverrideWrapper:
                 try:
                     draw(step, x0, total)
                 except (RuntimeError, ValueError, AttributeError) as error:
-                    logging.warning(f"[Samurai Forge] preview failed: {error}")
+                    say(f"preview failed: {error}", "warn")
             if self.suppress_default:
                 progress.update_absolute(step + 1, total)
             elif callback is not None:

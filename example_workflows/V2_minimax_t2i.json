@@ -1,6 +1,6 @@
 {
-  "last_node_id": 19,
-  "last_link_id": 16,
+  "last_node_id": 20,
+  "last_link_id": 34,
   "nodes": [
     {
       "id": 1,
@@ -63,11 +63,6 @@
           "link": null
         },
         {
-          "name": "edit_frame",
-          "type": "COMBO",
-          "link": null
-        },
-        {
           "name": "edit_mode",
           "type": "COMBO",
           "link": null
@@ -78,7 +73,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            1
+            17
           ]
         },
         {
@@ -108,17 +103,20 @@
         "samuraiforge_role": "model",
         "samuraiforge_v2_widget_values": {
           "family": "minimax_image",
-          "model": "<SELECT_DIFFUSION_MODEL>",
-          "clip": "<SELECT_TEXT_ENCODER>",
-          "vae": "<SELECT_IMAGE_VAE>",
+          "model": "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
+          "clip": "[te] qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
+          "vae": "minimax_h3_image_vae_fp16.safetensors",
           "weight_dtype": "auto",
           "optimize_for": "balanced",
-          "clip_device": "default"
+          "clip_device": "default",
+          "second_model": "(same as first)",
+          "edit_model": false,
+          "edit_mode": "off"
         }
       },
       "widgets_values": [
         "minimax_image",
-        "<SELECT_DIFFUSION_MODEL>",
+        "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
         "[te] qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
         "minimax_h3_image_vae_fp16.safetensors",
         "auto",
@@ -126,14 +124,13 @@
         "default",
         "(same as first)",
         false,
-        "fit base reference",
         "off"
       ],
       "color": "#2b5278",
       "bgcolor": "#1d3347",
       "widgets_values_named": {
         "family": "minimax_image",
-        "model": "<SELECT_DIFFUSION_MODEL>",
+        "model": "[unet] MiniMax H3 Image/finetunes/binyuan_H3image_edit_V2.0.safetensors",
         "clip": "[te] qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
         "vae": "minimax_h3_image_vae_fp16.safetensors",
         "weight_dtype": "auto",
@@ -141,7 +138,6 @@
         "clip_device": "default",
         "second_model": "(same as first)",
         "edit_model": false,
-        "edit_frame": "fit base reference",
         "edit_mode": "off"
       }
     },
@@ -149,8 +145,8 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        440,
-        40
+        40,
+        856
       ],
       "size": [
         959,
@@ -193,7 +189,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 2
+          "link": 17
         },
         {
           "name": "model",
@@ -211,7 +207,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            3
+            18
           ]
         },
         {
@@ -245,7 +241,8 @@
           "seed": 0,
           "skip_mismatched": true,
           "balance": false,
-          "balance_floor": 0.0
+          "balance_floor": 0.0,
+          "control_after_generate": "fixed"
         }
       },
       "widgets_values": [
@@ -272,8 +269,8 @@
       "id": 3,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        40,
-        856
+        440,
+        40
       ],
       "size": [
         340,
@@ -326,7 +323,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 1
+          "link": 18
         },
         {
           "name": "model",
@@ -364,7 +361,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            2
+            19
           ]
         },
         {
@@ -379,7 +376,7 @@
         "samuraiforge_role": "format",
         "samuraiforge_v2_widget_values": {
           "sizing": "megapixels",
-          "preset": "krea square 1024x1024",
+          "preset": "minimax portrait 4:3 1760x2368",
           "aspect": "4:3",
           "megapixels": 4.0,
           "orientation": "portrait",
@@ -388,7 +385,8 @@
           "batch_size": 1,
           "seed": 0,
           "control_after_generate": "fixed",
-          "divisible_by": "32"
+          "divisible_by": "32",
+          "seconds": 5.0
         }
       },
       "widgets_values": [
@@ -426,7 +424,7 @@
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
         840,
-        856
+        1542
       ],
       "size": [
         620,
@@ -509,7 +507,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 4
+          "link": 20
         },
         {
           "name": "text_in",
@@ -525,16 +523,6 @@
           "name": "style",
           "type": "COMBO",
           "link": null
-        },
-        {
-          "name": "edit_mode",
-          "type": "COMBO",
-          "link": null
-        },
-        {
-          "name": "edit_frame",
-          "type": "COMBO",
-          "link": null
         }
       ],
       "outputs": [
@@ -542,7 +530,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            5
+            21
           ]
         },
         {
@@ -559,7 +547,6 @@
           "source": "raw",
           "text": "",
           "negative": "",
-          "action": "image: Portrait - neutral, facing camera",
           "subject_1": "",
           "subject_2": "",
           "subject_3": "",
@@ -571,7 +558,8 @@
           "music": "N/A",
           "generation": "image",
           "idea_advanced": "",
-          "negative_goes_to": "writer and encoder"
+          "negative_goes_to": "writer and encoder",
+          "style": "none"
         }
       },
       "widgets_values": [
@@ -590,9 +578,7 @@
         "image",
         "writer and encoder",
         "",
-        "none",
-        "off",
-        "fit base reference"
+        "none"
       ],
       "color": "#2a6b5f",
       "bgcolor": "#1b403a",
@@ -612,9 +598,7 @@
         "generation": "image",
         "negative_goes_to": "writer and encoder",
         "idea_advanced": "",
-        "style": "none",
-        "edit_mode": "off",
-        "edit_frame": "fit base reference"
+        "style": "none"
       }
     },
     {
@@ -695,7 +679,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 5
+          "link": 21
         },
         {
           "name": "writer_model",
@@ -719,16 +703,6 @@
         },
         {
           "name": "thinking_tokens",
-          "type": "INT",
-          "link": null
-        },
-        {
-          "name": "agentic",
-          "type": "BOOLEAN",
-          "link": null
-        },
-        {
-          "name": "revisions",
           "type": "INT",
           "link": null
         },
@@ -818,7 +792,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            6
+            22
           ]
         },
         {
@@ -841,18 +815,28 @@
           "top_k": 40,
           "repetition_penalty": 1.05,
           "presence_penalty": 0.4,
-          "thinking": "off",
-          "checks": "strict",
+          "thinking": false,
+          "checks": true,
           "retries": "1",
           "length_words": 0,
           "thinking_tokens": 2048,
-          "agentic": false,
-          "revisions": 1,
-          "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Heretic GGUF [9B, vision]",
+          "writer_llm": "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
           "llm_quantization": "auto",
           "llm_context_size": 0,
           "llm_local_path": "",
-          "llm_mmproj_path": ""
+          "llm_mmproj_path": "",
+          "control_after_generate": "fixed",
+          "min_p": 0.04,
+          "llm_backend": false,
+          "api_url": "",
+          "api_key": "",
+          "api_type": "auto",
+          "api_model": "auto",
+          "api_model_custom": "",
+          "api_sampling": "node",
+          "api_profile": "",
+          "api_fallback": true,
+          "auto_loras": false
         }
       },
       "widgets_values": [
@@ -872,9 +856,7 @@
         0.04,
         0,
         2048,
-        false,
-        1,
-        "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
+        "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
         "auto",
         0,
         "",
@@ -905,13 +887,10 @@
         "thinking": false,
         "checks": true,
         "retries": "1",
-        "text": "",
         "min_p": 0.04,
         "length_words": 0,
         "thinking_tokens": 2048,
-        "agentic": false,
-        "revisions": 1,
-        "writer_llm": "[gguf] [LOCAL Q4] [VISION] Qwen3.8-9B Distill Heretic GGUF [9B, vision]",
+        "writer_llm": "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
         "llm_quantization": "auto",
         "llm_context_size": 0,
         "llm_local_path": "",
@@ -937,7 +916,7 @@
       ],
       "size": [
         520,
-        260
+        502
       ],
       "flags": {},
       "order": 6,
@@ -946,7 +925,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 6
+          "link": 22
         },
         {
           "name": "text",
@@ -959,7 +938,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            7
+            23
           ]
         },
         {
@@ -977,16 +956,14 @@
       "widgets_values": [],
       "color": "#4a7a35",
       "bgcolor": "#2c4421",
-      "widgets_values_named": {
-        "text": ""
-      }
+      "widgets_values_named": {}
     },
     {
       "id": 8,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
         440,
-        2700
+        2812
       ],
       "size": [
         340,
@@ -1029,7 +1006,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 8
+          "link": 24
         },
         {
           "name": "model",
@@ -1067,7 +1044,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            9
+            25
           ]
         },
         {
@@ -1096,7 +1073,8 @@
           "pipe_format": true,
           "width": 1024,
           "height": 1024,
-          "batch_size": 1
+          "batch_size": 1,
+          "moss_edit_format": "Moss-Image-Edit"
         }
       },
       "widgets_values": [
@@ -1117,7 +1095,6 @@
         "width": 1024,
         "height": 1024,
         "batch_size": 1,
-        "text": "",
         "moss_edit_format": "Moss-Image-Edit"
       }
     },
@@ -1126,7 +1103,7 @@
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
         40,
-        2700
+        2812
       ],
       "size": [
         340,
@@ -1199,7 +1176,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 7
+          "link": 23
         },
         {
           "name": "model",
@@ -1267,7 +1244,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            8
+            24
           ]
         }
       ],
@@ -1293,7 +1270,13 @@
           "second_stage": true,
           "refine_sampler": "same as first pass",
           "refine_scheduler": "same as first pass",
-          "refine_cfg": 0.0
+          "refine_cfg": 0.0,
+          "control_after_generate": "fixed",
+          "refine_seed_mode": "+1",
+          "refine_seed": 0,
+          "refine_mode": "re-noise",
+          "stage2_start": 50.0,
+          "refine_noise_correct": true
         }
       },
       "widgets_values": [
@@ -1355,11 +1338,11 @@
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
         840,
-        2700
+        2906
       ],
       "size": [
         340,
-        240
+        278
       ],
       "flags": {},
       "order": 9,
@@ -1368,7 +1351,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 9
+          "link": 25
         },
         {
           "name": "positive",
@@ -1396,7 +1379,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            10
+            26
           ]
         },
         {
@@ -1409,14 +1392,7 @@
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
         "samuraiforge_role": "sample_first",
-        "samuraiforge_v2_widget_values": {
-          "pipe_settings": true,
-          "steps": 10,
-          "cfg": 1.0,
-          "sampler_name": "euler",
-          "scheduler": "simple",
-          "denoise": 1.0
-        }
+        "samuraiforge_v2_widget_values": {}
       },
       "widgets_values": [],
       "color": "#8a3b3b",
@@ -1428,7 +1404,7 @@
       "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
         1240,
-        2700
+        2906
       ],
       "size": [
         340,
@@ -1451,7 +1427,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 10
+          "link": 26
         },
         {
           "name": "latent",
@@ -1479,7 +1455,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            11
+            27
           ]
         },
         {
@@ -1495,7 +1471,6 @@
         "samuraiforge_v2_widget_values": {
           "method": "auto",
           "scale": 1.41,
-          "enabled": false,
           "mode": "percent simplified",
           "percent": 400.0,
           "megapixels": 2.0
@@ -1536,7 +1511,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 12
+          "link": 28
         },
         {
           "name": "vae",
@@ -1559,7 +1534,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            13
+            29
           ]
         },
         {
@@ -1572,7 +1547,9 @@
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
         "samuraiforge_role": "decode",
-        "samuraiforge_v2_widget_values": {}
+        "samuraiforge_v2_widget_values": {
+          "output_scale": 1.0
+        }
       },
       "widgets_values": [
         1.0
@@ -1606,7 +1583,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 13
+          "link": 29
         },
         {
           "name": "images",
@@ -1617,6 +1594,11 @@
           "name": "save",
           "type": "BOOLEAN",
           "link": null
+        },
+        {
+          "name": "viewer",
+          "type": "COMBO",
+          "link": null
         }
       ],
       "outputs": [
@@ -1624,7 +1606,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            14
+            33
           ]
         },
         {
@@ -1639,18 +1621,21 @@
         "samuraiforge_role": "save_image",
         "samuraiforge_v2_widget_values": {
           "filename_prefix": "Samurai Forge/minimax_t2i",
-          "save": true
+          "save": true,
+          "viewer": "hidden"
         }
       },
       "widgets_values": [
         "Samurai Forge/minimax_t2i",
-        true
+        true,
+        "hidden"
       ],
       "color": "#3b7a8a",
       "bgcolor": "#223d48",
       "widgets_values_named": {
         "filename_prefix": "Samurai Forge/minimax_t2i",
-        "save": true
+        "save": true,
+        "viewer": "hidden"
       }
     },
     {
@@ -1658,7 +1643,7 @@
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
         1160,
-        3562
+        4212
       ],
       "size": [
         420,
@@ -1686,7 +1671,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 15
+          "link": 34
         }
       ],
       "outputs": [
@@ -1694,7 +1679,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            16
+            32
           ]
         }
       ],
@@ -1739,7 +1724,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 16
+          "link": 32
         }
       ],
       "outputs": [
@@ -1774,7 +1759,7 @@
       ],
       "size": [
         340,
-        84
+        90
       ],
       "flags": {},
       "order": 14,
@@ -1783,7 +1768,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 11
+          "link": 27
         },
         {
           "name": "model",
@@ -1806,7 +1791,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            12
+            28
           ]
         },
         {
@@ -1825,45 +1810,6 @@
       "widgets_values_named": {}
     },
     {
-      "id": 17,
-      "type": "SAMURAI_V2_IMAGE_COMPARE",
-      "pos": [
-        540,
-        3562
-      ],
-      "size": [
-        560,
-        560
-      ],
-      "flags": {},
-      "order": 15,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 14
-        }
-      ],
-      "outputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            15
-          ]
-        }
-      ],
-      "title": "Compare",
-      "properties": {
-        "Node name for S&R": "SAMURAI_V2_IMAGE_COMPARE"
-      },
-      "widgets_values": [],
-      "color": "#3b7a8a",
-      "bgcolor": "#223d48",
-      "widgets_values_named": {}
-    },
-    {
       "id": 18,
       "type": "MarkdownNote",
       "flags": {},
@@ -1878,15 +1824,15 @@
       "color": "#432",
       "bgcolor": "#653",
       "pos": [
-        40,
-        4212
+        -930,
+        0
       ],
       "size": [
-        760,
-        642
+        900,
+        702
       ],
       "widgets_values": [
-        "# MiniMax H3 Image: text to image\nType what you want in **Prompt** and queue. Long, concrete descriptions work well; quote any lettering.\n\n\n## Settings that work (MiniMax H3 Image)\n- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).\n- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.\n- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.\n- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.\n\n**Recipes** (top of the list on **Format**; click one):\n\n| Recipe | Result |\n|---|---|\n| One pass 4 MP | quickest; small background detail smears |\n| One pass 8 MP, 20 MP | one pass at that size |\n| One pass 16 MP | crispest at 100% |\n| Two pass 4 \u2192 16 MP | keeps the composition, smooth, slightly soft at 100% |\n| Two pass 8 \u2192 16, 8 \u2192 20, 10 \u2192 20 MP | the first size sets the composition |\n| Two pass 16 \u2192 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |\n| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |\n\nOn an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.\n\n\n## Everyday controls\n- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280\u00d7720 exact.\n- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.\n- **Decode**: `resize after decode` below 1 shrinks the finished picture.\n\n\n## Writer, prompts and LoRAs\n- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.\n- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.\n- **Prompt Inspect** shows exactly what is encoded.\n- **LoRA Stack**: the `\u25b82` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
+        "# MiniMax H3 Image: text to image\n1. Type what you want in **Prompt**. Long, concrete descriptions work best; put any lettering in quotes.\n2. Queue.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`. Refine: 3 steps at 0.50, or 2 at 0.333; other values fall between the model's sigma steps and smear. The model works at high resolution: start at 4 MP. The recipes at the top of **Format** set both passes at once.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off.\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n- **Save**: `viewer` shows the result, the same compare, or nothing.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran."
       ]
     },
     {
@@ -1894,7 +1840,7 @@
       "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
         440,
-        856
+        1542
       ],
       "size": [
         340,
@@ -1908,7 +1854,7 @@
           "name": "SAMURAI_V2_PIPE",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            4
+            20
           ]
         }
       ],
@@ -1916,7 +1862,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 3
+          "link": 19
         },
         {
           "name": "image",
@@ -1952,35 +1898,71 @@
         "enabled": false,
         "instructions": ""
       }
+    },
+    {
+      "id": 20,
+      "type": "SAMURAI_V2_PREVIEW",
+      "pos": [
+        540,
+        3562
+      ],
+      "size": [
+        640,
+        600
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 33
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            34
+          ]
+        }
+      ],
+      "title": "Preview",
+      "properties": {
+        "Node name for S&R": "SAMURAI_V2_PREVIEW"
+      },
+      "widgets_values": []
     }
   ],
   "links": [
     [
+      17,
       1,
-      1,
-      0,
-      3,
-      8,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      2,
-      3,
       0,
       2,
       6,
       "SAMURAI_V2_PIPE"
     ],
     [
-      3,
+      18,
       2,
+      0,
+      3,
+      8,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      19,
+      3,
       0,
       19,
       0,
       "SAMURAI_V2_PIPE"
     ],
     [
-      4,
+      20,
       19,
       0,
       5,
@@ -1988,7 +1970,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      5,
+      21,
       5,
       0,
       6,
@@ -1996,7 +1978,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      6,
+      22,
       6,
       0,
       7,
@@ -2004,7 +1986,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      7,
+      23,
       7,
       0,
       9,
@@ -2012,7 +1994,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      8,
+      24,
       9,
       0,
       8,
@@ -2020,7 +2002,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      9,
+      25,
       8,
       0,
       10,
@@ -2028,7 +2010,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      10,
+      26,
       10,
       0,
       11,
@@ -2036,7 +2018,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      11,
+      27,
       11,
       0,
       16,
@@ -2044,7 +2026,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      12,
+      28,
       16,
       0,
       12,
@@ -2052,7 +2034,7 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      13,
+      29,
       12,
       0,
       13,
@@ -2060,27 +2042,27 @@
       "SAMURAI_V2_PIPE"
     ],
     [
+      32,
       14,
-      13,
       0,
-      17,
+      15,
       0,
       "SAMURAI_V2_PIPE"
     ],
     [
-      15,
-      17,
+      33,
+      13,
+      0,
+      20,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      34,
+      20,
       0,
       14,
       3,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      16,
-      14,
-      0,
-      15,
-      0,
       "SAMURAI_V2_PIPE"
     ]
   ],
@@ -2089,20 +2071,20 @@
       "title": "01 Model & LoRAs",
       "bounding": [
         10,
-        -24,
-        1419,
-        728
+        -30,
+        790,
+        580
       ],
       "color": "#3f5159",
       "font_size": 24
     },
     {
-      "title": "02 Intent & References",
+      "title": "02 Intent",
       "bounding": [
         10,
-        792,
-        2060,
-        1756
+        786,
+        2050,
+        2090
       ],
       "color": "#3f5159",
       "font_size": 24
@@ -2111,9 +2093,9 @@
       "title": "03 Render",
       "bounding": [
         10,
-        2636,
-        2400,
-        774
+        2630,
+        2390,
+        884
       ],
       "color": "#3f5159",
       "font_size": 24
@@ -2122,9 +2104,9 @@
       "title": "04 Output",
       "bounding": [
         10,
-        3498,
-        2180,
-        1384
+        3492,
+        2170,
+        1196
       ],
       "color": "#3f5159",
       "font_size": 24

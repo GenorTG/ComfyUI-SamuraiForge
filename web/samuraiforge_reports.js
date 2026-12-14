@@ -1,80 +1,60 @@
+// Prompt Inspect, Run Inspect and Show Text: the node's markdown report, white on black, in one scrolling view.
 import { app } from "../../scripts/app.js";
 
 const TYPES = new Set(["SAMURAI_V2_PROMPT_INSPECT", "SAMURAI_V2_RUN_INSPECT", "SAMURAI_V2_SHOW_TEXT"]);
-const element = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+const element = (tag, css = "", props = {}) => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 
-function badge(text, tone) {
-  const span = element("span", { textContent: text });
-  span.style.cssText = `padding:1px 7px;border-radius:9px;font:600 11px sans-serif;background:${tone};color:#fff`;
-  return span;
+// **bold**, `code` and _emphasis_ inside a line, built as nodes so nothing in the text is read as HTML
+function inline(text) {
+  const holder = element("span");
+  for (const piece of String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|_[^_]+_)/)) {
+    if (/^\*\*.+\*\*$/.test(piece)) holder.append(element("b", "color:#fff", { textContent: piece.slice(2, -2) }));
+    else if (/^`.+`$/.test(piece)) holder.append(element("code", "background:#1d1d1d;border-radius:3px;padding:0 4px;font:12px ui-monospace,monospace", { textContent: piece.slice(1, -1) }));
+    else if (/^_.+_$/.test(piece)) holder.append(element("i", "opacity:.7", { textContent: piece.slice(1, -1) }));
+    else if (piece) holder.append(piece);
+  }
+  return holder;
 }
 
-function block(title, body, mono = false) {
-  const wrap = element("div");
-  wrap.style.cssText = "display:flex;flex-direction:column;gap:3px";
-  const head = element("div", { textContent: title });
-  head.style.cssText = "font:600 11px sans-serif;opacity:.65;text-transform:uppercase;letter-spacing:.04em";
-  const text = element("div", { textContent: body });
-  text.style.cssText = `font:${mono ? "12px ui-monospace,monospace" : "12px sans-serif"};white-space:pre-wrap;word-break:break-word;line-height:1.45;background:#0004;border-radius:6px;padding:7px`;
-  wrap.append(head, text);
-  return wrap;
-}
-
-function render(node, raw) {
-  const view = node.__report;
-  if (!view) return;
+function render(view, raw) {
   view.replaceChildren();
-  let data;
-  try {
-    data = JSON.parse(raw);
-  } catch {
-    view.append(block("report", raw, true));
-    return;
+  const lines = String(raw).split("\n");
+  let list = null, firstCode = null;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (line.startsWith("```")) {
+      const body = [];
+      while (++index < lines.length && !lines[index].startsWith("```")) body.push(lines[index]);
+      const block = element("pre", "margin:4px 0 10px;padding:10px 12px;background:#141414;border:1px solid #2c2c2c;border-radius:6px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.5 ui-monospace,monospace;color:#f2f2f2;user-select:text",
+        { textContent: body.join("\n") });
+      firstCode ??= block.textContent;
+      view.append(block);
+      list = null;
+      continue;
+    }
+    const heading = /^(#{1,3}) (.*)$/.exec(line);
+    if (heading) {
+      const size = { 1: "17px", 2: "14px", 3: "12.5px" }[heading[1].length];
+      view.append(element("div", `font:600 ${size} sans-serif;color:#fff;margin:${heading[1].length === 1 ? "0 0 2px" : "12px 0 4px"};${heading[1].length === 2 ? "border-bottom:1px solid #333;padding-bottom:3px" : "opacity:.85"}`,
+        { textContent: heading[2] }));
+      list = null;
+    } else if (line.startsWith("- ")) {
+      if (!list) view.append(list = element("ul", "margin:2px 0 6px;padding-left:18px;display:flex;flex-direction:column;gap:3px"));
+      const item = element("li");
+      item.append(inline(line.slice(2)));
+      list.append(item);
+    } else if (line.trim()) {
+      const paragraph = element("div", "margin:2px 0 6px;white-space:pre-wrap");
+      paragraph.append(inline(line));
+      view.append(paragraph);
+      list = null;
+    } else list = null;
   }
-
-  const top = element("div");
-  top.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center";
-  if (data.family) top.append(badge(String(data.family), "#3f789e"));
-  if (data.prompt?.source) top.append(badge(`source: ${data.prompt.source}`, "#54502a"));
-  if (data.writer?.status) top.append(badge(`writer: ${data.writer.status}`,
-    data.writer.status === "valid" ? "#2c5237" : data.writer.status === "unchecked" ? "#6b5a24" : "#6b3030"));
-  if (data.writer?.model) top.append(badge(`writer model: ${data.writer.model}`, "#4a3f7a"));
-  for (const entry of data.writer?.auto_loras || []) {
-    const tag = badge(`auto LoRA: ${entry.name} (${entry.strength})`, "#2f5d4a");
-    tag.title = [entry.why, entry.file, entry.triggers].filter(Boolean).join("\n");
-    top.append(tag);
-  }
-  const issues = data.validation || [];
-  top.append(badge(issues.length ? `${issues.length} issue(s)` : "clean", issues.length ? "#7a2735" : "#245a52"));
-  // counted with the generation model's own text encoder, not the writer's tokenizer
-  for (const [name, count] of Object.entries(data.token_counts || {})) {
-    const tag = badge(`${data.family === "minimax_h3" ? "video" : "image"} encoder ${name}: ${count} tokens`, "#444");
-    tag.title = "Tokens of this prompt in the text encoder of the image or video model (it can add tokens for pictures). The writer model is the purple tag.";
-    top.append(tag);
-  }
-  view.append(top);
-
-  if (issues.length) view.append(block("validation", issues.join("\n"), true));
-  if (data.prompt?.text) view.append(block("prompt settings text", String(data.prompt.text)));
-  if (data.prompt?.action) view.append(block("action", String(data.prompt.action)));
-
-  const sections = data.sections && Object.keys(data.sections).length ? data.sections : null;
-  if (sections) {
-    for (const [name, body] of Object.entries(sections)) view.append(block(name, String(body), true));
-  } else if (data.text) {
-    view.append(block("generation text", String(data.text), true));
-  }
-
-  const copy = element("button", { textContent: "Copy generation text", type: "button" });
-  copy.style.cssText = "align-self:flex-start;padding:4px 10px;border-radius:6px;border:1px solid #fff3;background:#0005;color:inherit;font:600 11px sans-serif;cursor:pointer";
-  copy.addEventListener("click", () => navigator.clipboard?.writeText(String(data.text || "")));
-  view.append(copy);
-
-  if (data.writer?.attempts?.length) {
-    const details = element("div");
-    details.style.cssText = "font:11px sans-serif;opacity:.6";
-    details.textContent = `${data.writer.attempts.length} writer attempt(s)`;
-    view.append(details);
+  if (firstCode) {
+    const copy = element("button", "position:sticky;top:0;float:right;cursor:pointer;padding:3px 10px;border-radius:5px;border:1px solid #555;background:#222;color:#fff;font:600 11px sans-serif",
+      { type: "button", textContent: "Copy prompt", title: "Copy the prompt sent to the model" });
+    copy.addEventListener("click", () => navigator.clipboard?.writeText(firstCode));
+    view.prepend(copy);
   }
 }
 
@@ -85,21 +65,18 @@ app.registerExtension({
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       created?.apply(this, arguments);
-      const frame = element("div");
-      frame.style.cssText = "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint";
-      const content = element("div");
-      content.style.cssText = "position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px;color:var(--input-text)";
-      frame.append(content);
-      frame.addEventListener("pointerdown", (event) => event.stopPropagation());
-      frame.addEventListener("wheel", (event) => event.stopPropagation());
+      const frame = element("div", "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint");
+      const view = element("div", "position:absolute;inset:0;overflow:auto;padding:12px 14px;background:#000;color:#e8e8e8;font:13px/1.5 sans-serif;border-radius:6px;user-select:text");
+      view.append(element("div", "opacity:.5", { textContent: "The report appears here after a run." }));
+      frame.append(view);
+      for (const name of ["pointerdown", "wheel"]) frame.addEventListener(name, (event) => event.stopPropagation());
       this.addDOMWidget("report_view", "samuraiforge_report", frame, { serialize: false, getMinHeight: () => 340 });
-      this.__report = content;
-      this.size = [520, 420];
+      this.size = [620, 560];
       const executed = this.onExecuted;
       this.onExecuted = function (message) {
         executed?.apply(this, arguments);
         const raw = message?.text?.[0];
-        if (typeof raw === "string") render(this, raw);
+        if (typeof raw === "string") render(view, raw);
       };
     };
   },

@@ -4,7 +4,6 @@ These files are flat decoders whose keys are the positions of their modules (`N.
 a convolution, a missing number is a module without weights), so the network is rebuilt from the file itself with
 ComfyUI's own TAESD blocks. Each latent frame is decoded on its own, which is what a preview needs.
 """
-import logging
 
 import torch
 import torch.nn as nn
@@ -14,6 +13,7 @@ import comfy.utils
 import folder_paths
 from comfy.taesd.taesd import Block, Clamp, conv
 from comfy.taesd.taehv import TAEHV
+from .console import say
 
 LATENT2RGB = "latent2rgb (instant, no file)"
 
@@ -108,5 +108,5 @@ def load(name):
             return H3Decoder({key.split(".", 1)[1]: value for key, value in state.items()}, device, dtype)
         return TinyDecoder(state, device, dtype)
     except (ValueError, KeyError, RuntimeError) as error:
-        logging.warning(f"[Samurai Forge] preview decoder {name} cannot be used ({error}); using latent2rgb.")
+        say(f"preview decoder {name} cannot be used ({error}); using latent2rgb.", "warn")
         return None

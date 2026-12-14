@@ -16,7 +16,7 @@ import folder_paths
 
 from .steppe import catalog
 from .steppe.latent_spaces import LATENT_SPACES
-from .steppe.model import load_upscaler_file, parse_model_info, read_metadata
+from .steppe.model import load_upscaler_file
 from .steppe.sampling import WINDOW_SIZE, UpscaleSettings, count_model_passes, count_temporal_windows, target_size_of
 from .steppe.wan_transformer import SteppeWanTransformer
 

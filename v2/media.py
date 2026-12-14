@@ -15,7 +15,7 @@ from comfy_api.latest import io, InputImpl
 from comfy_extras import nodes_audio
 
 from ..frame_interpolation import AUTO_TOOLTIP, SAMURAI_FrameInterpolate, _checkpoints, BLEND
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt_reset, require
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt_reset
 from . import focus as reference_focus, rtx
 
 Pipe = io.Custom(PIPE)
@@ -297,6 +297,20 @@ class ImageResult(io.ComfyNode):
         return io.NodeOutput(evolve(pipe, artifacts={"images": images}), images)
 
 
-NODES = [LoadImage, LoadVideo, LoadAudio, VideoCleanup, FrameInterpolate, ImageScale, MaskPrepare, ImageComposite, ImageResult]
+class Preview(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return nodes_schema("PREVIEW", "", "Preview", output=True, inputs=[Pipe.Input("pipe", optional=True)],
+                            description="The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final, "
+                                        "downscaled) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.")
+
+    @classmethod
+    def execute(cls, pipe=None):
+        pipe = ensure_pipe(pipe)
+        views = [dict(entry, name=name) for name, entry in pipe["artifacts"].get("views", {}).items()]
+        return io.NodeOutput(pipe, ui={"samuraiforge_views": views})
+
+
+NODES = [Preview, LoadImage, LoadVideo, LoadAudio, VideoCleanup, FrameInterpolate, ImageScale, MaskPrepare, ImageComposite, ImageResult]
 NODE_CLASS_MAPPINGS = {node.define_schema().node_id: node for node in NODES}
 NODE_DISPLAY_NAME_MAPPINGS = {node.define_schema().node_id: node.define_schema().display_name for node in NODES}

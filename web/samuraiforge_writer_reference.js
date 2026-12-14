@@ -50,7 +50,7 @@ function picker(node) {
     });
     status.textContent = saved;
   }
-  async function refresh() {
+  function refresh() {
     const current = name();
     picture.src = current ? viewUrl(current) : "";
     status.textContent = current ? current : "No picture yet: the writer writes from your text alone. The picture is never encoded or sampled.";
@@ -65,8 +65,7 @@ function picker(node) {
     const cleanup = openLibrary(
       "Click the picture the writer should look at, or paste one with Ctrl+V.",
       async (saved) => { apply(saved); cleanup(); refresh(); },
-      async (files) => { apply(await upload(files[0])); cleanup(); refresh(); },
-      [uploadButton]);
+      async (files) => { apply(await upload(files[0])); cleanup(); refresh(); });
   }
   browse.addEventListener("click", modal);
   picture.addEventListener("click", modal);

@@ -6,7 +6,7 @@ never blocks the request that starts it. Notes live in `samuraiforge/browser_met
 user directory, keyed by root and relative path.
 
 Every route takes `root=output|input` plus a path relative to that root and refuses anything
-that resolves outside it. Templates are the blank workflows in `example_workflows/v2`.
+that resolves outside it. Templates are the blank workflows in `example_workflows`.
 """
 import asyncio
 import hashlib
@@ -30,14 +30,14 @@ import node_helpers
 from .. import image_library
 
 ROOT_NAMES = {"output": folder_paths.get_output_directory, "input": folder_paths.get_input_directory}
-TEMPLATES = Path(__file__).resolve().parents[1] / "example_workflows" / "v2"
+TEMPLATES = Path(__file__).resolve().parents[1] / "example_workflows"
+# the same files ComfyUI's own template menu lists
 TEMPLATE_TITLES = {
-    "Anima": {"anima_t2i": "Text to Image"},
-    "Krea 2": {"krea_t2i": "Text to Image", "krea_edit": "Edit (single reference)", "krea_ref2i_multi": "Ref2I (multi reference)", "krea_transfer": "Transfer"},
-    "MOSS": {"moss_t2i": "Text to Image", "moss_edit": "Edit"},
-    "MiniMax H3 Image": {"minimax_t2i": "Text to Image", "minimax_edit": "Edit", "minimax_swap": "Character Swap"},
-    "MiniMax H3": {"h3_t2v": "Text to Video", "h3_i2v": "Image to Video", "h3_l2v": "Last Frame to Video", "h3_fl2v": "First and Last Frame to Video",
-                   "h3_ref2v": "Reference to Video", "h3_continue_existing": "Continue Existing", "h3_long_video": "Long Video in Parts"},
+    "Anima": {"V2_anima_t2i": "Text to Image"},
+    "Krea 2": {"V2_krea_t2i": "Text to Image", "V2_krea_edit": "Edit"},
+    "MOSS": {"V2_moss_t2i": "Text to Image", "V2_moss_edit": "Edit"},
+    "MiniMax H3 Image": {"V2_minimax_t2i": "Text to Image", "V2_minimax_edit": "Edit"},
+    "MiniMax H3 Video": {"V2_h3_long_video": "Director (every video mode)"},
 }
 KINDS = {"image": image_library.EXTENSIONS,
          "video": {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v"},
@@ -340,7 +340,6 @@ def _delete_view(name, rel, query, kind, before, dry_run):
     if listing is None:
         raise ValueError("Folder not found.")
     files = [entry for entry in listing["files"] if before is None or entry["mtime"] <= before]
-    media = [entry for entry in files if entry["kind"] != "other"]
     counts = {"files": len(files), "bytes": sum(entry["size"] for entry in files), "kept": 0}
     if dry_run:
         return {**counts, "before": time.time()}
@@ -493,7 +492,7 @@ async def _template(request):
     name = request.query.get("name", "")
     root = TEMPLATES.resolve()
     path = (root / name).resolve()
-    if root not in path.parents or path.suffix.lower() != ".json" or path.name.endswith((".api.json", ".manifest.json")) or not path.is_file():
+    if root not in path.parents or path.suffix.lower() != ".json" or not path.is_file():
         return web.Response(status=404, text="Template not found.")
     return web.json_response(json.loads(path.read_text(encoding="utf-8")))
 

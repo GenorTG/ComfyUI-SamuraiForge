@@ -9,10 +9,8 @@ import os
 import re
 import time
 import zipfile
-from pathlib import Path
 
 import aiohttp
-import folder_paths
 from aiohttp import web
 from server import PromptServer
 

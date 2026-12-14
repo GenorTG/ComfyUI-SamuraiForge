@@ -89,3 +89,9 @@ lorebooks/*
 
 # local agent notes
 .opencode/
+.claude/
+
+# dev tooling: tests, lint caches, the local ESLint install
+tests/
+.pytest_cache/
+.ruff_cache/

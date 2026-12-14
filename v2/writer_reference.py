@@ -32,7 +32,8 @@ class WriterReference(io.ComfyNode):
                         "and nothing else in the workflow ever sees it. Say in the instructions what to take from it, for example the framing, "
                         "the positions of the people or the mood.",
             inputs=[Pipe.Input("pipe"),
-                    io.Combo.Input("image", options=input_images() or ["(no pictures in input)"], upload=io.UploadType.image, image_folder=io.FolderType.input,
+                    # no upload flag: the frontend would draw a second preview under the node's own picker
+                    io.Combo.Input("image", options=input_images() or ["(no pictures in input)"],
                                    tooltip="Picture the writer looks at. Never encoded, never edited, never sampled."),
                     io.Image.Input("image_in", optional=True, tooltip="Use this picture instead of the file picked above."),
                     io.Boolean.Input("enabled", default=True, tooltip="Off passes the pipe through unchanged."),

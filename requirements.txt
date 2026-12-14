@@ -9,4 +9,5 @@ bitsandbytes
 accelerate
 llama-cpp-python
 av
+cryptography
 flash-linear-attention

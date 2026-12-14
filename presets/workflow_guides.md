@@ -1,197 +1,152 @@
 === krea_t2i
 # Krea 2: text to image
-Type what you want in **Prompt** and queue. Nothing else is needed.
+1. Type what you want in **Prompt**.
+2. Queue. **Preview** shows the sampling live, then the result.
 
 === krea_edit
-# Krea 2: identity edit
-1. Load the person's picture on **Reference 1**.
-2. **Subject Mask** finds the area to keep (the template asks for face, hair and neck); a painted mask can replace it.
-3. Describe the new picture in **Prompt**.
+# Krea 2: edit
+1. Pick the job in the **Edit** row of **Prompt**: `in-place`, `add object`, `person into scene`, `two people` and more.
+2. Put the picture to edit on **References** as Picture A. Two-picture jobs take Picture B too.
+3. Say what changes in **Prompt** and queue. **Format** `closest to input` keeps picture A's shape.
 
-`ref_boost` on Edit Prepare (4 for one reference) sets how strongly the likeness holds. The Krea identity edit LoRA goes on **Edit Lora**.
-
-=== krea_multi
-# Krea 2: two references
-1. Load one person on **Reference 1** and the other on **Reference 2**.
-2. In **Prompt**, write what happens in your own words; "reference 1" and "reference 2" mean the two pictures.
-
-Both references sit `beside` the picture with `crop_to_mask` on and boost 2. `aligned` pastes their own background and limbs into the result.
-
-=== krea_transfer
-# Krea 2: transfer between two pictures
-1. **Reference 1** is the picture the edit works from; its subject mask marks the area to change.
-2. **Reference 2** is the picture that area is pasted into by **Transfer Composite**. Matching framing works best.
-3. Describe the change in **Prompt**.
+**Edit Prepare** picks the edit LoRA and how strongly each picture is copied (`ref_boost` 2 is a good start). The edit LoRAs download by themselves the first time a job needs them.
 
 === anima_t2i
 # Anima: text to image
-Type tags or a description in **Prompt** and queue. With the writer on, an idea is turned into Anima tags.
+1. Type tags or a plain description in **Prompt**. With `source` on `idea`, the writer turns a description into Anima tags.
+2. Queue.
 
 === moss_t2i
 # MOSS Image: text to image
-Type what you want in **Prompt** and queue.
+1. Type what you want in **Prompt**.
+2. Queue.
+
+=== moss_edit
+# MOSS Image: edit
+1. Put the picture to edit on **References**. **Format** `closest to input` keeps its shape.
+2. Say what changes in **Prompt** and queue.
+
+The MOSS edit LoRA downloads by itself on the first edit.
 
 === minimax_t2i
 # MiniMax H3 Image: text to image
-Type what you want in **Prompt** and queue. Long, concrete descriptions work well; quote any lettering.
+1. Type what you want in **Prompt**. Long, concrete descriptions work best; put any lettering in quotes.
+2. Queue.
 
 === minimax_edit
 # MiniMax H3 Image: edit
-1. Load the picture to change on **<Picture 1>**.
-2. Optional: enable **<Picture 2>** / **<Picture 3>** (or chain more Load Image nodes) for people, clothes or objects.
-3. Say in **Prompt** what changes and what each picture gives, by its tag.
+1. Pick the job in the **Edit** row of **Prompt**.
+2. Put the picture to change first on **References**, then the pictures of people, clothes or objects it takes from.
+3. Say in **Prompt** what changes and what each picture gives, by its tag: `<Picture 1>`, `<Picture 2>`, …
 
-**Replacing a whole person** works best typed (`source` raw):
-> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>. Keep the seated pose, hands and head turn of the person replaced, still holding the paper cup in both hands.
-
-Name what is held. The 9B writer tends to copy the reference's own stance, so read **Prompt Inspect** when you use it.
-
-=== minimax_swap
-# MiniMax H3 Image: character swap
-1. Load the scene on **Source picture**.
-2. Load one full-body picture per new character; enable Character 2 and 3 when you need them.
-3. On **Who To Replace**, name the people in the source (for example `man`, `woman`) and their position, or paint a mask.
-4. Select the multi character swap LoRA on **Swap LoRA** and keep `colour marks`. Without the LoRA choose `words only`.
-
-Character 1 takes the red marks, 2 blue, 3 green. Poses and held objects come from the source picture.
+Replacing a whole person works best typed with `source` on `raw`:
+> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>.
 
 === krea2
-## Settings that work (Krea 2)
-Choosing a model on **Model** fills these in.
-
-| Checkpoint | Steps / CFG | Sampler | Refine |
+## Models
+| Part | File | Folder | Get it |
 |---|---|---|---|
-| Krea 2 Turbo anime | 8 / 1 | euler, simple | 4 at 0.25 |
-| Muse by Stable Yogi V4.0 | 16 / 2 | er_sde, beta | 5 at 0.30 |
+| Model | krea2_photographic_turbo_fp8_scaled | diffusion_models | [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084) |
+| Text encoder | Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf | text_encoders | [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/blob/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf) |
+| VAE | qwen_image_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors) |
 
-Start near 1 MP and let the second stage double it. Krea needs its Qwen3-VL text encoder and the Qwen or Krea VAE.
+Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).
+
+## Settings
+8 steps, CFG 1, `euler` / `simple`. Refine: 4 steps at 0.25. Start near 1–1.5 MP; the second stage doubles it.
 
 === anima
-## Settings that work (Anima)
-Choosing a model on **Model** fills these in.
-
-| Checkpoint | Steps / CFG | Sampler | Refine |
+## Models
+| Part | File | Folder | Get it |
 |---|---|---|---|
-| AnimaIka v52 | 24 / 3.5 | er_sde, simple | 5 at 0.30 |
-| mistoon Anima | 30 / 4.5 | er_sde, simple | 5 at 0.30 |
+| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |
+| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |
+| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |
+
+The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).
+
+## Settings
+40 steps, CFG 3.5, `er_sde` / `simple`. Refine: 5 steps at 0.30. Start at 1 MP.
 
 === moss_image
-## Settings that work (MOSS Image)
-| Checkpoint | Steps / CFG | Sampler | Refine |
+## Models
+| Part | File | Folder | Get it |
 |---|---|---|---|
-| Jib Mix Moss V3 B | 25 / 3 | er_sde, simple | 10 at 0.50 |
-| Dirty MossV2 | 25 / 2.5 | er_sde, simple | 10 at 0.50 |
+| Model | Dirty-MossV3 | diffusion_models | [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181) |
+| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |
+| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |
 
-MOSS's upscaler is smooth, so its refine needs the higher denoise.
+Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
+
+## Settings
+25 steps, CFG 2.5, `er_sde` / `simple`. Refine: 10 steps at 0.50; MOSS's upscale is smooth, so its refine needs the higher denoise.
 
 === minimax_image
-## Settings that work (MiniMax H3 Image)
-- Model: the pruned INT8 file, or W4A8 INT4 (a few seconds faster, practically the same picture).
-- Text encoder: Qwen3-VL 32B MiniMax H3 (nvfp4). VAE: the MiniMax H3 image VAE.
-- 6 steps, CFG 1, `lcm` / `simple`. `lcm` is less gritty than `euler`.
-- Refine 3 steps at 0.50, or 2 at 0.333. Other values fall between the model's fixed sigma steps and smear.
+## Models
+| Part | File | Folder | Get it |
+|---|---|---|---|
+| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |
+| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |
+| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |
 
-**Recipes** (top of the list on **Format**; click one):
+Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).
 
-| Recipe | Result |
-|---|---|
-| One pass 4 MP | quickest; small background detail smears |
-| One pass 8 MP, 20 MP | one pass at that size |
-| One pass 16 MP | crispest at 100% |
-| Two pass 4 → 16 MP | keeps the composition, smooth, slightly soft at 100% |
-| Two pass 8 → 16, 8 → 20, 10 → 20 MP | the first size sets the composition |
-| Two pass 16 → 4 MP | 16 MP first pass, latent shrunk, refined at 4 MP |
-| One pass 16 MP, resized to 4 MP | the decoded picture is shrunk to 4 MP |
-
-On an RTX 5080 the 16 MP recipes take about half a minute once the models are loaded. Very small text, faces and patterns stay soft: the image VAE works on 16-pixel cells.
+## Settings
+6 steps, CFG 1, `lcm` / `simple`. Refine: 3 steps at 0.50, or 2 at 0.333; other values fall between the model's sigma steps and smear. The model works at high resolution: start at 4 MP. The recipes at the top of **Format** set both passes at once.
 
 === image_common
-## Everyday controls
-- **Format**: pick a size in the list at the bottom, or set `aspect` and `megapixels`; `closest to input` follows the reference's shape. `divisible_by` (default 32) rounds width and height; use 16 to keep 1280×720 exact.
-- **Sampling Settings**: `second stage` turns **Latent Upscale** and **Refine** on or off. Off, both are bypassed and do not run. **Compare** shows before and after.
-- **Decode**: `resize after decode` below 1 shrinks the finished picture.
+## How the workflow runs
+The nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.
 
-=== h3_t2v
-# MiniMax H3: text to video
-Describe the clip in **Prompt**: who, where, what happens in order, camera and sound.
-
-=== h3_i2v
-# MiniMax H3: from a first frame
-Load the **First Frame**, then describe what happens next. `frame_fit` takes the video's shape from the frame.
-
-=== h3_l2v
-# MiniMax H3: toward a last frame
-Load the **Last Frame**, then describe what leads up to it.
-
-=== h3_fl2v
-# MiniMax H3: between two frames
-Load the **First Frame** and **Last Frame**, then describe the way from one to the other.
-
-=== h3_ref2v
-# MiniMax H3: from references
-Add pictures, videos and voices on the **Reference Board**, name them, and refer to those names in **Prompt**. A scene picture competes with the people for the position; describing the place in words is safer.
-
-=== h3_continue
-# MiniMax H3: continue a video
-Load the **Source Video** and describe what happens after it. **Join** puts the old and new part together.
-
-=== h3_multipart
-## Long videos in parts
-- **Parts**: one card per part with length, seed and what happens. `story` holds what stays true throughout.
-- **Sequence**: give a `run_name` and finished parts are kept; changing a part renders it and the ones after it again.
-- Switch `review` on to approve or retake each part.
-- Leave **Continuity** `anchor_color` off when the light or place changes on purpose.
+- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.
+- **Sampling Settings**: `second stage` turns the upscale and refine on or off.
+- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under "compare with…", and move the mouse to wipe between them.
+- **Save**: `viewer` shows the result, the same compare, or nothing.
 
 === h3_director
 # MiniMax H3: the Director
-## One prompt (the default)
-1. Write the **whole video** in the box: everything that happens, in order, with who, where, what is said and heard.
-2. Set **Video length** and **Clip length**. The number of clips follows.
-3. **Generate video**. The writer splits your prompt into clips and shows you **the plan**: edit it, accept it, or have it split again.
-4. Before each clip renders you see **its prompt**: generate it, have it written again (say what should differ), or stop.
-5. After it renders you **judge the clip**: approve, try another seed, change the prompt, or stop. The clips are then joined into one video.
+1. Pick what to make on the right of the top bar: text to video, references, image to video, first and last frame, last frame, continue or edit a video. Only the inputs that mode uses are shown.
+2. Write the **whole video** in the box: what happens, in order, who, where, what is said and heard.
+3. Set **Video length**, **Clip length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
+4. **Generate video**. The writer splits the video into clips and shows **the plan**. Edit it, accept it, or have it split again.
+5. Before each clip you see **its prompt**; after it renders you **judge the clip**. Untick what you do not want to be asked.
 
-Untick what you do not want to be asked. **Plan again** splits the prompt anew. Finished clips are kept under the run name.
-The plan fills the shared story, sound, music and empty reference descriptions. **Not right? Say why** in any popup and the writer tries again with your words.
-
-## Settings
-- Size, sampling, second pass, performance and speed up are set on the nodes before the Director. Without such a node the Director's **Settings** tab holds them.
-- **Joining clips**: replayed frames (H3 takes 5, 22, 39 … 124) carry the motion over. **Also remember** hands the next clip still frames of the one before as extra references, which keeps a place after a close-up; it needs references.
-- **Prompt writer**: pick a writer preset or a model there.
-
-## References and pinned media
-- **Assets** (left): add pictures, videos and voices, name and describe them, and use those names in your prompt. The upper list holds **references** for the whole video (this needs the reference model on **Model**).
-- Drag an asset or a file onto **Pictures**, **Video** or **Audio** to pin it to a moment.
-
-## By hand
-**By hand** (top left) gives the timeline to you: write each block yourself, drag its right edge for length, **S** splits at the playhead, **Cut to a new scene** changes place. **Full screen** is top right.
-
-=== director_common
-## Writer, prompts and LoRAs
-- `parts are` under **Prompt and sound**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. A part card can differ.
-- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.
-- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
-- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran.
+- **Scenes**: the top bar saves everything (prompt, media, timeline, settings) by name. **Save on every run** keeps it current.
+- **Edit a video**: pick the video and the new character's picture, then whole character or head only. The swap LoRA downloads by itself if it is missing.
+- **Timeline**: after planning, click a clip to edit its text, drag its edge for length, **S** splits at the playhead.
+- **Settings** tab: size, sampling, second pass, speed and the prompt writer.
 
 === h3
-## Settings that work (MiniMax H3)
-Choosing a checkpoint on **Video Model** fills these in.
+## Models
+| Part | File | Folder | Get it |
+|---|---|---|---|
+| Checkpoint | 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ | checkpoints | [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors) |
+| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |
+| Video VAE | minimax_h3_video_vae_int8_convrot | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |
+| Audio VAE | minimax_h3_audio_vae_fp32 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |
+| 2x decode VAE | MiniMax-H3-X2-Detail-v1_int8_convrot | vae | [Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE/blob/main/MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors) |
+| Latent upscaler | minimax_h3_bf16_CONSERVATIVE_v5 | latent_upscale_models | [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY/blob/main/minimax_h3_bf16_CONSERVATIVE_v5.safetensors) |
+| Frame interpolation | rife_v4.26 | frame_interpolation | [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation/blob/main/frame_interpolation/rife_v4.26.safetensors) |
 
-| Checkpoint | Steps | Sampler | Shift video / audio | Second pass |
-|---|---|---|---|---|
-| PRISM | 8, CFG 1 | euler, beta57 | 0 / 0 | er_sde, 3 steps, start sigma 0.9035 |
-| Eros Max 8-step Turbo | 8, CFG 1 | lcm, simple | 12 / 3 | lcm, 3 steps; use 10% sparse attention on **Performance** |
-| DaSiWa Turbo | 8, CFG 1 | euler, simple | 10 / 4 | euler, 3 steps |
+Base models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).
 
-- Start at 0.5 MP, 16:9. The latent upscale doubles the pixels, then RIFE doubles the frame rate. Each stage has a switch.
-- Check the first pass on **First Pass Preview** before paying for the second.
-- Use 9:16 for upright action and 16:9 for wide action; square frames can duplicate people.
-- **Experimental Speedup** (Sol attention) is faster and changes the result; bypass it to compare.
+## Settings
+8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3. Second pass: 3 steps, `lcm` / `simple`, start sigma 0.4. **Speed**: Sol attention on the first pass only, attention `comfy kitchen int8`.
 
-=== common
-## Writer, prompts and LoRAs
-- `source` on **Prompt**: `raw` uses your words as they are; `idea`, `Idea Advanced` and `action` are written by the local writer.
-- Writer used most: Qwen3.8-9B **Distill** Heretic GGUF (vision), temperature 0.6, top_p 0.95, top_k 20.
-- **Prompt Inspect** shows exactly what is encoded.
-- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass. Leave the `model` input of Encode, Sample and Refine unconnected so the stack applies.
+The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the frame rate to 48 fps. **Preview / Save** with `visually lossless (auto)` keeps every detail and plays everywhere; `downscaled_copy` adds a sharper half-size copy.
+
+=== writer
+## Prompt writer
+`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.
+
+| Writer | Use | Get it |
+|---|---|---|
+| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |
+| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |
+| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |
+
+The writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.
+
+## LoRAs and presets
+- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
 - **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran.

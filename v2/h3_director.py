@@ -6,19 +6,134 @@ a clip on a track is pinned to its moment. It runs the same stages a multipart c
 import json
 
 import comfy.audio
+import folder_paths
+from aiohttp import web
 from comfy_api.latest import io
 from server import PromptServer
 
 from .contracts import schema, PIPE, ensure_pipe, evolve
-from .h3 import H3References, H3SamplingSettings, H3UpscaleSettings, checked, video_at_24, _frame_format, format_video, pick_random, CLOSEST, closest_aspect
+from .h3 import H3References, H3SamplingSettings, H3UpscaleSettings, checked, video_at_24, _frame_format, format_video
 from .h3_sequence import H3Continuity, H3Parts, H3Sequence, layout, part_pipe, run_sequence, writer_brief, written
+from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
-from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3PromptWriter, _store_prompt, _writer_choice
+from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
 from .refs import ReferenceManager, parse, _load
-from . import focus, h3_plan, media
+from . import edit_loras, focus, h3_plan, media
+from .. import lora_loader
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("SAMURAI_V2_WRITER_MODEL")
+
+# what a scene makes; the page shows only the inputs its mode reads
+MODES = ("t2v", "i2v", "fl2v", "l2v", "continue", "edit", "ref2v")
+# the most references MiniMax H3 takes at once (MiniMaxH3ReferenceToVideo)
+LIMITS = {"image": 9, "video": 3, "audio": 3}
+# the panel's settings come from these nodes, most of which are not on the node list: their fields are served from here
+SECTIONS = {"format": ImageFormat, "references": H3References, "sampling": H3SamplingSettings, "upscale": H3UpscaleSettings,
+            "continuity": H3Continuity, "run": H3Sequence, "parts": H3Parts, "writer": H3PromptWriter, "notes": H3Prompt,
+            "performance": Performance, "speedup": H3Speedup, "preview": PreviewSettings}
+
+# Edit video: the swap LoRAs of Alissonerdx/Minimax-H3-ComfyUI. The picture is <Picture 1>, the video is a guide from frame 0,
+# both at strength 1. The Director picks the file; the LoRA picker does not offer them.
+SWAPS = lora_loader.SWAPS
+# fetched from that repo when this machine has no swap LoRA of the kind
+SWAP_FILES = {"character": "loras/minimax_h3_character_swap_v1.1_ref2va_fro.safetensors", "head": "loras/minimax_h3_head_swap_v1.0_r32.safetensors"}
+CHARACTER_SWAP = ("body_swap: subject_definitions: <Subject 1> is the {details} shown in <Picture 1>, whose identity, face, head, hair or fur, skin, body shape, proportions and clothing define the character in the target video. "
+                  "The guide video provides the scene and the performance: its background, environment, lighting, camera, framing, body pose, hand and arm movement, head rotation, gaze direction, lip movement and facial expression, frame by frame; "
+                  "only the main subject of the guide video is replaced: its face, hair, body and clothing become <Subject 1>.  summary: [video generation + reference] Replace the guide subject with <Subject 1>, keeping the scene, camera and the complete motion and performance of the guide video.  "
+                  "detailed_description: [Shot 1] <Subject 1> takes the exact place of the guide subject and moves with the same timing, body pose, gestures, head motion, gaze, speech and facial expressions, while keeping the complete identity from <Picture 1>: "
+                  "facial structure, hair or fur, skin, body shape and clothing stay stable in every frame. The background, lighting, colors and camera of the guide video are preserved. Prevent identity drift, clothing changes, texture crawling and flicker.")
+HEAD_SWAP = """head_swap:
+
+subject_definitions:
+
+<Subject 1> is the reference head identity from <Picture 1>, including the complete head, facial identity, facial structure, head shape, hairstyle, hairline, skin appearance, proportions, and all distinctive visual features.
+
+Facial details of <Subject 1>:
+{details}
+
+<Subject 2> is the original person in <Video 1>, whose body, neck, clothing, pose, physical proportions below the head, actions, motion, timing, and interaction with the environment must remain unchanged.
+
+<Video 1> is the source video for the target video edit, providing the original body performance, motion, camera movement, framing, timing, lighting, environment, scene composition, and temporal structure.
+
+summary:
+
+[video editing + reference generation]
+
+The target video is an edited version of <Video 1>. Replace only the entire head of <Subject 2> with the reference head identity defined by <Subject 1> from <Picture 1>. Preserve the source video's body, clothing, performance, motion, camera behavior, environment, lighting, timing, and composition.
+
+retention_analysis:
+
+<Subject 1> (appears throughout the target video): attribute_transfer - the complete head identity from <Picture 1>, including facial identity, facial structure, hairstyle, head shape, proportions, skin appearance, and distinctive features, is transferred consistently onto the body of <Subject 2>.
+
+<Subject 2> (appears throughout the target video): partially_preserved - the original body, neck position, clothing, pose, motion, gestures, actions, and physical performance are preserved, while only the original head is replaced.
+
+<Video 1> (entire target timeline): partially_preserved - the original video timing, body motion, camera movement, framing, lighting, background, environment, scene composition, and temporal structure are preserved; only the subject's head appearance is modified.
+
+detailed_description:
+
+Preserve <Video 1> as the complete temporal and compositional foundation of the target video. <Subject 2> retains the exact original body, clothing, pose, body proportions, movement, gestures, actions, speed, timing, and interaction with the environment.
+
+Replace only the entire original head of <Subject 2> with <Subject 1>, the reference head identity from <Picture 1>. Preserve the complete recognizable identity of <Subject 1>, including facial structure, skull and head shape, hairstyle, hairline, skin appearance, facial proportions, eyes, eyebrows, nose, mouth, jawline, ears, and distinctive identifying features.
+
+The transferred head follows the original head motion and performance of <Subject 2> throughout <Video 1>, including head rotation, tilt, pitch, yaw, natural translation, facial orientation, gaze direction, and perspective changes. Maintain anatomically correct head scale and a seamless connection between the transferred head and the original neck.
+
+Preserve the lighting conditions of <Video 1> on the transferred head. The head naturally responds to changes in illumination, shadows, highlights, color temperature, exposure, depth of field, motion blur, occlusion, camera angle, and perspective while continuously maintaining the identity established by <Picture 1>.
+
+Maintain strong temporal consistency across every frame. The identity, facial geometry, hairstyle, head size, skin appearance, and distinguishing features of <Subject 1> remain stable during motion and viewpoint changes. Prevent identity drift, facial morphing, hairstyle changes, head-size fluctuations, geometry instability, texture crawling, temporal flickering, frame-to-frame inconsistency, or sudden changes in facial appearance.
+
+Do not alter the body, clothing, hands, pose, gestures, action, background, objects, environment, camera trajectory, framing, lens behavior, scene timing, or composition inherited from <Video 1>. The final result should appear as though <Subject 1>'s head naturally belonged to <Subject 2>'s body during the original recorded performance.
+
+overall_soundscape:
+
+Preserve the original audiovisual timing and visible action structure of <Video 1>. No visual modifications are made outside the head replacement.
+
+non_diegetic_music:
+N/A"""
+DESCRIBE = ("Describe the character in this reference picture as one comma-separated English attribute list, from head to toe, in this order: gender, apparent height, body type, physique, shoulders, waist and proportions; "
+            "head and face shape, jawline, skin tone, eye color, distinctive facial features; hair color, style, length, texture and facial hair; upper-body clothing (garments, exact colors, fit, fabric, collars, sleeves, buttons, zippers, pockets, logos, patterns, layers); "
+            "lower-body clothing (garments, colors, materials, fit, details); footwear (type, colors, materials, style); visible accessories (hats, glasses, earrings, necklaces, chains, watches, bracelets, rings, belts, bags, scarves, piercings); tattoos, scars, wrinkles, makeup. "
+            "Only what is clearly visible; skip what cannot be seen. Never the background, camera, lighting or pose. Start with the gender (\"Male, ...\" or \"Female, ...\"), no article, no full stop. Only the list.")
+DESCRIBE_HEAD = ("Describe the head and face in this reference picture as one comma-separated English attribute list: gender, face shape, head size and jawline, skin tone, eye color, eyebrows, nose, mouth, "
+                 "hair color, style, length and hairline, facial hair, glasses, jewelry and other distinctive features. Only what is clearly visible. Start with the gender (\"Male, ...\" or \"Female, ...\"), no article, no full stop. Only the list.")
+
+
+@PromptServer.instance.routes.get("/samuraiforge/director/fields")
+async def director_fields(request):
+    return web.json_response({key: node.GET_NODE_INFO_V1()["input"] for key, node in SECTIONS.items()})
+
+
+def swap_loras(kind):
+    """The swap LoRA files on this machine for one kind of swap."""
+    return [name for name in folder_paths.get_filename_list("loras") if lora_loader.managed(name) and SWAPS[kind] in name]
+
+
+def with_swap_lora(pipe, kind, seed):
+    """The pipe's models with the swap LoRA on, in both passes."""
+    found = swap_loras(kind) or [edit_loras.fetch("Alissonerdx/Minimax-H3-ComfyUI", SWAP_FILES[kind], "MiniMax H3/concept")]
+    stack = json.dumps({"filter": "all", "items": [{"name": found[0], "on": True, "model": 1.0, "clip": None, "part": "all", "layers": "all",
+                                                    "rank": 0, "random": False, "min": 1, "max": 1}]})
+    loader, model = lora_loader.SAMURAI_LoraLoader(), pipe["artifacts"]["model"]
+    patched, clip, _, report = loader.load(model, stack, seed, True, clip=pipe["artifacts"].get("clip"))
+    artifacts = {"model": patched, "clip": clip, "edit_lora": found[0], "edit_lora_by": "the Director (Edit a video)", "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), report)))}
+    pair = pipe["artifacts"].get("second_pass")
+    if pair and pair[0] is model:
+        artifacts["second_pass"] = (patched, loader.load(pair[1], stack, seed, True, second_pass=True)[0])
+    say(f"Director edit video: {found[0]} at 1.0.")
+    return evolve(pipe, artifacts=artifacts)
+
+
+def capped(items):
+    """The references the model can take at once, in their order: more than that would fail in the encoder."""
+    counts, kept = {}, []
+    for item in items:
+        counts[item["kind"]] = counts.get(item["kind"], 0) + 1
+        if counts[item["kind"]] <= LIMITS.get(item["kind"], 0):
+            kept.append(item)
+    if len(kept) < len(items):
+        say(f"Director: MiniMax H3 takes at most {LIMITS['image']} pictures, {LIMITS['video']} videos and {LIMITS['audio']} sounds; the rest were left out.")
+    return kept
 
 
 def settings_for(node, values):
@@ -181,7 +296,6 @@ class H3Director(io.ComfyNode):
         saved, notes = json.loads(settings), json.loads(notes)
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         # the Director owns every generation setting: its saved sections always win over anything upstream
-        given = set()
         if saved.get("performance"):
             pipe = Performance.execute(pipe, **settings_for(Performance, saved["performance"])).args[0]
         if saved.get("speedup"):
@@ -191,17 +305,51 @@ class H3Director(io.ComfyNode):
         if saved.get("preview") and not pipe["settings"].get("preview"):
             pipe = PreviewSettings.execute(pipe, **settings_for(PreviewSettings, saved["preview"])).args[0]
         entries = parse(items)
-        clips = timeline_clips(saved.get("timeline", {}).get("clips", []), {item["id"]: item for item in entries if "id" in item})
-        # an asset is a reference for the whole video unless it was only put on a track
-        referenced = [item for item in entries if item.get("ref", True) and item.get("enabled", True)]
+        scene = saved.get("scene", {})
         cache, loaded = {}, {}
 
         def load(item):
             return load_asset(item, sam3_checkpoint, loaded, cache)
 
+        def role(name):
+            return next((item for item in entries if item.get("role") == name and item.get("enabled", True)), None)
+
+        # roles hold the inputs a mode reads (first and last frame, the video to continue or edit, the character); the rest are references
+        free = [item for item in entries if item.get("enabled", True) and not item.get("role")]
+        # a workflow saved before scenes had no mode: what it holds says which one it was
+        mode = scene.get("mode") or ("ref2v" if any(item.get("ref", True) for item in free) else "t2v")
+        if mode not in MODES:
+            raise ValueError(f"Unknown Director mode {mode}.")
+        clips = timeline_clips(saved.get("timeline", {}).get("clips", []), {item["id"]: item for item in entries if "id" in item})
+        # an asset is a reference for the whole video unless it was only put on a track
+        referenced = capped([item for item in free if item.get("ref", True)]) if mode == "ref2v" else []
+        if first_frame is None and mode in ("i2v", "fl2v") and role("first"):
+            first_frame = load(role("first"))[0][:1]
+        if last_frame is None and mode in ("fl2v", "l2v") and role("last"):
+            last_frame = load(role("last"))[0][:1]
+        if mode in ("i2v", "fl2v") and first_frame is None:
+            raise ValueError("Add the first frame picture to the scene.")
+        if mode in ("fl2v", "l2v") and last_frame is None:
+            raise ValueError("Add the last frame picture to the scene.")
+        edit_source = None
+        if mode == "edit":
+            character, edit_source = role("identity"), role("source")
+            if character is None or edit_source is None:
+                raise ValueError("Edit video needs the video to edit and the picture of the new character.")
+            referenced = [dict(character, ref=True)]
+            # the source runs the whole length as a guide from frame 0, its sound with it
+            frames = load(edit_source)[0].shape[0]
+            clips = [({"id": "edit-source", "asset": edit_source["id"], "track": "video", "start": 0, "length": frames / 24, "trim": 0, "use": "guide", "sound": True}, edit_source)]
+        if mode == "continue" and source_video is None and role("continue"):
+            source_video, source_audio = load(role("continue"))
+        if mode == "continue" and source_video is None and not any(clip.get("use") == "continue" for clip, _ in clips):
+            raise ValueError("Add the video to continue to the scene.")
+
         if referenced:
             pipe = ReferenceManager.execute(pipe, items=json.dumps(referenced), sam3_checkpoint=sam3_checkpoint).args[0]
         opening = first_frame
+        if opening is None and edit_source is not None:
+            opening = load(edit_source)[0][:1]
         if opening is None:
             opening = next((load(item)[0][:1] for clip, item in clips if clip["track"] == "picture" and clip["start"] < .05), None)
         saved_format = {name: value for name, value in saved.get("format", {}).items()
@@ -211,7 +359,8 @@ class H3Director(io.ComfyNode):
         references["mode"] = "ref2v" if referenced else "t2v"
         pipe = H3References.execute(pipe, **references).args[0]
         fmt = pipe["settings"]["format"]
-        if not referenced and opening is not None and references["frame_fit"] == "match first frame" and not fmt.get("closest"):
+        # an edited video keeps the source's shape
+        if (edit_source is not None or not referenced and opening is not None and references["frame_fit"] == "match first frame") and not fmt.get("closest"):
             pipe = _frame_format(pipe, opening)
 
         lead, lead_sound = source_video, source_audio
@@ -227,20 +376,37 @@ class H3Director(io.ComfyNode):
         negative, target = notes.get("negative", ""), notes.get("negative_goes_to", NEGATIVE_TARGETS[0])
         pipe = _store_prompt(pipe, notes.get("source", "raw"), "", "" if target == "writer only" else negative,
                              "" if target == "encoder only" else negative, soundscape=notes.get("soundscape", ""), music=notes.get("music", "N/A"))
-        if True:
-            writer = settings_for(H3PromptWriter, saved.get("writer", {}))
-            pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
-                *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
-                                                "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom"))))
-            pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
+        writer = settings_for(H3PromptWriter, saved.get("writer", {}))
+        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
+            *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
+                                            "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom",
+                                            "api_sampling", "api_profile", "api_fallback"))))
+        pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
 
         pipe = H3SamplingSettings.execute(pipe, seed=seed, **settings_for(H3SamplingSettings, saved.get("sampling", {}))).args[0]
-        pipe = H3UpscaleSettings.execute(pipe, **settings_for(H3UpscaleSettings, saved.get("upscale", {}))).args[0]
+        upscale = settings_for(H3UpscaleSettings, saved.get("upscale", {}))
+        if pipe["settings"]["format"].get("single_pass"):
+            upscale["enabled"] = False
+        pipe = H3UpscaleSettings.execute(pipe, **upscale).args[0]
         node_id = cls.hidden.unique_id if cls.hidden else None
+        if node_id is not None:
+            # the page shows live frames only from the runs this Director announced
+            PromptServer.instance.send_sync("samuraiforge.v2.director_run", {"node": str(node_id), "prompt_id": PromptServer.instance.last_prompt_id},
+                                            PromptServer.instance.client_id)
         run = settings_for(H3Sequence, saved.get("run", {}))
         auto = saved.get("auto", {})
-        # one prompt for the whole video is the way in, unless parts were already written by hand
-        automatic = auto.get("on", not any(part.get("text") for part in json.loads(parts_json)))
+        if edit_source is not None:
+            # the swap LoRA's own prompt, the same in every clip; the character is described from its picture when the scene does not
+            kind = scene.get("swap", "character")
+            pipe = with_swap_lora(pipe, kind, seed)
+            details = auto.get("script", "").strip().rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, seed, writer_model)
+            text = (CHARACTER_SWAP if kind == "character" else HEAD_SWAP).replace("{details}", details)
+            total = load(edit_source)[0].shape[0] / 24
+            parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": seconds}
+                                     for seconds in h3_plan.clip_lengths(total, float(auto.get("slice", 8)))])
+            story = ""
+        # one prompt for the whole video, planned into clips by the writer; the review step can still change each clip
+        automatic = edit_source is None
         if automatic:
             script = auto.get("script", "").strip()
             if not script:
@@ -272,7 +438,7 @@ class H3Director(io.ComfyNode):
         pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], plan=plan), artifacts={"timeline_media": held})
         replayed = layout(pipe, lead_frames)[0][2]
         if run.get("prompts_only"):
-            report, prompts, previous = [], [], None
+            report, prompts = [], []
             for index, part in enumerate(plan):
                 working, overlap = part_pipe(pipe, index, None)
                 seed = part.get("seed", (pipe["settings"]["sampling"]["first"]["seed"] + index) % 2**64)
@@ -280,7 +446,6 @@ class H3Director(io.ComfyNode):
                 text = prompted["artifacts"]["text"]
                 report.append(f"Part {index + 1}/{len(plan)}:\n{text}")
                 prompts.append({"artifacts": {"text": text, "writer": prompted["artifacts"].get("writer")}})
-                previous = prompts[-1]
             return io.NodeOutput(evolve(pipe, artifacts={"sequence_report": report}), None, None, "\n\n".join(report),
                                  ui={"samuraiforge_prompts": [entry["artifacts"]["text"] for entry in prompts]})
         # the first pass is decoded and kept only when a First Pass Preview node is there to show it

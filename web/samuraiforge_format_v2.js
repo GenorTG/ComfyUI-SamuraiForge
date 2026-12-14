@@ -233,15 +233,6 @@ function randomSeed(node, active, refresh) {
   return () => { hide(seed, !active()); hide(control, !active()); };
 }
 
-// plain facts about what each family is good at, so the size is picked with the picture in mind
-const HINTS = {
-  krea2: "Krea 2 works around 1 MP (1024x1024, 1152x864, 1344x768); the second stage doubles it. A tall frame suits one standing figure; a seated, lying or wide pose fills a tall frame and gets cropped, so use 1:1, 4:3 or landscape for it. A standing figure in a wide frame can come out doubled, as two pictures side by side.",
-  anima: "Anima works around 1 MP (1024x1024, 864x1152, 832x1248, 1344x768); the second stage doubles it. A tall frame suits one standing character; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
-  moss_image: "MOSS Image works around 1 MP (1024x1024, 1024x1536, 1536x1024, 1344x768); the second stage doubles it. A tall frame suits one standing figure; wide poses need a square or landscape frame. A standing figure in a wide frame can come out doubled.",
-  minimax_image: "MiniMax H3 Image is made for large pictures, about 4 to 20 MP, in 32 pixel steps. 1024x1024 is a quick draft. It reads long, detailed prompts and writes text well.",
-};
-const H3_HINT = "MiniMax H3: 960x544 to 1344x768 for the first pass (multiples of 32); the second pass is 200% of the area. Long clips with a large second pass need a lot of VRAM: split them into parts.";
-
 // the VAE cell of each family: a latent cannot be finer
 const CELL = { krea2: 8, anima: 8, moss_image: 16, minimax_image: 16 };
 

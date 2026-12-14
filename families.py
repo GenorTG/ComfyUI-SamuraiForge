@@ -19,7 +19,6 @@ from safetensors import safe_open
 
 import comfy.model_detection
 import comfy.sd
-import folder_paths
 
 
 @dataclass(frozen=True)

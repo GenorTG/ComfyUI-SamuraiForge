@@ -121,9 +121,16 @@ def criticism(what, rejected, change):
             f"{change.strip()}\nWrite a new {what} that fixes exactly this and keeps what was right.")
 
 
+def watched():
+    """Whether the run was queued from a ComfyUI page that is open now: only that page can answer a question.
+    A run queued over the API or from a closed page goes straight through, as if every question was accepted."""
+    server = PromptServer.instance
+    return server.client_id is not None and server.client_id in server.sockets
+
+
 def ask(node_id, payload):
-    """Shows a part on the page and waits for the answer. Cancelling the run ends the wait."""
-    slot = {"event": threading.Event(), "reply": None,
+    """Shows a part on the page that queued the run and waits for the answer. Cancelling the run ends the wait."""
+    slot = {"event": threading.Event(), "reply": None, "client": PromptServer.instance.client_id,
             "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
     _waiting[str(node_id)] = slot
     PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
@@ -137,8 +144,9 @@ def ask(node_id, payload):
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/review")
 async def _waiting_reviews(request):
-    # a reloaded page asks for what it missed
-    return web.json_response([slot["payload"] for slot in _waiting.values()])
+    # a reloaded page asks for what it missed: only the page that queued the run is answered, other people's pages are not
+    client = request.query.get("client")
+    return web.json_response([slot["payload"] for slot in _waiting.values() if client and slot["client"] == client])
 
 
 @PromptServer.instance.routes.post("/samuraiforge/v2/review")

@@ -49,25 +49,17 @@ from .frame_interpolation import NODE_CLASS_MAPPINGS as VFI_CLASS_MAPPINGS, NODE
 from .video_save import NODE_CLASS_MAPPINGS as SAVE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as SAVE_DISPLAY_NAMES
 from .lora_loader import NODE_CLASS_MAPPINGS as LORA_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as LORA_DISPLAY_NAMES
 from .unified_loader import NODE_CLASS_MAPPINGS as LOADER_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as LOADER_DISPLAY_NAMES
-from .empty_latent import NODE_CLASS_MAPPINGS as LATENT_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as LATENT_DISPLAY_NAMES
-from .sampler import NODE_CLASS_MAPPINGS as SAMPLER_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as SAMPLER_DISPLAY_NAMES
-from .two_stage import NODE_CLASS_MAPPINGS as TWO_STAGE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as TWO_STAGE_DISPLAY_NAMES
-from .quantize_model import NODE_CLASS_MAPPINGS as QUANT_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as QUANT_DISPLAY_NAMES
 from .minimax_decode import NODE_CLASS_MAPPINGS as DECODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as DECODE_DISPLAY_NAMES
-from . import image_library, image_actions, h3_actions
-from . import legacy
-from .moss_nodes import NODE_CLASS_MAPPINGS as MOSS_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as MOSS_DISPLAY_NAMES
-from .h3_generate import NODE_CLASS_MAPPINGS as ENDLESS_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as ENDLESS_DISPLAY_NAMES
-from .h3_settings import NODE_CLASS_MAPPINGS as H3_SETTINGS_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as H3_SETTINGS_DISPLAY_NAMES
+from . import image_library, image_actions, h3_actions  # noqa: F401  (register their routes)
 from .preview_override import NODE_CLASS_MAPPINGS as PREVIEW_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as PREVIEW_DISPLAY_NAMES
 from .load_image import NODE_CLASS_MAPPINGS as IMAGE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as IMAGE_DISPLAY_NAMES
-from . import h3_ideas  # noqa: F401  (registers the saved-ideas routes)
-from .load_video import NODE_CLASS_MAPPINGS as VIDEO_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as VIDEO_DISPLAY_NAMES
-from .load_audio import NODE_CLASS_MAPPINGS as AUDIO_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as AUDIO_DISPLAY_NAMES
+from huggingface_hub import HfApi
 import transformers
 from transformers import AutoModelForCausalLM, AutoProcessor, AutoTokenizer, BitsAndBytesConfig
 from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
 from transformers.utils.chat_template_utils import render_jinja_template
+from .console import say
+from . import data_store
 
 try:
     from transformers import AutoModelForImageTextToText as AutoVision
@@ -571,7 +563,7 @@ def _generate_checked(attempt, seed, min_chars, auto_retry, tries=3):
         texts.append(text)
         seed = _next_seed(seed)
         if index + 1 < tries and auto_retry:
-            print(f"[Samurai Forge] output rejected ({reason}); retrying with a new seed ({index + 2}/{tries}).")
+            say(f"output rejected ({reason}); retrying with a new seed ({index + 2}/{tries}).")
     if reason == "repetitive":
         return _dedupe_repeats(max(texts, key=len))
     return texts[-1]
@@ -779,7 +771,7 @@ def _drop_absent_references(text, picture_count, has_video, user_text):
                 kept.append(sentence)
         lines.append(" ".join(kept))
     if removed:
-        print(f"[Samurai Forge] removed {removed} sentence(s) that cited media which is not connected.")
+        say(f"removed {removed} sentence(s) that cited media which is not connected.")
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
@@ -891,8 +883,25 @@ def _split_thinking(text):
 
 DEFAULT_PRESET = "Enhance"
 
-HERETIC_MODELS = SAMURAI_MODELS.get("heretic_hf_models") or []
-GGUF_MODELS = SAMURAI_MODELS.get("gguf_models") or []
+# writer models the user added from a Hugging Face repo; kept per user beside their other Samurai Forge data
+USER_MODELS_PATH = data_store.path("writer_models.json")
+USER_MODELS = data_store.read_json(USER_MODELS_PATH, default={"heretic_hf_models": [], "gguf_models": []})
+HERETIC_MODELS = (SAMURAI_MODELS.get("heretic_hf_models") or []) + USER_MODELS.get("heretic_hf_models", [])
+
+
+def _per_quant(items):
+    """One picker entry per GGUF file: the quant is part of the model choice, not a separate setting."""
+    for item in items:
+        for quant, filename in (item.get("quant_files") or {}).items():
+            label = item["label"].replace("{quant}", quant.upper()) + (" (recommended)" if item.get("recommended") == quant else "")
+            yield {**item, "key": f"{item['key']}_{quant}" if "{quant}" in item["label"] else item["key"], "label": label, "quant_files": {quant: filename}}
+
+
+GGUF_MODELS = list(_per_quant((SAMURAI_MODELS.get("gguf_models") or []) + USER_MODELS.get("gguf_models", [])))
+# workflows saved while one entry held every quant name the model without one: they get its recommended quant
+_ONE_ENTRY_LABELS = {item["label"].replace("{quant}", "GGUF"): next(
+    (entry["label"] for entry in GGUF_MODELS if entry["key"] == f"{item['key']}_{item.get('recommended', 'q4')}"), None)
+    for item in SAMURAI_MODELS.get("gguf_models") or []}
 LOCAL_SCAN_DIRS = SAMURAI_MODELS.get("local_scan_dirs") or []
 
 def _safetensors_is_decoder(path):
@@ -1003,16 +1012,9 @@ def _model_dir(entry):
     return path
 
 
-def _gguf_local_quants(entry):
-    quant_files = entry.get("quant_files") or {}
-    if not quant_files:
-        return []
-    base_dir = _entry_dir(entry)
-    scanned = _SCANNED_GGUF_NAMES
-    return [
-        quant for quant, filename in quant_files.items()
-        if (base_dir / filename).is_file() or filename in scanned
-    ]
+def _gguf_is_local(entry):
+    filename = next(iter((entry.get("quant_files") or {}).values()), "")
+    return bool(filename) and ((_entry_dir(entry) / filename).is_file() or filename in _SCANNED_GGUF_NAMES)
 
 
 def _entry_local_path(entry):
@@ -1053,11 +1055,9 @@ def _entry_label(entry):
     """(picker label, is_local): [LOCAL ...] for models on disk or in the HF cache, [DOWNLOAD] for the rest."""
     label = entry["option"]
     if entry.get("kind") == "gguf":
-        quants = _gguf_local_quants(entry)
         tag = _vision_tag(entry)
-        if quants:
-            ordered = [q for q in ("q4", "q5", "q6", "q8") if q in quants]
-            return f"[LOCAL {'/'.join(q.upper() for q in ordered)}]{tag} {label}", True
+        if _gguf_is_local(entry):
+            return f"[LOCAL]{tag} {label}", True
         return f"[DOWNLOAD]{tag} {label}", False
     if _entry_local_path(entry) or (_download_dir(entry) / "config.json").is_file():
         return f"[LOCAL] {label}", True
@@ -1065,28 +1065,14 @@ def _entry_label(entry):
 
 
 def _source_options(kind):
-    """Picker labels for one source, local models first: catalog entries on disk, scanned files, then downloads."""
+    """Picker labels for one source, the curated and user-added models on disk first, then those fetched on first use.
+    Other files on disk are reached through the writer model path field, not listed: most text encoders cannot write."""
     labelled = [_entry_label(e) for e in HERETIC_MODEL_ENTRIES if e["kind"] == kind]
-    local = [label for label, is_local in labelled if is_local]
-    # a catalog entry already lists its file; the raw scan would show the same file twice
-    covered = {path.lower() for path in (_entry_local_path(e) for e in HERETIC_MODEL_ENTRIES if e["kind"] == kind) if path}
-    for entry in LOCAL_TEXT_MODELS:
-        if entry["kind"] != ("gguf" if kind == "gguf" else "safetensors"):
-            continue
-        if str(entry["path"]).lower() in covered:
-            continue
-        tag = ""
-        if kind == "gguf":
-            tag = " [VISION]" if any(Path(entry["path"]).parent.glob("*mmproj*.gguf")) else " [TEXT]"
-        local.append(f"[LOCAL]{tag} {entry['option']}")
-    remote = [label for label, is_local in labelled if not is_local]
-    return local, remote
+    return [label for label, is_local in labelled if is_local], [label for label, is_local in labelled if not is_local]
 
 
 LOCAL_SAFETENSORS_OPTIONS, REMOTE_SAFETENSORS_OPTIONS = _source_options("hf")
 LOCAL_GGUF_OPTIONS, REMOTE_GGUF_OPTIONS = _source_options("gguf")
-SAFETENSORS_MODEL_OPTIONS = (LOCAL_SAFETENSORS_OPTIONS + REMOTE_SAFETENSORS_OPTIONS) or ["none"]
-GGUF_MODEL_OPTIONS = (LOCAL_GGUF_OPTIONS + REMOTE_GGUF_OPTIONS) or ["none"]
 
 # names saved by older workflows; the presets no longer duplicate SFW/NSFW
 LEGACY_PRESETS = {
@@ -1110,23 +1096,8 @@ _PRESETS = sorted(
 PRESET_OPTIONS = ["auto"] + _PRESETS
 
 MODE_OPTIONS = ["text_only", "inputs"]
-QUANT_OPTIONS = ["auto", "fp16", "q8", "q6", "q5", "q4"]
-GGUF_QUANT_ORDER = ("q8", "q6", "q5", "q4")
-# fit-check outcomes remembered per model: the first picture call with the video models staged coarsens the quant,
-# and a later text-only call with free VRAM would flip back to the slow finer quant and reload it; keep the coarse decision
-_GGUF_QUANT_MEMO = {}
-
-
-def _gguf_quant_order(quantization, quant_files):
-    requested = {
-        "q8": "q8", "8bit": "q8", "q6": "q6", "6bit": "q6",
-        "q5": "q5", "5bit": "q5", "q4": "q4", "4bit": "q4",
-        "fp16": "q8", "auto": "q8",
-    }.get(quantization or "auto", "q8")
-    order = [requested] + [key for key in GGUF_QUANT_ORDER if key != requested]
-    return [key for key in order if key in quant_files]
-
-
+# safetensors only: fp16 loads in full, q8 / q4 are converted on load to save VRAM; a GGUF file is its own quant
+QUANT_OPTIONS = ["auto", "fp16", "q8", "q4"]
 _STATUS_PREFIX_RE = re.compile(r"^\[(?:AVAILABLE|LOCAL|DOWNLOAD)[^\]]*\]\s*", re.I)
 
 
@@ -1141,6 +1112,7 @@ def _resolve_model_entry(option):
         # never fall back to a remote repository: a writer needs a model the user picked or a local file
         return None
     label = _bare_option(option)
+    label = _ONE_ENTRY_LABELS.get(label) or label
     for e in HERETIC_MODEL_ENTRIES:
         if e["option"] == label:
             if e["kind"] == "hf":
@@ -1335,32 +1307,6 @@ def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None):
     return (weights + kv_bytes) * fraction + extra + _VRAM_SPARE
 
 
-def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None):
-    """GPU layer count for the VRAM that is free right now (other processes included)."""
-    try:
-        free_bytes = torch.cuda.mem_get_info()[0]
-    except Exception:
-        return 0
-    profile = _gguf_kv_profile(path)
-    if profile is None:
-        return 0
-    n_layers, kv_per_token, swa = profile
-    kv = kv_per_token * (min(n_ctx, swa) * 0.95 + n_ctx * 0.05) if swa is not None else kv_per_token * n_ctx
-    extra = mmproj_path.stat().st_size + _VISION_COMPUTE if mmproj_path is not None else 0
-    cost = (path.stat().st_size + kv) / n_layers
-    return max(0, min(n_layers, int((free_bytes - extra - _VRAM_SPARE) / cost)))
-
-
-def _gguf_layer_cost(path, n_ctx):
-    """VRAM one more GPU layer costs (weights and KV), for the one-layer tolerance below."""
-    profile = _gguf_kv_profile(path)
-    if profile is None:
-        return 0
-    n_layers, kv_per_token, swa = profile
-    kv = kv_per_token * (min(n_ctx, swa) * 0.95 + n_ctx * 0.05) if swa is not None else kv_per_token * n_ctx
-    return (path.stat().st_size + kv) / n_layers
-
-
 def _gpu_budget_bytes():
     try:
         total = torch.cuda.get_device_properties(0).total_memory
@@ -1381,7 +1327,7 @@ def _auto_gguf_fit(path, mmproj_path, budget):
     profile = _gguf_kv_profile(path)
     if profile is None:
         return None
-    n_layers, kv_per_token, swa = profile
+    _, kv_per_token, swa = profile
     weights = path.stat().st_size
     extra = mmproj_path.stat().st_size if mmproj_path is not None else 0
     scales = {"f16": 1.0, "q8_0": 0.5, "q4_0": 0.28}
@@ -1390,62 +1336,23 @@ def _auto_gguf_fit(path, mmproj_path, budget):
             kv = kv_per_token * (min(ctx, swa) * 0.95 + ctx * 0.05) if swa is not None else kv_per_token * ctx
             if weights + kv * scales[kind] + extra <= budget:
                 return {"context_size": ctx, "gpu_layers": -1, "kv_cache_type": kind, "offload_kqv": True}
-    ctx, kind = 4096, "q8_0"
-    kv = kv_per_token * (min(ctx, swa) * 0.95 + ctx * 0.05) if swa is not None else kv_per_token * ctx
-    cost = (weights + kv * scales[kind] + extra) / n_layers
-    layers = max(0, int((budget - extra - 512 * 1024 ** 2) / cost)) if cost > 0 else 0
-    return {"context_size": ctx, "gpu_layers": layers, "kv_cache_type": kind, "offload_kqv": True}
+    return None
 
 
-def _auto_gguf_settings(entry, quantization, mmproj_path=None):
+def _auto_gguf_settings(entry, mmproj_path=None):
     budget = _gpu_budget_bytes()
-    if budget <= 0:
+    path = _find_gguf(entry, download=False)
+    fit = _auto_gguf_fit(path, mmproj_path, budget) if path is not None and budget > 0 else None
+    if fit is None:
         return {}
-    candidates = []
-    if quantization in ("auto", "fp16", ""):
-        for q in ("q8", "q6", "q5", "q4"):
-            path = _find_gguf(entry, q, download=False, exact=True)
-            if path is not None:
-                candidates.append((q, path))
-    else:
-        path = _find_gguf(entry, quantization, download=False, exact=True)
-        if path is not None:
-            candidates.append((quantization, path))
-        else:
-            for q in ("q8", "q6", "q5", "q4"):
-                local = _find_gguf(entry, q, download=False, exact=True)
-                if local is not None:
-                    candidates.append((q, local))
-            if candidates:
-                print(f"[Samurai Forge] {quantization} is not local; using local {candidates[0][0]}.")
-    chosen = None
-    for q, path in candidates:
-        fit = _auto_gguf_fit(path, mmproj_path, budget)
-        if fit is not None:
-            chosen = (q, fit)
-            break
-    if chosen is None:
-        return {"quantization": "q4" if quantization in ("auto", "fp16", "") else quantization}
-    q, fit = chosen
     batch, ubatch = _auto_batch(budget)
-    settings = {
-        "quantization": q, "batch_size": batch, "ubatch_size": ubatch,
-        "swa_full": False, "flash_attn": "auto",
-    }
-    settings.update(fit)
-    return settings
+    return {"batch_size": batch, "ubatch_size": ubatch, "swa_full": False, "flash_attn": "auto", **fit}
 
 
-def _auto_gguf_path_settings(path, quantization, mmproj=None):
+def _auto_gguf_path_settings(path, mmproj=None):
     budget = _gpu_budget_bytes()
     batch, ubatch = _auto_batch(budget)
-    file_quant = re.search(r"[-_.](q[2-8])_", path.name.lower())
-    settings = {
-        "quantization": file_quant.group(1) if file_quant else quantization,
-        "batch_size": batch, "ubatch_size": ubatch, "swa_full": False, "flash_attn": "auto",
-    }
-    settings.update(_auto_gguf_fit(path, mmproj, budget) or {})
-    return settings
+    return {"batch_size": batch, "ubatch_size": ubatch, "swa_full": False, "flash_attn": "auto", **(_auto_gguf_fit(path, mmproj, budget) or {})}
 
 
 def _dir_params_b(path):
@@ -1499,74 +1406,32 @@ def _gguf_chat_format(name):
     return None
 
 
-def _gguf_avail_tokens(entry):
-    key = (entry or {}).get("key")
-    for item in HERETIC_MODEL_ENTRIES:
-        if item.get("key") == key:
-            return [t.lower() for t in (item.get("avail_match") or [])]
-    return []
+def _gguf_no_room(path, reason):
+    """A writer GGUF that does not fit stops the run: a slower or smaller stand-in would hide the cause."""
+    message = (f"[Samurai Forge] the writer {path.name} does not fit: {reason}. Free VRAM (close other GPU programs or unload models), "
+               "lower the writer context size, or pick a smaller model or quant such as the Q4 or the 4B.")
+    say(message, "error")
+    raise RuntimeError(message)
 
 
 def _scanned_ggufs():
     return [m["path"] for m in LOCAL_TEXT_MODELS if (m.get("path") or "").lower().endswith(".gguf")]
 
 
-def _find_gguf(entry, quantization, download=True, exact=False):
-    """Find or download a GGUF for a catalog entry, honouring the requested quant."""
-    qf = (entry or {}).get("quant_files") or {}
-    if not qf:
+def _find_gguf(entry, download=True):
+    """The entry's GGUF file: on disk, or downloaded on first use."""
+    filename = next(iter(((entry or {}).get("quant_files") or {}).values()), "")
+    if not filename:
         return None
-    order = _gguf_quant_order(quantization, qf) or list(qf)
-    if exact:
-        order = order[:1]
-
-    base_dir = _model_dir(entry)
-    scanned = _scanned_ggufs()
-    repo_id = (entry or {}).get("repo_id")
-
-    def local(name):
-        candidate = base_dir / name
-        if candidate.is_file():
-            return candidate
-        for path in scanned:
-            if Path(path).name == name:
-                return Path(path)
-        return None
-
-    def download_q(name):
-        if not repo_id or not download:
-            return None
-        from huggingface_hub import hf_hub_download
-        try:
-            print(f"[Samurai Forge] downloading {name} into {base_dir} (first use).")
-            return Path(hf_hub_download(repo_id=repo_id, filename=name, local_dir=base_dir))
-        except Exception:
-            return None
-
-    found = local(qf[order[0]])
-    if found is not None:
+    base_dir = _entry_dir(entry)
+    if (base_dir / filename).is_file():
+        return base_dir / filename
+    found = next((Path(path) for path in _scanned_ggufs() if Path(path).name == filename), None)
+    if found is not None or not download or not entry.get("repo_id"):
         return found
-    found = download_q(qf[order[0]])
-    if found is not None:
-        return found
-
-    for key in order[1:]:
-        found = local(qf[key])
-        if found is not None:
-            return found
-        found = download_q(qf[key])
-        if found is not None:
-            return found
-
-    if exact:
-        return None
-
-    tokens = _gguf_avail_tokens(entry)
-    if tokens:
-        matches = [p for p in scanned if all(t in Path(p).name.lower() for t in tokens)]
-        if matches:
-            return Path(matches[0])
-    return None
+    from huggingface_hub import hf_hub_download
+    say(f"downloading {filename} into {base_dir} (first use).")
+    return Path(hf_hub_download(repo_id=entry["repo_id"], filename=filename, local_dir=_model_dir(entry)))
 
 
 def _find_mmproj(gguf_path, entry):
@@ -1620,7 +1485,7 @@ def _resolve_mmproj(gguf_path, entry, override=""):
     return _find_mmproj(gguf_path, entry)
 
 
-def _gguf_target(option, quantization):
+def _gguf_target(option):
     """(catalog entry, gguf path) for a picker option: scanned local file (relative label or absolute path) or catalog model."""
     text = str(option or "")
     local = _local_model_option(text) or (text if text.lower().endswith(".gguf") and Path(text).is_file() else "")
@@ -1628,7 +1493,7 @@ def _gguf_target(option, quantization):
         return None, Path(local)
     resolved = _resolve_model_entry(text)
     entry = resolved.get("entry") if resolved else None
-    path = _find_gguf(entry, quantization, download=False) if entry else None
+    path = _find_gguf(entry, download=False) if entry else None
     return entry, path
 
 
@@ -1649,8 +1514,8 @@ MODEL_OPTIONS = (
     + [f"[gguf] {option}" for option in REMOTE_GGUF_OPTIONS]
     + [f"[safetensors] {option}" for option in REMOTE_SAFETENSORS_OPTIONS]
 )
-print(
-    f"[Samurai Forge] {len(LOCAL_GGUF_OPTIONS)} local GGUF and {len(LOCAL_SAFETENSORS_OPTIONS)} local safetensors models ready; "
+say(
+    f"{len(LOCAL_GGUF_OPTIONS)} local GGUF and {len(LOCAL_SAFETENSORS_OPTIONS)} local safetensors models ready; "
     f"{len(REMOTE_GGUF_OPTIONS) + len(REMOTE_SAFETENSORS_OPTIONS)} catalog models would download on first use."
 )
 
@@ -1661,12 +1526,10 @@ def _check_not_header(option):
 
 
 def _default_model_option():
-    """A local GGUF is the fastest path, so prefer one when llama.cpp is installed; else the first safetensors entry."""
-    if importlib.util.find_spec("llama_cpp") is not None:
-        for option in MODEL_OPTIONS:
-            if option.startswith("[gguf] [LOCAL"):
-                return option
-    return next((option for option in MODEL_OPTIONS if option.startswith("[safetensors] ")), MODEL_OPTIONS[0])
+    """The recommended writer, the 9B GGUF, local or fetched on first use; the 9B safetensors without llama.cpp."""
+    key = "gguf_qwen38_9b_distill_heretic_q4" if importlib.util.find_spec("llama_cpp") is not None else "hf_qwen38_9b_distill_heretic"
+    label = _option_for_key(key)
+    return next((option for option in MODEL_OPTIONS if _bare_option(option.split("] ", 1)[-1]) == label), MODEL_OPTIONS[0])
 
 
 _DEFAULT_MODEL = _default_model_option()
@@ -1698,11 +1561,7 @@ def _display_model(name, source):
     resolved = _resolve_model_entry(bare)
     if source == "GGUF":
         entry = resolved.get("entry") if resolved else None
-        quants = _gguf_local_quants(entry) if entry else []
-        if quants:
-            ordered = [q for q in ("q4", "q5", "q6", "q8") if q in quants]
-            return f"[LOCAL {'/'.join(q.upper() for q in ordered)}] {bare}"
-        return f"[DOWNLOAD] {bare}"
+        return f"[LOCAL] {bare}" if entry and _gguf_is_local(entry) else f"[DOWNLOAD] {bare}"
     local = (resolved or {}).get("local_path") or ""
     repo = (resolved or {}).get("repo_id") or ""
     if local or (repo and (_download_dir(resolved) / "config.json").is_file()):
@@ -1714,7 +1573,7 @@ def _settings_report(settings):
     source = settings.get("source", "safetensors")
     if source == "GGUF":
         return (
-            f"GGUF {_display_model(settings.get('gguf_model'), 'GGUF')} | quant {settings.get('quantization')} | "
+            f"GGUF {_display_model(settings.get('gguf_model'), 'GGUF')} | "
             f"ctx {settings.get('context_size')} | gpu_layers {settings.get('gpu_layers')} | "
             f"kv {settings.get('kv_cache_type')} | batch {settings.get('batch_size')}/{settings.get('ubatch_size')}"
         )
@@ -1732,12 +1591,12 @@ def _recommend_settings(data):
         "quantization": quantization,
     }
     if source == "GGUF":
-        entry, path = _gguf_target(gguf_model, quantization)
+        entry, path = _gguf_target(gguf_model)
         mmproj = _local_mmproj(path, entry) if path is not None else None
         if entry is None and path is not None:
-            settings.update(_auto_gguf_path_settings(path, quantization, mmproj))
-        else:
-            settings.update(_auto_gguf_settings(entry, quantization, mmproj))
+            settings.update(_auto_gguf_path_settings(path, mmproj))
+        elif entry is not None:
+            settings.update(_auto_gguf_settings(entry, mmproj))
     elif source == "safetensors":
         settings.update(_auto_safetensors_settings(_resolve_model_entry(safetensors_model), _local_model_option(safetensors_model)))
     for key, value in (
@@ -1755,16 +1614,16 @@ def _test_settings(data):
     if source == "connected clip":
         return {"ok": True, "message": "connected clip is verified when the Model node runs.", "settings": {}}
     if source == "GGUF":
-        return _test_gguf(gguf_model, quantization)
+        return _test_gguf(gguf_model)
     return _test_safetensors(safetensors_model, quantization)
 
 
-def _test_gguf(option, quantization):
-    entry, path = _gguf_target(option, quantization)
+def _test_gguf(option):
+    entry, path = _gguf_target(option)
     if path is None:
         return {"ok": False, "message": "model is not downloaded yet; run it once, then test."}
     mmproj = _local_mmproj(path, entry)
-    plan = _auto_gguf_path_settings(path, quantization, mmproj) if entry is None else _auto_gguf_settings(entry, quantization, mmproj)
+    plan = _auto_gguf_path_settings(path, mmproj) if entry is None else _auto_gguf_settings(entry, mmproj)
     ctx = int(plan.get("context_size", 16384))
     kv = plan.get("kv_cache_type", "f16")
     layers = int(plan.get("gpu_layers", -1))
@@ -1813,7 +1672,6 @@ def _test_gguf(option, quantization):
                 "ok": True,
                 "message": f"loaded {path.name} at {test_ctx} tokens, kv {test_kv}, gpu_layers {layers}.",
                 "settings": {
-                    "quantization": plan.get("quantization", quantization),
                     "context_size": test_ctx, "kv_cache_type": test_kv, "gpu_layers": layers,
                     "batch_size": batch, "ubatch_size": ubatch, "offload_kqv": True,
                     "swa_full": False, "flash_attn": "auto",
@@ -1877,12 +1735,12 @@ def _scan_configs(data):
     lines = []
     if scope == "all local":
         for entry in GGUF_MODELS:
-            path = _find_gguf(entry, "auto", download=False)
+            path = _find_gguf(entry, download=False)
             if path is None:
                 continue
             key = entry.get("key") or path.stem
             mmproj = _local_mmproj(path, entry)
-            cfg = _auto_gguf_settings(entry, "auto", mmproj)
+            cfg = _auto_gguf_settings(entry, mmproj)
             cfg.update({"source": "GGUF", "gguf_model": _option_for_key(key) or key, "safetensors_model": "auto"})
             configs[key] = cfg
             lines.append(f"{key}: {_settings_report(cfg)}")
@@ -1949,15 +1807,12 @@ class SAMURAI_Model:
             "clip": clip,
         }
         if source == "GGUF":
-            entry, path = _gguf_target(gguf_model, quantization)
+            entry, path = _gguf_target(gguf_model)
             mmproj = _local_mmproj(path, entry) if path is not None else None
             if entry is None and path is not None:
-                settings.update(_auto_gguf_path_settings(path, quantization, mmproj))
-            else:
-                settings.update(_auto_gguf_settings(entry, quantization, mmproj))
-                if quantization == "auto":
-                    # the quant is picked when the writer loads: only then are the pictures and the free VRAM known
-                    settings["quantization"] = "auto"
+                settings.update(_auto_gguf_path_settings(path, mmproj))
+            elif entry is not None:
+                settings.update(_auto_gguf_settings(entry, mmproj))
         elif source == "safetensors":
             settings.update(_auto_safetensors_settings(_resolve_model_entry(safetensors_model), _local_model_option(safetensors_model) or local))
         for key, value in (
@@ -1968,16 +1823,15 @@ class SAMURAI_Model:
         if int(context_size) > 0:
             settings["context_size"] = int(context_size)
         if source == "GGUF":
-            entry, _ = _gguf_target(gguf_model, settings.get("quantization", quantization))
-            chosen = settings.get("quantization", quantization)
-            if entry is not None and _find_gguf(entry, chosen, download=False, exact=chosen != "auto") is None:
-                print(f"[Samurai Forge] {gguf_model} ({chosen}) is not local; it will download on first use.")
+            entry, path = _gguf_target(gguf_model)
+            if entry is not None and path is None:
+                say(f"{gguf_model} is not local; it will download on first use.")
         elif source == "safetensors":
             resolved = _resolve_model_entry(safetensors_model)
             repo = (resolved or {}).get("repo_id") or ""
             local = (resolved or {}).get("local_path") or ""
             if repo and not local and not (_download_dir(resolved) / "config.json").is_file():
-                print(f"[Samurai Forge] {safetensors_model} is not local; it will download on first use.")
+                say(f"{safetensors_model} is not local; it will download on first use.")
         if source == "connected clip":
             if clip is None:
                 raise ValueError("[Samurai Forge] model is 'connected clip' but no CLIP input is connected.")
@@ -1986,7 +1840,7 @@ class SAMURAI_Model:
             except Exception as exc:
                 raise ValueError(f"[Samurai Forge] connected CLIP failed to tokenize: {exc}") from exc
         report = _settings_report(settings)
-        print(f"[Samurai Forge] model: {report}")
+        say(f"model: {report}")
         return (settings, report)
 
 
@@ -2011,7 +1865,7 @@ class SAMURAI_ConfigFinder:
     def scan(self, scope, model, quantization, **kwargs):
         result = _scan_configs({"scope": scope, "model": model, "quantization": quantization})
         for line in result["report"].splitlines():
-            print(f"[Samurai Forge] {line}")
+            say(f"{line}")
         return {"ui": {"text": [result["report"]]}, "result": (result["report"],)}
 
 
@@ -2029,8 +1883,65 @@ try:
     async def _samuraiforge_scan(request):
         data = await request.json()
         return web.json_response(await asyncio.to_thread(_scan_configs, data))
+
+    @PromptServer.instance.routes.get("/samuraiforge/writer_models/repo")
+    async def _samuraiforge_writer_repo(request):
+        try:
+            repo = _repo_id(request.query.get("repo", ""))
+            files = await asyncio.to_thread(lambda: HfApi().list_repo_files(repo))
+        except Exception as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        ggufs = [name for name in files if name.endswith(".gguf")]
+        return web.json_response({"repo": repo, "quants": [name for name in ggufs if "mmproj" not in name.lower()],
+                                  "mmproj": [name for name in ggufs if "mmproj" in name.lower()],
+                                  "safetensors": any(name.endswith(".safetensors") for name in files) and "config.json" in files})
+
+    @PromptServer.instance.routes.post("/samuraiforge/writer_models/add")
+    async def _samuraiforge_writer_add(request):
+        data = await request.json()
+        try:
+            option = _add_user_model(_repo_id(data.get("repo", "")), data.get("file", ""), data.get("mmproj", ""))
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"option": option, "options": MODEL_OPTIONS})
 except Exception:
     pass
+
+
+def _repo_id(text):
+    """owner/name from a repo id or a huggingface.co link."""
+    repo = re.sub(r"^https?://(?:www\.)?huggingface\.co/", "", text.strip()).split("/tree/")[0].split("/blob/")[0].strip("/")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise ValueError("[Samurai Forge] give a Hugging Face repo as owner/name or its huggingface.co link.")
+    return repo
+
+
+def _add_user_model(repo, file, mmproj):
+    """Save a picked GGUF quant (with its vision file) or a safetensors repo as a writer model of this user, and list it."""
+    name = Path(file).name
+    if file and not (name.endswith(".gguf") and "/" not in file):
+        raise ValueError("[Samurai Forge] pick one .gguf file from the top of the repo.")
+    found = re.search(r"(?i)\b(q[4-8])", name)
+    quant = found[1].lower() if found else "q8"
+    item = {"key": f"user_{re.sub(r'[^a-z0-9]+', '_', (repo + ('/' + name if file else '')).lower())}", "repo_id": repo,
+            "label": f"{name.removesuffix('.gguf') if file else repo.split('/')[1]} [your model]"}
+    kind = "gguf" if file else "hf"
+    if file:
+        item.update(base_dir="LLM/GGUF", quant_files={quant: name}, avail_match=[name.removesuffix(".gguf")],
+                    **({"mmproj_file": Path(mmproj).name} if mmproj else {}))
+    section = "gguf_models" if file else "heretic_hf_models"
+    if all(entry["key"] != item["key"] for entry in USER_MODELS.setdefault(section, [])):
+        USER_MODELS[section].append(item)
+        data_store.folder()
+        data_store.write_json(USER_MODELS_PATH, USER_MODELS)
+        (GGUF_MODELS if file else HERETIC_MODELS).append(item)
+        entry = _catalog_entry(item, kind)
+        HERETIC_MODEL_ENTRIES.append(entry)
+        label, is_local = _entry_label(entry)
+        option = f"[{'gguf' if file else 'safetensors'}] {label}"
+        # the widget lists share this list, so the pick shows without a restart
+        MODEL_OPTIONS.insert(MODEL_OPTIONS.index(REMOTE_HEADER) if is_local else len(MODEL_OPTIONS), option)
+    return next(option for option in MODEL_OPTIONS if _bare_option(option.split("] ", 1)[-1]) == item["label"])
 
 
 # ---------------- external writer API ----------------
@@ -2292,7 +2203,7 @@ class SAMURAI_PromptEnhancer:
     ):
         if enhancement_preset == "auto" and pipe:
             enhancement_preset = _family_preset(pipe.get("family"), any(value is not None for value in (image, image2, image3)), video is not None)
-        print("[Samurai Forge] request received.")
+        say("request received.")
         cfg = model if isinstance(model, dict) else {}
         api = _api_config("api" if llm_backend else "local", api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
         if api["llm_backend"] != "api" and cfg.get("llm_backend") == "api":
@@ -2320,7 +2231,7 @@ class SAMURAI_PromptEnhancer:
         if not sys_text:
             key = enhancement_preset if enhancement_preset and enhancement_preset in SAMURAI_PRESETS else DEFAULT_PRESET
             if enhancement_preset and enhancement_preset not in PRESET_OPTIONS:
-                print(f"[Samurai Forge] preset '{enhancement_preset}' not found; using {DEFAULT_PRESET}.")
+                say(f"preset '{enhancement_preset}' not found; using {DEFAULT_PRESET}.", "warn")
             entry = SAMURAI_PRESETS.get(key) or {}
             sys_text = entry.get("text") or entry.get("system_prompt") or (SAMURAI_PRESETS.get(DEFAULT_PRESET) or {}).get("text") or ""
 
@@ -2366,7 +2277,7 @@ class SAMURAI_PromptEnhancer:
         length_line = ""
         if length_cap:
             unit = "tags" if is_tags else "words"
-            print(f"[Samurai Forge] output capped at {length_cap} {unit}{'' if length_auto else ' (length_words override)'}; trim detail instead of dropping content.")
+            say(f"output capped at {length_cap} {unit}{'' if length_auto else ' (length_words override)'}; trim detail instead of dropping content.")
             length_line = (f"# Output length\nHard limit: at most {length_cap} {unit}. "
                            + ("Set by the user; " if not length_auto else "Chosen for this model family; ")
                            + "aim for the range in the output section and compress detail to fit. Never drop a requested element.")
@@ -2422,7 +2333,7 @@ class SAMURAI_PromptEnhancer:
         else:
             minimum = 900
         if max_tokens < minimum:
-            print(f"[Samurai Forge] max_tokens {max_tokens} is below the {minimum} this preset needs; using {minimum}.")
+            say(f"max_tokens {max_tokens} is below the {minimum} this preset needs; using {minimum}.")
             max_tokens = minimum
         if length_cap:
             per = 8 if is_tags else 2.2 if minimax_key else 1.8
@@ -2490,7 +2401,7 @@ class SAMURAI_PromptEnhancer:
                 best_answer, best_words, best_complete = answer, words, complete
             if not problem or not auto_retry or attempt == 2:
                 break
-            print(f"[Samurai Forge] output rejected ({problem}); retrying with a new seed.")
+            say(f"output rejected ({problem}); retrying with a new seed.")
             seed = _next_seed(seed)
             system_prompt += (f"\n\n# Correction\nYour previous answer broke the required format: {problem}. "
                               "Write the whole prompt again and follow the output contract and the action rules exactly.")
@@ -2508,7 +2419,7 @@ class SAMURAI_PromptEnhancer:
                 problem = _dialogue_problem(answer, language)
                 if not problem:
                     break
-                print(f"[Samurai Forge] dialogue rejected ({problem}); retrying once.")
+                say(f"dialogue rejected ({problem}); retrying once.")
                 seed = _next_seed(seed)
                 enhanced = run(seed, system_prompt + f"\n\n# Correction\nYour previous answer broke the dialogue format: {problem}. Write the whole prompt again and follow the Dialogue section exactly.")
                 answer, thinking = _split_thinking(enhanced)
@@ -2617,7 +2528,7 @@ class SAMURAI_PromptEnhancer:
                     payload["frequency_penalty"] = float(repetition_penalty) - 1.0
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
-        print(f"[Samurai Forge] external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
+        say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
         data = _api_post(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload)
         if kind == "anthropic":
             parts = data.get("content") or []
@@ -2652,17 +2563,7 @@ class SAMURAI_PromptEnhancer:
             entry = resolved.get("entry") if resolved.get("kind") == "gguf" else None
             if entry is None:
                 raise ValueError(f"[Samurai Forge] '{model_name}' is a safetensors catalog entry; pick a [gguf] option for the GGUF engine.")
-            if entry is not None:
-                exact = _find_gguf(entry, quantization, download=False, exact=quantization != "auto")
-                if exact is not None:
-                    gguf_path = exact
-                else:
-                    local_any = _find_gguf(entry, "auto", download=False)
-                    if local_any is not None:
-                        print(f"[Samurai Forge] {quantization} is not local; using {local_any.name}.")
-                        gguf_path = local_any
-                    else:
-                        gguf_path = _find_gguf(entry, quantization)
+            gguf_path = _find_gguf(entry)
         if gguf_path is None:
             raise ValueError("[Samurai Forge] No GGUF model selected / available. Put the .gguf in a scanned models dir (text_encoders / LLM / gguf) or set local_model_path.")
 
@@ -2683,29 +2584,7 @@ class SAMURAI_PromptEnhancer:
         estimated = len(full_prompt) // 3 + len(images) * 1024 + int(max_tokens) + 512
         if estimated > n_ctx:
             n_ctx = -(-estimated // 1024) * 1024
-            print(f"[Samurai Forge] this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
-
-        if entry is not None and quantization == "auto" and int(gpu_layers) < 0:
-            remembered = _GGUF_QUANT_MEMO.get(str(gguf_path))
-            if remembered is not None and Path(remembered).is_file():
-                # this model already settled on a coarser quant; keep it instead of re-checking and flipping back to a slower finer one
-                gguf_path = Path(remembered)
-            else:
-                # a finer quant with layers on the CPU writes several times slower than a coarser one held whole (Q8 with pictures on 16 GB: 11 vs 135 tok/s)
-                try:
-                    room = torch.cuda.mem_get_info()[0] + torch.cuda.memory_reserved()
-                except Exception:
-                    room = 0
-                if room and _gguf_memory_estimate(gguf_path, n_ctx, -1, mmproj) > room:
-                    # the coarsest local quant when none fits whole: it leaves the fewest layers on the CPU
-                    qf = entry.get("quant_files") or {}
-                    coarser = [path for key in GGUF_QUANT_ORDER[GGUF_QUANT_ORDER.index(next((k for k in qf if qf[k] == gguf_path.name), "q8")) + 1:]
-                               if (path := _find_gguf(entry, key, download=False, exact=True)) is not None]
-                    if coarser:
-                        smaller = next((path for path in coarser if _gguf_memory_estimate(path, n_ctx, -1, mmproj) <= room), coarser[-1])
-                        print(f"[Samurai Forge] {gguf_path.name} does not fit the free VRAM whole; writing with {smaller.name}.")
-                        _GGUF_QUANT_MEMO[str(gguf_path)] = str(smaller)
-                        gguf_path = smaller
+            say(f"this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
 
         kv_type = _kv_type_value(kv_cache_type)
         flash_types = {"auto": -1, "on": 1, "off": 0}
@@ -2767,62 +2646,15 @@ class SAMURAI_PromptEnhancer:
                 except Exception:
                     free_bytes = 0
                 if free_bytes < required:
-                    # a larger context costs KV cache: keep the whole context and move layers to the CPU instead
-                    # only the spare margin short: keep every layer in VRAM, a CPU layer costs several times the speed
-                    if required - free_bytes > _gguf_layer_cost(gguf_path, n_ctx):
-                        fit = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj)
-                        if llama_kwargs["n_gpu_layers"] < 0 or fit < llama_kwargs["n_gpu_layers"]:
-                            llama_kwargs["n_gpu_layers"] = fit
-                            print(f"[Samurai Forge] a {n_ctx}-token context does not fit the free VRAM with every layer; using {fit} GPU layers "
-                                  f"({free_bytes / 2**30:.1f} GB free, {torch.cuda.memory_allocated() / 2**30:.1f} GB still held by ComfyUI tensors).")
-                            # the CPU layers wait on their slowest thread: a quarter of the logical cores beat all of them (5900X: 35 vs 30 tok/s)
-                            llama_kwargs["n_threads"] = llama_kwargs["n_threads_batch"] = max(4, (os.cpu_count() or 4) // 4)
+                    _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
 
-        fallbacks = []
-        if kv_type != _kv_type_value("f16"):
-            fallbacks.append(("kv_cache_type", {"type_k": _kv_type_value("f16"), "type_v": _kv_type_value("f16")}))
-        if supports_flash and flash_type == flash_types["on"]:
-            fallbacks.append(("flash_attn", {"flash_attn_type": flash_types["auto"]}))
-        if bool(swa_full):
-            fallbacks.append(("swa_full", {"swa_full": False}))
-        if "speculative" in llama_kwargs:
-            fallbacks.append(("multi-token drafting", {"speculative": None}))
-
-        print(f"[Samurai Forge] loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...", flush=True)
+        say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
         loading = time.time()
-        llm = None
-        last_error = None
-        retried_layers = False
-        index = 0
-        while index <= len(fallbacks):
-            try:
-                llm = Llama(**llama_kwargs)
-                break
-            except (RuntimeError, ValueError) as exc:
-                message = str(exc)
-                if "Failed to load model" in message and llama_kwargs["n_gpu_layers"] != 0 and not retried_layers:
-                    retried_layers = True
-                    llama_kwargs["n_gpu_layers"] = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj)
-                    print(f"[Samurai Forge] not enough free VRAM for the whole GGUF; retrying with {llama_kwargs['n_gpu_layers']} GPU layers.")
-                    gc.collect()
-                    continue
-                if "Failed to create llama context" not in message:
-                    raise
-                last_error = message
-                if index >= len(fallbacks):
-                    break
-                label, overrides = fallbacks[index]
-                index += 1
-                print(f"[Samurai Forge] llama.cpp rejected {label}; retrying with the safer setting.")
-                llama_kwargs.update(overrides)
-                gc.collect()
-        if llm is None:
-            raise ValueError(
-                f"[Samurai Forge] llama.cpp could not create a {n_ctx}-token context. "
-                "Lower context_size, gpu_layers or batch_size, set kv_cache_type to q8_0/q4_0, or turn offload_kqv off. "
-                + (last_error or "")
-            )
-        print(f"[Samurai Forge] GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.", flush=True)
+        try:
+            llm = Llama(**llama_kwargs)
+        except (RuntimeError, ValueError) as exc:
+            _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
+        say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
 
         model_label_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
         gemma4 = "gemma-4" in model_label_lower or "gemma4" in model_label_lower
@@ -2905,7 +2737,7 @@ class SAMURAI_PromptEnhancer:
                 stream = llm.create_completion(**kwargs)
             else:
                 stream = llm.create_chat_completion(**kwargs)
-            print(f"[Samurai Forge] GGUF reading the request{', pictures included' if images else ''}...", flush=True)
+            say(f"GGUF reading the request{', pictures included' if images else ''}...")
             with _writer_console("reasoning" if not disable_thinking else "writing") as console:
                 for chunk in stream:
                     choice = (chunk.get("choices") or [{}])[0]
@@ -2926,7 +2758,7 @@ class SAMURAI_PromptEnhancer:
                         tokens = used
             progress.update_absolute(max_tokens, max_tokens)
             elapsed = time.time() - started
-            print(f"[Samurai Forge] GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).", flush=True)
+            say(f"GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).")
             return "".join(parts).strip()
 
         try:
@@ -2962,7 +2794,7 @@ class SAMURAI_PromptEnhancer:
                     if not count % 64 and _hard_loop("".join(parts)):
                         finish = "loop"
                         break
-            print(f"[Samurai Forge] writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.", flush=True)
+            say(f"writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.")
             return "".join(parts), finish
 
         def turn(messages, schema, temperature, seed):
@@ -2982,7 +2814,7 @@ class SAMURAI_PromptEnhancer:
                 data = None if finish in ("length", "loop") else _read_reply(reply, schema)
                 if data is not None:
                     return json.dumps(data, ensure_ascii=False)
-                print(f"[Samurai Forge] writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).", flush=True)
+                say(f"writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).")
             raise ValueError("[Samurai Forge] the writer failed one turn three times.")
 
         return turn
@@ -3012,16 +2844,13 @@ class SAMURAI_PromptEnhancer:
         params_b = _safetensors_params_b(resolved, src)
 
         quant = {"8bit": "q8", "4bit": "q4"}.get(quantization or "auto", quantization or "auto")
-        if quant in ("q5", "q6"):
-            print(f"[Samurai Forge] {quant} is a GGUF quant level; loading safetensors in q8 instead.")
-            quant = "q8"
         if quant == "q8" and params_b and torch.cuda.is_available():
             try:
                 vram = torch.cuda.get_device_properties(0).total_memory
             except Exception:
                 vram = 0
             if vram and float(params_b) * 1.15 * 1024 ** 3 > vram * 0.85:
-                print("[Samurai Forge] q8 does not fit this GPU; using q4 instead.")
+                say("q8 does not fit this GPU; using q4 instead.")
                 quant = "q4"
         src_path = Path(src)
         if not src_path.exists():
@@ -3030,16 +2859,16 @@ class SAMURAI_PromptEnhancer:
             src_path = Path(src)
 
         if quant in ("q8", "q4") and not src_path.is_dir():
-            print(f"[Samurai Forge] {quant} quantization needs an HF model directory; loading this single file in fp16 instead.")
+            say(f"{quant} quantization needs an HF model directory; loading this single file in fp16 instead.")
             quant = "auto"
 
         if src_path.is_dir():
             if torch.cuda.is_available():
                 _free_vram()
             if (src_path / "config.json").is_file() and "qwen3_5" in (src_path / "config.json").read_text(encoding="utf-8") and importlib.util.find_spec("fla") is None:
-                print("[Samurai Forge] this Qwen3.5 folder runs on slow fallback kernels (3x slower than the single-file or GGUF versions). pip install flash-linear-attention in ComfyUI's environment makes it much faster.")
+                say("this Qwen3.5 folder runs on slow fallback kernels (3x slower than the single-file or GGUF versions). pip install flash-linear-attention in ComfyUI's environment makes it much faster.")
             if any(src_path.glob("*mtp*.safetensors")):
-                print("[Samurai Forge] this folder has a multi-token-prediction head: Samurai Forge Quantize Text Encoder makes a single file from it that writes about twice as fast.")
+                say("this folder has a multi-token-prediction head: Samurai Forge Quantize Text Encoder makes a single file from it that writes about twice as fast.")
             hf_dtype = torch.float16 if quant == "fp16" else _hf_compute_dtype()
             if quant in ("auto", "q8") and params_b:
                 try:
@@ -3048,7 +2877,7 @@ class SAMURAI_PromptEnhancer:
                     free_bytes = 0
                 per_param = 2.0 if quant == "auto" else 1.35
                 if free_bytes and float(params_b) * per_param * 1024 ** 3 + 1.5 * 1024 ** 3 > free_bytes:
-                    print(f"[Samurai Forge] {'bf16' if quant == 'auto' else quant} does not fit the free VRAM; using q4 instead.")
+                    say(f"{'bf16' if quant == 'auto' else quant} does not fit the free VRAM; using q4 instead.")
                     quant = "q4"
             quant_cfg = None
             if quant in ("q8", "q4"):
@@ -3089,7 +2918,7 @@ class SAMURAI_PromptEnhancer:
                 model = _load()
                 device_map = getattr(model, "hf_device_map", None) or {}
                 if any(str(device) in ("cpu", "disk") for device in device_map.values()):
-                    print("[Samurai Forge] model is partly on CPU/disk; generation will be slower (use q4 or a smaller model).")
+                    say("model is partly on CPU/disk; generation will be slower (use q4 or a smaller model).")
                 if not src or src == "auto":
                     raise ValueError("[Samurai Forge] Pick a writer model on the writer node or install a local GGUF; nothing is downloaded automatically.")
                 processor = AutoProcessor.from_pretrained(src)
@@ -3184,7 +3013,7 @@ class SAMURAI_PromptEnhancer:
                     outputs = model.generate(**model_inputs, **kwargs)
                     tokens = outputs.shape[-1] - input_len
                     if tokens:
-                        print(f"[Samurai Forge] safetensors generated {tokens} tokens in {time.time() - started:.1f}s.")
+                        say(f"safetensors generated {tokens} tokens in {time.time() - started:.1f}s.")
                     return ("<think>" if opened else "") + tokenizer.decode(outputs[0, input_len:], skip_special_tokens=True)
 
                 return _generate_checked(attempt, seed, min_chars, auto_retry)
@@ -3201,7 +3030,7 @@ class SAMURAI_PromptEnhancer:
         import comfy.sd
         clip_obj = None if self.resident is None else self.resident.get(src)
         if clip_obj is None and torch.cuda.is_available() and src_path.stat().st_size > torch.cuda.mem_get_info()[0] - 1.5 * 1024 ** 3:
-            print(f"[Samurai Forge] this writer file is {src_path.stat().st_size / 1024 ** 3:.1f} GB and only {torch.cuda.mem_get_info()[0] / 1024 ** 3:.1f} GB of VRAM is free: it streams from RAM and writes slowly. A smaller file (NVFP4, about 9 GB) or a GGUF is much faster.")
+            say(f"this writer file is {src_path.stat().st_size / 1024 ** 3:.1f} GB and only {torch.cuda.mem_get_info()[0] / 1024 ** 3:.1f} GB of VRAM is free: it streams from RAM and writes slowly. A smaller file (NVFP4, about 9 GB) or a GGUF is much faster.")
         if clip_obj is None:
             try:
                 clip_obj = comfy.sd.load_clip(ckpt_paths=[src])
@@ -3258,7 +3087,7 @@ class SAMURAI_PromptEnhancer:
         if top_p < 1.0 and not _clip_top_p_supported():
             effective_top_p = 1.0
             if not _TOP_P_WARNED:
-                print("[Samurai Forge] ComfyUI's CLIP sampler top_p is incompatible with this torch build; using top_p=1.0 (temperature, top_k, repetition and seed still apply).")
+                say("ComfyUI's CLIP sampler top_p is incompatible with this torch build; using top_p=1.0 (temperature, top_k, repetition and seed still apply).")
                 _TOP_P_WARNED = True
 
         if torch.cuda.is_available() and torch.cuda.mem_get_info()[0] < 2 * 1024 ** 3:
@@ -3288,7 +3117,7 @@ class SAMURAI_PromptEnhancer:
                 raise ValueError("[Samurai Forge] this text encoder cannot generate text (CLIP/T5-style encoder). Use a Qwen / Gemma LLM encoder, or a safetensors/GGUF model.") from exc
             except RuntimeError as exc:
                 if effective_top_p < 1.0 and "single memory location" in str(exc):
-                    print("[Samurai Forge] ComfyUI's CLIP sampler hit a torch overlap error on top_p; retrying with top_p=1.0 (temperature, top_k, repetition and seed still apply).")
+                    say("ComfyUI's CLIP sampler hit a torch overlap error on top_p; retrying with top_p=1.0 (temperature, top_k, repetition and seed still apply).", "warn")
                     return opened + clip.decode(run(1.0, seed_value), skip_special_tokens=True)
                 raise
 
@@ -3372,7 +3201,7 @@ class SAMURAI_PromptEnhancer:
             dropped.append("video")
             has_video = False
         if dropped:
-            print(f"[Samurai Forge] MiniMax {mode_key.upper()} cannot use: {', '.join(dropped)}; ignoring.")
+            say(f"MiniMax {mode_key.upper()} cannot use: {', '.join(dropped)}; ignoring.", "warn")
         pictures += [None] * (3 - len(pictures))
         video = video if has_video else None
         frames = 0
@@ -3462,18 +3291,9 @@ NODE_CLASS_MAPPINGS = {
     **SAVE_CLASS_MAPPINGS,
     **LORA_CLASS_MAPPINGS,
     **LOADER_CLASS_MAPPINGS,
-    **LATENT_CLASS_MAPPINGS,
-    **SAMPLER_CLASS_MAPPINGS,
-    **TWO_STAGE_CLASS_MAPPINGS,
-    **QUANT_CLASS_MAPPINGS,
     **DECODE_CLASS_MAPPINGS,
     **IMAGE_CLASS_MAPPINGS,
-    **AUDIO_CLASS_MAPPINGS,
-    **VIDEO_CLASS_MAPPINGS,
-    **ENDLESS_CLASS_MAPPINGS,
-    **H3_SETTINGS_CLASS_MAPPINGS,
     **PREVIEW_CLASS_MAPPINGS,
-    **MOSS_CLASS_MAPPINGS,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
@@ -3484,21 +3304,10 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     **SAVE_DISPLAY_NAMES,
     **LORA_DISPLAY_NAMES,
     **LOADER_DISPLAY_NAMES,
-    **LATENT_DISPLAY_NAMES,
-    **SAMPLER_DISPLAY_NAMES,
-    **TWO_STAGE_DISPLAY_NAMES,
-    **QUANT_DISPLAY_NAMES,
     **DECODE_DISPLAY_NAMES,
     **IMAGE_DISPLAY_NAMES,
-    **AUDIO_DISPLAY_NAMES,
-    **VIDEO_DISPLAY_NAMES,
-    **ENDLESS_DISPLAY_NAMES,
-    **H3_SETTINGS_DISPLAY_NAMES,
     **PREVIEW_DISPLAY_NAMES,
-    **MOSS_DISPLAY_NAMES,
 }
-
-legacy.mark(NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS)
 
 from .v2 import NODE_CLASS_MAPPINGS as V2_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS as V2_DISPLAY_NAMES
 
@@ -3551,9 +3360,21 @@ _UNUSED_NODES = {
     "SAMURAI_TextEncode",
     "SAMURAI_TwoStageSampler",
     "SAMURAI_VAEDecode",
+    # video runs through the Director, which uses these stages inside it
+    "SAMURAI_V2_H3_CONTINUITY",
+    "SAMURAI_V2_H3_DECODE",
+    "SAMURAI_V2_H3_ENCODE",
+    "SAMURAI_V2_H3_JOIN",
+    "SAMURAI_V2_H3_LATENT_UPSCALE",
+    "SAMURAI_V2_H3_PROMPT",
+    "SAMURAI_V2_H3_PROMPT_WRITER",
+    "SAMURAI_V2_H3_REFERENCES",
+    "SAMURAI_V2_H3_REFINE",
+    "SAMURAI_V2_H3_SAMPLE",
+    "SAMURAI_V2_H3_SOURCE_CLIP",
+    "SAMURAI_V2_REFERENCES_MANAGER",
     "SAMURAI_V2_H3_PARTS",
     "SAMURAI_V2_H3_SEQUENCE",
-    "SAMURAI_V2_H3_WRITER_SETTINGS",
     "SAMURAI_V2_IMAGE_CHARACTER_SWAP",
     "SAMURAI_V2_IMAGE_COMPOSITE",
     "SAMURAI_V2_IMAGE_RESULT",
@@ -3579,8 +3400,8 @@ def _report_missing_dependencies():
               "bitsandbytes": "quantized models (bitsandbytes)"}
     missing = [text for module, text in needed.items() if importlib.util.find_spec(module) is None]
     if missing:
-        print("[Samurai Forge] missing optional packages: " + "; ".join(missing), flush=True)
-        print("[Samurai Forge] install them with: pip install -r " + str(Path(__file__).resolve().parent / "requirements.txt"), flush=True)
+        say("missing optional packages: " + "; ".join(missing), "warn")
+        say("install them with: pip install -r " + str(Path(__file__).resolve().parent / "requirements.txt"), flush=True)
 
 
 _report_missing_dependencies()

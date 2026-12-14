@@ -26,6 +26,7 @@ from server import PromptServer
 import folder_paths
 from . import data_store
 import node_helpers
+from .console import say
 
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif"}
 THEMES = ("female", "male", "group", "people", "nsfw", "animals", "scenery", "objects", "other")
@@ -151,7 +152,7 @@ class Tagger:
             except (ValueError, RuntimeError):
                 if gpu_layers == 0:
                     raise
-                print("[Samurai Forge] the vision model does not fit the free VRAM; running it on the CPU.")
+                say("the vision model does not fit the free VRAM; running it on the CPU.")
         self.split_thinking = package._split_thinking
 
     def ask(self, path):

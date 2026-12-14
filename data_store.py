@@ -5,6 +5,7 @@ entries, lorebooks, saved prompts, ideas, image descriptions and tags, caches) i
 A store that has not been moved yet is still read from its old place.
 """
 import json
+import os
 from pathlib import Path
 
 import folder_paths
@@ -39,11 +40,14 @@ def read_json(target, legacy=None, default=None):
 def write_json(target, data):
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    # written aside and swapped in: a crash mid-write must not leave a half file that reads back as empty
+    partial = target.with_name(target.name + ".part")
+    partial.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     try:
-        target.chmod(0o600)
+        partial.chmod(0o600)
     except OSError:
         pass
+    os.replace(partial, target)
 
 
 def folder_or_legacy(target, legacy):

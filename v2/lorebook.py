@@ -25,6 +25,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
 from .. import data_store
+from ..console import say
 
 FOLDER = data_store.path("lorebooks")
 LEGACY_FOLDER = Path(__file__).resolve().parent.parent / "lorebooks"
@@ -113,7 +114,7 @@ def _embedder():
     """The embedding model and its tokenizer, loaded once per session; a download only happens the first time."""
     if "model" not in _EMBEDDER:
         from transformers import AutoModel, AutoTokenizer
-        print(f"[Samurai Forge] lorebook vectors: loading {EMBED_MODEL} (downloaded on first use)...", flush=True)
+        say(f"lorebook vectors: loading {EMBED_MODEL} (downloaded on first use)...")
         tokenizer = AutoTokenizer.from_pretrained(EMBED_MODEL)
         model = AutoModel.from_pretrained(EMBED_MODEL).eval()
         model.to("cuda" if torch.cuda.is_available() else "cpu")
@@ -167,7 +168,7 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
         try:
             query = embed([text])[0]
         except Exception as error:  # a download or model failure must not stop the prompt
-            print(f"[Samurai Forge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
+            say(f"lorebook vectors unavailable ({error}); using keys only.", "warn")
     pool, off = [], set()
     chosen = books() if name == ALL_BOOKS else list(name) if isinstance(name, (list, tuple, set)) else [name]
     for book in chosen:
@@ -197,7 +198,7 @@ def matched(name, text, limit, semantic=False, threshold=.45, toggles=None):
                 if len(vectors) == len(entries):
                     scores = [max(score, min(.99, float(value))) for score, value in zip(scores, vectors @ query)]
             except Exception as error:  # a download or model failure must not stop the prompt
-                print(f"[Samurai Forge] lorebook vectors unavailable ({error}); using keys only.", flush=True)
+                say(f"lorebook vectors unavailable ({error}); using keys only.", "warn")
         for score, entry, (keys, denied) in zip(scores, entries, hits):
             group = entry.get("group")
             # under all books only descriptive groups may join on meaning; a specific book may add acts too
@@ -349,7 +350,7 @@ class LorebookWrite(io.ComfyNode):
                 entry["key"] = [str(entry["key"])]
         FOLDER.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-        print(f"[Samurai Forge] lorebook written: {path.name} ({len(data['entries'])} entries)", flush=True)
+        say(f"lorebook written: {path.name} ({len(data['entries'])} entries)")
         return io.NodeOutput(path.name)
 
 

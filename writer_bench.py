@@ -33,7 +33,6 @@ spec.loader.exec_module(module)
 from importlib import import_module
 
 prompting = import_module("ComfyUI-SamuraiForge.v2.prompting")
-import comfy.model_management  # noqa: E402
 
 MODEL = "/home/genortg/ComfyUI/ComfyUI/models/LLM/GGUF/Qwen3.8-9B-Distill-uncensored-heretic.Q4_K_M.gguf"
 MMPROJ = "/home/genortg/ComfyUI/ComfyUI/models/LLM/GGUF/Qwen3.8-9B-Distill-uncensored-heretic.mmproj-Q8_0.gguf"

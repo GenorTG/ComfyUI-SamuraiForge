@@ -1,6 +1,6 @@
 """Samurai Forge LoRA loader: a searchable list of every LoRA you have, with per-LoRA strengths.
 
-The list is drawn by web/samuraiforge_lora.js; this file holds the state format, the library index
+This file holds the state format, the library index
 (served at /samuraiforge/loras) and the node. The state is one JSON string:
 
     {"filter": "all", "items": [{"name": "sub/a.safetensors", "on": true, "model": 1.0, "clip": null,
@@ -34,6 +34,7 @@ import folder_paths
 from comfy.weight_adapter.lora import LoRAAdapter
 
 from . import families
+from .console import say
 
 _index = {}  # LoRA name -> ((mtime, size), entry)
 
@@ -85,9 +86,17 @@ def _repair(name):
     return None, None
 
 
+# the H3 swap LoRAs belong to the Director's Edit video mode, which puts them on itself: the picker does not offer them
+SWAPS = {"character": "minimax_h3_character_swap", "head": "minimax_h3_head_swap"}
+
+
+def managed(name):
+    return any(stem in os.path.basename(name.replace("\\", "/")) for stem in SWAPS.values())
+
+
 def library():
     """Every LoRA with its family and trigger words, plus the families present (for the filter)."""
-    entries = [entry for entry in map(_describe, folder_paths.get_filename_list("loras")) if entry]
+    entries = [entry for entry in map(_describe, (name for name in folder_paths.get_filename_list("loras") if not managed(name))) if entry]
     present = sorted({entry["family"] for entry in entries if entry["family"]})
     return {
         "loras": entries,
@@ -358,11 +367,11 @@ class SAMURAI_LoraLoader:
             found, entry = _repair(name)
             if entry is None:
                 report.append(f"missing {name}: not in the loras folders, kept out of this run")
-                print(f"[Samurai Forge] LoRA '{name}' is missing; skipped. Re-add it in the list or put the file back.", flush=True)
+                say(f"LoRA '{name}' is missing; skipped. Re-add it in the list or put the file back.", "warn")
                 continue
             if found != name:
                 report.append(f"found {name} as {found}")
-                print(f"[Samurai Forge] LoRA '{name}' moved; using '{found}'.", flush=True)
+                say(f"LoRA '{name}' moved; using '{found}'.")
             name = found
             if target is not None and entry["family"] and entry["family"] != target.key:
                 report.append(f"skipped {name}: made for {entry['family']}, model is {target.key}")

@@ -18,7 +18,7 @@ PREFIX = "/samuraiforge"
 FEATURES = ("live", "live.mjpg", "live.webp", "live_prompt_id", "live_since", "browser", "templates", "roles", "widgets")
 NO_STORE = {"Cache-Control": "no-store"}
 
-# role per V2 class suffix; the same values the template manifests use (tools/mobile_check.py keeps them equal)
+# role per V2 class suffix
 ROLES = {
     "IMAGE_MODEL": "model", "H3_MODEL": "model", "WRITER_MODEL": "writer_model",
     "LORA_STACK": "loras", "SINGLE_LORA": "edit_lora",
@@ -33,7 +33,7 @@ ROLES = {
     "IMAGE_LATENT_UPSCALE": "latent_upscale", "H3_LATENT_UPSCALE": "latent_upscale", "H3_UPSCALE_SETTINGS": "upscale_settings",
     "IMAGE_DECODE": "decode", "H3_DECODE": "decode",
     "IMAGE_SAVE": "save_image", "H3_PREVIEW_SAVE": "save_video", "H3_FIRST_PASS_PREVIEW": "first_pass_preview",
-    "IMAGE_COMPARE": "compare", "IMAGE_RESULT": "compare",
+    "PREVIEW": "compare", "IMAGE_RESULT": "compare",
     "PRESETS": "presets", "PERFORMANCE": "performance", "PREVIEW_SETTINGS": "preview", "H3_SPEEDUP": "speedup",
     "LOAD_IMAGE": "reference", "LOAD_VIDEO": "source_video", "LOAD_AUDIO": "audio",
     "H3_SOURCE_CLIP": "source_clip", "H3_REFERENCES": "references", "REFERENCES_MANAGER": "reference_board", "IMAGE_REFERENCES": "references",

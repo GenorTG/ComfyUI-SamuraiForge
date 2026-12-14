@@ -7,7 +7,6 @@ import torch
 import comfy.model_management
 import comfy.samplers
 import comfy.utils
-import latent_preview
 from . import live
 import nodes
 from comfy_api.latest import io
@@ -16,10 +15,10 @@ from comfy_extras import nodes_minimax_h3, nodes_moss_image
 from comfy_extras.nodes_easycache import EasyCacheNode
 
 from .. import unified_loader as loader
-from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, require, second_pass_model, take
+from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
 from .krea import _crop_to_mask, encode_grounded, patch_model
 from .shared import expand_tokens, retry_unloaded
-from .upscale import upscale_latent
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 FAMILIES = {"krea2": "Krea 2", "moss_image": "MOSS Image", "anima": "Anima", "minimax_image": "MiniMax H3 Image"}
@@ -33,13 +32,10 @@ EDIT_MODES_FAMILY = {
     "minimax_image": ["off", "in-place", "combine references", "character swap", "place or prop"],
     "anima": ["off"],
 }
-# which reference a mode uses: 1 = the source only, 2 = source plus a second picture, 0 = all that are connected
-EDIT_REFS = {"off": 0, "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-             "person into scene": 1, "two people": 2, "two references": 0, "combine references": 0, "character swap": 0, "place or prop": 0}
 # the LoRA the mode needs: krea identity edit clones a person, general edit changes the given picture
 EDIT_LORA = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
              "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}
-# the layout the shipped edit LoRA (moss_image_edit_lora_rank_64_bf16) was trained with, per the official MOSS-Image edit template
+# the layout the shipped edit LoRA (moss_image_edit_lora_bf16) was trained with, per the official MOSS-Image edit template
 MOSS_EDIT_FORMAT = "Moss-Image-Edit"
 
 
@@ -52,15 +48,6 @@ def image_pipe(pipe):
 
 def schema(key, title, inputs, outputs=None, **kwargs):
     return nodes_schema("IMAGE", key, title, inputs, outputs, **kwargs)
-
-
-def _picture_allowance(pipe):
-    """How many pictures the chosen edit mode uses; 0 means every connected picture."""
-    models = pipe["settings"].get("models") or {}
-    mode = (pipe["settings"].get("prompt") or {}).get("edit_mode") or (models.get("edit_mode") if models.get("edit_model") else "") or "off"
-    if not models.get("edit_model") or mode == "off":
-        return 0
-    return EDIT_REFS.get(mode, 0)
 
 
 class ImageModel(io.ComfyNode):
@@ -78,15 +65,12 @@ class ImageModel(io.ComfyNode):
                            tooltip="Model for the second stage of the two stage refine. (same as first) keeps the model above; pick another checkpoint to finish with it instead of adding a second Model node."),
             io.Boolean.Input("edit_model", default=False, optional=True,
                              tooltip="On for edit workflows: the Prompt node then offers the edit modes of this family and picks the matching edit LoRA. Off is a text-to-image setup."),
-            io.Combo.Input("edit_frame", options=["fit base reference", "custom size"], default="fit base reference", optional=True,
-                           tooltip="fit base reference: the output takes the closest supported ratio and orientation of the picture being edited "
-                                   "(Picture 1), whatever the Format node says. custom size: Format decides and the references are only references."),
             io.Combo.Input("edit_mode", options=list(EDIT_MODES), default="off", optional=True,
                            tooltip="What the edit does. The family decides which modes apply; the one that fits drives the edit LoRA, the reference placement and the writer template. restyle is carried by a styled checkpoint or a style LoRA, not by the prompt."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
-    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off", edit_frame="fit base reference"):
+    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off"):
         if family not in FAMILIES:
             raise ValueError("Unsupported image family: " + family)
         # VAELoader handles built-in approximate VAEs as well as ordinary files
@@ -107,15 +91,15 @@ class ImageModel(io.ComfyNode):
             raise ValueError(f"Selected {family}, but the loaded model is {type(actual).__name__}.")
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
-                                                       "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off",
-                                                       "edit_frame": edit_frame if edit_frame in ("fit base reference", "custom size") else "fit base reference"},
+                                                       "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off"},
                       {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
         if second_model and second_model != "(same as first)" and second_model != model:
+            # only the diffusion model: the encoder and VAE of the first are shared
             stage2 = loader.SAMURAI_Loader().load(
-                second_model, FAMILIES[family], weight_dtype, optimize_for, clip,
+                second_model, FAMILIES[family], weight_dtype, optimize_for, loader.NONE,
                 loader.NONE, loader.NONE, loader.NONE,
                 {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
-                vae, loader.NONE, loader.NONE)[0]
+                loader.NONE, loader.NONE, loader.NONE)[0]
             pipe["artifacts"]["refine_model"] = stage2
         return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, result[5])
 
@@ -162,25 +146,10 @@ PRESETS = {
 # MiniMax H3 video: (first pass megapixels, second pass megapixels, aspect, orientation)
 # MiniMax H3 video: first pass -> second pass megapixels. The ratio is separate (the aspect widget),
 # so any of these pairs can be shot at any shape.
-H3_PRESETS = {
-    "0.5 -> 1 MP": (0.5, 1.0),
-    "0.5 -> 1.5 MP": (0.5, 1.5),
-    "0.5 -> 2 MP": (0.5, 2.0),
-    "0.6 -> 1 MP": (0.6, 1.0),
-    "0.6 -> 1.5 MP": (0.6, 1.5),
-    "0.6 -> 2 MP": (0.6, 2.0),
-    "0.6 -> 2.5 MP": (0.6, 2.5),
-    "0.6 -> 3 MP": (0.6, 3.0),
-    "1 -> 1.5 MP": (1.0, 1.5),
-    "1 -> 2 MP": (1.0, 2.0),
-    "1 -> 2.5 MP": (1.0, 2.5),
-    "1 -> 3 MP": (1.0, 3.0),
-    "1.5 -> 2 MP": (1.5, 2.0),
-    "1.5 -> 2.5 MP": (1.5, 2.5),
-    "1.5 -> 3 MP": (1.5, 3.0),
-    "2 -> 3 MP": (2.0, 3.0),
-    "single pass only": (0.6, None),
-}
+# H3 video: the first pass area, and the second pass at twice that area, the step the latent upscale models are made for.
+# "single pass only" renders at the megapixels set on the format and skips the second pass; other pairs are set by hand.
+H3_PRESETS = {f"{first:g} -> {first * 2:g} MP": (first, first * 2) for first in (0.3, 0.4, 0.5, 0.6, 0.75, 1.0, 1.25, 1.5)}
+H3_PRESETS["single pass only"] = (None, None)
 GENERIC = {
     "generic square 512x512": (512, 512, "1:1", "landscape"),
     "generic square 768x768": (768, 768, "1:1", "landscape"),
@@ -208,7 +177,7 @@ def closest_aspect(pipe, image=None, mask=None):
         found = (a.get("first_frame"), a.get("last_frame"), *(a.get("reference_images") or [])[:1], a.get("source_image"))
         image = next((value for value in found if value is not None), None)
     if image is None:
-        raise ValueError("'closest to input' needs a reference: put the Load node ahead of Format on the pipe, or connect Format's image input.")
+        raise ValueError("'closest to input' (fit reference) needs a picture: put the References or Load node ahead of Format on the pipe, or connect Format's image input.")
     if mask is not None:
         image = _crop_to_mask(image, mask)[0]
     height, width = image.shape[1:3]
@@ -293,22 +262,9 @@ class ImageFormat(io.ComfyNode):
         pipe = image_pipe(pipe)
         if sizing == "megapixels":
             aspect, orientation = pick_random(aspect, orientation, seed, pipe["family"])
-        models = pipe["settings"].get("models") or {}
-        if models.get("edit_model") and models.get("edit_frame", "fit base reference") == "fit base reference" \
-                and models.get("edit_mode", "off") != "off":
-            # the edit sizes itself to the picture being edited; the Format widgets only matter on custom size
-            sizing, aspect = "megapixels", CLOSEST
-        pending = False
+        # closest to input is "fit reference": Format sits after References, so picture A is already on the pipe
         if sizing == "megapixels" and aspect == CLOSEST:
-            try:
-                aspect, orientation = closest_aspect(pipe, image, mask)
-            except ValueError:
-                # Format can sit before the References node in an edit chain; the reference arrives later and
-                # the frame is finished there instead of failing here
-                if models.get("edit_model") and models.get("edit_mode", "off") != "off":
-                    pending, aspect = True, "1:1"
-                else:
-                    raise
+            aspect, orientation = closest_aspect(pipe, image, mask)
         entry = (GENERIC if sizing == "generic" else PRESETS).get(preset)
         model_obj = pipe["artifacts"].get("model")
         # a latent cannot be finer than the VAE cell
@@ -326,8 +282,7 @@ class ImageFormat(io.ComfyNode):
         if sizing != "megapixels":
             megapixels = round(width * height / 1_000_000, 3)
         settings = {"aspect": aspect, "megapixels": megapixels, "orientation": orientation,
-                    "width": width, "height": height, "batch_size": batch_size, "divisible_by": int(divisible_by),
-                    **({"frame_pending": True} if pending else {})}
+                    "width": width, "height": height, "batch_size": batch_size, "divisible_by": int(divisible_by)}
         result = evolve(pipe, section="format", settings=settings,
                         invalidate=("positive", "negative", "latent", "images", "krea_source_latents", "krea_references", "krea_text_references", "krea_masks"))
         latent = None
@@ -406,7 +361,7 @@ class ImageSamplingSettings(io.ComfyNode):
                         "refine_mode": refine_mode or "re-noise",
                         "refine_noise_correct": refine_noise_correct,
                         "stage2_start": float(stage2_start)}
-                        
+
         settings.pop("refine_seed_used", None)
         return io.NodeOutput(evolve(pipe, section="sampling", settings=settings, invalidate=("images",)))
 
@@ -436,7 +391,7 @@ def refine_seed(sampling):
     return secrets.randbits(64)
 
 
-def refine(pipe, latent):
+def refine(pipe, latent, prompt=None):
     """Second pass: denoise the enlarged latent at the refine strength with the refine sampler settings."""
     sampling = pipe["settings"].get("sampling")
     if not sampling:
@@ -464,20 +419,18 @@ def refine(pipe, latent):
         index = total - steps_run
         sigmas = _samplers.calculate_sigmas(model.get_model_object("model_sampling"),
                                            pick(sampling, "refine_scheduler", "scheduler", "simple"), total)[index:].clone()
-        print(f"[Samurai Forge] two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}, "
+        say(f"two stage: stage 2 starts at sigma {float(sigmas[0]):.4f} (step {index}/{total}, "
               f"{len(sigmas) - 1} steps of refine_steps {steps_run}) with the "
-              f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.", flush=True)
+              f"{'refine model' if pipe['artifacts'].get('refine_model') else 'same model'}.")
         def _run_stage2():
             samples_in = latent["samples"]
-            callback = latent_preview.prepare_callback(model, len(sigmas) - 1)
-            if live.ENABLED:
-                inner = callback
-                def callback(step, x0, x, total, inner=inner):
-                    inner(step, x0, x, total)
-                    try:
-                        live.push_latent(x0, model.model.latent_format, quality=int(pipe["settings"].get("preview", {}).get("preview_quality", 85)))
-                    except Exception:
-                        pass
+            inner = live.step_callback(model, len(sigmas) - 1, prompt)
+            def callback(step, x0, x, total, inner=inner):
+                inner(step, x0, x, total)
+                try:
+                    live.push_latent(x0, model.model.latent_format, quality=int(pipe["settings"].get("preview", {}).get("preview_quality", 85)))
+                except Exception:
+                    pass
             out = comfy.sample.sample(model, comfy.sample.prepare_noise(samples_in, sampling["refine_seed_used"], latent.get("batch_index")),
                                        len(sigmas) - 1, sampling.get("refine_cfg") or sampling.get("cfg", 1.0),
                                        pick(sampling, "refine_sampler", "sampler_name", "euler"),
@@ -486,7 +439,7 @@ def refine(pipe, latent):
                                        sigmas=sigmas.to(comfy.model_management.get_torch_device()),
                                        callback=callback, disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED,
                                        seed=sampling["refine_seed_used"])
-            print(f"[Samurai Forge] two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}", flush=True)
+            say(f"two stage: stage 2 in {tuple(samples_in.shape)} out {tuple(out.shape)} type {type(out).__name__}")
             result = latent.copy()
             result.pop("downscale_ratio_spacial", None)
             result.pop("downscale_ratio_temporal", None)
@@ -511,7 +464,7 @@ def refine(pipe, latent):
             generator = _torch.Generator(device="cpu").manual_seed(int(sampling["refine_seed_used"]) % 2**63 + 1)
             noise = _torch.randn(latent["samples"].shape, generator=generator, dtype=_torch.float32)
             latent = dict(latent, samples=(latent["samples"].float() + sigma_t * noise.to(latent["samples"].device)).to(latent["samples"].dtype))
-            print(f"[Samurai Forge] refine: noise corrected to sigma {sigma_t:.4f} at step {first}/{total}.", flush=True)
+            say(f"refine: noise corrected to sigma {sigma_t:.4f} at step {first}/{total}.")
         latent = retry_unloaded("refining", lambda: nodes.common_ksampler(model, sampling["refine_seed_used"], total,
                                        sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
                                        pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
@@ -567,7 +520,7 @@ class ImageEncode(io.ComfyNode):
         if clip_skip != -1:
             clip = nodes.CLIPSetLastLayer().set_last_layer(clip, clip_skip)[0]
         refs = artifacts.get("krea_references", [])
-        allowance = _picture_allowance(pipe)
+        allowance = picture_allowance(pipe)
         if allowance:
             refs = refs[:allowance]
         if task == "edit" and pipe["family"] == "krea2":
@@ -591,7 +544,7 @@ class ImageEncode(io.ComfyNode):
             neg = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, negative, moss_edit_format, images, artifacts["vae"]).args[0]
         elif pipe["family"] == "minimax_image":
             pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
-            allowance = _picture_allowance(pipe)
+            allowance = picture_allowance(pipe)
             if allowance:
                 pictures = pictures[:allowance]
             if task == "edit" and not pictures:
@@ -630,7 +583,7 @@ class ImageSample(io.ComfyNode):
             io.Latent.Input("latent", optional=True, tooltip="Override only; the pipe's latent is used when this is empty. "
                                                            "Steps, cfg, sampler, scheduler, denoise and seed come from Sampling Settings."),
             io.Model.Input("model", optional=True)],
-            [Pipe.Output("pipe"), io.Latent.Output("latent")])
+            [Pipe.Output("pipe"), io.Latent.Output("latent")], hidden=[io.Hidden.prompt])
 
     @classmethod
     def execute(cls, pipe=None, positive=None, negative=None, latent=None, model=None):
@@ -657,15 +610,11 @@ class ImageSample(io.ComfyNode):
             s = {**s, "denoise": 1.0}
         def sample():
             """The same sampling common_ksampler runs, with the live preview callback attached to it."""
-            if not live.ENABLED:
-                return nodes.common_ksampler(model, s["seed"], total, s["cfg"], s["sampler_name"], s["scheduler"],
-                                             a["positive"], a["negative"], a["latent"], denoise=s["denoise"],
-                                             **({"last_step": int(s["steps"])} if continuing else {}))[0]
             latent_image = comfy.sample.fix_empty_latent_channels(model, a["latent"]["samples"],
                                                                   a["latent"].get("downscale_ratio_spacial"),
                                                                   a["latent"].get("downscale_ratio_temporal"))
             noise = comfy.sample.prepare_noise(latent_image, s["seed"], a["latent"].get("batch_index"))
-            callback = latent_preview.prepare_callback(model, total)
+            callback = live.step_callback(model, total, cls.hidden.prompt if cls.hidden else None)
             quality = int((pipe["settings"].get("preview") or {}).get("preview_quality", 85))
             def preview(step, x0, x, steps, inner=callback):
                 inner(step, x0, x, steps)
@@ -720,50 +669,37 @@ class ImageSave(io.ComfyNode):
         return schema("SAVE", "Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
                       io.String.Input("filename_prefix", default="SamuraiForgeV2",
                                       tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
-                      io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output.")],
+                      io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
+                      io.Combo.Input("viewer", options=["compare with first pass", "result", "hidden"], default="compare with first pass", optional=True,
+                                     tooltip="compare: the first pass under the result, the mouse wipes between them (after a second stage). "
+                                             "hidden: nothing shown here, for a workflow whose Preview node shows the passes.")],
                       outputs=[Pipe.Output("pipe"), io.Image.Output("images")],
                       output=True, hidden=[io.Hidden.prompt, io.Hidden.extra_pnginfo])
 
     @classmethod
-    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True):
+    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True, viewer="compare with first pass"):
         pipe = take(image_pipe(ensure_pipe(pipe)), images=images)
-        require(pipe, "images")
+        images = require(pipe, "images")
+        a = pipe["artifacts"]
         hidden = getattr(cls, "hidden", None)
         saver = nodes.SaveImage() if save else nodes.PreviewImage()
-        saved = saver.save_images(pipe["artifacts"]["images"], expand_tokens(filename_prefix, pipe),
-                                             prompt=getattr(hidden, "prompt", None),
-                                             extra_pnginfo=getattr(hidden, "extra_pnginfo", None))
-        return io.NodeOutput(pipe, pipe["artifacts"]["images"], ui=saved["ui"])
-
-
-class ImageCompare(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return schema("COMPARE", "Compare", [Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output("pipe")], output=True)
-
-    @classmethod
-    def execute(cls, pipe=None):
-        """Preview the first pass against the refined image; the first pass is decoded here, only when the second stage ran."""
-        pipe = image_pipe(ensure_pipe(pipe))
-        a = pipe["artifacts"]
-        vae = a.get("vae")
-        refined = a.get("images")
-        if refined is None and vae is not None and a.get("latent") is not None:
-            refined = nodes.VAEDecode().decode(vae, a["latent"])[0]
-        if refined is None:
-            return io.NodeOutput(pipe)
-        refined = refined[:1]
-        ui = {"refined": nodes.PreviewImage().save_images(refined, "SamuraiForgeCompare")["ui"]["images"]}
-        if pipe["settings"].get("sampling", {}).get("second_stage", False) and vae is not None and a.get("first_pass_latent") is not None:
-            first = nodes.VAEDecode().decode(vae, a["first_pass_latent"])[0][:1]
-            if first.shape[1:3] != refined.shape[1:3]:
-                first = comfy.utils.common_upscale(first.movedim(-1, 1), refined.shape[2], refined.shape[1], "bicubic", "disabled").movedim(1, -1)
-            ui["first_pass"] = nodes.PreviewImage().save_images(first, "SamuraiForgeCompare")["ui"]["images"]
-        return io.NodeOutput(pipe, ui=ui)
+        saved = saver.save_images(images, expand_tokens(filename_prefix, pipe), prompt=getattr(hidden, "prompt", None),
+                                  extra_pnginfo=getattr(hidden, "extra_pnginfo", None))["ui"]["images"]
+        views = {"final": dict(saved[0], kind="image")}
+        # the first pass, decoded only when a second stage made something to compare it with
+        if viewer != "result" and pipe["settings"].get("sampling", {}).get("second_stage") and a.get("vae") is not None and a.get("first_pass_latent") is not None:
+            first = nodes.VAEDecode().decode(a["vae"], a["first_pass_latent"])[0][:1]
+            if first.shape[1:3] != images.shape[1:3]:
+                first = comfy.utils.common_upscale(first.movedim(-1, 1), images.shape[2], images.shape[1], "bicubic", "disabled").movedim(1, -1)
+            views["first pass"] = dict(nodes.PreviewImage().save_images(first, "SamuraiForgeCompare")["ui"]["images"][0], kind="image")
+        pipe = evolve(pipe, artifacts={"views": {**a.get("views", {}), **views}})
+        # the saved images always reach ComfyUI, so the queue, job history and assets list them;
+        # the page hides ComfyUI's own preview on the node unless the viewer is "result"
+        return io.NodeOutput(pipe, images, ui={"images": saved, "samuraiforge_views": [dict(entry, name=name) for name, entry in views.items()]})
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_" + key: node for key, node in (
     ("MODEL", ImageModel), ("FORMAT", ImageFormat), ("SAMPLING_SETTINGS", ImageSamplingSettings),
-    ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave), ("COMPARE", ImageCompare))}
+    ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave))}
 NODE_DISPLAY_NAME_MAPPINGS = {key: "Samurai Forge V2 · Image · " + key.removeprefix("SAMURAI_V2_IMAGE_").replace("_", " ").title()
                               for key in NODE_CLASS_MAPPINGS}

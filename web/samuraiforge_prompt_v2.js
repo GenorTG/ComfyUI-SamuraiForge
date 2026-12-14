@@ -84,10 +84,9 @@ function promptUI(node, fallback) {
   const owned = ["source", "generation", "action", "text", "text_in", "negative", "notes",
     "subject_1", "subject_2", "subject_3", "camera", "soundscape", "music", "idea_advanced", "negative_goes_to",
     // drawn by this panel: the edit row and the per-picture boxes
-    "edit_mode", "edit_frame", "shot", "angle"]
+    "shot", "angle"]
     .map((name) => widget(node, name)).filter(Boolean);
 
-  let panelHeight = MIN_HEIGHT;
   const { content: root } = panel(node, "prompt_controls");
   const status = element("div");
   status.style.cssText = "color:#f0b6a0;overflow-wrap:anywhere";
@@ -433,17 +432,14 @@ function promptUI(node, fallback) {
       + (audio ? 100 : 0);
   };
   let targetHeight = MIN_HEIGHT;
-  let sizedOnce = false;
   // `grow` is only true when the caller wants the node re-measured (mode/source change).
   // A plain refresh leaves whatever height the user dragged.
   const fit = () => {
     // the panel is never scrolled: the node is at least as tall as everything in it
     const current = node.size?.[1] || 0;
     const measured = measurable() || Math.max(120, estimate() - CHROME);
-    panelHeight = Math.max(120, measured);
     targetHeight = Math.max(MIN_HEIGHT, measured + CHROME, current);
     const width = Math.max(node.size?.[0] || 0, WIDTH);
-    sizedOnce = true;
     if (node.size && Math.abs(node.size[0] - width) < 1 && Math.abs(node.size[1] - targetHeight) < 1) return;
     node.setSize?.([width, targetHeight]);
     node.setDirtyCanvas?.(true, true);

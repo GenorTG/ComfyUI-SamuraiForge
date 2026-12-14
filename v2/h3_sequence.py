@@ -18,8 +18,9 @@ import comfy.nested_tensor
 from comfy_api.latest import io
 from server import PromptServer
 from comfy_extras import nodes_minimax_h3 as core
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, patch_models, require
 from .. import frame_buffer, video_save
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 Writer = io.Custom("SAMURAI_V2_WRITER_MODEL")
@@ -70,7 +71,7 @@ class H3Parts(io.ComfyNode):
             if index and part.get("new_scene"):
                 item["new_scene"] = True
             # the part's own sound and camera, its choice of references, and what the Director's timeline pins into it
-            item.update({name: part[name] for name in ("sound", "music", "camera", "refs", "guides") if part.get(name) not in (None, "")})
+            item.update({name: part[name] for name in ("sound", "music", "camera", "refs", "guides", "exact") if part.get(name) not in (None, "")})
             if seed_policy == "explicit" and "seed" not in item:
                 raise ValueError(f"Part {index + 1} needs an explicit seed.")
             plan.append(item)
@@ -364,8 +365,8 @@ def written(working, part, brief, writer_model, seed):
     if prompt["source"] == "raw":
         working = evolve(working, section="prompt", settings=prompt, invalidate=("writer",))
         text = part["text"]
-        # a finished prompt, section headings included, is used as written
-        if not re.search(r"(?m)^overall_soundscape:", text):
+        # a finished prompt, section headings included, or a LoRA's own template is used as written
+        if not part.get("exact") and not re.search(r"(?m)^overall_soundscape:", text):
             story = working["settings"]["parts"].get("story", "")
             if story:
                 text = (text if "[Shot 1]" in text else "[Shot 1] " + text).replace("[Shot 1]", f"[Shot 1] {story}\n", 1)
@@ -400,16 +401,14 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
     preview = pipe["settings"].get("preview") or {}
     if node_id is not None and preview.get("enabled", True):
         from .. import preview_override, preview_decoder
-        model = working["artifacts"]["model"]
         frames = int(preview.get("preview_frames", 0))
-        patched = preview_override.apply(model, node_id, label="Director",
+        working = evolve(working, artifacts=patch_models(working, lambda model: preview_override.apply(model, node_id, label="Director",
                                          max_resolution=int(preview.get("max_resolution", 512)),
                                          quality=int(preview.get("preview_quality", 80)),
                                          suppress_default=bool(preview.get("override_default_preview", True)),
                                          frames=frames if frames > 0 else 4096,  # 0 = every frame
                                          fps=int(preview.get("preview_fps", 12)),
-                                         tiny_vae=preview.get("tiny_vae") or preview_decoder.default_decoder())
-        working = evolve(working, artifacts={"model": patched})
+                                         tiny_vae=preview.get("tiny_vae") or preview_decoder.default_decoder())))
     # the text encoder is the biggest resident model; drop it before sampling/decode
     working = evolve(working, invalidate=("clip",))
     comfy.model_management.unload_all_models()
@@ -427,8 +426,7 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
         working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
         t_refine = time.perf_counter() - t2
     tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
-    prefix = f"[Samurai Forge] {label} " if label else "[Samurai Forge] "
-    print(f"{prefix}render: encode {t_encode:.1f}s, first pass {t_sample:.1f}s" + (f", refine {t_refine:.1f}s" if t_refine else ""), flush=True)
+    say(f"{label + ' ' if label else ''}render: encode {t_encode:.1f}s, first pass {t_sample:.1f}s" + (f", refine {t_refine:.1f}s" if t_refine else ""), "done")
     return working, tensors
 
 
@@ -489,7 +487,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     from . import h3
     h3.checked(pipe)
     continuity = pipe["settings"].get("continuity", {})
-    print(f"[Samurai Forge] continuity: {continuity.get('mode')} carried {continuity.get('carried_frames')} {continuity.get('transition')} overlap {continuity.get('overlap_frames')} match {continuity.get('match_levels')} memory {continuity.get('memory_frames', 0)} frames", flush=True)
+    say(f"continuity: {continuity.get('mode')} carried {continuity.get('carried_frames')} {continuity.get('transition')} overlap {continuity.get('overlap_frames')} match {continuity.get('match_levels')} memory {continuity.get('memory_frames', 0)} frames")
     plan = pipe["settings"]["parts"]["plan"]
     policy = pipe["settings"]["parts"]["seed_policy"]
     sampling = pipe["settings"]["sampling"]
@@ -499,8 +497,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         writer_model = writer_from_pipe(pipe)
         if writer_model is None:
             raise ValueError("Writing ideas or actions needs a writer model: put a Prompt Writer node before Parts and pick the model there.")
-    if (review or review_prompts) and (node_id is None or PromptServer.instance.client_id is None):
-        print("[Samurai Forge] review needs the ComfyUI page; running through.", flush=True)
+    if (review or review_prompts) and (node_id is None or not h3_runs.watched()):
+        say("no open ComfyUI page queued this run (API or headless): every review is accepted.")
         review = review_prompts = False
     if resume is not None:
         h3.checked(resume)
@@ -522,7 +520,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     video_out = first_out = None
 
     def status(message):
-        print(f"[Samurai Forge] {message}", flush=True)
+        say(f"{message}")
         if node_id is not None and progress_text:
             PromptServer.instance.send_progress_text(message, node_id)
 
@@ -586,7 +584,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 seed, fresh = record["seed"], False
             t_dec = time.perf_counter()
             decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
-            print(f"[Samurai Forge] Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s", flush=True)
+            say(f"Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s")
             # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
             # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU
             images = decoded["artifacts"]["images"]

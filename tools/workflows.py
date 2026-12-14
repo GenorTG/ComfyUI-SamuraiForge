@@ -9,6 +9,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py find "some words"           ids of the workflows whose file name has these words
     python tools/workflows.py show ID                     nodes, safe settings and wiring
     python tools/workflows.py upgrade ID                  give older Samurai Forge nodes their new settings
+    python tools/workflows.py order ID                    put an image pipe line in the one order (Model > LoRAs > References > Format > Prompt > ...)
     python tools/workflows.py director ID                 merge a multipart H3 chain into one Director node and arrange the workflow around it
     python tools/workflows.py apply ID plan.json          edit: set, director, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
@@ -452,33 +453,6 @@ def colour_refine(data):
     return done
 
 
-def add_compare_node(catalogue, data):
-    """An image workflow gets the optional Image Compare below its Save Image, on the pipe the Save reads, with the Save's colours.
-    The group around the Save grows to hold it."""
-    kinds = [node.get("type", "") for node in data["nodes"]]
-    saves = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_SAVE" and not isinstance(node["pos"], dict)]
-    if "SAMURAI_V2_IMAGE_COMPARE" not in catalogue.info or "SAMURAI_V2_IMAGE_COMPARE" in kinds or len(saves) != 1 or any("_H3_" in kind for kind in kinds):
-        return []
-    save = saves[0]
-    link = next((link for link in data.get("links", []) if link[3] == save["id"] and link[5] == "SAMURAI_V2_PIPE"), None)
-    if link is None:
-        return []
-    editor = Editor(catalogue, data)
-    top = save["pos"][1] + save["size"][1] + GAP + TITLE_HEIGHT
-    editor.add("SAMURAI_V2_IMAGE_COMPARE", [save["pos"][0], top], name="compare", size=(560, 560), title="Compare")
-    compare = editor.node("compare")
-    editor.connect([link[1], link[2]], [compare["id"], "pipe"])
-    for key in ("color", "bgcolor"):
-        if save.get(key):
-            compare[key] = save[key]
-    x0, y0, x1, y1 = box(save)
-    for group in data.get("groups", []):
-        left, above, span, tall = group["bounding"]
-        if not isinstance(group["bounding"], dict) and left <= (x0 + x1) / 2 <= left + span and above <= (y0 + y1) / 2 <= above + tall:
-            group["bounding"] = [left, above, max(span, save["pos"][0] + 560 + GAP - left), max(tall, top + 560 + GAP - above)]
-    return [f"[{compare['id']}] Compare added below [{save['id']}] Save Image"]
-
-
 def fit_groups(data):
     """Each node belongs to the smallest group around its middle and every group is cut to its own nodes, so a group reaching down over
     the next stage shrinks back. An Intent group without reference nodes is not called a references group."""
@@ -630,11 +604,9 @@ def upgrade(catalogue, data):
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
     changes += add_refine_nodes(catalogue, data)
-    compared = add_compare_node(catalogue, data)
-    changes += compared
     if retitle_image_stages(data):
         changes.append("image sampling nodes retitled")
-    if place_refine(data) | fit_heights(data) | bool(compared):
+    if place_refine(data) | fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     if colour_refine(data) | fit_groups(data):
         changes.append("second stage colours and groups fitted")
@@ -680,9 +652,10 @@ class Editor:
         if kind in ("INT", "FLOAT") and not number or kind == "BOOLEAN" and not isinstance(value, bool) or kind == "STRING" and not isinstance(value, str):
             raise Refused(f"Node {node['id']} {name} takes a {kind} value.")
         node["widgets_values"][index] = value
-        named = node.get("properties", {}).get("samuraiforge_v2_widget_values")
-        if isinstance(named, dict):
-            named[name] = value
+        # the page restores from the named copies first, so all three must agree
+        for named in (node.get("widgets_values_named"), node.get("properties", {}).get("samuraiforge_v2_widget_values")):
+            if isinstance(named, dict):
+                named[name] = value
 
     def director(self, node, section, key, value):
         """One technical setting saved on a Director, the rest of what it saved left as it is."""
@@ -791,6 +764,84 @@ class Editor:
 
 # ---- layout ----
 
+# the one order of an image pipe line: each stage only decides what it can already see on the pipe.
+# Model (family, edit job) > LoRAs > the pictures > Format (the frame; "closest to input" fits picture A) > the text > sampling
+PIPE_ORDER = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_LORA_STACK", "SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_FORMAT",
+              "SAMURAI_V2_PROMPT_WRITER_REFERENCE", "SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_PROMPT_INSPECT",
+              "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS", "SAMURAI_V2_KREA_EDIT_PREPARE", "SAMURAI_V2_IMAGE_ENCODE", "SAMURAI_V2_IMAGE_SAMPLE",
+              "SAMURAI_V2_IMAGE_LATENT_UPSCALE", "SAMURAI_V2_IMAGE_REFINE", "SAMURAI_V2_IMAGE_DECODE", "SAMURAI_V2_IMAGE_SAVE",
+              "SAMURAI_V2_PREVIEW", "SAMURAI_V2_PRESETS", "SAMURAI_V2_RUN_INSPECT"]
+
+
+def saved_value(node, name):
+    """A setting as saved by name, without the definition (for settings a node no longer has)."""
+    for named in (node.get("widgets_values_named"), node.get("properties", {}).get("samuraiforge_v2_widget_values")):
+        if isinstance(named, dict) and name in named:
+            return named[name]
+    return None
+
+
+def pipe_line(data):
+    """Every node joined to the longest pipe line through pipe links, side branches included: (nodes in line order, forked)."""
+    links = {link[0]: link for link in data.get("links", [])}
+    nodes = {node["id"]: node for node in data["nodes"]}
+    parent, children = {}, {}
+    for node in data["nodes"]:
+        for entry in node.get("inputs") or []:
+            if entry.get("name") == "pipe" and entry.get("link") in links:
+                parent[node["id"]] = links[entry["link"]][1]
+                children.setdefault(links[entry["link"]][1], []).append(node["id"])
+    best = []
+    for start in nodes:
+        line, current = [], start
+        while current is not None and current not in line:
+            line.append(current)
+            current = parent.get(current)
+        best = max(best, line, key=len)
+    best.reverse()
+    joined, stack = list(best), list(best)
+    while stack:
+        for other in children.get(stack.pop(), []):
+            if other not in joined:
+                joined.append(other)
+                stack.append(other)
+    return [nodes[key] for key in joined], any(len(kids) > 1 for kids in children.values())
+
+
+def put_in_order(catalogue, data):
+    """Edit job onto the Model, fit reference onto Format, and the pipe line in PIPE_ORDER."""
+    editor, notes = Editor(catalogue, data), []
+    line, forked = pipe_line(data)
+    kinds = {node["type"]: node for node in line}
+    model, prompt, fmt = (kinds.get(f"SAMURAI_V2_IMAGE_{name}") for name in ("MODEL", "PROMPT", "FORMAT"))
+    if model and saved_value(model, "edit_model"):
+        job = saved_value(prompt, "edit_mode") if prompt else None
+        if job and job != saved_value(model, "edit_mode"):
+            editor.set(model["id"], "edit_mode", job)
+            notes.append(f"Edit job {job!r} now set on the Model node.")
+        if fmt and (saved_value(prompt, "edit_frame") if prompt else None) != "custom size" and saved_value(model, "edit_frame") != "custom size":
+            editor.set(fmt["id"], "sizing", "megapixels")
+            editor.set(fmt["id"], "aspect", "closest to input")
+            notes.append("Format fits the reference (closest to input).")
+    unknown = [node["type"] for node in line if node["type"] not in PIPE_ORDER]
+    if unknown:
+        raise Refused(f"The pipe line holds nodes without a place in the order: {', '.join(sorted(set(unknown)))}.")
+    wanted = sorted(line, key=lambda node: PIPE_ORDER.index(node["type"]))
+    if not forked and [node["id"] for node in wanted] == [node["id"] for node in line]:
+        return notes + ["The pipe line was already in order."]
+    slots = [list(node["pos"]) for node in line]
+    for node in line[1:]:
+        editor.disconnect(node["id"], "pipe")
+    for before, after in zip(wanted, wanted[1:]):
+        slot = next(index for index, entry in enumerate(before["outputs"]) if entry.get("type") == "SAMURAI_V2_PIPE")
+        editor.connect([before["id"], slot], [after["id"], "pipe"])
+    # each node takes the place on the canvas of the one that stood at its position in the line
+    for node, slot in zip(wanted, slots):
+        node["pos"] = slot
+    notes.append("Pipe line: " + " > ".join(node["type"].replace("SAMURAI_V2_", "") for node in wanted))
+    return notes
+
+
 def box(node):
     pos, size = (list(node[key].values()) if isinstance(node[key], dict) else node[key] for key in ("pos", "size"))
     height = 0 if node.get("flags", {}).get("collapsed") else size[1]
@@ -869,7 +920,7 @@ MERGED = {"H3_FORMAT": "format", "H3_REFERENCES": "references", "REFERENCES_MANA
           "H3_CONTINUITY": "continuity", "H3_SEQUENCE": "run", "PERFORMANCE": "performance", "H3_SPEEDUP": "speedup"}
 WRITER_SETTINGS = ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path", "writer_preset", "style_prefix",
                    "max_tokens", "temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty", "thinking", "checks", "retries",
-                   "length_words", "thinking_tokens", "agentic", "revisions")
+                   "length_words", "thinking_tokens")
 # wires into a merged node that the Director has a socket for
 DIRECTOR_SOCKETS = {("H3_REFERENCES", "first_frame"): "first_frame", ("H3_REFERENCES", "last_frame"): "last_frame",
                     ("H3_REFERENCES", "reference_video"): "source_video", ("H3_REFERENCES", "reference_audio"): "source_audio",
@@ -1067,14 +1118,15 @@ def arrange_director(data, director):
 # ---- the how-to note ----
 
 GUIDES = PACK / "presets" / "workflow_guides.md"
-GUIDE_WIDTH = 760
-GUIDE_CHARS = 135   # characters on one line of a note that wide
+GUIDE_WIDTH = 900
+GUIDE_CHARS = 160   # characters on one line of a note that wide
 
 
 def guide_height(text):
     """How tall a note has to be to show this Markdown without scrolling, at ComfyUI's default text size."""
     height, previous = 34, None
-    for line in filter(None, text.splitlines()):
+    # a link shows its text only
+    for line in filter(None, (re.sub(r"\]\([^)]*\)", "]", line) for line in text.splitlines())):
         kind = "title" if line.startswith("# ") else "heading" if line.startswith("## ") else "row" if line.startswith("|") else \
                "item" if re.match(r"(-|\d+\.) ", line) else "text"
         if kind == "row" and not line.strip("|-: "):
@@ -1097,21 +1149,15 @@ def guide_keys(catalogue, data):
                 return next((value for key, _, _, value in catalogue.mapped(node) or [] if key == name), None)
 
     if "H3_DIRECTOR" in kinds:
-        return ["h3_director", "h3", "director_common"]
+        return ["h3_director", "h3", "writer"]
     if any(kind.startswith("H3_") for kind in kinds):
-        return [f"h3_{setting('H3_REFERENCES', 'mode') or 't2v'}", *(["h3_multipart"] if "H3_SEQUENCE" in kinds else []), "h3", "common"]
+        return ["h3", "writer"]
     if "IMAGE_MODEL" not in kinds:
         raise Refused("This is not a Samurai Forge generation workflow.")
     family = setting("IMAGE_MODEL", "family")
-    if "IMAGE_CHARACTER_SWAP" in kinds:
-        task = "minimax_swap"
-    elif "KREA_EDIT_PREPARE" in kinds:
-        task = "krea_transfer" if "IMAGE_COMPOSITE" in kinds else "krea_multi" if kinds["LOAD_IMAGE"] > 1 else "krea_edit"
-    elif family == "minimax_image":
-        task = "minimax_edit" if "LOAD_IMAGE" in kinds else "minimax_t2i"
-    else:
-        task = {"krea2": "krea_t2i", "anima": "anima_t2i", "moss_image": "moss_t2i"}.get(family)
-    return [task, family, "image_common", "common"]
+    task = {"krea2": "krea", "anima": "anima", "moss_image": "moss", "minimax_image": "minimax"}.get(family)
+    task = f"{task}_{'edit' if setting('IMAGE_MODEL', 'edit_model') else 't2i'}"
+    return [task, family, "image_common", "writer"]
 
 
 def add_guide(catalogue, data):
@@ -1259,11 +1305,59 @@ def repair(catalogue, data):
         node["inputs"] = [{"name": name, "type": kind, "link": to_input.get(name)} for name, kind in ins]
         node["outputs"] = [{"name": name, "type": kind, "links": to_output.get(name, [])} for name, kind in outs]
         node["widgets_values"] = repaired_values(catalogue, node, notes)
+        # the page loads the named copies first: they must hold the same settings, and no retired ones
+        names = [name for name, _, _ in catalogue.widgets(node.get("type"))]
+        for key in ("widgets_values_named",):
+            if isinstance(node.get(key), dict):
+                node[key] = {name: value for name, value in zip(names, node["widgets_values"]) if name != "control_after_generate"}
+        snapshot = node.get("properties", {}).get("samuraiforge_v2_widget_values")
+        if isinstance(snapshot, dict):
+            node["properties"]["samuraiforge_v2_widget_values"] = {**{name: value for name, value in snapshot.items() if name in names or name == "control_after_generate"},
+                                                                  **dict(zip(names, node["widgets_values"]))}
 
     data["links"] = [[lid, onode, dict((name, i) for i, (name, _) in enumerate(shape[onode][1]))[origin],
                       tnode, dict((name, i) for i, (name, _) in enumerate(shape[tnode][0]))[target], ltype]
                      for lid, (onode, origin, tnode, target, ltype) in sorted(fixed.items())]
     return notes + gone
+
+
+def adopt(catalogue, template, data):
+    """The template's nodes, links, groups and layout, holding the user's own settings: every node takes the values
+    (and bypass state) of the user's node of the same type, the n-th of a type matched to the n-th. Values are moved,
+    never read out. Returns the types of user nodes the template has no place for."""
+    result = copy.deepcopy(template)
+    result["id"] = data.get("id", result.get("id"))
+    mine = {}
+    for node in sorted(data["nodes"], key=lambda node: node["id"]):
+        mine.setdefault(node.get("type"), []).append(node)
+    for node in sorted(result["nodes"], key=lambda node: node["id"]):
+        if node.get("type") == "MarkdownNote" or not mine.get(node.get("type")):
+            continue
+        own = mine[node["type"]].pop(0)
+        node["mode"] = own.get("mode", 0)
+        if node["type"] not in catalogue.info:
+            node["widgets_values"] = copy.deepcopy(own.get("widgets_values"))
+            continue
+        named = own.get("widgets_values_named") if isinstance(own.get("widgets_values_named"), dict) else {}
+        mapped = {name: value for name, _, _, value in catalogue.mapped(own) or []}
+        widgets = catalogue.widgets(node["type"])
+        values = repaired_values(catalogue, node, [])
+        for index, (name, _, _) in enumerate(widgets):
+            if name in named:
+                values[index] = copy.deepcopy(named[name])
+            elif name in mapped:
+                values[index] = copy.deepcopy(mapped[name])
+        # panels a node draws on the page save their state after the defined values
+        tail = own.get("widgets_values", [])[len(widgets):] if isinstance(own.get("widgets_values"), list) else []
+        node["widgets_values"] = values + copy.deepcopy(tail)
+        names = [name for name, _, _ in widgets]
+        node["widgets_values_named"] = {name: value for name, value in zip(names, values) if name != "control_after_generate"}
+        node["properties"] = {**node.get("properties", {}), **{key: copy.deepcopy(value) for key, value in own.get("properties", {}).items() if key != "Node name for S&R"},
+                              "samuraiforge_v2_widget_values": dict(zip(names, values))}
+    dropped = sorted({node_type(node) for nodes in mine.values() for node in nodes if node.get("type") != "MarkdownNote"})
+    data.clear()
+    data.update(result)
+    return dropped
 
 
 def load_catalogue(args):
@@ -1312,9 +1406,16 @@ def run(args):
             return show(catalogue, data)
         if args.command == "repair":
             print("\n".join(repair(catalogue, data)) or "Sockets, links and values already agree with the definitions.")
-        if args.command == "guide":
+        elif args.command == "guide":
             add_guide(catalogue, data)
             print("How-to note written.")
+        elif args.command == "sync":
+            if not args.like:
+                raise Refused("sync needs --like TEMPLATE.json.")
+            dropped = adopt(catalogue, checked(read(locate(args, args.like))), data)
+            print("Rebuilt from the template, with your settings." + (f" Not in the template, so left out: {', '.join(dropped)}." if dropped else ""))
+        elif args.command == "order":
+            print("\n".join(put_in_order(catalogue, data)))
         elif args.command == "director":
             print("\n".join(merge_director(catalogue, data)))
             add_guide(catalogue, data)
@@ -1334,7 +1435,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["list", "find", "show", "repair", "upgrade", "apply", "tidy", "layout", "restore", "widen", "slots", "guide", "director"])
+    parser.add_argument("command", choices=["list", "find", "show", "repair", "upgrade", "apply", "tidy", "layout", "restore", "widen", "slots", "guide", "director", "order", "sync"])
     parser.add_argument("ref", nargs="?")
     parser.add_argument("out", nargs="?", help="plan file for apply, output file for template")
     parser.add_argument("--like")

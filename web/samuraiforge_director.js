@@ -13,45 +13,38 @@ const SAVE = "SAMURAI_V2_H3_PREVIEW_SAVE";
 const SOURCE = {
   format: "SAMURAI_V2_H3_FORMAT", references: "SAMURAI_V2_H3_REFERENCES", sampling: "SAMURAI_V2_H3_SAMPLING_SETTINGS",
   upscale: "SAMURAI_V2_H3_UPSCALE_SETTINGS", continuity: "SAMURAI_V2_H3_CONTINUITY", run: "SAMURAI_V2_H3_SEQUENCE",
-  parts: "SAMURAI_V2_H3_PARTS", writer: "SAMURAI_V2_H3_PROMPT_WRITER", writer_settings: "SAMURAI_V2_H3_WRITER_SETTINGS", notes: "SAMURAI_V2_H3_PROMPT",
+  parts: "SAMURAI_V2_H3_PARTS", writer: "SAMURAI_V2_H3_PROMPT_WRITER", notes: "SAMURAI_V2_H3_PROMPT",
   performance: "SAMURAI_V2_PERFORMANCE", speedup: "SAMURAI_V2_H3_SPEEDUP", preview: "SAMURAI_V2_PREVIEW_SETTINGS",
 };
 const STORED = ["parts_json", "story", "settings", "notes", "items", "sam3_checkpoint"];
 const SAMPLING = ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"];
 const fields = (section, ...names) => names.map((name) => [section, name]);
 const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty", "max_tokens",
-  "length_words", "thinking", "thinking_tokens", "checks", "retries", "agentic", "revisions"];
+  "length_words", "thinking", "thinking_tokens", "checks", "retries"];
 // the settings page, top to bottom. `from` names the node that holds a section instead when one sits before the Director;
 // an optional section is applied only while its box is ticked; `more` fields show on request
 const SECTIONS = [
-  { group: "Video", title: "Size and length", sizes: true,
+  { group: "Size and sampling", title: "Size and length", sizes: true,
     fields: [...fields("format", "sizing", "aspect", "megapixels", "orientation", "width", "height", "seconds", "divisible_by")] },
-  { group: "Video", title: "Sampling", fields: fields("sampling", ...SAMPLING) },
-  { group: "Video", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model") },
-  { group: "Video", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
-  { group: "Video", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
-  { group: "Join", title: "Parts join", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
-  { group: "Writer", title: "Writer", presets: true,
+  { group: "Size and sampling", title: "Sampling", fields: fields("sampling", ...SAMPLING) },
+  { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model") },
+  { group: "Size and sampling", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
+  { group: "Size and sampling", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
+  { group: "Joining clips", title: "How one clip runs into the next", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
+  { group: "Prompt writer", title: "Prompt writer", presets: true,
     fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p",
-                   "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries", "agentic", "revisions",
+                   "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries",
                    "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
-  { group: "Writer", title: "Writer API", fields: fields("writer", "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback"),
+  { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback"),
     apiModels: true, apiProfiles: true },
-  { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only") ] },
+  { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only")] },
 ];
-// video: the pass pair is chosen separately from the shape
-const PASSPAIRS = ["0.5 -> 1 MP", "0.5 -> 1.5 MP", "0.5 -> 2 MP", "0.6 -> 1 MP", "0.6 -> 1.5 MP", "0.6 -> 2 MP",
-  "0.6 -> 2.5 MP", "0.6 -> 3 MP", "1 -> 1.5 MP", "1 -> 2 MP", "1 -> 2.5 MP", "1 -> 3 MP",
-  "1.5 -> 2 MP", "1.5 -> 2.5 MP", "1.5 -> 3 MP", "2 -> 3 MP", "single pass only"];
+// video: the pass pair is chosen separately from the shape. The second pass is always twice the first, the step the latent
+// upscale models are made for; "single pass" renders straight at its megapixels, "custom" takes both areas by hand
+const PASSPAIRS = [0.3, 0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5].map((first) => [`${first} -> ${first * 2} MP`, `${first} → ${first * 2} MP`]);
+const PASSES = [...PASSPAIRS, ["single pass only", "Single pass (no upscale)"], ["custom", "Custom: both by hand"]];
 const RATIOS = [["16:9", "landscape"], ["4:3", "landscape"], ["7:5", "landscape"], ["3:2", "landscape"],
   ["1:1", "landscape"], ["16:9", "portrait"], ["4:3", "portrait"], ["7:5", "portrait"]];
-// name, aspect, orientation, megapixels (image families)
-const SIZES = [
-  ["Draft 16:9", "16:9", "landscape", 0.25], ["Landscape 16:9", "16:9", "landscape", 0.5], ["Landscape 16:9", "16:9", "landscape", 1],
-  ["Portrait 9:16", "16:9", "portrait", 0.5], ["Portrait 9:16", "16:9", "portrait", 1], ["Landscape 7:5", "7:5", "landscape", 0.5],
-  ["Portrait 5:7", "7:5", "portrait", 0.5], ["Landscape 4:3", "4:3", "landscape", 0.75], ["Portrait 3:4", "4:3", "portrait", 0.75],
-  ["Square", "1:1", "landscape", 0.5], ["Square", "1:1", "landscape", 1],
-];
 // numbers only some of which mean something, offered as a list
 const CHOICES = {
   "continuity.carried_frames": [1, 5, 22, 39, 56, 73, 90, 107, 124].map((count) => [count, count === 1 ? "1 (last frame only)" : `${count} (${(count / FPS).toFixed(1)} s)`]),
@@ -65,15 +58,17 @@ const LABELS = {
   "upscale.megapixels": "second pass MP", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.source": "parts are", "notes.negative_goes_to": "negative goes to",
   "writer.writer_preset": "template", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
-  "run.max_parts": "parts per run (0 all)", "speedup.sol_attention": "sol attention",
+  "run.max_parts": "clips per run (0 = all)", "speedup.sol_attention": "sol attention",
   "writer.llm_backend": "use API writer (off = local model)",
+  "parts.seed_policy": "seed per clip", "run.prompts_only": "write the prompts only, no video",
 };
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
-  "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.revisions": (get) => get("writer", "agentic"),
+  "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
   ...Object.fromEntries(["api_url", "api_key", "api_type", "api_model", "api_model_custom"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
-  "format.orientation": (get) => get("format", "aspect") !== "custom", "format.megapixels": (get) => get("format", "aspect") !== "custom",
+  "format.orientation": (get) => get("format", "aspect") !== "custom", // the pass list above sets the sizing and the areas
+  "format.megapixels": () => false, "format.sizing": () => false,
   "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
   "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
   "upscale.percent": (get) => get("upscale", "enabled") && get("upscale", "mode") !== "megapixels",
@@ -83,10 +78,29 @@ const SHOWN = {
 const KINDS = { image: ["Picture", "image/*"], video: ["Video", "video/*"], audio: ["Voice", "audio/*"] };
 const FIELD = "background:var(--comfy-input-bg,#333);color:var(--input-text,#ddd);border:1px solid var(--border-color,#555);border-radius:4px;font:12px sans-serif;box-sizing:border-box;padding:4px 6px;min-width:0;width:100%";
 const BUTTON = "cursor:pointer;font:12px sans-serif;padding:4px 10px;border-radius:5px;color:#eef5fa;border:1px solid #65717c;background:#252b31;white-space:nowrap";
-const ON = ";border-color:#78c9ff;background:#24445a";
+// a selected tab: filled, bold and underlined, so it reads as "you are here"
+const ON = ";border-color:#9bd4ff;background:#2d6da3;color:#fff;font-weight:600;box-shadow:inset 0 -3px 0 #9bd4ff";
+// what a scene makes, and the inputs each one reads; the Director shows only those
+const MODES = [
+  ["t2v", "Text to video", "Only words: the writer plans the clips from your prompt."],
+  ["i2v", "Image to video", "The video starts on a picture of yours."],
+  ["fl2v", "First and last frame", "The video starts on one picture and ends on another."],
+  ["l2v", "Last frame", "The video ends on a picture of yours."],
+  ["continue", "Continue a video", "The video goes on from the end of a video you have."],
+  ["edit", "Edit a video", "Swap the character or the head in a video you have. The swap LoRA is put on for you."],
+  ["ref2v", "References", "People, places, voices and clips as references: up to 9 pictures, 3 videos and 3 sounds."],
+];
+const SLOTS = {
+  i2v: [["first", "image", "First frame"]], fl2v: [["first", "image", "First frame"], ["last", "image", "Last frame"]], l2v: [["last", "image", "Last frame"]],
+  continue: [["continue", "video", "Video to continue"]], edit: [["source", "video", "Video to edit"], ["identity", "image", "New character"]],
+};
+// the most references MiniMax H3 takes at once
+const LIMITS = { image: 9, video: 3, audio: 3 };
+const modeName = (key) => MODES.find(([id]) => id === key)?.[1] || "no mode";
 const PANEL = "border:1px solid #fff2;border-radius:8px;background:#ffffff08;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden";
 const GRID = "display:grid;grid-template-columns:118px minmax(0,1fr);gap:5px 8px;align-items:center";
 
+// the fields of every settings section, served by the Director (most of their nodes are not on the node list)
 const definitions = {};
 const directors = new Set();
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
@@ -101,7 +115,7 @@ function button(label, title, action, style = BUTTON) {
 // type, choices and default of a setting, read from the node that owns it
 function spec(section, name) {
   if (section === "notes" && name === "source") return { options: ["raw", "idea", "action"], value: "raw", tip: "What a part's text is unless the part says otherwise." };
-  const input = definitions[SOURCE[section]]?.input;
+  const input = definitions[section];
   const entry = input?.required?.[name] ?? input?.optional?.[name];
   if (!entry) return null;
   const [type, settings = {}] = entry;
@@ -143,10 +157,14 @@ function director(node) {
   const settingsFull = element("div", "display:none;flex:1;min-height:0;overflow:auto;padding:12px;gap:10px;flex-direction:column");
   const settingsNav = element("div", "display:flex;gap:4px;flex-wrap:wrap;flex:none");
   const settingsBody = element("div", "display:flex;flex-direction:column;gap:8px");
+  // the runs of this Director (prompt ids): live frames of any other run on the server are not shown here
+  const ownRuns = new Set();
   const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan", clip: null };
   const auto = () => section("auto");
-  // one prompt for the whole video is the way in, unless parts were already written by hand
-  const automatic = () => auto().on ?? !json("parts_json", []).some((part) => part.text);
+  const scene = () => section("scene");
+  const mode = () => scene().mode || "";
+  // one prompt for the whole video, planned into clips; an edited video takes the swap LoRA's own prompt instead
+  const automatic = () => mode() !== "edit";
   const wanted = () => ({ script: (auto().script || "").trim(), seconds: Number(auto().seconds ?? 60), slice: Number(auto().slice ?? 8) });
   const planned = () => auto().planned === true;
   const equalClips = ({ seconds, slice }) => {
@@ -161,8 +179,8 @@ function director(node) {
     let parts;
     try { parts = readParts(text("parts_json")); } catch { parts = [{ text: "", seconds: 5 }]; }
     if (!parts.length) parts = [{ text: "", seconds: 5 }];
-    // until the video is planned the timeline shows how it will be cut
-    const pending = automatic() && !planned();
+    // until the video is planned the timeline shows how it will be cut; an edited video is always cut that way
+    const pending = !automatic() || !planned();
     if (pending) parts = equalClips(wanted());
     const assets = json("items", []);
     if (assets.some((item) => !item.id)) {
@@ -243,6 +261,8 @@ function director(node) {
   }
   function addAsset(kind, file, ref, at = null) {
     const model = read(), assets = model.assets;
+    const used = assets.filter((item) => item.kind === kind && item.ref !== false && !item.role && item.enabled !== false).length;
+    if (ref && used >= LIMITS[kind]) return say(`MiniMax H3 takes at most ${LIMITS[kind]} ${KINDS[kind][0].toLowerCase()} references at once.`);
     const count = assets.filter((item) => item.kind === kind).length + 1;
     const item = { id: newId(), kind, file, name: `${KINDS[kind][0].toLowerCase()} ${count}`, description: "", enabled: true, ref };
     assets.push(item);
@@ -266,12 +286,9 @@ function director(node) {
   function pick(kind, at) {
     const ref = at === null;
     const chosen = (name, status) => { addAsset(kind, name, ref, at); if (at !== null) close(); else status.textContent = `Added ${name.split("/").pop()}.`; };
-    const own = button("Upload…", "Upload a file from this computer", () => input.click());
-    const input = element("input", "", { type: "file", accept: KINDS[kind][1] });
-    input.addEventListener("change", async () => { close(); if (input.files[0]) await addFiles([input.files[0]], ref, at); });
     const close = kind === "image"
-      ? openLibrary("Click a picture, or paste one with Ctrl+V.", chosen, async ([file]) => { close(); await addFiles([file], ref, at); }, [own])
-      : openMediaLibrary(kind, "Click a file to add it.", chosen, [own]);
+      ? openLibrary("Click a picture, or paste one with Ctrl+V.", chosen, async ([file]) => { close(); await addFiles([file], ref, at); })
+      : openMediaLibrary(kind, "Click a file to add it.", chosen);
   }
   const actions = {
     select, pick,
@@ -434,19 +451,141 @@ function director(node) {
     refresh();
     keys.focus({ preventScroll: true });
   });
-  const autoTab = button("One prompt", "Write the whole video once; the writer splits it into clips and asks you", () => { set("auto", "on", true); state.view = "plan"; state.centre = "write"; refresh(); });
-  const handTab = button("By hand", "Write every clip yourself on the timeline", () => {
-    const parts = read().parts;
-    // the planned clips stay and become yours
-    commit({ parts });
-    set("auto", "on", false);
-    state.view = "plan";
-    state.centre = "write";
+  const autoTab = button("Write", "The video prompt: the writer plans it into clips, and you can change each clip on the timeline", () => { state.view = "plan"; state.centre = "write"; refresh(); });
+  const previewModeTab = button("Live preview", "Watch the sampling in progress and the clips already made", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
+  const settingsModeTab = button("Settings", "Size, sampling, second pass, joining clips, the prompt writer and the run", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
+  toolbar.append(autoTab, previewModeTab, settingsModeTab, message, summary, full);
+  // ---- scenes: each piece of work is a scene, saved under a name in models/SamuraiForge/scenes ----
+  const sceneBar = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none;padding:6px 8px;border-radius:8px;background:#1b2229;border:1px solid #2f3b46");
+  const sceneSelect = element("select", FIELD + ";width:240px;font-weight:600");
+  const sceneStatus = element("span", "opacity:.65;font-size:11px");
+  const autosave = element("input", "", { type: "checkbox", title: "Save the scene every time the workflow is queued" });
+  const autosaveLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer;opacity:.85");
+  autosaveLabel.append(autosave, "save on every run");
+  autosave.addEventListener("change", () => set("scene", "autosave", autosave.checked));
+  const modeButtons = MODES.map(([key, label, tip]) => [key, button(label, tip, () => {
+    if (key === mode()) return;
+    unplan();
+    set("scene", "mode", key);
     refresh();
+  })]);
+  const modeBar = element("div", "display:flex;gap:3px;flex-wrap:wrap;margin-left:auto");
+  modeBar.append(...modeButtons.map(([, control]) => control));
+  sceneBar.append(element("b", "font-size:13px", { textContent: "Scene" }), sceneSelect,
+    button("New", "Start a new scene: settings stay, prompt, inputs and timeline start empty", () => { state.starting = true; refresh(); }),
+    button("Save", "Save this scene now", () => saveScene()),
+    button("Delete", "Delete this scene's saved file", () => deleteScene()),
+    autosaveLabel, sceneStatus, modeBar);
+  const widgetsNow = () => Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
+  async function sceneList() {
+    try {
+      const reply = await api.fetchApi("/samuraiforge/scenes");
+      return reply.ok ? (await reply.json()).scenes : [];
+    } catch { return []; }
+  }
+  async function saveScene(quiet = false) {
+    const name = scene().name;
+    if (!name) return;
+    const reply = await api.fetchApi("/samuraiforge/scenes", { method: "POST", body: JSON.stringify({ name, mode: mode(), widgets: widgetsNow() }) });
+    sceneStatus.textContent = reply.ok ? `Saved ${new Date().toLocaleTimeString()}` : "Saving the scene failed.";
+    if (!quiet) listScenes();
+  }
+  async function openScene(name) {
+    const reply = await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`);
+    const data = await reply.json().catch(() => ({}));
+    if (!reply.ok) return say(data.error || "The scene could not be read.");
+    if (scene().name && scene().autosave !== false) await saveScene(true);
+    for (const [name, value] of Object.entries(data.widgets || {})) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
+    set("scene", "name", data.name);
+    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
+    past.length = future.length = 0;
+    sceneStatus.textContent = `Opened ${data.name}.`;
+    refresh();
+  }
+  function startScene(name, chosen, keep) {
+    if (keep) {
+      set("scene", "name", name);
+      set("scene", "mode", chosen);
+    } else {
+      // the settings (size, sampling, writer) carry over; the work itself starts empty
+      const settings = json("settings");
+      for (const key of ["auto", "timeline"]) delete settings[key];
+      settings.scene = { name, mode: chosen, autosave: settings.scene?.autosave ?? true };
+      put("settings", JSON.stringify(settings));
+      put("parts_json", JSON.stringify([{ text: "", seconds: 5 }]));
+      put("story", "");
+      put("items", "[]");
+      put("notes", "{}");
+      past.length = future.length = 0;
+    }
+    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
+    refresh();
+    saveScene();
+  }
+  async function deleteScene() {
+    const name = scene().name;
+    if (!name || !confirm(`Delete the saved scene "${name}"? The Director keeps showing it until you start or open another.`)) return;
+    await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+    set("scene", "name", "");
+    refresh();
+  }
+  sceneSelect.addEventListener("change", () => { if (sceneSelect.value && sceneSelect.value !== scene().name) openScene(sceneSelect.value); });
+
+  // the start screen: a scene needs a name and a mode before anything else
+  const gate = element("div", "display:none;flex:1;min-height:0;overflow:auto;padding:24px;flex-direction:column;gap:14px;align-items:center");
+  const gateName = element("input", FIELD + ";max-width:420px;font:15px sans-serif;padding:8px 10px", { placeholder: "Scene name, e.g. rooftop chase" });
+  let gateMode = "";
+  const gateCards = element("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;width:100%;max-width:1100px");
+  const gateSaved = element("div", "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:1100px");
+  const gateNote = element("div", "color:#ffcf70;min-height:16px");
+  const gateCreate = button("Start the scene", "", () => {
+    if (!gateName.value.trim()) { gateNote.textContent = "Give the scene a name."; return gateName.focus(); }
+    if (!gateMode) { gateNote.textContent = "Pick what the scene makes."; return; }
+    gateNote.textContent = "";
+    startScene(gateName.value.trim(), gateMode, false);
+  }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 22px");
+  const gateKeep = button("Keep what is on the node", "Make a scene of the prompt, inputs and timeline the node holds now", () => {
+    if (!gateName.value.trim()) return gateName.focus();
+    startScene(gateName.value.trim(), gateMode || (json("items", []).some((item) => item.ref !== false && !item.role) ? "ref2v" : "t2v"), true);
   });
-  const previewModeTab = button("Preview", "Watch the live sampling preview", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
-  const settingsModeTab = button("Settings", "Every setting that used to sit on separate nodes: format, sampler, second pass, speedup, preview and the writer", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
-  toolbar.append(autoTab, handTab, previewModeTab, settingsModeTab, message, summary, full);
+  const gateCancel = button("Back to the scene", "", () => { state.starting = false; refresh(); });
+  function paintGate(scenes) {
+    gateCards.replaceChildren(...MODES.map(([key, label, tip]) => {
+      const card = element("div", `cursor:pointer;padding:12px 14px;border-radius:10px;border:2px solid ${gateMode === key ? "#9bd4ff" : "#ffffff1f"};background:${gateMode === key ? "#24445a" : "#ffffff08"}`);
+      card.append(element("div", "font:600 14px sans-serif;margin-bottom:4px", { textContent: label }), element("div", "opacity:.75;line-height:1.4", { textContent: tip }));
+      card.addEventListener("click", () => { gateMode = key; paintGate(scenes); });
+      return card;
+    }));
+    gateSaved.replaceChildren(...scenes.map((entry) => button(`${entry.name} · ${modeName(entry.mode)}`, "Open this scene", () => openScene(entry.name))));
+    gateKeep.style.display = json("parts_json", []).some((part) => part.text) || auto().script || json("items", []).length ? "" : "none";
+    gateCancel.style.display = scene().name ? "" : "none";
+  }
+  gate.append(element("div", "font:600 20px sans-serif", { textContent: "Start a scene" }),
+    element("div", "opacity:.7;text-align:center;max-width:640px;line-height:1.5", { textContent: "A scene holds one video you are working on: its prompt, pictures, videos, sounds, timeline and settings. Name it and pick what it makes; you can change the mode later." }),
+    gateName, gateCards, element("div", "display:flex;gap:8px"), gateNote, gateSaved);
+  gate.children[4].append(gateCreate, gateKeep, gateCancel);
+  gate.insertBefore(element("div", "font:600 12px sans-serif;opacity:.8;margin-top:10px", { textContent: "Or open a saved scene" }), gateSaved);
+  async function listScenes() {
+    const scenes = await sceneList(), current = scene().name || "";
+    sceneSelect.replaceChildren(new Option(current || "— no scene —", current),
+      ...scenes.filter((entry) => entry.name !== current).map((entry) => new Option(`${entry.name} · ${modeName(entry.mode)}`, entry.name)));
+    sceneSelect.value = current;
+    if (gate.style.display !== "none") paintGate(scenes);
+  }
+  let listedFor = null;
+  function paintScene() {
+    const open = !scene().name || state.starting;
+    gate.style.display = open ? "flex" : "none";
+    for (const [key, control] of modeButtons) control.style.cssText = BUTTON + (key === mode() ? ON : "");
+    autosave.checked = scene().autosave !== false;
+    if (listedFor !== `${scene().name}|${open}`) {
+      listedFor = `${scene().name}|${open}`;
+      if (open) gateName.value = "";
+      listScenes();
+    }
+    return open;
+  }
+
   // timeline management sits directly above the timeline it controls
   const timelineBar = element("div", "display:flex;gap:6px;align-items:center;flex:none;flex-wrap:wrap;padding:4px 2px");
   timelineBar.append(button("+ Part", "Add a part at the end", () => actions.addPart()),
@@ -467,8 +606,51 @@ function director(node) {
   const upper = element("div", "display:grid;gap:8px;flex:1;min-height:0;grid-template-columns:minmax(230px,300px) minmax(0,1fr) minmax(340px,480px);grid-template-rows:minmax(0,1fr)");
   upper.append(library, middle, inspector);
 
-  const script = element("textarea", FIELD + ";flex:1;min-height:120px;resize:none;font:14px/1.55 sans-serif;padding:10px", {
-    placeholder: "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips." });
+  const script = element("textarea", FIELD + ";flex:1;min-height:120px;resize:none;font:14px/1.55 sans-serif;padding:10px");
+  // the inputs the scene's mode reads, each in its own slot
+  const slots = element("div", "display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;flex:none");
+  const modeHint = element("div", "opacity:.7;line-height:1.4;flex:none");
+  const swapChoice = element("select", FIELD + ";width:auto");
+  for (const [value, label] of [["character", "Whole character (body swap)"], ["head", "Head only (head swap)"]]) swapChoice.append(new Option(label, value));
+  swapChoice.addEventListener("change", () => set("scene", "swap", swapChoice.value));
+  function pickRole(role, kind, label) {
+    const take = (file) => {
+      const item = { id: newId(), kind, file, name: label.toLowerCase(), description: "", enabled: true, ref: false, role };
+      commit({ assets: [...read().assets.filter((entry) => entry.role !== role), item] });
+      measure(item, state.durations, lengthKnown);
+      refresh();
+    };
+    const close = kind === "image"
+      ? openLibrary("Click a picture, or paste one with Ctrl+V.", (name) => { close(); take(name); }, async ([file]) => { close(); take(await upload(file)); })
+      : openMediaLibrary(kind, "Click a file to use it.", (name) => { close(); take(name); });
+  }
+  function slotCard([role, kind, label], model) {
+    const item = model.assets.find((entry) => entry.role === role);
+    const card = element("div", "display:flex;flex-direction:column;gap:4px;width:170px");
+    const face = element("div", `height:100px;border-radius:8px;border:${item ? "1px solid #4a86b8" : "2px dashed #ffffff40"};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#0005;font:600 13px sans-serif`,
+      { title: item ? "Click to change" : "Click to choose" });
+    if (item) face.append(element(kind === "image" ? "img" : "video", "width:100%;height:100%;object-fit:cover", { src: kind === "image" ? viewUrl(item.file) : `${viewUrl(item.file)}#t=0.1`, muted: true, preload: "metadata" }));
+    else face.textContent = "+ Choose";
+    face.addEventListener("click", () => pickRole(role, kind, label));
+    const head = element("div", "display:flex;align-items:center;gap:6px");
+    head.append(element("b", "font-size:12px;margin-right:auto", { textContent: label }));
+    if (item) head.append(button("×", "Remove", () => { commit({ assets: read().assets.filter((entry) => entry.id !== item.id) }); refresh(); }, BUTTON + ";padding:0 7px"));
+    card.append(head, face);
+    return card;
+  }
+  function paintSlots(model) {
+    const key = mode();
+    slots.replaceChildren(...(SLOTS[key] || []).map((slot) => slotCard(slot, model)));
+    if (key === "edit") {
+      const holder = element("div", "display:flex;flex-direction:column;gap:6px;width:240px");
+      swapChoice.value = scene().swap || "character";
+      holder.append(element("b", "font-size:12px", { textContent: "What changes" }), swapChoice,
+        note("The guide video gives the scene, camera and motion; the picture gives the character. Clips match the video's length."));
+      slots.append(holder);
+    }
+    modeHint.textContent = MODES.find(([id]) => id === key)?.[2] || "";
+    slots.style.display = slots.childElementCount ? "flex" : "none";
+  }
   const runDefault = () => {
     if (get("run", "run_name")) return;
     const now = new Date(), two = (value) => String(value).padStart(2, "0");
@@ -529,17 +711,29 @@ function director(node) {
   const holdsBox = element("div", "display:flex;flex-direction:column;gap:4px;flex:none");
   holdsBox.append(element("span", "opacity:.85", { textContent: "Added to every clip (from the plan, yours to edit)" }), holds);
   const go = button("▶ Generate video", "Queue the workflow", () => {
-    if (!wanted().script) return say("Write the video prompt first.");
+    const missing = (SLOTS[mode()] || []).find(([role]) => !read().assets.some((item) => item.role === role && item.enabled !== false));
+    if (missing) return say(`Choose the ${missing[2].toLowerCase()} first.`);
+    if (mode() !== "edit" && !wanted().script) return say("Write the video prompt first.");
     runDefault();
     app.queuePrompt(0);
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 18px");
   const line = (...items) => { const result = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none"); result.append(...items); return result; };
-  writing.append(line(element("b", "font-size:14px;margin-right:auto", { textContent: "The video, in your words" }), button("Preview", "The monitor", () => { state.centre = "watch"; refresh(); })),
-    script, holdsBox,
+  const scriptTitle = element("b", "font-size:14px;margin-right:auto");
+  const planningLine = line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode);
+  writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
+    modeHint, slots, script, holdsBox,
     line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks),
-    line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode), storeRow, line(go, replan, planState));
-  function paintWriting() {
-    const want = wanted(), done = planned(), count = equalClips(want).length;
+    planningLine, storeRow, line(go, replan, planState));
+  function paintWriting(model = read()) {
+    const want = wanted(), done = planned(), count = equalClips(want).length, editing = mode() === "edit";
+    paintSlots(model);
+    scriptTitle.textContent = editing ? "The new character, head to toe" : "The video, in your words";
+    script.placeholder = editing
+      ? "e.g. Female, tall, slim build, oval face, freckles, green eyes, long red wavy hair, black leather jacket, white t-shirt, blue jeans, white sneakers. Empty: the writer describes the picture."
+      : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
+    planningLine.style.display = editing ? "none" : "flex";
+    length.disabled = editing;
+    length.title = editing ? "An edited video is as long as the video it edits" : "";
     if (document.activeElement !== script) script.value = auto().script || "";
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== slice) slice.value = want.slice;
@@ -547,28 +741,24 @@ function director(node) {
     cutInto.textContent = `→ ${count} clip${count === 1 ? "" : "s"} of ${(want.seconds / count).toFixed(1)} s`;
     for (const holder of asks) holder.paint();
     planMode.paint();
-    planState.textContent = done ? "Planned: the clips are on the timeline and can be edited there." : "Not planned yet: the next run splits the prompt into clips.";
-    replan.style.display = done ? "" : "none";
-    holdsBox.style.display = done ? "flex" : "none";
+    planState.textContent = editing ? "Every clip uses the swap LoRA's prompt with this character." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
+    replan.style.display = done && !editing ? "" : "none";
+    holdsBox.style.display = done && !editing ? "flex" : "none";
     if (document.activeElement !== holds) holds.value = auto().plan_story || "";
   }
   const track = timeline(actions);
 
   const runName = element("input", FIELD + ";width:280px", { placeholder: "run name: empty keeps no takes", title: spec("run", "run_name")?.tip || "" });
-  const review = element("input", "", { type: "checkbox" });
-  const reviewLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer", { title: spec("run", "review")?.tip || "" });
-  reviewLabel.append(review, "ask me after each part");
   runName.addEventListener("input", () => set("run", "run_name", runName.value));
-  review.addEventListener("change", () => set("run", "review", review.checked));
   const footer = element("div", "display:flex;gap:8px;align-items:center;flex:none;flex-wrap:wrap");
   footer.append(element("span", "opacity:.75", { textContent: "Run" }), runName,
     button("New run name", "Start a fresh set of takes", () => {
       const now = new Date(), two = (value) => String(value).padStart(2, "0");
       runName.value = `video ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
       set("run", "run_name", runName.value);
-    }), reviewLabel,
+    }),
     element("span", "opacity:.55;margin-left:auto", { textContent: "Space play · S split · Del delete · Ctrl+Z undo · drag edges to trim · Alt drags without snapping" }));
-  root.append(toolbar, upper, timelineBar, track.root, settingsFull, footer);
+  root.append(sceneBar, gate, toolbar, upper, timelineBar, track.root, settingsFull, footer);
 
   // inside the node Ctrl+S saves the workflow; without this the browser offers to save the page
   root.addEventListener("keydown", (event) => {
@@ -618,8 +808,10 @@ function director(node) {
   }
   function drawLibrary(model) {
     const bar = element("div", "display:flex;gap:4px;align-items:center;padding:7px;flex:none;flex-wrap:wrap");
-    bar.append(element("b", "margin-right:auto", { textContent: "Assets" }),
-      ...Object.entries(KINDS).map(([kind, [label]]) => button(`+ ${label}`, `Add a ${label.toLowerCase()} as a reference`, () => pick(kind, null))));
+    // references belong to the References mode; the other modes take their inputs in the writing pane
+    const referencing = mode() === "ref2v";
+    bar.append(element("b", "margin-right:auto", { textContent: referencing ? "Assets" : "Timeline media" }),
+      ...(referencing ? Object.entries(KINDS).map(([kind, [label]]) => button(`+ ${label}`, `Add a ${label.toLowerCase()} as a reference`, () => pick(kind, null))) : []));
     const list = element("div", "flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:0 7px 7px");
     const numbers = {};
     const group = (title, hint, items, ref) => {
@@ -630,10 +822,13 @@ function director(node) {
       }
       if (!items.length) list.append(element("div", "opacity:.45;font-size:11px;border:1px dashed #fff3;border-radius:6px;padding:9px;line-height:1.4", { textContent: hint }));
     };
-    group("References: apply to the whole video", "Characters, places, styles and voices. Add them here, name them and describe them. Any reference switches the render to the reference model.",
-      model.assets.filter((item) => item.ref !== false), true);
-    group("Timeline media: only where it is placed", "Files dropped on a track appear here.", model.assets.filter((item) => item.ref === false), false);
-    list.append(element("div", "opacity:.5;font-size:11px;line-height:1.4", { textContent: "Drag a card onto a track to pin it to a moment. Drop files here to add references." }));
+    if (referencing) {
+      const counts = Object.keys(LIMITS).map((kind) => `${model.assets.filter((item) => item.kind === kind && item.ref !== false && !item.role && item.enabled !== false).length}/${LIMITS[kind]} ${KINDS[kind][0].toLowerCase()}s`).join(" · ");
+      group(`References for the whole video (${counts})`, "Characters, places, styles and voices. Add them here, name them and describe them.",
+        model.assets.filter((item) => item.ref !== false && !item.role), true);
+    }
+    group("Timeline media: only where it is placed", "Files dropped on a track appear here.", model.assets.filter((item) => item.ref === false && !item.role), false);
+    list.append(element("div", "opacity:.5;font-size:11px;line-height:1.4", { textContent: referencing ? "Drag a card onto a track to pin it to a moment. Drop files here to add references." : "Drop files on a track to pin them to a moment." }));
     library.replaceChildren(bar, list);
   }
   library.addEventListener("dragover", (event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); });
@@ -641,7 +836,7 @@ function director(node) {
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
     event.stopPropagation();
-    addFiles([...event.dataTransfer.files], true);
+    addFiles([...event.dataTransfer.files], mode() === "ref2v");
   });
 
   // ---- monitor ----
@@ -651,6 +846,9 @@ function director(node) {
   const result = element("video", "width:100%;height:100%;object-fit:contain", { preload: "auto", playsInline: true });
   const caption = element("div", "position:absolute;left:8px;right:8px;bottom:8px;max-height:45%;overflow:hidden;padding:6px 9px;border-radius:6px;background:#000b;font:12px/1.4 sans-serif;white-space:pre-wrap;pointer-events:none");
   const blank = element("div", "opacity:.5;text-align:center;padding:20px;line-height:1.6");
+  const CENTRED = "opacity:.5;text-align:center;padding:20px;line-height:1.6";
+  // long text reads from the top and scrolls, instead of spilling over the top edge of the centred screen
+  const READING = "position:absolute;inset:0;overflow:auto;padding:14px 16px;text-align:left;white-space:pre-wrap;line-height:1.55;opacity:.9";
   const liveClips = element("div", "position:absolute;inset:0;display:none;gap:8px;padding:10px;overflow:auto;flex-wrap:wrap;align-content:flex-start");
   // a live preview of the sampling in progress, from the Live Preview node upstream
   const liveVideo = element("video", "width:100%;height:100%;object-fit:contain", { muted: true, playsInline: true, loop: true });
@@ -668,7 +866,7 @@ function director(node) {
     paintPreviewTabs(); refresh();
   };
   const previewTabBar = ["plan", "clips", "current"].map((name) => {
-    const control = button(name[0].toUpperCase() + name.slice(1),
+    const control = button({ plan: "Plan text", clips: "Finished clips", current: "Sampling now" }[name],
       name === "plan" ? "The plan and every part's prompt" : name === "clips" ? "The parts already rendered" : "The sampling in progress",
       () => previewPane(name));
     return [name, control];
@@ -679,12 +877,11 @@ function director(node) {
   previewTabs.append(...previewTabBar.map(([, control]) => control));
   const play = button("▶ Play", "Play from the playhead (Space)", () => toggle());
   const time = element("span", "font:13px monospace");
-  const planTab = button("Plan", "What the timeline holds at the playhead", () => { stop(); state.view = "plan"; refresh(); });
-  const liveTab = button("Preview", "The live sampling preview only", () => { stop(); state.view = "live"; refresh(); });
-  const resultTab = button("Result", "The video the last run saved", () => { stop(); state.view = "result"; refresh(); });
+  const planTab = button("Timeline", "What the timeline holds at the playhead", () => { stop(); state.view = "plan"; refresh(); });
+  const resultTab = button("Last video", "The video the last run saved", () => { stop(); state.view = "result"; refresh(); });
   const transport = element("div", "display:flex;gap:6px;align-items:center;padding:6px;flex:none");
-  const writeTab = button("Video prompt", "Back to the prompt", () => { stop(); state.view = "plan"; state.centre = "write"; refresh(); });
-  transport.append(button("⏮", "Back to the start", () => actions.seek(0)), play, time, element("span", "margin-left:auto"), writeTab, planTab, liveTab, resultTab);
+  const writeTab = button("Back to the prompt", "", () => { stop(); state.view = "plan"; state.centre = "write"; refresh(); });
+  transport.append(button("⏮", "Back to the start", () => actions.seek(0)), play, time, element("span", "margin-left:auto"), writeTab, planTab, resultTab);
   monitor.append(previewTabs, screen, transport);
   const sounds = new Map();
 
@@ -694,7 +891,6 @@ function director(node) {
     const total = model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS;
     time.textContent = `${clock(state.playhead)} / ${clock(total)}`;
     planTab.style.cssText = BUTTON + (!watching && !previewing ? ON : "");
-    liveTab.style.cssText = BUTTON + (previewing ? ON : "");
     resultTab.style.cssText = BUTTON + (watching ? ON : "");
     resultTab.disabled = !state.result;
     resultTab.style.opacity = state.result ? "1" : ".45";
@@ -726,7 +922,7 @@ function director(node) {
           try {
             const reply = await api.fetchApi(`/samuraiforge/live.webp?t=${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
               { cache: "no-store", headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" } });
-            if (reply.status === 204) { reply.body?.cancel?.(); }
+            if (reply.status === 204 || !ownRuns.has(reply.headers.get("X-Preview-Prompt"))) { reply.body?.cancel?.(); }
             else {
               const stamp = reply.headers.get("X-Preview-Time") || "";
               if (stamp !== liveImage.dataset.stamp) {
@@ -743,15 +939,13 @@ function director(node) {
       }
       if (!wantStream && liveImage.dataset.live === "1") { liveImage.dataset.live = ""; liveImage.removeAttribute("src"); }
       liveImage.style.display = wantStream ? "" : "none";
-      liveImage.style.display = wantStream ? "" : "none";
       motion.style.display = "none";
       still.style.display = "none";
       caption.style.display = "none";
       if (state.previewPane === "plan") {
         const holds = auto().plan_story || "No plan yet.";
-        const parts = (model.parts || []).map((part, index) => "Part " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
-        blank.style.display = "";
-        blank.style.textAlign = "left";
+        const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
+        blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
       } else if (state.previewPane === "clips") {
         liveClips.replaceChildren();
@@ -772,28 +966,20 @@ function director(node) {
           });
           liveClips.append(card);
         });
-        if (!any) {
-          blank.style.display = "";
-          blank.style.textAlign = "center";
-          blank.textContent = "No finished parts yet: the clips appear as each part decodes.";
-        }
+        blank.style.cssText = CENTRED + (any ? ";display:none" : "");
+        blank.textContent = "No finished clips yet: each appears here as soon as it is decoded.";
       } else {
-        blank.style.display = liveVideo.src || liveImage.src ? "none" : "";
-        blank.style.textAlign = "center";
-        blank.textContent = "No live preview yet. It shows here while the first part samples.";
+        blank.style.cssText = CENTRED + (liveVideo.src || liveImage.src ? ";display:none" : "");
+        blank.textContent = "No live preview yet. It shows here while a clip samples.";
       }
-      liveStrip.style.display = "block";
+      liveStrip.style.display = state.previewPane === "current" && liveStrip.textContent ? "block" : "none";
     } else {
       if (liveStrip.style.display === "none") { liveVideo.style.display = "none"; liveImage.style.display = "none"; }
       motion.style.display = !watching && moving ? "" : "none";
       still.style.display = !watching && shown ? "" : "none";
-      blank.style.display = !watching && !shown && !moving ? "" : "none";
+      blank.style.cssText = CENTRED + (!watching && !shown && !moving ? "" : ";display:none");
+      blank.textContent = "Nothing at the playhead yet: pictures and clips you put on the timeline show here.";
       caption.style.display = watching ? "none" : "";
-    }
-    if (state.previewPane === "current") {
-      blank.style.display = previewing ? "none" : "";
-      blank.style.textAlign = "center";
-      blank.textContent = "No frames yet";
     }
     if (shown) {
       const url = viewUrl(shown.file);
@@ -973,8 +1159,7 @@ function director(node) {
     const grid = element("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px");
     const ratioList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
     const passList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
-    const rowStyle = "cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:transparent";
-    const ratioRows = RATIOS.map(([aspect, orientation]) => {
+    RATIOS.forEach(([aspect, orientation]) => {
       const row = button(`${aspect} ${orientation === "portrait" ? "portrait" : "landscape"}`, "", () => {
         set("format", "aspect", aspect); set("format", "orientation", orientation); refresh();
       });
@@ -982,37 +1167,46 @@ function director(node) {
         const picked = get("format", "aspect") === aspect && get("format", "orientation") === orientation;
         row.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${picked ? "#24445a" : "transparent"}`;
       });
-      ratioList.append(row); return row;
+      ratioList.append(row);
     });
-    const passRows = PASSPAIRS.map((name) => {
-      const row = button(name, "", () => {
-        set("format", "sizing", "presets"); set("format", "preset", name); refresh();
-      });
-      painters.push(() => {
-        const picked = get("format", "sizing") === "presets" && get("format", "preset") === name;
-        row.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${picked ? "#24445a" : "transparent"}`;
-      });
-      passList.append(row); return row;
-    });
-    grid.append(row("shape", ratioList), row("first -> second pass", passList));
-    return grid;
-  }
-  function sizeList() {
-    const list = element("div", "display:flex;flex-direction:column;height:132px;overflow:auto;flex:none;border:1px solid #46545f;border-radius:5px;margin-top:6px");
-    for (const [name, aspect, orientation, megapixels] of SIZES) {
-      const picture = { aspect, orientation, megapixels, width: 0, height: 0, seconds: 5, divisible_by: "32" };
-      const size = h3Size({ widgets: Object.entries(picture).map(([key, value]) => ({ name: key, value })), inputs: [] }).split("\n")[0].replace("Generates ", "");
-      const row = button(`${name}  ·  ${size}`, "", () => {
-        for (const [key, value] of Object.entries({ aspect, orientation, megapixels })) set("format", key, value);
+    // which row the saved settings stand for
+    const passPicked = () => (get("format", "sizing") === "presets" && PASSES.some(([key]) => key === get("format", "preset")) ? get("format", "preset") : "custom");
+    PASSES.forEach(([name, label]) => {
+      const row = button(label, "", () => {
+        if (name === "custom") {
+          set("format", "sizing", "megapixels");
+          set("upscale", "mode", "megapixels");
+          set("upscale", "enabled", true);
+        } else {
+          set("format", "sizing", "presets");
+          set("format", "preset", name);
+          set("upscale", "enabled", name !== "single pass only");
+          if (name !== "single pass only") set("upscale", "mode", "format preset");
+        }
         refresh();
       });
       painters.push(() => {
-        const picked = get("format", "aspect") === aspect && get("format", "orientation") === orientation && Number(get("format", "megapixels")) === megapixels;
+        const picked = passPicked() === name;
         row.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${picked ? "#24445a" : "transparent"}`;
       });
-      list.append(row);
-    }
-    return list;
+      passList.append(row);
+    });
+    // custom: the two areas; single pass: the one area it renders at
+    const first = element("input", FIELD, { type: "number", min: 0.05, max: 8, step: 0.05 });
+    const second = element("input", FIELD, { type: "number", min: 0.05, max: 16, step: 0.05 });
+    first.addEventListener("change", () => { set("format", "megapixels", Math.max(0.05, Number(first.value) || 0.5)); refresh(); });
+    second.addEventListener("change", () => { set("upscale", "megapixels", Math.max(0.05, Number(second.value) || 1)); refresh(); });
+    const firstRow = row("first pass MP", first), secondRow = row("second pass MP", second);
+    painters.push(() => {
+      const picked = passPicked();
+      firstRow.style.display = picked === "custom" || picked === "single pass only" ? "" : "none";
+      firstRow.firstChild.textContent = picked === "single pass only" ? "video MP" : "first pass MP";
+      secondRow.style.display = picked === "custom" ? "" : "none";
+      if (document.activeElement !== first) first.value = get("format", "megapixels");
+      if (document.activeElement !== second) second.value = get("upscale", "megapixels");
+    });
+    grid.append(row("shape", ratioList), row("first → second pass", passList), firstRow, secondRow);
+    return grid;
   }
   const groups = [...new Set(SECTIONS.map((part) => part.group))];
   let settingsGroup = groups[0];
@@ -1156,7 +1350,7 @@ function director(node) {
 
   function partPage(model, index) {
     const part = model.parts[index], span = model.spans[index];
-    if (model.pending) return [heading(`Clip ${index + 1} of ${model.parts.length}`), note("Its text is written when the video is planned: queue the run, or switch to By hand and write it yourself.")];
+    if (model.pending) return [heading(`Clip ${index + 1} of ${model.parts.length}`), note(automatic() ? "Its text is written when the video is planned: queue the run, then change it here if you like." : "Every clip of an edited video uses the swap LoRA's prompt.")];
     const update = (changes, key = "") => {
       const parts = read().parts;
       for (const [name, value] of Object.entries(changes)) {
@@ -1364,36 +1558,38 @@ function director(node) {
     describe(model);
   }
   function refresh() {
+    const source = mode() === "edit" && json("items", []).find((item) => item.role === "source" && item.enabled !== false);
+    const seconds = source && state.durations[source.file];
+    if (seconds && Math.abs(Number(auto().seconds) - seconds) > 0.01) set("auto", "seconds", Math.round(seconds * 100) / 100);
     const model = read();
     state.playhead = Math.min(state.playhead, model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS);
     for (const item of model.assets) measure(item, state.durations, lengthKnown);
-    const one = automatic();
-    autoTab.style.cssText = BUTTON + (one && state.view !== "live" ? ON : "");
-    handTab.style.cssText = BUTTON + (!one && state.view !== "live" ? ON : "");
-    previewModeTab.style.cssText = BUTTON + (state.view === "live" ? ON : "");
     const settingsOpen = state.centre === "settings";
+    const top = settingsOpen ? "settings" : state.view === "live" ? "live" : "write";
+    autoTab.style.cssText = BUTTON + (top === "write" ? ON : "");
+    previewModeTab.style.cssText = BUTTON + (top === "live" ? ON : "");
     // each tab takes the whole node width: the live view is only the monitor, and the assets, the inspector
     // and the writing pane belong to the two authoring tabs
     const liveOnly = !settingsOpen && state.view === "live";
     library.style.display = liveOnly ? "none" : "";
-    writing.style.display = one && state.centre === "write" && !liveOnly ? "flex" : "none";
+    writing.style.display = state.centre === "write" && !liveOnly ? "flex" : "none";
     inspector.style.display = liveOnly ? "none" : "flex";
     upper.style.gridTemplateColumns = liveOnly ? "minmax(0,1fr)" : "minmax(230px,300px) minmax(0,1fr) minmax(340px,480px)";
     monitor.style.gridColumn = liveOnly ? "1" : "";
     if (settingsOpen && settingsBody.firstChild !== settingsPage) settingsBody.replaceChildren(settingsPage);
     settingsModeTab.style.cssText = BUTTON + (settingsOpen ? ON : "");
-    upper.style.display = settingsOpen ? "none" : "grid";
-    timelineBar.style.display = settingsOpen ? "none" : "flex";
-    track.root.style.display = settingsOpen ? "none" : "";
-    settingsFull.style.display = settingsOpen ? "flex" : "none";
+    const gated = !scene().name || state.starting;
+    upper.style.display = settingsOpen || gated ? "none" : "grid";
+    timelineBar.style.display = settingsOpen || gated ? "none" : "flex";
+    track.root.style.display = settingsOpen || gated ? "none" : "";
+    settingsFull.style.display = settingsOpen && !gated ? "flex" : "none";
+    toolbar.style.display = footer.style.display = gated ? "none" : "flex";
     writing.style.flex = "1";
-    monitor.style.display = one && state.centre === "write" && !liveOnly ? "none" : "flex";
+    monitor.style.display = state.centre === "write" && !liveOnly ? "none" : "flex";
     monitor.style.flex = "1";
-    writeTab.style.display = one ? "" : "none";
-    paintWriting();
+    paintWriting(model);
     if (document.activeElement !== runName) runName.value = get("run", "run_name") || "";
-    review.checked = section("run").review ?? one;
-    reviewLabel.style.display = one ? "none" : "flex";
+    paintScene(model);
     drawLibrary(model);
     drawInspector(model);
     redrawTimeline();
@@ -1443,6 +1639,7 @@ function director(node) {
     node,
     load() {
       past.length = future.length = 0;
+      listedFor = null;
       state.selected = { type: "part", index: 0 };
       state.playhead = 0;
       // text from a plan that no longer stands is not kept in the workflow
@@ -1450,6 +1647,7 @@ function director(node) {
       refresh();
     },
     prompts(list) { state.prompts = list; refresh(); },
+    autosave() { if (scene().name && scene().autosave !== false) saveScene(true); },
     result(url) { state.result = url; refresh(); },
     clearLive() {
       liveVideo.pause();
@@ -1475,8 +1673,9 @@ function director(node) {
     },
     // the live sampling preview comes from the Live Preview node upstream, at its
     // resolution / quality / fps settings: a short mp4 (or still) per sampling step
+    started(promptId) { self.clearLive(); ownRuns.add(promptId); },
     live(detail) {
-      if (!detail.image) return;
+      if (!detail.image || !ownRuns.has(detail.prompt_id)) return;
       // sampling frames land in the live store, which the Current pane reads as one animated WebP;
       // a finished clip's video is put away so it does not cover the new sampling
       liveVideo.pause();
@@ -1519,6 +1718,9 @@ function resetLiveStore() {
 
 app.registerExtension({
   name: "Samurai Forge.V2Director",
+  async init() {
+    try { Object.assign(definitions, await (await api.fetchApi("/samuraiforge/director/fields")).json()); } catch { /* the panel shows what it can */ }
+  },
   setup() {
     // a finished, failed or stopped run leaves no preview behind: the pane is emptied
     const clearFrame = () => {
@@ -1541,22 +1743,14 @@ app.registerExtension({
     api.addEventListener("samuraiforge.v2.clip", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.clip(detail);
     });
-    api.addEventListener("samuraiforge.preview", ({ detail }) => {
-      const source = app.graph.getNodeById(Number(detail.node));
-      if (!source) return;
-      // the preview is built into the Director: its own events drive the monitor.
-      // A Live Preview node upstream still works for older workflows.
-      const own = [...directors].some((entry) => entry.node === source);
-      if (!own && source.type !== "SAMURAI_V2_PREVIEW_SETTINGS") return;
-      for (const entry of directors) {
-        if (source === entry.node || upstreamNodes(entry.node).some((node) => node === source)) entry.live(detail);
-      }
+    api.addEventListener("samuraiforge.v2.director_run", ({ detail }) => {
+      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.started(detail.prompt_id);
     });
+    // each Director keeps only the frames of the runs it announced, whatever node or workflow made the others
+    api.addEventListener("samuraiforge.preview", ({ detail }) => { for (const entry of directors) entry.live(detail); });
     api.addEventListener("execution_start", () => {
       resetLiveStore();
-      for (const entry of directors) {
-        entry.node.samuraiforgeDirector?.clearLive?.();
-      }
+      for (const entry of directors) entry.autosave();
     });
     api.addEventListener("executed", ({ detail }) => {
       const source = app.graph.getNodeById(Number(detail.node));
@@ -1568,7 +1762,6 @@ app.registerExtension({
     });
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
-    definitions[nodeData.name] = nodeData;
     if (nodeData.name !== NODE) return;
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {

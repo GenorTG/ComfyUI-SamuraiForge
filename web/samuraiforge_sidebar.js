@@ -210,7 +210,10 @@ export function createPanel() {
     viewerClose?.();
     state.tab = name;
     for (const [key, view] of Object.entries(views)) view.style.display = key === name ? "flex" : "none";
-    for (const [key, control] of Object.entries(tabButtons)) control.dataset.active = key === name ? "1" : "";
+    for (const [key, control] of Object.entries(tabButtons)) {
+      const on = key === name;
+      Object.assign(control.style, { background: on ? "#2d6da3" : "", color: on ? "#fff" : "", fontWeight: on ? "600" : "", boxShadow: on ? "inset 0 -3px 0 #9bd4ff" : "" });
+    }
     if (name === "templates") loadTemplates();
     if (name === "loras") views.loras?.load?.();
     if (name === "sync") views.sync?.load?.();
@@ -849,7 +852,6 @@ export function createPanel() {
   body.append(views.preview, views.templates, views.loras, views.sync, views.saved);
 
   const loadTemplates = () => views.templates.load?.();
-  const refresh = (name) => load(name);
 
   show("preview");
   return panel;
@@ -888,13 +890,11 @@ async function pullLive() {
   if (!view || view.style.display === "none" || livePreview.busy) return;
   if (!livePreview.active) { clearLiveFrame(); return; }
   livePreview.busy = true;
-  console.debug("live fetch start", view.frame.dataset.stamp || "-");
   liveAbort = new AbortController();
   try {
     const response = await api.fetchApi(`/samuraiforge/live.webp?t=${Date.now()}`, { signal: liveAbort.signal });
     if (response.status === 204) { response.body?.cancel?.(); return; }
     const stamp = response.headers.get("X-Preview-Time") || "";
-    console.debug("live stamp", stamp, "prev", view.frame.dataset.stamp || "-");
     if (stamp && stamp === view.frame.dataset.stamp) { response.body?.cancel?.(); return; }
     const blob = await response.blob();
     if (livePreview.url) URL.revokeObjectURL(livePreview.url);

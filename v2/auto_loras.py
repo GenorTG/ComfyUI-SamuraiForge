@@ -16,6 +16,7 @@ from server import PromptServer
 
 from .. import data_store, lora_loader
 from .lorebook import embed as _embed_texts
+from ..console import say
 
 SUFFIX = ".samuraiforge.json"
 LEGACY = data_store.path("auto_loras.json")
@@ -33,8 +34,10 @@ def _roots():
 
 
 def lora_files():
-    """Every lora file with its folder-relative name."""
+    """Every lora file with its folder-relative name, but the ones the Director puts on itself."""
     for name in folder_paths.get_filename_list("loras"):
+        if lora_loader.managed(name):
+            continue
         path = folder_paths.get_full_path("loras", name)
         if path:
             yield name, Path(path)
@@ -296,7 +299,7 @@ def _vectors(family, listed):
     try:
         vectors = _embed_texts([_entry_text(entry) for entry in listed])
     except Exception as error:  # a download or model failure must not stop the writer
-        print(f"[Samurai Forge] auto LoRA vectors unavailable ({error}); using wording only.", flush=True)
+        say(f"auto LoRA vectors unavailable ({error}); using wording only.", "warn")
         return None
     _INDEX_CACHE[family] = (stamp, vectors)
     return vectors
@@ -313,7 +316,7 @@ def rank(family, text, limit=8, threshold=0.0):
     try:
         query = _embed_texts([text or ""])[0]
     except Exception as error:
-        print(f"[Samurai Forge] auto LoRA vectors unavailable ({error}); using wording only.", flush=True)
+        say(f"auto LoRA vectors unavailable ({error}); using wording only.", "warn")
         return []
     scored = sorted(zip(listed, (vectors @ query).tolist()), key=lambda pair: -float(pair[1]))
     return [(entry, round(float(score), 3)) for entry, score in scored[:limit] if score >= threshold]

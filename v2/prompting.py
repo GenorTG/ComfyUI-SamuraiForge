@@ -5,12 +5,10 @@ import os
 import math
 import re
 from collections import Counter, OrderedDict
-from pathlib import Path
 
 import gc
 import hashlib
 
-import folder_paths
 from .. import data_store
 from . import api_profiles
 from aiohttp import web
@@ -21,12 +19,13 @@ import numpy as np
 import torch
 from PIL import Image, ImageDraw
 
-from comfy_api.latest import io, ui
+from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, picture_allowance
 from . import lorebook as _lorebook
 from . import auto_loras as auto_lora_library
 from .. import lora_loader
+from ..console import say
 
 
 Pipe = io.Custom(PIPE)
@@ -61,7 +60,6 @@ def _library(name):
 _store = _library("v2.action_store")
 _advanced = _library("v2.idea_advanced")
 _library("v2.prompt_presets")  # registers the preset routes
-_agent = _library("v2.agent")
 _QUOTED = re.compile(r'"[^"\n]*"|“[^”\n]*”|(?<!\w)\'[^\'\n]*\'(?!\w)')
 _QUOTE_CONTEXT = re.compile(
     r'(?:says?|speaks?|whispers?|shouts?|replies|asks?|reads?|reading|written|'
@@ -328,7 +326,7 @@ def _fix_clone_opener(text, requested, male):
     noun = next((label for pattern, label in _PERSON_NOUNS if re.search(pattern, requested or "")), "")
     if not noun:
         noun = "Man" if male else "Woman"
-    return re.sub(r"(?i)((?:Subject:\s*)?)(?:the same person as the photo|same person as the photo)\s*:?", 
+    return re.sub(r"(?i)((?:Subject:\s*)?)(?:the same person as the photo|same person as the photo)\s*:?",
                   lambda match: f"{match.group(1)}{noun} from the photo:", text, count=1)
 
 
@@ -587,26 +585,21 @@ class ImagePrompt(io.ComfyNode):
                                            "and the writer never sees it. Writer only: the writer keeps it out of the scene and nothing is encoded. Both: the writer gets it and so does the encoder. "
                                            "At cfg 1 the encoded negative has no effect unless NAG is on."),
                     io.String.Input("idea_advanced", default="", optional=True, tooltip="The things added in Idea Advanced, edited by the node's own menu."),
-                    io.Combo.Input("style", options=STYLE_CHOICES, default="none", optional=True, tooltip="Binding rendering style sent to the enhancer and the prompt. none adds nothing."),
-                    io.Combo.Input("edit_mode", options=["off", "in-place", "add object", "remove object", "swap background", "restyle",
-                                                         "person into scene", "two people", "two references", "combine references", "character swap", "place or prop"],
-                                   default="off", optional=True,
-                                   tooltip="Edit workflows only: what this edit does. The Model node's edit switch marks the workflow; this picks the job, "
-                                           "which chooses the edit LoRA, how many pictures are used and the writer template."),
-                    io.Combo.Input("edit_frame", options=["fit base reference", "custom size"], default="fit base reference", optional=True,
-                                   tooltip="fit base reference: the output takes the ratio of the picture being edited. custom size: the Format node decides.")],
+                    io.Combo.Input("style", options=STYLE_CHOICES, default="none", optional=True, tooltip="Binding rendering style sent to the enhancer and the prompt. none adds nothing.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
     def validate_inputs(cls, negative_goes_to=None, **kwargs):
-        # workflows saved before this setting can hold an empty value in its place
+        # workflows saved before this setting can hold an empty value in its place; older ones still send edit_mode/edit_frame
         return True
 
     @classmethod
-    def execute(cls, pipe=None, source="raw", text="", negative="", edit_mode="off", edit_frame="fit base reference", subject_1="", subject_2="", subject_3="",
+    def execute(cls, pipe=None, source="raw", text="", negative="", subject_1="", subject_2="", subject_3="",
                 camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
-                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0], style="none"):
+                shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0], style="none", **retired):
+        # retired: edit_mode and edit_frame of workflows saved before the Model and Format nodes owned them
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
+        edit = edit_mode(pipe)
         target = negative_goes_to if negative_goes_to in NEGATIVE_TARGETS else NEGATIVE_TARGETS[0]
         # the encoder reads "negative", the writer reads "avoid"
         encoded, avoid = ("" if target == "writer only" else negative), ("" if target == "encoder only" else negative)
@@ -626,16 +619,15 @@ class ImagePrompt(io.ComfyNode):
             return io.NodeOutput(result, request)
         if source == "idea":
             shot = shot if shot != "auto" else _named_shot(text)
-            edit_mode = edit_mode if ((pipe["settings"].get("models") or {}).get("edit_model")) else "off"
-            if edit_mode not in ("off", "") and not text.strip():
+            if edit != "off" and not text.strip():
                 # nothing typed: the per-picture descriptions say what the user wants from each picture
                 notes = [str(entry.get("description") or "").strip() for entry in (pipe["settings"].get("references") or {}).get("descriptions", [])
                          if entry.get("kind") == "image"]
                 notes = [note for note in notes if note]
                 if notes:
                     text = "; ".join(notes)
-                    print(f"[Samurai Forge] edit mode {edit_mode}: no request typed, using the picture descriptions as the request.", flush=True)
-            label = "" if edit_mode != "off" else _named_act(text, "h3" if cls.H3 else "image")
+                    say(f"edit mode {edit}: no request typed, using the picture descriptions as the request.")
+            label = "" if edit != "off" else _named_act(text, "h3" if cls.H3 else "image")
             # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
             if label and not cls.H3 and shot == "auto":
                 shot = "full body"
@@ -647,11 +639,8 @@ class ImagePrompt(io.ComfyNode):
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         if source == "raw" and style_direction:
             text += "\n\nStyle: " + style_direction
-        models = pipe["settings"].get("models") or {}
-        mode = edit_mode if models.get("edit_model") else "off"
         result = _store_prompt(pipe, source, text, encoded, avoid, shot=shot, angle=angle, style=style,
-                               edit_mode=mode if isinstance(mode, str) and mode else "off",
-                               edit_frame=edit_frame if edit_frame in ("fit base reference", "custom size") else "fit base reference",
+                               edit_mode=edit,
                                **({"soundscape": soundscape, "music": music} if audio else {}))
         return io.NodeOutput(result, text)
 
@@ -695,16 +684,6 @@ def _contact_sheet(images, mapping):
         draw.text((x + 4, y + 4), mapping[index].split(":", 1)[0], fill="black")
         mapping[index] += f"; contact sheet row {index // columns + 1}, column {index % columns + 1}"
     return torch.from_numpy(np.asarray(sheet).copy()).float().div(255).unsqueeze(0)
-
-
-def image_edit_refs(pipe):
-    """Pictures the chosen edit mode uses; 0 keeps every connected picture."""
-    models = pipe["settings"].get("models") or {}
-    if not models.get("edit_model"):
-        return 0
-    mode = (pipe["settings"].get("prompt") or {}).get("edit_mode") or models.get("edit_mode") or "off"
-    return {"in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-            "person into scene": 1, "two people": 2, "two references": 0}.get(mode, 0)
 
 
 def _writer_context(pipe, h3):
@@ -771,13 +750,12 @@ def _writer_context(pipe, h3):
                               "semantics": "unavailable; use supplied user descriptions"})
     width, height = fmt.get("width"), fmt.get("height")
     orientation = fmt.get("orientation") or ("landscape" if width > height else "portrait" if height > width else "square") if width and height else fmt.get("orientation")
-    models = pipe["settings"].get("models") or {}
-    allow = image_edit_refs(pipe)
+    allow = picture_allowance(pipe)
     if allow:
         images = images[:allow]
         mapping = mapping[:allow]
     context = {"family": pipe["family"], "mode": mode, "writer_mode": mode_key,
-               "edit_mode": (pipe["settings"].get("prompt", {}).get("edit_mode") or "off") if models.get("edit_model") else "off",
+               "edit_mode": edit_mode(pipe),
                "orientation": orientation, "width": width, "height": height,
                "duration": fmt.get("duration", fmt.get("seconds")), "fps": fmt.get("fps"),
                "references": mapping + [f"Video {i + 1}: reference video" for i in range(len(videos))],
@@ -798,8 +776,6 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         preferred = next((path for path in local if "distill" in path.lower()), local[0] if local else "")
         if preferred:
             config = {**config, "source": "GGUF", "local_model_path": preferred, "gguf_model": preferred, "safetensors_model": "auto"}
-    source = config.get("source", "safetensors")
-    model_name = config.get("gguf_model", "auto") if source == "GGUF" else config.get("safetensors_model", "auto")
     # a resident video model starves the writer: the 9 GB encoder then streams from RAM at single-digit tok/s;
     # once the writer is loaded for this run, the next calls reuse it
     if config.get("llm_backend") != "api" and not encoder.resident:
@@ -837,7 +813,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         local = local or next(iter(service._scanned_ggufs()), "")
         fallback = {**config, "llm_backend": "local", "source": "GGUF", "local_model_path": local,
                     "mmproj_path": ""}
-        print(f"[Samurai Forge] the API writer failed ({error}); writing the same request on the local model.", flush=True)
+        say(f"the API writer failed ({error}); writing the same request on the local model.", "warn")
         comfy.model_management.unload_all_models()
         gc.collect()
         comfy.model_management.soft_empty_cache()
@@ -1365,6 +1341,19 @@ _EDIT_JOB = {
 }
 
 
+def negatives_rule(negative):
+    """How the writer keeps the user's negatives out: by writing something else in their place, never by naming them."""
+    return ("# Negative constraints\nThe user does not want: " + negative + ".\n"
+            "The prompt you write is positive: everything in it is shown. Naming an unwanted thing, even as \"no X\", \"without X\" or \"not X\", "
+            "puts X into the picture, so these words never appear in the prompt, negated or not. Reason it out instead: for each unwanted thing, "
+            "find where it could slip into the scene and write a concrete wanted alternative in that place, so nothing is left to chance.\n"
+            "- \"yellow socks\": give everyone visible socks of another named colour (\"navy blue socks\") or bare feet or shoes that cover them.\n"
+            "- \"baldness\": give every person a full head of hair, with its colour, length and style.\n"
+            "- \"blurry background\": describe the background as sharp and detailed, with what is in it.\n"
+            "- \"text, watermark\": describe the surfaces where lettering could appear as plain (a blank wall, an unmarked shirt).\n"
+            "If the request itself asks for an unwanted thing, the request wins for that one thing.")
+
+
 def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0):
     """The writer's system prompt: the family template, then only the facts of this request."""
     seconds = float(context.get("duration") or 5)
@@ -1439,8 +1428,7 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
     if style_prefix:
         parts.append(f"Always start with: {style_prefix}.")
     if negative:
-        parts.append("# Negative constraints\nThe scene must not contain: " + negative + ". Write the scene so they are absent, "
-                     "describing the desired state instead; never name them inside the prompt.")
+        parts.append(negatives_rule(negative))
     if not explicit:
         parts.append("If a person appears, they are dressed: name every garment they wear, with colour and material.")
     parts.append("Keep what the request states exactly: when it places the arms, hands, legs or camera, repeat that placement and give them no other position. "
@@ -1508,9 +1496,6 @@ class ImagePromptWriter(io.ComfyNode):
                                  tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer; max_tokens still limits the reply."),
                     io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True,
                                  tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, so keep this well below max_tokens. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
-                    io.Boolean.Input("agentic", default=False, optional=True,
-                                     tooltip="Beta. The prompt is written as usual, then checked against your request: only sentences that contradict it, miss something or add something uninvited are rewritten. Adds a few seconds. Needs a GGUF writer model."),
-                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True, tooltip="With agentic on: the most check-and-fix rounds. A round that finds nothing ends them. 0 keeps the draft."),
                     io.Combo.Input("writer_llm", options=_services().MODEL_OPTIONS, default=_services()._DEFAULT_MODEL, optional=True, display_name="writer model",
                                    tooltip="The language model that writes idea and action prompts. Local models are listed first; one that is not on disk is downloaded the first time it is used. Raw prompts never load it."),
                     io.Combo.Input("llm_quantization", options=_services().QUANT_OPTIONS, default="auto", optional=True, display_name="writer quantization"),
@@ -1543,7 +1528,7 @@ class ImagePromptWriter(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True,
-                style_prefix="", text=None, length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
+                style_prefix="", text=None, length_words=0, thinking_tokens=2048,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
                 llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True, auto_loras=False):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
@@ -1572,8 +1557,6 @@ class ImagePromptWriter(io.ComfyNode):
             raise ValueError("Pick a writer model or switch the writer backend to api.")
         if cls.H3 and pipe["family"] != "minimax_h3":
             raise ValueError("H3 Prompt Writer requires a minimax_h3 pipe.")
-        if agentic and writer_model.get("source") != "GGUF" and writer_model.get("llm_backend") != "api":
-            raise ValueError("Agentic writing (beta) needs a GGUF writer model: only llama.cpp can hold a reply to its format. Pick one or turn agentic off.")
         attempts = (int(retries) if retries not in (None, "", "off") else 0) + 1
         images, video, mode, context, picture_count = _writer_context(pipe, cls.H3)
         service = _services()
@@ -1622,7 +1605,7 @@ class ImagePromptWriter(io.ComfyNode):
             lore_entries = list({(entry.get("comment") or entry["key"][0]): entry for entry in lore_entries}.values())
             if lore_entries:
                 system_base += _lorebook.section(lore_entries)
-                print("[Samurai Forge] lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries), flush=True)
+                say("lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries))
         if _CUMSHOT.search(requested) and not lore_entries:
             user_text += _CUMSHOT_NOTE
         # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
@@ -1743,7 +1726,7 @@ class ImagePromptWriter(io.ComfyNode):
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, agentic, revisions, video, *images)
+                                   checks, thinking_tokens, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -1760,13 +1743,13 @@ class ImagePromptWriter(io.ComfyNode):
                 # the structure is known after the first reply; a retry only has to repair it
                 thinking_on = bool(thinking) and index == 0
                 if cls.H3:
-                    print("[Samurai Forge] H3 writer, call 1 of 2: the picture." if sound_sections else "[Samurai Forge] H3 writer: the picture.", flush=True)
+                    say("H3 writer, call 1 of 2: the picture." if sound_sections else " H3 writer: the picture.")
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                        attempt_seed, max_tokens, temperature, thinking_on,
                                        top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens, min_p=min_p, family=pipe["family"])
                 # the position reference rides along with the idea; a full prompt need not outgrow it
                 if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
-                    print(f"[Samurai Forge] thinking left a reply of only {len(text.split())} words; writing it again without thinking.", flush=True)
+                    say(f"thinking left a reply of only {len(text.split())} words; writing it again without thinking.")
                     direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
                                        top_p, top_k, repetition_penalty, presence_penalty, min_p=min_p, family=pipe["family"])
                     text = max(text, direct, key=lambda reply: len(reply.split()))
@@ -1799,7 +1782,7 @@ class ImagePromptWriter(io.ComfyNode):
                         # the picture call may have written a soundscape of its own: only its description counts as shown
                         shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
                         for retry in range(2):
-                            print("[Samurai Forge] H3 writer, call 2 of 2: the sound." if not retry else "[Samurai Forge] H3 writer: writing the sound again.", flush=True)
+                            say("H3 writer, call 2 of 2: the sound." if not retry else " H3 writer: writing the sound again.")
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
                                                    [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
@@ -1850,9 +1833,6 @@ class ImagePromptWriter(io.ComfyNode):
                     return found
 
                 issues = check(text)
-                # an action brief is full of constraints and library wording, so only a typed idea shows that a draft went astray
-                if agentic and revisions and prompt.get("source") == "idea" and index < attempts - 1 and _agent.leaves_out_most(prompt["text"], text):
-                    issues.append("the prompt leaves out most of the request: write every fact of it")
                 records.append({"seed": attempt_seed, "text": text, "validation": issues, "request": request, "thinking": thought})
                 if prompt.get("source") == "idea" and checks:
                     # measured, never enforced: the report lists what the prompt left out so a weak template shows up instead of costing retries
@@ -1870,17 +1850,6 @@ class ImagePromptWriter(io.ComfyNode):
                     "the moving camera asked for", "the position is contradicted",
                     *(() if collage_matters else ("write one single photograph",)))) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
-                    if agentic and revisions:
-                        print("[Samurai Forge] writer: agentic review of the draft.", flush=True)
-                        reviewed, records[-1]["steps"] = _write(
-                            encoder, service, writer_model, _agent.SYSTEM, prompt["text"] + "\n\n" + text, [], None, attempt_seed, min(max_tokens, 1024), 0,
-                            top_p=.95, top_k=20, repetition_penalty=1.0,
-                            converse=lambda turn: _agent.review(turn, prompt["text"], text, pipe["family"] == "anima", bool(picture_count), check, revisions, attempt_seed))
-                        if reviewed != text:
-                            text, issues = reviewed, check(reviewed)
-                            records[-1].update(draft=records[-1]["text"], text=text, validation=issues)
-                            if records[-1].get("dropped_facts"):
-                                records[-1]["dropped_facts"] = _dropped_facts(prompt.get("facts") or prompt.get("text", ""), text)
                     if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                         text = _fix_clone_opener(text, requested, male)
                     text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
@@ -1891,7 +1860,7 @@ class ImagePromptWriter(io.ComfyNode):
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                                 (int(seed) + 7919) % (2**32 - 1), temperature)
                         except Exception as error:
-                            print(f"[Samurai Forge] auto LoRAs skipped: {error}", flush=True)
+                            say(f"auto LoRAs skipped: {error}", "warn")
                             chosen = []
                         if chosen:
                             pipe, _ = _apply_auto(pipe, chosen)
@@ -1903,14 +1872,14 @@ class ImagePromptWriter(io.ComfyNode):
                                 text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
                             issues = validation_issues(text, pipe["family"])
                             writer["validation"] = issues
-                            print("[Samurai Forge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
+                            say("auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen))
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:
                         _WRITTEN.popitem(last=False)
                     result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
                     return io.NodeOutput(result, text)
                 if not last:
-                    print(f"[Samurai Forge] writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", flush=True)
+                    say(f"writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", "warn")
                 feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
                             "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
                 feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
@@ -1922,9 +1891,9 @@ class ImagePromptWriter(io.ComfyNode):
             # a failing check is a warning, not a dead run: keep the best attempt and encode it anyway
             best = min(records, key=lambda record: (len(record["validation"]), -len(record["text"].split())))
             text, issues = best["text"], best["validation"]
-            print(f"[Samurai Forge] writer: no attempt passed every check, using the best of {attempts} anyway.", flush=True)
+            say(f"writer: no attempt passed every check, using the best of {attempts} anyway.")
             for issue in issues:
-                print(f"[Samurai Forge] writer warning: {issue}", flush=True)
+                say(f"writer warning: {issue}", "warn")
             if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                 text = _fix_clone_opener(text, requested, male)
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
@@ -1937,7 +1906,7 @@ class ImagePromptWriter(io.ComfyNode):
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
                                         (int(seed) + 7919) % (2**32 - 1), temperature)
                 except Exception as error:
-                    print(f"[Samurai Forge] auto LoRAs skipped: {error}", flush=True)
+                    say(f"auto LoRAs skipped: {error}", "warn")
                     chosen = []
                 if chosen:
                     pipe, _ = _apply_auto(pipe, chosen)
@@ -1948,7 +1917,7 @@ class ImagePromptWriter(io.ComfyNode):
                         text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
                     issues = validation_issues(text, pipe["family"])
                     writer["validation"] = issues
-                    print("[Samurai Forge] auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen), flush=True)
+                    say("auto LoRAs: " + ", ".join(f"{entry['name']} ({entry['strength']})" for entry in chosen))
             _WRITTEN[request_key] = {"text": text, "writer": writer}
             while len(_WRITTEN) > KEPT_PROMPTS:
                 _WRITTEN.popitem(last=False)
@@ -1988,7 +1957,7 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
     for item in chosen:
         item.setdefault("match", scores.get(item["file"]))
     if not chosen:
-        print("[Samurai Forge] auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")", flush=True)
+        say("auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")")
     return chosen
 
 
@@ -2042,7 +2011,7 @@ def _parse_auto(reply, family):
             value = entry["strength"]
         chosen.append({**entry, "strength": max(-2.0, min(2.0, value)), "why": (why.group(1) if why else "").strip()})
     if unmatched:
-        print("[Samurai Forge] auto LoRAs: the writer named entries that are not offered: " + "; ".join(unmatched)[:300], flush=True)
+        say("auto LoRAs: the writer named entries that are not offered: " + "; ".join(unmatched)[:300])
     return chosen
 
 
@@ -2064,152 +2033,18 @@ def _apply_auto(pipe, chosen):
 
 # writer options the Director passes to its writer; the node keeps them off the Director
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "agentic", "revisions")
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens")
 
 
-class H3WriterSettings(io.ComfyNode):
-    """The Director's writer settings as a pipe node, so the Director node does not repeat them."""
-
-    @classmethod
-    def define_schema(cls):
-        service = _services()
-        return nodes_schema("H3", "WRITER_SETTINGS", "Writer Settings",
-                            description="How the Director's writer writes: template, model, sampling, retries and review.",
-                            inputs=[Pipe.Input("pipe", optional=True),
-                                    io.Combo.Input("writer_preset", options=["auto", *service.SAMURAI_PRESETS], default="auto",
-                                                   tooltip="Template for the writer call. Auto follows the pipe family and its references."),
-                                    io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt."),
-                                    io.Int.Input("max_tokens", default=4096, min=128, max=32768, tooltip="The most tokens one writer reply may generate, thinking included."),
-                                    io.Float.Input("temperature", default=.55, min=0, max=2, step=.05),
-                                    io.Float.Input("top_p", default=.9, min=0, max=1, step=.01, tooltip="Nucleus cutoff; 0.9 keeps the phrasing varied without the tail."),
-                                    io.Int.Input("top_k", default=30, min=0, max=200, tooltip="30 keeps words plausible; 40+ drifts at higher temperature."),
-                                    io.Float.Input("min_p", default=0.04, min=0, max=1, step=.01, optional=True,
-                                                   tooltip="Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."),
-                                    io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
-                                    io.Float.Input("presence_penalty", default=.5, min=0, max=2, step=.05, tooltip="Fights repeating a scene's own words; above 1 it strains for synonyms. 0 = off."),
-                                    io.Boolean.Input("thinking", default=True, tooltip="On lets the enhancer think before writing. Retries never think."),
-                                    io.Boolean.Input("checks", default=True),
-                                    io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1"),
-                                    io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True),
-                                    io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True),
-                                    io.Boolean.Input("agentic", default=False, optional=True, tooltip="Beta. Only a GGUF writer can do it."),
-                                    io.Int.Input("revisions", default=1, min=0, max=3, optional=True),
-                                    io.Combo.Input("writer_llm", options=service.MODEL_OPTIONS, default=service._DEFAULT_MODEL, optional=True, display_name="writer model"),
-                                    io.Combo.Input("llm_quantization", options=service.QUANT_OPTIONS, default="q4", optional=True),
-                                    io.Int.Input("llm_context_size", default=20480, min=0, max=262144, optional=True),
-                                    io.String.Input("llm_local_path", default="", optional=True),
-                                    io.String.Input("llm_mmproj_path", default="", optional=True),
-                                    io.Clip.Input("clip", optional=True),
-                                    io.Boolean.Input("llm_backend", default=False, optional=True, display_name="api writer"),
-                                    io.String.Input("api_url", default="", optional=True),
-                                    io.String.Input("api_key", default="", optional=True),
-                                    io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
-                                    io.Combo.Input("api_model", options=["auto"], default="auto", optional=True),
-                                    io.String.Input("api_model_custom", default="", optional=True),
-                                    io.Combo.Input("api_sampling", options=["node", "provider"], default="node", optional=True,
-                                                   tooltip="node sends this node's sampling values; provider lets the endpoint use its own temperature and penalties."),
-                                    io.Combo.Input("api_profile", options=[""], default="", optional=True,
-                                                   tooltip="A saved external endpoint profile. Picking one fills the address, key, kind and model above."),
-                                    io.Boolean.Input("api_fallback", default=True, optional=True,
-                                                   tooltip="On: if the endpoint cannot answer, the local writer writes this prompt instead.")],
-                            outputs=[Pipe.Output("pipe")])
-
-    @classmethod
-    def validate_inputs(cls, **kwargs):
-        return True
-
-    @classmethod
-    def execute(cls, pipe=None, writer_preset="auto", style_prefix="", max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05,
-                presence_penalty=.4, thinking=True, checks=True, retries="1", length_words=0, thinking_tokens=2048, agentic=False, revisions=1,
-                writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True):
-        pipe = ensure_pipe(pipe, family="minimax_h3")
-        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
-                                                                          llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback),
-                      artifacts={"writer_clip": clip} if clip is not None else None)
-        options = dict(zip(WRITER_OPTIONS, (writer_preset, style_prefix, max_tokens, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty,
-                                            thinking, checks, retries, length_words, thinking_tokens, agentic, revisions)))
-        return io.NodeOutput(evolve(pipe, section="writer_options", settings=options))
-
-
-class PromptInspect(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return nodes_schema("PROMPT", "INSPECT", "Prompt Inspect",
-                            inputs=[Pipe.Input("pipe", optional=True), io.String.Input("text", optional=True, force_input=True)],
-                            outputs=[Pipe.Output("pipe"), io.String.Output("report")], output=True)
-
-    @classmethod
-    def execute(cls, pipe=None, text=None):
-        pipe = ensure_pipe(pipe, family="image")
-        if text:
-            pipe = evolve(pipe, artifacts={"text": text})
-        require(pipe, "text")
-        text = pipe["artifacts"]["text"]
-        writer = pipe["artifacts"].get("writer", {})
-        counts = {}
-        clip = pipe["artifacts"].get("clip")
-        if clip is not None:
-            tokens = clip.tokenize(text)
-            if isinstance(tokens, dict):
-                for name, chunks in tokens.items():
-                    if isinstance(chunks, list) and all(isinstance(chunk, list) for chunk in chunks):
-                        counts[name] = sum(len(chunk) for chunk in chunks)
-        lines = [f"FAMILY {pipe['family']}",
-                 f"PRESET {writer.get('preset') or '-'}    WRITER {writer.get('model') or '-'}    STATUS {writer.get('status') or '-'}"]
-        auto = writer.get("auto_loras") or []
-        lines += ["", f"AUTO LORAS {len(auto)}"]
-        if auto:
-            for entry in auto:
-                score = entry.get("match")
-                lines.append(f"- {entry.get('name')}  strength {entry.get('strength')}" +
-                             (f"  match {score}" if score is not None else "") +
-                             f"  why: {entry.get('why') or '-'}")
-        else:
-            lines.append("- none chosen")
-        load_report = str(pipe["artifacts"].get("lora_report") or "").strip()
-        if load_report:
-            lines += ["", "LORA LOAD REPORT", load_report]
-        triggers = str(pipe["artifacts"].get("lora_triggers") or "").strip()
-        if triggers:
-            lines.append(f"TRIGGER WORDS {triggers}")
-        lines += ["", "PROMPT", text]
-        issues = validation_issues(text, pipe["family"])
-        lines += ["", "VALIDATION", *(["- " + issue for issue in issues] if issues else ["no issues"])]
-        lore = writer.get("lorebook") or []
-        if lore:
-            lines += ["", "LOREBOOK", *(f"- {entry}" for entry in lore)]
-        attempts = writer.get("attempts") or []
-        if attempts:
-            lines += ["", "REASONING"]
-            for number, record in enumerate(attempts, 1):
-                thought = str(record.get("thinking") or "").strip()
-                lines.append(f"- attempt {number} seed {record.get('seed')}: {thought[:800] or 'no reasoning text'}")
-                if record.get("validation"):
-                    lines.append("  issues: " + "; ".join(str(issue) for issue in record["validation"][:4]))
-        if writer.get("preset_mismatch"):
-            lines.append(f"PRESET MISMATCH {writer['preset_mismatch']}")
-        sections = dict(re.findall(r'(?m)^([a-z_]+):\s*(.*(?:\n(?![a-z_]+:).*)*)', text))
-        if sections:
-            lines += ["", "SECTIONS"]
-            lines += [f"- {key}: {str(value).strip()}" for key, value in sections.items()]
-        lines += ["", "TOKENS " + (json.dumps(counts) if counts else "unavailable"),
-                  "token counts come from the generation text tokenizer, including padding; multimodal conditioning may add tokens"]
-        report = "\n".join(lines)
-        return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
-
-
-NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter, H3WriterSettings, PromptInspect]
+NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]
 NODE_CLASS_MAPPINGS = {
     "SAMURAI_V2_WRITER_MODEL": WriterModel,
     "SAMURAI_V2_IMAGE_PROMPT": ImagePrompt,
     "SAMURAI_V2_IMAGE_PROMPT_WRITER": ImagePromptWriter,
     "SAMURAI_V2_H3_PROMPT": H3Prompt,
     "SAMURAI_V2_H3_PROMPT_WRITER": H3PromptWriter,
-    "SAMURAI_V2_H3_WRITER_SETTINGS": H3WriterSettings,
-    "SAMURAI_V2_PROMPT_INSPECT": PromptInspect,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
     key: "Samurai Forge V2 · " + name for key, name in zip(NODE_CLASS_MAPPINGS,
-        ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer", "Writer Settings", "Prompt Inspect"), strict=True)
+        ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer"), strict=True)
 }

@@ -6,10 +6,10 @@ import re
 import comfy.model_management
 from server import PromptServer
 
-from . import agent as _agent
 from . import h3_runs
 from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _FACT_SYNONYMS, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _named_act,
-                        _services, _write, writer_from_pipe)
+                        _services, _write, negatives_rule, writer_from_pipe)
+from ..console import say
 
 SYSTEM = """You are the director of one long video that is filmed as consecutive clips by a video model. You write the shooting script: the user's video prompt split into exactly the number of clips asked for, in order. The model that films a clip reads only that clip's lines, so each clip must be complete and precise, and the clips must read as one continuous film.
 
@@ -66,6 +66,30 @@ _MOTION = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:around|a
 # a reference backdrop leaking into PLACE: the prompt has to name it, or the place is invented
 _BACKDROP = re.compile(r"(?i)\b(?:pool|garden|outdoors?|backdrop|studio|plain (?:grey |gray )?wall|photo studio|patio|terrace|lawn)\b")
 _CUT_ASKED = re.compile(r"(?i)\b(cuts?|later|meanwhile|next (day|morning|evening|night|scene)|new scene|scene \d|elsewhere|switch(es|ing)? to|flashback|montage)\b")
+
+# what a request states, cut to its fact-bearing words: the plan check looks for each in the written clips
+_STOP = set("""a an the of to in on at and or with her his hers she he is are be as it its their them they there this that these those by for from but one each also very into over under while which who
+then other another keep keeps unchanged change put make makes give gives seen picture image photo video scene shot view hold holds holding wear wears wearing
+reference references ref int much than him herself himself""".split())
+_CLAUSE = re.compile(r"\s*\n\s*|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|[,;:]\s+(?![^\"]*\"[^\"]*(?:\"[^\"]*\"[^\"]*)*$)|\s+and\s+(?=(?:a|an|the|she|he|her|his|one|two|three|four|five|six)\b)")
+# the headings, list marks and line labels of a structured request organise it and state nothing
+_LAYOUT = re.compile(r"(?m)^\s*(?:(?:-|\d+\.)\s+)?(?:[A-Z][A-Za-z ]{0,30}:(?:\s+|$))?")
+# a clause that rules something out is no fact the prompt has to state
+_RULED_OUT = re.compile(r"(?i)\b(?:no|not|never|nobody|nothing|without|avoid|don't)\b")
+# colours, counts and sides: the words a plan most easily swaps
+_VALUES = [dict.fromkeys(group.split()) for group in
+           ("red orange yellow green blue navy purple pink black white grey gray brown silver gold golden ginger blonde", "two three four five six seven eight nine ten", "left right")]
+
+
+def _content(text):
+    """The words that carry a fact, cut to a rough stem: "pushes slowly" and "slow push" are the same two."""
+    return {re.sub(r"(?<=...)(?:ing|ly|es|ed|s)$", "", word)[:5] for word in re.findall(r"[a-z0-9]+", text.lower()) if word not in _STOP}
+
+
+def _parts(request):
+    """The request cut into the clauses that each state something."""
+    pieces = (piece.strip(" .") for piece in _CLAUSE.split(_LAYOUT.sub("", request)))
+    return [piece for piece in pieces if _content(piece) and not _RULED_OUT.search(piece)]
 
 
 def clip_lengths(seconds, slice_seconds):
@@ -145,11 +169,11 @@ def _plan_text(planned):
 
 def _covered_by(part, text):
     """Share of the clause's words the plan states anywhere, synonyms and shared stems counting as the word."""
-    wanted, have = _agent._content(part), _agent._content(text)
+    wanted, have = _content(part), _content(text)
     if not wanted:
         return 1.0
     for group in _FACT_SYNONYMS:
-        stems = set().union(*(_agent._content(word) for word in group))
+        stems = set().union(*(_content(word) for word in group))
         if wanted & stems and have & stems:
             wanted -= stems
     # "over" is carried by "overhead" and "body" by "bodies": five-letter stems share their first three
@@ -165,10 +189,10 @@ def left_out(script, planned):
     for part in planned["parts"]:
         text += "\n" + part.get("sound", "")
     lines = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script) if line.strip(" .,!?").lower() not in text.lower()]
-    missing = [part for part in _agent._parts(script) if len(_agent._content(part)) >= 2 and _covered_by(part, text) < .55]
+    missing = [part for part in _parts(script) if len(_content(part)) >= 2 and _covered_by(part, text) < .55]
     # word-level facts that drown in a longer clause, and an angle either class names: no model judgement needed
     checked = []
-    for group in _agent._VALUES:
+    for group in _VALUES:
         for value in group:
             if re.search(rf"\b{value}", script, re.I) and not re.search(rf"\b{value}", text, re.I):
                 checked.append(f'the word "{value}"')
@@ -200,7 +224,6 @@ def fix_camera(parts, script):
     """The clip writer follows the part's Camera line: put a height or a move the prompt names back into it, part by part."""
     move = "slow high-angle orbit around the pair" if _HIGH.search(script) else \
            "slow orbit at chest height around the pair" if _EYE.search(script) else "slow continuous orbit around the pair, both bodies fully in frame"
-    print(f"[Samurai Forge] camera fix check: motion={bool(_MOTION.search(script))}", flush=True)
     for part in parts:
         cameras = "\n".join(line for line in part["text"].splitlines() if line.startswith("Camera:"))
         if _MOTION.search(script) and not _MOTION.search(cameras):
@@ -211,16 +234,36 @@ def fix_camera(parts, script):
             part["text"] = re.sub(r"(?m)^Camera: .*$", "Camera: static shot at chest height.", part["text"])
 
 
-def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
-    """The plan from the writer model: asked again until the reply has the right clips."""
+def _writer(pipe, writer_model):
+    """The writer model the Director's settings pick: the wired one, or the one the pipe names, with the API choice over it."""
     model = writer_model or writer_from_pipe(pipe)
     if model is None:
-        raise ValueError("Pick a writer model in the Director's settings to plan the video.")
+        raise ValueError("Pick a writer model in the Director's settings.")
     choice = pipe["settings"].get("writer_llm") or {}
     model = dict(model)
     model.update({name: choice.get(name, model.get(name)) for name in ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom")})
     if model.get("llm_backend") != "api" and not model.get("source"):
-        raise ValueError("Pick a writer model in the Director's settings to plan the video.")
+        raise ValueError("Pick a writer model in the Director's settings.")
+    return model
+
+
+def describe(pipe, image, instruction, seed, writer_model):
+    """One answer of the writer about one picture, such as a character description."""
+    model, options, service = _writer(pipe, writer_model), pipe["settings"].get("writer_options", {}), _services()
+    encoder = service.SAMURAI_PromptEnhancer()
+    encoder.resident = {}
+    try:
+        reply, _ = _write(encoder, service, model, "You describe pictures exactly as asked, with nothing else in the reply.", instruction, [image], None,
+                          seed % (2**32 - 1) or 1, 768, .3, False, options.get("top_p", .95), options.get("top_k", 20),
+                          options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4), 0)
+    finally:
+        encoder.release()
+    return " ".join(reply.split()).strip().rstrip(".")
+
+
+def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
+    """The plan from the writer model: asked again until the reply has the right clips."""
+    model = _writer(pipe, writer_model)
     options = pipe["settings"].get("writer_options", {})
     request = [f"Clips: {len(lengths)}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all."]
     if pipe["settings"]["parts"].get("story"):
@@ -228,6 +271,9 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     if assets:
         request.append("Reference material, call people and things by these names:\n" + "\n".join(assets))
     request.append("Video prompt:\n" + auto["script"].strip())
+    avoid = (pipe["settings"].get("prompt", {}).get("avoid") or "").strip()
+    if avoid:
+        request.append(negatives_rule(avoid))
     # each act the prompt names, in its order: a small writer otherwise stages a blowjob like cunnilingus
     acts = dict.fromkeys(label for clause in re.split(r"(?i)\bthen\b|[.;]", auto["script"]) if (label := _named_act(clause, "h3")))
     if acts:
@@ -275,7 +321,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
             wrong = ("\n\nYour last reply was not usable: " + "; ".join(faults)
                      + ". Check the plan against the video prompt: did you lose any instruction, person, prop, place or line? Keep every one, in the clip where it happens.")
             if attempt < 2:
-                print(f"[Samurai Forge] asking the writer for the plan again: {'; '.join(faults)}.", flush=True)
+                say(f"asking the writer for the plan again: {'; '.join(faults)}.")
     finally:
         encoder.release()
     if best:
@@ -303,7 +349,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
     """The plan of the whole video, approved on the page when it is asked to be."""
     lengths = clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-    asks = auto.get("ask_plan", True) and node_id is not None and PromptServer.instance.client_id is not None
+    asks = auto.get("ask_plan", True) and node_id is not None and h3_runs.watched()
     seed, rejected = seed % (2**32 - 1), ""
     while True:
         if node_id is not None and progress_text:

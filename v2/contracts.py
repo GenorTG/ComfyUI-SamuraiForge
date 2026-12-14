@@ -1,8 +1,8 @@
 """V2 execution state. Configuration is copied; model/tensor artifacts are shared."""
-import logging
 from copy import deepcopy
 
 from comfy_api.latest import io
+from ..console import say
 
 PIPE = "SAMURAI_V2_PIPE"
 VERSION = 2
@@ -31,7 +31,7 @@ NODE_DESCRIPTIONS = {
     "SAMURAI_V2_H3_SEQUENCE": "Runs the planned parts in order and joins them into one video with a run report.",
     "SAMURAI_V2_H3_SOURCE_CLIP": "Passes the source clip (frames and audio) through for continue/reference jobs.",
     "SAMURAI_V2_H3_UPSCALE_SETTINGS": "Chooses the H3 second-pass upscale model and size (percent or megapixels).",
-    "SAMURAI_V2_IMAGE_COMPARE": "Shows reference and result images side by side in the graph.",
+    "SAMURAI_V2_PREVIEW": "The workflow's viewer: live sampling, then the saved passes with a wipe to compare them.",
     "SAMURAI_V2_IMAGE_COMPOSITE": "Composites a source image onto a destination through a mask.",
     "SAMURAI_V2_IMAGE_DECODE": "Decodes the latent to images with the workflow VAE.",
     "SAMURAI_V2_IMAGE_ENCODE": "Encodes prompt text and reference images into positive/negative conditioning and the latent.",
@@ -136,6 +136,17 @@ def take(pipe, **artifacts):
     return evolve(pipe, artifacts=provided) if provided else pipe
 
 
+def patch_models(pipe, patch):
+    """Artifacts for `patch` applied to the pipe's model, and to the LoRA stack's second-pass model when there is one:
+    a patch made on the first model alone would leave the second pass without its own LoRAs."""
+    model = require(pipe, "model")
+    patched = patch(model)
+    pair = pipe["artifacts"].get("second_pass")
+    if pair and pair[0] is model:
+        return {"model": patched, "second_pass": (patched, patch(pair[1]))}
+    return {"model": patched}
+
+
 def second_pass_model(pipe):
     """The model of the second pass: the LoRA stack's own second-pass model when it made one for the connected model."""
     model = require(pipe, "model")
@@ -144,7 +155,7 @@ def second_pass_model(pipe):
         return model
     if pair[0] is model:
         return pair[1]
-    logging.warning("[Samurai Forge] the model changed after the LoRA stack, so the second pass uses the same model as the first.")
+    say("the model changed after the LoRA stack, so the second pass uses the same model as the first.", "warn")
     return model
 
 
@@ -167,3 +178,19 @@ def metadata(pipe):
     """Only configuration belongs in JSON; artifacts can contain live models."""
     validate(pipe)
     return {"schema_version": VERSION, "family": pipe["family"], "settings": deepcopy(pipe["settings"]), "history": list(pipe["history"])}
+
+
+# which reference a mode uses: 1 = the source only, 2 = source plus a second picture, 0 = all that are connected
+EDIT_REFS = {"off": 0, "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
+             "person into scene": 1, "two people": 2, "two references": 0, "combine references": 0, "character swap": 0, "place or prop": 0}
+
+
+def edit_mode(pipe):
+    """The edit job, as set on the Model node: it runs first, so every later stage reads the same value."""
+    models = pipe["settings"].get("models") or {}
+    return (models.get("edit_mode") or "off") if models.get("edit_model") else "off"
+
+
+def picture_allowance(pipe):
+    """How many pictures the chosen edit mode uses; 0 means every connected picture."""
+    return EDIT_REFS.get(edit_mode(pipe), 0)

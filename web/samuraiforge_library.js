@@ -1,4 +1,3 @@
-import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const THEME_LABELS = { female: "Female", male: "Male", group: "Group", people: "People", nsfw: "NSFW", animals: "Animals", scenery: "Scenery", objects: "Objects", other: "Other" };
@@ -338,20 +337,3 @@ export function createLibrary(container, { onPick = null, current = "", extraCon
   status();
   return { reload, focus: () => searchBox.focus(), destroy: () => { clearInterval(polling); root.remove(); } };
 }
-
-app.registerExtension({
-  name: "Samurai Forge.ImageLibrary",
-  async setup() {
-    app.extensionManager?.registerSidebarTab?.({
-      id: "samuraiforge-images",
-      icon: "pi pi-images",
-      title: "Images",
-      tooltip: "Samurai Forge image library: tag, search and organize the input folder",
-      type: "custom",
-      render: (container) => {
-        Object.assign(container.style, { height: "100%", padding: "8px", boxSizing: "border-box" });
-        createLibrary(container);
-      },
-    });
-  },
-});

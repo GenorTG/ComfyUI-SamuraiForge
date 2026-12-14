@@ -302,7 +302,10 @@ function imagePickerUI(node) {
     let unpaste;
     const cleanup = () => { library?.destroy(); unpaste(); backdrop.remove(); };
     const upload = button("Upload…", () => { const picker = element("input", { type: "file", accept: "image/*" }); picker.onchange = async () => { if (picker.files[0]) try { await uploadImage(picker.files[0]); cleanup(); } catch (error) { status.textContent = error.message; } }; picker.click(); });
-    const pasteButton = button("Paste image", () => status.textContent = "Paste the copied image now (Ctrl+V).");
+    const pasteButton = button("Paste clipboard image", async () => {
+      try { await uploadImage(await readClipboard(["image"])); cleanup(); }
+      catch (error) { status.textContent = error.message; }
+    });
     const close = button("Close", cleanup); toolbar.append(upload, pasteButton, close); card.append(toolbar);
     library = createLibrary(card, { current: filename.value, onPick: (name) => { change(node, () => { filename.value = name; filename.callback?.(name); }); cleanup(); refresh(); } });
     unpaste = pasteWindow(["image"], async ([file]) => { await uploadImage(file); cleanup(); });
@@ -502,8 +505,8 @@ const SIZES = {
   SAMURAI_V2_H3_PROMPT: [460, 540],
   SAMURAI_V2_IMAGE_PROMPT_WRITER: [420, 240],
   SAMURAI_V2_H3_PROMPT_WRITER: [420, 260],
-  SAMURAI_V2_PROMPT_INSPECT: [440, 260],
-  SAMURAI_V2_RUN_INSPECT: [440, 280],
+  SAMURAI_V2_PROMPT_INSPECT: [620, 560],
+  SAMURAI_V2_RUN_INSPECT: [620, 560],
   SAMURAI_V2_PREVIEW_SETTINGS: [420, 320],
   SAMURAI_V2_IMAGE_SAVE: [440, 480],
   SAMURAI_V2_H3_PREVIEW_SAVE: [440, 430],
@@ -577,6 +580,15 @@ function sizeTo(node, name) {
   node.setSize([Math.max(wanted[0], own[0]), Math.max(wanted[1], own[1])]);
 }
 
+// the server names pack nodes that lead to no output: ComfyUI skips them, so their settings would be lost silently
+api.addEventListener("samuraiforge.skipped", ({ detail }) => {
+  const summary = "Samurai Forge: nodes off the pipe line";
+  const text = `These nodes lead to no output and do not run, so their settings are ignored: ${detail.nodes.join(", ")}. Link them into the main pipe line.`;
+  const toast = app.extensionManager?.toast;
+  if (toast) toast.add({ severity: "warn", summary, detail: text, life: 12000 });
+  else console.warn(summary, text);
+});
+
 app.registerExtension({
   name: "Samurai Forge.V2",
   beforeRegisterNodeDef(nodeType, nodeData) {
@@ -592,7 +604,7 @@ app.registerExtension({
       if (media) node.samuraiforgeV2Refresh = mediaUI(node, media[1].toLowerCase());
       if (nodeData.name === "SAMURAI_V2_H3_PREVIEW_SAVE") encoderPresetUI(node);
       if (nodeData.name === "SAMURAI_V2_IMAGE_ENCODE") { followPipeFormat(node); gateMossFormat(node); }
-      if (/_(PROMPT_INSPECT|RUN_INSPECT|PROMPT_WRITER|WRITER_SETTINGS|SAVE_METADATA)$/.test(nodeData.name)) {
+      if (/_(PROMPT_WRITER|SAVE_METADATA)$/.test(nodeData.name)) {
         // the writer shows its text only after a run: its box starts small and the node can be made as short as its settings
         const output = panel(node, "output_inspector", /_PROMPT_WRITER$/.test(nodeData.name) ? 64 : 100);
         const text = element("pre");

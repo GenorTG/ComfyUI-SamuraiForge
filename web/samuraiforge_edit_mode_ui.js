@@ -37,19 +37,6 @@ function upstreamModel(node) {
   return null;
 }
 
-function sync(node) {
-  const model = upstreamModel(node);
-  if (!model) return;
-  for (const name of ["edit_mode", "edit_frame"]) {
-    const from = widget(node, name);
-    const to = widget(model, name);
-    if (!from || !to) continue;
-    to.value = from.value;
-    to.callback?.(from.value);
-  }
-  model.setDirtyCanvas?.(true, true);
-}
-
 const REFERENCE_NODE = "SAMURAI_V2_IMAGE_REFERENCES";
 
 function upstreamReferences(node) {
@@ -145,10 +132,9 @@ function attachPrompt(node) {
   node.samuraiforgeEditPanel = true;
   const row = element("div", {}, "display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:2px 0");
   const label = element("span", { textContent: "Edit" }, "font-size:11px;opacity:.7;flex:0 0 auto");
-  const mode = element("select", { title: "What this edit does" }, FIELD);
-  const frame = element("select", { title: "Output frame" }, FIELD);
-  for (const [value, text] of [["fit base reference", "fit reference"], ["custom size", "custom size"]]) frame.append(new Option(text, value));
-  row.append(label, mode, frame);
+  // the job is stored on the Model node, which runs first; this menu is only its handle where you write the prompt
+  const mode = element("select", { title: "What this edit does (kept on the Model node). The output frame is set on Format: 'closest to input' fits picture A." }, FIELD);
+  row.append(label, mode);
   column.prepend(row);
 
   const referencePaint = attachReferences(node, row);
@@ -159,33 +145,25 @@ function attachPrompt(node) {
     referencePaint();
     row.style.display = edit ? "flex" : "none";
     if (!edit) return;
-    // the hidden Model widgets are what Edit Prepare and the LoRA stack read; a workflow loaded
-    // before this panel attached would keep its stale mirror, so push the panel's values down here
-    sync(node);
     const family = widget(model, "family")?.value || "";
     const allowed = MODES[family] || [...new Set(Object.values(MODES).flat())];
     if (mode.options.length !== allowed.length) mode.replaceChildren(...allowed.map((value) => new Option(MODE_LABELS[value] || value, value)));
-    mode.value = widget(node, "edit_mode")?.value || "off";
-    frame.value = widget(node, "edit_frame")?.value || "fit base reference";
+    mode.value = widget(model, "edit_mode")?.value || "off";
     node.samuraiforgeRefit?.();
   };
-  const write = (name, value) => {
-    const target = widget(node, name);
+  mode.addEventListener("change", () => {
+    const target = widget(upstreamModel(node), "edit_mode");
     if (!target) return;
-    target.value = value;
-    target.callback?.(value);
-    sync(node);
+    target.value = mode.value;
+    target.callback?.(mode.value);
     node.samuraiforgeEditPaint?.();
-    node.setDirtyCanvas?.(true, true);
-  };
-  mode.addEventListener("change", () => write("edit_mode", mode.value));
-  frame.addEventListener("change", () => write("edit_frame", frame.value));
+    node.graph?.setDirtyCanvas?.(true, true);
+  });
 
-  for (const name of ("edit_mode", "edit_frame")) hideNative(widget(node, name));
   const configured = node.onConfigure;
   node.onConfigure = function (info) {
     const result = configured?.apply(this, arguments);
-    setTimeout(() => { node.samuraiforgeEditPaint?.(); sync(node); }, 80);
+    setTimeout(() => node.samuraiforgeEditPaint?.(), 80);
     return result;
   };
   setTimeout(() => node.samuraiforgeEditPaint?.(), 300);
@@ -210,7 +188,6 @@ app.registerExtension({
       nodeType.prototype.onNodeCreated = function () {
         const result = created?.apply(this, arguments);
         hideNative(widget(this, "edit_mode"));
-        hideNative(widget(this, "edit_frame"));
         return result;
       };
     }
@@ -224,10 +201,5 @@ app.registerExtension({
     walk();
     const timer = setInterval(walk, 2000);
     setTimeout(() => clearInterval(timer), 30000);
-    const original = app.graphToPrompt;
-    app.graphToPrompt = async function (...args) {
-      for (const node of app.graph?._nodes || []) if (PROMPT_NODES.includes(node.type)) sync(node);
-      return original.apply(this, args);
-    };
   },
 });

@@ -1,5 +1,4 @@
 """Optional image second stage: the latent upscale (learned SesquiLSR or plain bicubic) and the Refine sampler after it."""
-import sys
 
 import comfy.model_management
 import comfy.model_patcher
@@ -10,6 +9,7 @@ from comfy_api.latest import io
 from comfy_extras import nodes_hunyuan, nodes_minimax_h3
 
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require, take
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 METHODS = ["auto", "SesquiLSR Wan 2.1", "SesquiLSR Flux 2", "MiniMax H3", "bicubic", "nearest-exact", "area", "bislerp", "bilinear", "vae", "Steppe", "NN"]
@@ -110,7 +110,7 @@ def sesqui_upscale(samples, format, name, height, width):
                 samples = torch.nn.functional.interpolate(samples.float(), size=(height, width), mode="bilinear").to(samples.dtype)
             return samples
         except Exception as error:  # different pack versions name things differently; fall back to our path
-            print(f"[Samurai Forge] SesquiLSR's own node could not upscale ({type(error).__name__}: {error}); trying the direct path.", flush=True)
+            say(f"SesquiLSR's own node could not upscale ({type(error).__name__}: {error}); trying the direct path.", "warn")
     # Wan latents are already raw VAE latents; Flux2 needs its batch-norm adaptor
     adaptor = sesqui.make_flux2() if format == "Flux 2" else sesqui.make_identity(16)
     model = sesqui.LatentUpscaler(in_channels=FORMATS[format][2])
@@ -175,7 +175,7 @@ def upscale_latent(pipe, latent, method, scale):
         name = find_h3_model()
         if name is not None:
             return dict(latent, samples=h3_upscale(latent, height, width, name))
-        print("[Samurai Forge] no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic", flush=True)
+        say("no minimax_h3_latent_upscaler* model in latent_upscale_models; using bicubic")
     elif not plain:
         format = "Flux 2" if method.endswith("Flux 2") else "Wan 2.1"
         prefix, channels, _ = FORMATS[format]
@@ -185,7 +185,7 @@ def upscale_latent(pipe, latent, method, scale):
             raise ValueError(f"{method} needs {channels}-channel {format} latents; the {pipe['family']} family uses {used}.")
         name = find_model(format)
         if name is None:
-            print(f"[Samurai Forge] no {prefix}* model in latent_upscale_models; using bicubic", flush=True)
+            say(f"no {prefix}* model in latent_upscale_models; using bicubic")
             format = None
 
     result = dict(latent)
@@ -203,8 +203,8 @@ def upscale_latent(pipe, latent, method, scale):
                 result["samples"] = sesqui_upscale(samples, format, name, height, width)
         except Exception as error:
             # weights trained for a newer architecture than the installed SesquiLSR pack, or a missing dependency
-            print(f"[Samurai Forge] {format} upscaler unusable ({type(error).__name__}: {error}); using bicubic. "
-                  f"Update the SesquiLSR pack so it matches its weights.", flush=True)
+            say(f"{format} upscaler unusable ({type(error).__name__}: {error}); using bicubic. "
+                  f"Update the SesquiLSR pack so it matches its weights.", "warn")
             result["samples"] = comfy.utils.common_upscale(samples, width, height, "bicubic", "disabled")
     if "noise_mask" in latent:
         mask = latent["noise_mask"]
@@ -259,7 +259,7 @@ class ImageRefine(io.ComfyNode):
                              io.Model.Input("refine_model", optional=True,
                                             tooltip="A second model for the refine pass, for example a different Krea 2 turbo checkpoint: the first pass runs the pipe's model, this one finishes it. The schedule still spans both passes."),
                              io.Latent.Input("latent", optional=True)],
-                            [Pipe.Output("pipe"), io.Latent.Output("latent")])
+                            [Pipe.Output("pipe"), io.Latent.Output("latent")], hidden=[io.Hidden.prompt])
 
     @classmethod
     def execute(cls, pipe=None, model=None, refine_model=None, latent=None):
@@ -267,7 +267,7 @@ class ImageRefine(io.ComfyNode):
         pipe = take(image_pipe(ensure_pipe(pipe)), model=model, refine_model=refine_model, latent=latent)
         if not pipe["settings"].get("sampling", {}).get("second_stage", False):
             return io.NodeOutput(pipe, require(pipe, "latent"))
-        result = refine(pipe, require(pipe, "latent"))
+        result = refine(pipe, require(pipe, "latent"), cls.hidden.prompt if cls.hidden else None)
         return io.NodeOutput(result, require(result, "latent"))
 
 

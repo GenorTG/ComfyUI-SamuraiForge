@@ -9,7 +9,7 @@ out of scope; H3 audio remains part of video generation.
 The shipped architecture differs from some early inventory suggestions: shared
 image nodes serve Krea 2, MOSS Image and Anima; H3 has native stages for six
 modes plus optional refinement, references and multipart continuity. Current
-templates are in `example_workflows/v2`; do not treat old proposed node counts or
+templates are `example_workflows/V2_*.json`; do not treat old proposed node counts or
 per-module names below as a second, competing implementation spec.
 
 ## Requirements that take precedence over the previous plan

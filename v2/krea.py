@@ -231,6 +231,7 @@ SOFTWARE.
 
 """
 import hashlib
+import json
 import math
 from collections import OrderedDict
 from contextlib import contextmanager, nullcontext
@@ -249,7 +250,10 @@ from comfy.ldm.krea2.model import SingleStreamDiT
 from comfy.ldm.modules.attention import AttentionTensorContainer
 from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, picture_allowance, require
+from . import edit_loras
+from .. import lora_loader
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 
@@ -630,9 +634,7 @@ class KreaEditPrepare(io.ComfyNode):
             mask_b = piped_masks[1] if len(piped_masks) > 1 else None
         if image is None:
             raise ValueError("Krea Edit Prepare needs a picture: add one to the Reference node, or connect its image here.")
-        allowance = {"in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "swap background": 2,
-                     "person into scene": 1, "two people": 2, "two references": 0}.get((pipe["settings"].get("prompt") or {}).get("edit_mode")
-                                                                 or (pipe["settings"].get("models") or {}).get("edit_mode") or "off", 0)
+        allowance = picture_allowance(pipe)
         references = [image] + ([image_b] if image_b is not None else [])
         masks = [mask, mask_b][:len(references)]
         if allowance:
@@ -644,13 +646,11 @@ class KreaEditPrepare(io.ComfyNode):
         source_latents = [_fit_encode_image(ref, pipe["artifacts"]["vae"], fmt["height"] // 8, fmt["width"] // 8, fit_mode)
                           for ref in references]
         # these are the values as set on the node: the edit mode never rewrites them
-        models = pipe["settings"].get("models") or {}
-        prompt_settings = pipe["settings"].get("prompt") or {}
-        mode = prompt_settings.get("edit_mode") or models.get("edit_mode") or "off"
+        mode = edit_mode(pipe)
         # the pick lives on this node only
         choice = edit_lora if edit_lora in ("identity edit", "general edit", "off") else "auto"
-        print(f"[Samurai Forge] krea prepare: mode {mode}, lora {choice}, position {position_a}/{position_b}, "
-              f"boost {ref_boost_a}/{ref_boost_b}, mask_boost {mask_boost_a}/{mask_boost_b}, fit {fit_mode}, refs {len(references)}", flush=True)
+        say(f"krea prepare: mode {mode}, lora {choice}, position {position_a}/{position_b}, "
+              f"boost {ref_boost_a}/{ref_boost_b}, mask_boost {mask_boost_a}/{mask_boost_b}, fit {fit_mode}, refs {len(references)}")
         settings = {"fit_mode": fit_mode, "position_a": position_a, "position_b": position_b,
                     "mask_boost_a": float(mask_boost_a), "mask_boost_b": float(mask_boost_b),
                     "ref_boost_a": ref_boost_a, "ref_boost_b": ref_boost_b, "grounding_px": grounding_px}
@@ -673,20 +673,19 @@ class KreaEditPrepare(io.ComfyNode):
 
 def _apply_edit_lora(pipe, mode, choice):
     """Load the edit LoRA picked on this node; the LoRA stack leaves the Krea edit LoRA to it."""
-    import json as _json
-    from . import edit_loras
-    from .. import lora_loader
     wanted = {"identity edit": "identity", "general edit": "general"}.get(choice, "")
     name = edit_loras.lora_for("krea2", mode, wanted)
     model = pipe["artifacts"].get("model")
     if not name or model is None:
         return pipe
-    state = _json.dumps({"items": [{"name": name, "on": True, "model": 1.0, "clip": None,
+    if not edit_loras.present(name):
+        edit_loras.fetch(*edit_loras.REQUIRED[name])
+    state = json.dumps({"items": [{"name": name, "on": True, "model": 1.0, "clip": None,
                                     "part": "all", "layers": "all", "rank": 0}]})
     model, clip, triggers, report = lora_loader.SAMURAI_LoraLoader().load(
         model, state, 0, True, clip=pipe["artifacts"].get("clip"))
-    print(f"[Samurai Forge] krea prepare: edit LoRA {name} ({choice}, mode {mode})", flush=True)
-    return evolve(pipe, artifacts={"model": model, "clip": clip,
+    say(f"krea prepare: edit LoRA {name} ({choice}, mode {mode})")
+    return evolve(pipe, artifacts={"model": model, "clip": clip, "edit_lora": name, "edit_lora_by": "Krea Edit Prepare",
                                    "lora_triggers": ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), triggers))),
                                    "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), "prepare edit LoRA:", report)))},
                   invalidate=("positive", "negative", "latent", "images"))

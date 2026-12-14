@@ -11,7 +11,6 @@ import io
 import time
 
 import torch
-import torch.nn as nn
 from PIL import Image
 import folder_paths
 import latent_preview
@@ -21,6 +20,7 @@ from aiohttp import web
 from server import PromptServer
 
 from .. import preview_decoder
+from ..console import say
 
 ENABLED = True
 LATENT2RGB = "latent2rgb (instant, no file)"
@@ -45,6 +45,17 @@ def _unchanged(request):
     """`?since=<X-Preview-Time>`: the client already has these frames."""
     since = request.query.get("since")
     return since is not None and LATEST["frames"] and since == str(LATEST["time"])
+
+
+PREVIEW_NODE = "SAMURAI_V2_PREVIEW"
+
+
+def step_callback(model, total, prompt):
+    """ComfyUI's preview under the sampler, or only its progress bar when the workflow has a Preview node to show the sampling."""
+    if any(node.get("class_type") == PREVIEW_NODE for node in (prompt or {}).values()):
+        bar = comfy.utils.ProgressBar(total)
+        return lambda step, x0, x, steps: bar.update_absolute(step + 1, steps)
+    return latent_preview.prepare_callback(model, total)
 
 
 def clear():
@@ -154,7 +165,7 @@ def previewer_for(model, choice=None, frames=4):
             try:
                 return Sequence(_h3_decoder(path), frames)
             except Exception as error:
-                print(f"[Samurai Forge] preview decoder {entry} failed: {error}", flush=True)
+                say(f"preview decoder {entry} failed: {error}", "warn")
         try:
             weights = comfy.utils.load_torch_file(path, safe_load=True)
             if not any(key.startswith("decoder.") for key in weights):
@@ -166,7 +177,7 @@ def previewer_for(model, choice=None, frames=4):
             decoder.first_stage_model.show_progress_bar = False
             return latent_preview.TAEHVPreviewerImpl(decoder)
     if latent_format.latent_rgb_factors is not None:
-        print("[Samurai Forge] live preview: using the latent colour table", flush=True)
+        say("live preview: using the latent colour table")
         return FactorFrames(latent_format, frames)
         return latent_preview.Latent2RGBPreviewer(latent_format.latent_rgb_factors, latent_format.latent_rgb_factors_bias,
                                                   latent_format.latent_rgb_factors_reshape)
@@ -230,7 +241,6 @@ def set_preview(images, size=768, quality=80, fps=10):
     if not isinstance(images, list):
         images = [images]
     LATEST["frames"] = [_jpeg(image, size, quality) for image in images if image is not None]
-    print(f"[Samurai Forge] live store: {len(LATEST['frames'])} frames", flush=True)
     LATEST["time"] = time.time()
     LATEST["prompt_id"] = _running_prompt()
     LATEST["fps"] = max(1, min(60, int(fps or 10)))
@@ -251,6 +261,16 @@ async def single(request):
     return web.Response(body=LATEST["frames"][-1], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
 
 
+_ANIMATION = {"time": None, "body": b""}
+
+
+def _webp(frames, fps):
+    pictures = [Image.open(io.BytesIO(frame)) for frame in frames]
+    buffer = io.BytesIO()
+    pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, fps)), loop=0, quality=92)
+    return buffer.getvalue()
+
+
 @routes.get("/samuraiforge/live.webp")
 async def animated(request):
     frames = LATEST["frames"]
@@ -260,10 +280,12 @@ async def animated(request):
         return web.Response(status=304, headers=_stamp_headers())
     if len(frames) == 1:
         return web.Response(body=frames[0], content_type="image/jpeg", headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
-    pictures = [Image.open(io.BytesIO(frame)) for frame in frames]
-    buffer = io.BytesIO()
-    pictures[0].save(buffer, "WEBP", save_all=True, append_images=pictures[1:], duration=int(1000 / max(1, LATEST["fps"])), loop=0, quality=92)
-    return web.Response(body=buffer.getvalue(), content_type="image/webp",
+    # pages poll this every second: the animation is encoded once per new set of frames, off the server's event loop
+    if _ANIMATION["time"] != LATEST["time"]:
+        stamp = LATEST["time"]
+        body = await asyncio.get_running_loop().run_in_executor(None, _webp, frames, LATEST["fps"])
+        _ANIMATION.update(time=stamp, body=body)
+    return web.Response(body=_ANIMATION["body"], content_type="image/webp",
                         headers={"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache", **_stamp_headers()})
 
 

@@ -4,6 +4,7 @@ Frames are converted to BT.709 YUV 4:2:0 on the GPU, in chunks, on a worker thre
 which ComfyUI ships), and the audio is muxed in the same pass, so the video is written once. The CPU float -> uint8
 conversion and the swscale pass of the VHS combine node are what this avoids.
 """
+import functools
 import gc
 import json
 import os
@@ -20,6 +21,7 @@ import torch.nn.functional as F
 import comfy.model_management as model_management
 import comfy.utils
 import folder_paths
+from .console import say
 
 # name -> (encoder, speed presets fastest..slowest, quality option, 10-bit pixel format)
 CODECS = {
@@ -40,10 +42,28 @@ AUDIO_LAYOUTS = {1: "mono", 2: "stereo", 6: "5.1", 8: "7.1"}
 BT709_TAG, LIMITED_RANGE = 1, 1  # ffmpeg's numbers for BT.709 matrix / primaries / transfer and for tv range
 
 
+@functools.cache
+def opens(encoder):
+    """Whether this machine can open the encoder: nvenc is built into ffmpeg everywhere but needs an NVIDIA GPU."""
+    context = av.CodecContext.create(encoder, "w")
+    context.width, context.height, context.pix_fmt, context.time_base = 256, 256, "yuv420p", Fraction(1, 24)
+    try:
+        context.open()
+    except av.FFmpegError:
+        return False
+    return True
+
+
+def visually_lossless():
+    """(codec, speed, quality, bit depth) that keeps every detail of the frames, encodes fast and plays in every browser:
+    8-bit h264 on the GPU when there is an NVIDIA one, else the CPU encoder at the same quality."""
+    return ("h264 (nvenc)", "balanced", 16, "8") if opens("h264_nvenc") else ("h264 (cpu x264)", "fast", 16, "8")
+
+
 def bit_depth_for(codec, bit_depth):
     """The bit depth the codec can be saved with; an unsupported choice falls back to 8-bit instead of failing the run."""
     if codec == EIGHT_BIT_ONLY and bit_depth == "10":
-        print(f"[Samurai Forge] Save Video: {codec} has no 10-bit, saving 8-bit.")
+        say(f"Save Video: {codec} has no 10-bit, saving 8-bit.")
         return "8"
     return bit_depth
 
@@ -132,11 +152,9 @@ class SAMURAI_SaveVideo:
     def save(self, images, frame_rate, filename_prefix, codec, speed, rate_control, quality, bitrate_mbit, bit_depth,
              save_output, pingpong, save_metadata, audio=None, audio_bitrate_kbps=192, show_preview=True, loop_preview=True, autoplay_preview=True, film_grain=0.0, prompt=None, extra_pnginfo=None):
         if images is None:
-            print("[Samurai Forge] Save Video: nothing to save, its input is empty.")
+            say("Save Video: nothing to save, its input is empty.")
             return {"ui": {}}
         count, height, width = (int(size) for size in images.shape[:3])
-        if speed != "slow":
-            print(f"[Samurai Forge] quality: the {speed} encoder preset bands gradients more than slow.")
         bits = int(bit_depth_for(codec, bit_depth))
         encoder, presets, quality_flag, pix_fmt_10 = CODECS[codec]
         order = list(range(count)) + (list(range(count - 2, 0, -1)) if pingpong else [])
@@ -193,6 +211,15 @@ class SAMURAI_SaveVideo:
         ready = queue.Queue(maxsize=3)
         stop = threading.Event()
 
+        def hand(item):
+            # gives up once the encoder stopped reading: a blocking put on a full queue would hang the run for good
+            while not stop.is_set():
+                try:
+                    ready.put(item, timeout=0.5)
+                    return
+                except queue.Full:
+                    pass
+
         def produce():
             nonlocal chunk, device
             try:
@@ -214,15 +241,10 @@ class SAMURAI_SaveVideo:
                             raise
                         continue
                     position += len(batch)
-                    while not stop.is_set():
-                        try:
-                            ready.put(data, timeout=0.5)
-                            break
-                        except queue.Full:
-                            pass
-                ready.put(None)
+                    hand(data)
+                hand(None)
             except BaseException as exc:
-                ready.put(exc)
+                hand(exc)
 
         worker = threading.Thread(target=produce, daemon=True)
         worker.start()

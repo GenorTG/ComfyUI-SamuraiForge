@@ -5,7 +5,7 @@ version = "4.1.17"
 license = { file = "LICENSE" }
 dependencies = [
     "transformers",
-    "torch",
+    "cryptography",
     "huggingface-hub",
     "hf_xet",
     "psutil",
@@ -28,3 +28,11 @@ DisplayName = "SamuraiForge: Model Workflow Suite"
 Icon = "https://raw.githubusercontent.com/GenorTG/ComfyUI-SamuraiForge/main/icon.png"
 Banner = "https://raw.githubusercontent.com/GenorTG/ComfyUI-SamuraiForge/main/banner.png"
 Category = "video"
+
+[tool.ruff]
+# vendored code keeps its upstream style
+extend-exclude = [".claude", ".opencode", "gguf_native", "nn_latent_upscale"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "N805"]
+ignore = ["E501", "E722", "E731", "E712", "E402", "E741"]

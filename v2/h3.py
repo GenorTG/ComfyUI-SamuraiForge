@@ -9,6 +9,7 @@ import os
 import time
 
 import torch
+import torch.nn.functional as F
 import folder_paths
 import nodes
 import node_helpers
@@ -17,19 +18,19 @@ import comfy.audio
 import comfy.utils
 import comfy.samplers
 import comfy.model_management
-from protocol import BinaryEventTypes
 from comfy_api.latest import io, ui, InputImpl
 from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
-from ..h3_generate import chunk_attention, chunk_feed_forward
 from . import live
+from .performance import chunk_attention, chunk_feed_forward
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
-from .image import ASPECT_NAMES, ASPECT_TOOLTIP, CLOSEST, RANDOM, RANDOM_ALL, RANDOM_TRAINED, RANDOM_TOOLTIP, closest_aspect, pick_random, reference_inputs, seed_input, snap
+from .image import CLOSEST, closest_aspect, pick_random, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
 from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
 from .h3_sequence import H3Parts, H3Continuity, H3Sequence
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 DIRTY = ("positive", "negative", "latent", "images", "audio", "video", "first_pass_audio")
@@ -96,10 +97,11 @@ def format_video(pipe, sizing="custom", preset="minimax h3 1 -> 2 MP 4:3", aspec
                  divisible_by="32", seconds=5.0):
     """Size and length of one H3 clip; a named preset carries the first pass and the second pass megapixels."""
     from .image import H3_PRESETS
-    refine = None
+    refine, single = None, sizing == "presets" and preset == "single pass only"
     if sizing == "presets" and preset in H3_PRESETS:
         # the pair only sets the two areas; the ratio stays whatever aspect says
-        megapixels, refine = H3_PRESETS[preset]
+        first, refine = H3_PRESETS[preset]
+        megapixels = first or megapixels
     if aspect != "custom":
         aspect, orientation = pick_random(aspect, orientation, seed, pipe["family"])
     closest = aspect == CLOSEST
@@ -119,7 +121,7 @@ def format_video(pipe, sizing="custom", preset="minimax h3 1 -> 2 MP 4:3", aspec
     fmt = {"width": snap(width, step), "height": snap(height, step), "divisible_by": step,
            "fps": 24, "seconds": frames / 24, "frames": frames, "requested_seconds": seconds,
            "aspect": aspect, "megapixels": megapixels, "orientation": orientation,
-           **({"refine_megapixels": refine} if refine else {}), **({"closest": True} if closest else {})}
+           **({"refine_megapixels": refine} if refine else {}), **({"single_pass": True} if single else {}), **({"closest": True} if closest else {})}
     result = evolve(pipe, section="format", settings=fmt, invalidate=DIRTY)
     model = result["artifacts"].get("model")
     latent = None
@@ -289,8 +291,8 @@ def encode(pipe, seconds=0.0):
     a = pipe["artifacts"]
     args = {"clip": clip, "vae": vae, "prompt": text, "width": fmt["width"], "height": fmt["height"], "length": fmt["frames"]}
     if mode == "ref2v":
-        print(f"[Samurai Forge] references: {len(a.get('reference_images') or [])} pictures, "
-              f"{len(a.get('reference_videos') or [])} videos, {len(a.get('reference_audios') or [])} voices", flush=True)
+        say(f"references: {len(a.get('reference_images') or [])} pictures, "
+              f"{len(a.get('reference_videos') or [])} videos, {len(a.get('reference_audios') or [])} voices")
         videos = a.get("reference_videos") or ([video_at_24(a["reference_video"], a.get("reference_video_fps", 24))] if a.get("reference_video") is not None else [])
         audios = a.get("reference_audios") or ([a["reference_audio"]] if a.get("reference_audio") is not None else [])
         positive, latent = core.MiniMaxH3ReferenceToVideo.execute(**args, audio_vae=a.get("audio_vae"),
@@ -358,9 +360,8 @@ def refresh_keyframes(pipe, positive, latent):
     for name, index in (("first_frame", 0), ("last_frame", -1)):
         if name == "first_frame" and mode not in ("i2v", "fl2v") or name == "last_frame" and mode not in ("l2v", "fl2v"):
             continue
-        image = require(pipe, name)[:1]
-        if name == "first_frame":
-            image = core._resize(image, width, height, "disabled")
+        # cropped to fit the way encode cropped it, so the guide matches the first pass
+        image = fit_frame(require(pipe, name)[:1], width, height)
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, index, vae=require(pipe, "vae"), image=image).args[0]
     return add_guides(pipe, positive, latent, mode)[0]
 
@@ -411,10 +412,9 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
         try:
             previewer = live.previewer_for(model, decoder, frames)
         except Exception as error:
-            print(f"[Samurai Forge] own preview decoder unavailable: {error}", flush=True)
+            say(f"own preview decoder unavailable: {error}", "warn")
     if previewer is None:
         previewer = latent_preview.get_previewer(model.load_device, model.model.latent_format)
-    print(f"[Samurai Forge] live preview: enabled={live.ENABLED} previewer={type(previewer).__name__ if previewer else None}", flush=True)
     pbar = comfy.utils.ProgressBar(steps)
 
     def callback(step, x0, x, total_steps):
@@ -430,7 +430,7 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
                         x0 = x0.tensors[0]
                     images = [previewer.decode_latent_to_preview_image("JPEG", x0)[1]]
             except Exception as error:
-                print(f"[Samurai Forge] live preview frame failed: {error}", flush=True)
+                say(f"live preview frame failed: {error}", "warn")
                 images = None
         # the queueing page still gets ComfyUI's inline node preview unless this preview overrides it
         inline = None if override_default_preview else ("JPEG", images[-1], 512) if images else None
@@ -439,7 +439,7 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
             try:
                 live.set_preview(images, size, quality, fps)
             except Exception as error:
-                print(f"[Samurai Forge] live preview store failed: {error}", flush=True)
+                say(f"live preview store failed: {error}", "warn")
     return callback
 
 
@@ -473,7 +473,7 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
             begin = time.perf_counter()
             callback(step, x0, x, total)
             timings.append(time.perf_counter() - begin)
-            print(f"[Samurai Forge] step {step + 1}/{total}: {timings[-1]:.2f}s", flush=True)
+            say(f"step {step + 1}/{total}: {timings[-1]:.2f}s")
         return wrapped
 
     def run(model):
@@ -515,15 +515,15 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
     # split the feed-forward and attention when the card is small
     tokens = packed_tokens(latent, positive)
     chunks, split, estimate, budget = fit_memory(model, tokens, pipe["settings"].get("performance", {}).get("ffn_chunks", 1))
-    print(f"[Samurai Forge] sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.", flush=True)
+    say(f"sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.")
     if chunks > 1:
         model = chunk_feed_forward(model, chunks)
     if split:
         model = chunk_attention(model)
     output = run(model)
     if timings:
-        print(f"[Samurai Forge] sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
-              f"first {timings[0]:.2f}s, avg {sum(timings) / len(timings):.2f}s, max {max(timings):.2f}s", flush=True)
+        say(f"sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
+              f"first {timings[0]:.2f}s, avg {sum(timings) / len(timings):.2f}s, max {max(timings):.2f}s")
     settings = dict(pipe["settings"].get("sampling", {}))
     settings["refine" if start_sigma is not None else "first"] = dict(seed=seed, steps=steps, cfg=cfg, sampler_name=sampler_name,
         scheduler=scheduler, shift_video=shift_video, shift_audio=shift_audio, **({"start_sigma": start_sigma} if start_sigma is not None else {}))
@@ -944,6 +944,30 @@ class H3Join(io.ComfyNode):
         return io.NodeOutput(result, *require(result, "images", "audio"))
 
 
+VISUALLY_LOSSLESS = "visually lossless (auto)"
+
+
+def shrunk(images, mode, megapixels, sharpen):
+    """A smaller copy of a clip. Half per side averages each 2x2 block, which undoes the 2x VAE decode exactly: the noise
+    averages out and the detail stays, so it looks sharper than a clip rendered at that size. A megapixel target uses
+    antialiased bicubic. A light unsharp mask can follow."""
+    count, height, width = (int(side) for side in images.shape[:3])
+    scale = 0.5 if mode == "half per side" else min(1.0, (megapixels * 1024 * 1024 / (width * height)) ** 0.5)
+    size = (max(2, round(height * scale / 2) * 2), max(2, round(width * scale / 2) * 2))
+    device = comfy.model_management.get_torch_device()
+    out = torch.empty((count, *size, images.shape[3]), dtype=images.dtype, device=images.device)
+    blur = torch.tensor([1.0, 2.0, 1.0], device=device)
+    blur = (blur[:, None] * blur[None, :] / 16).expand(images.shape[3], 1, 3, 3)
+    for start in range(0, count, 16):
+        chunk = images[start:start + 16].to(device).movedim(-1, 1)
+        chunk = F.interpolate(chunk, size=size, mode="area") if mode == "half per side" else F.interpolate(chunk, size=size, mode="bicubic", antialias=True)
+        if sharpen > 0:
+            soft = F.conv2d(F.pad(chunk, (1, 1, 1, 1), mode="replicate"), blur.to(chunk.dtype), groups=chunk.shape[1])
+            chunk = torch.lerp(soft, chunk, 1 + sharpen)
+        out[start:start + 16] = chunk.clamp_(0, 1).movedim(1, -1).to(out.device)
+    return out
+
+
 class H3PreviewSave(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -952,8 +976,9 @@ class H3PreviewSave(io.ComfyNode):
                                                                  tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
             io.String.Input("filename_prefix", default="video/SamuraiForge_H3",
                             tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
-            io.Combo.Input("encoder_preset", options=["auto by size", "high quality", "balanced", "small file", "lossless-ish", "fast (GPU)", "compatible"], default="auto by size",
-                           tooltip="Writes a coherent encoder set into the widgets below when picked. The widgets stay editable and are what actually gets used."),
+            io.Combo.Input("encoder_preset", options=[VISUALLY_LOSSLESS, "auto by size", "high quality", "balanced", "small file", "lossless-ish", "fast (GPU)", "compatible", "custom"], default=VISUALLY_LOSSLESS,
+                           tooltip="visually lossless: fast, every detail of the render kept, plays in every browser; it uses the NVIDIA encoder when the machine has one, else the CPU. "
+                                   "custom uses the encoder widgets below as they are set."),
             io.Combo.Input("codec", options=list(video_save.CODECS), default="h265 (cpu x265)"),
             io.Combo.Input("speed", options=list(video_save.SPEEDS), default="slow"),
             io.Combo.Input("rate_control", options=["quality", "bitrate"], default="quality"),
@@ -972,14 +997,21 @@ class H3PreviewSave(io.ComfyNode):
             io.Combo.Input("playback", options=["real time", "half speed"], default="real time", optional=True,
                            tooltip="half speed writes the frames at half the frame rate so a clip can be studied slowly; the audio stays at its real speed."),
             io.Combo.Input("audio_preset", options=["lossless-ish 512", "high 320", "standard 192", "small 96"], default="high 320", optional=True,
-                           tooltip="Sets the audio bitrate. A distorted soundtrack usually means the encoder is crushing it; high 320 is the practical ceiling for AAC.")],
+                           tooltip="Sets the audio bitrate. A distorted soundtrack usually means the encoder is crushing it; high 320 is the practical ceiling for AAC."),
+            io.Combo.Input("downscaled_copy", options=["off", "half per side", "megapixels"], default="off", optional=True,
+                           tooltip="Also saves a smaller copy next to the full one. Half per side undoes the 2x VAE decode: the noise averages out, "
+                                   "so it looks sharper than a clip rendered at that size, in a quarter of the file. Megapixels shrinks to the area below."),
+            io.Float.Input("downscaled_megapixels", default=2.0, min=0.1, max=64.0, step=0.1, optional=True),
+            io.Float.Input("downscaled_sharpen", default=0.25, min=0.0, max=1.0, step=0.05, optional=True,
+                           tooltip="Light unsharp mask on the smaller copy; 0 is off.")],
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
     def execute(cls, pipe=None, images=None, audio=None, save=False, filename_prefix="video/SamuraiForge_H3",
                 encoder_preset="auto by size", codec="h265 (nvenc)", speed="slow", rate_control="quality",
                 quality=17, bitrate_mbit=40, bit_depth="10", pingpong=False, save_metadata=True,
-                audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time"):
+                audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time",
+                downscaled_copy="off", downscaled_megapixels=2.0, downscaled_sharpen=0.25):
         pipe = take(checked(ensure_pipe(pipe, family="minimax_h3")), images=images, audio=audio)
         audio_bitrate_kbps = {"lossless-ish 512": 512, "high 320": 320, "standard 192": 192, "small 96": 96}.get(audio_preset, audio_bitrate_kbps)
         if codec not in video_save.CODECS or speed not in video_save.SPEEDS or rate_control not in ("quality", "bitrate") or bit_depth not in ("8", "10"):
@@ -992,6 +1024,7 @@ class H3PreviewSave(io.ComfyNode):
         # the preset writes the encoder set; auto keeps big frames slow-crisp and small ones instant
         width = int(images.shape[2])
         chosen = {
+            VISUALLY_LOSSLESS: video_save.visually_lossless(),
             "auto by size": ("h264 (nvenc)", "fastest", 20, "8") if width <= 1024 else
                             (("h265 (nvenc)", "balanced", 22, "10") if width <= 1600 else ("h265 (nvenc)", "balanced", 19, "10")),
             "high quality": ("h265 (cpu x265)", "slow", 17, "10"),
@@ -1016,16 +1049,24 @@ class H3PreviewSave(io.ComfyNode):
             rate_control, quality, bitrate_mbit, bit_depth, save, pingpong, save_metadata, audio=audio,
             audio_bitrate_kbps=audio_bitrate_kbps, show_preview=show_preview, loop_preview=loop_preview,
             autoplay_preview=autoplay_preview, film_grain=film_grain)
-        print(f"[Samurai Forge] save: {codec} {speed} q{quality} {int(images.shape[2])}x{int(images.shape[1])} in {time.perf_counter() - encode_begin:.1f}s", flush=True)
+        say(f"save: {codec} {speed} q{quality} {int(images.shape[2])}x{int(images.shape[1])} in {time.perf_counter() - encode_begin:.1f}s")
         item = saved["ui"]["images"][0]
         path = os.path.join(root, item["subfolder"], item["filename"])
         video = InputImpl.VideoFromFile(path)
+        views = {"final": dict(item, kind="video")}
+        if downscaled_copy != "off":
+            small = shrunk(images, downscaled_copy, downscaled_megapixels, downscaled_sharpen)
+            copy = video_save.SAMURAI_SaveVideo().save(small, fps, filename_prefix + "_downscaled", codec, speed,
+                rate_control, quality, bitrate_mbit, bit_depth, save, pingpong, save_metadata, audio=audio,
+                audio_bitrate_kbps=audio_bitrate_kbps, film_grain=film_grain)
+            views["downscaled"] = dict(copy["ui"]["images"][0], kind="video")
+            del small
         result = evolve(pipe, section="output", settings={"save": save, "codec": codec, "speed": speed,
             "rate_control": rate_control, "quality": quality, "bitrate_mbit": bitrate_mbit, "bit_depth": bit_depth,
             "pingpong": pingpong, "save_metadata": save_metadata, "audio_bitrate_kbps": audio_bitrate_kbps,
             "film_grain": film_grain, "show_preview": show_preview, "loop_preview": loop_preview,
             "autoplay_preview": autoplay_preview, "filename_prefix": filename_prefix,
-            "encoder_preset": encoder_preset}, artifacts={"video": video})
+            "encoder_preset": encoder_preset, "downscaled_copy": downscaled_copy}, artifacts={"video": video, "views": {**pipe["artifacts"].get("views", {}), **views}})
         # sent even with the preview off: the node hides the player, so the switch works without another run
         preview = ui.PreviewVideo([ui.SavedResult(item["filename"], item["subfolder"],
             io.FolderType.output if save else io.FolderType.temp)])
@@ -1038,15 +1079,13 @@ class H3FirstPassPreview(io.ComfyNode):
         return schema("FIRST_PASS_PREVIEW", "First Pass Preview", [Pipe.Input("pipe", optional=True),
             io.Boolean.Input("enabled", default=True), io.Boolean.Input("save", default=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
             io.String.Input("filename_prefix", default="video/SamuraiForge_H3_first_pass"),
-            io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP),
-            io.Boolean.Input("show_preview", default=True, optional=True), io.Boolean.Input("loop_preview", default=True, optional=True),
-            io.Boolean.Input("autoplay_preview", default=True, optional=True)], output=True)
+            io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP)], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/SamuraiForge_H3_first_pass", decode_with=DECODE_VAE,
-                show_preview=True, loop_preview=True, autoplay_preview=True):
+    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/SamuraiForge_H3_first_pass", decode_with=DECODE_VAE):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
-        if not enabled:
+        # a single pass render has no first pass: the final is it
+        if not enabled or not pipe["settings"].get("upscale", {}).get("enabled", False):
             return io.NodeOutput(pipe)
         first = pipe["artifacts"].get("sequence_first_pass")
         if first is not None:
@@ -1063,10 +1102,12 @@ class H3FirstPassPreview(io.ComfyNode):
             preview = evolve(preview, "timing", {**timing, "fps": native, "native_fps": native,
                                                  "duration": preview["artifacts"]["images"].shape[0] / native})
         # a look at the first pass, so it encodes fast: about 40x less encoder time than the final's x265 slow, and 8-bit h264 plays in every browser
-        saved = H3PreviewSave.execute(preview, save=save, filename_prefix=filename_prefix, codec="h264 (nvenc)", speed="fastest",
-                                      quality=20, bit_depth="8", audio_bitrate_kbps=192, show_preview=show_preview, loop_preview=loop_preview,
-                                      autoplay_preview=autoplay_preview)
-        return io.NodeOutput(pipe, ui=saved.ui)
+        codec = "h264 (nvenc)" if video_save.opens("h264_nvenc") else "h264 (cpu x264)"
+        saved = H3PreviewSave.execute(preview, save=save, filename_prefix=filename_prefix, encoder_preset="custom", codec=codec, speed="fastest",
+                                      quality=20, bit_depth="8", audio_bitrate_kbps=192, show_preview=False)
+        # shown in the Preview node only: the job's asset in ComfyUI's queue is the final video
+        views = {**pipe["artifacts"].get("views", {}), "first pass": saved.args[0]["artifacts"]["views"]["final"]}
+        return io.NodeOutput(evolve(pipe, artifacts={"views": views}))
 
 
 NODES = [H3Model, H3References, H3SamplingSettings,

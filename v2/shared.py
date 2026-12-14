@@ -14,7 +14,8 @@ from server import PromptServer
 
 from .. import lora_loader
 from . import action_store
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, metadata, require, take
+from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require, take
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 CATEGORY = "Samurai Forge V2/Shared"
@@ -44,7 +45,7 @@ def retry_unloaded(label, work):
     except Exception as exc:
         comfy.model_management.raise_non_oom(exc)
     # outside the except block, so the traceback no longer holds the failed run's tensors
-    print(f"[Samurai Forge] out of memory while {label}; unloading everything and trying once more.", flush=True)
+    say(f"out of memory while {label}; unloading everything and trying once more.")
     free_vram()
     return work()
 
@@ -162,10 +163,7 @@ class LoraStack(io.ComfyNode):
             items.append(item)
         state = {**state, "items": items}
         # the edit mode on the model decides which edit LoRA runs: one per job, the other one off
-        models = pipe["settings"].get("models") or {}
-        mode = (pipe["settings"].get("prompt") or {}).get("edit_mode") or models.get("edit_mode") or "off"
-        if not models.get("edit_model"):
-            mode = "off"
+        mode = edit_mode(pipe)
         if pipe["family"] != "krea2" and mode not in ("off", ""):
             # a mode cannot run without its edit LoRA; on a fresh install fetch it before the stack reads the list
             from . import edit_loras
@@ -176,12 +174,12 @@ class LoraStack(io.ComfyNode):
         wanted = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
                   "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}.get(mode)
         # Krea 2 edit LoRAs are chosen on the Krea Edit Prepare node now; the stack only handles the others
+        hit = None
         if pipe["family"] != "krea2" and mode not in ("off", "") and state["items"]:
             if pipe["family"] == "moss_image":
                 marks = ("moss_image_edit", "moss image edit", "edit")
             else:
                 marks = {"identity": ("identity_edit", "identity edit"), "general": ("general_edit", "general edit")}.get(wanted, ("edit",))
-            hit = False
             for item in state["items"]:
                 name = str(item.get("name", "")).lower()
                 mine = any(mark in name for mark in marks)
@@ -189,7 +187,7 @@ class LoraStack(io.ComfyNode):
                     item["on"] = True
                     if not item.get("model"):
                         item["model"] = 1.0
-                    hit = True
+                    hit = item["name"]
                 elif mine:
                     item["on"] = False
                 elif wanted and any(other in name for other in ("identity_edit", "general_edit", "identity edit", "general edit")):
@@ -201,9 +199,9 @@ class LoraStack(io.ComfyNode):
                 if name:
                     state["items"].insert(0, {"name": name, "on": True, "model": 1.0, "clip": None,
                                               "part": "all", "layers": "all", "rank": 0, "random": False, "min": 0.6, "max": 1})
-                    hit = True
-                    print(f"[Samurai Forge] edit mode {mode}: added {name} to the stack.", flush=True)
-            print(f"[Samurai Forge] edit mode {mode}: {wanted} edit LoRA on.", flush=True)
+                    hit = name
+                    say(f"edit mode {mode}: added {name} to the stack.")
+            say(f"edit mode {mode}: {wanted} edit LoRA on.")
         resolved_controls = ("minimax audiovisual" if pipe.get("family") == "minimax_h3" else "standard") if layer_controls == "auto" else layer_controls
         if resolved_controls == "standard":
             state = {**state, "items": [{**item, "part": "all"} for item in state["items"]]}
@@ -226,7 +224,8 @@ class LoraStack(io.ComfyNode):
         updated = evolve(pipe, "loras", {"loras": state, "seed": seed, "layer_controls": layer_controls,
                                         "resolved_layer_controls": resolved_controls,
                                         "skip_mismatched": skip_mismatched, "balance": balance, "balance_floor": balance_floor},
-                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, **second},
+                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, **second,
+                          **({"edit_lora": hit, "edit_lora_by": "the LoRA stack"} if hit else {})},
                          invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
         return io.NodeOutput(updated, model, clip, triggers, report)
 
@@ -277,19 +276,6 @@ class ShowText(io.ComfyNode):
         return io.NodeOutput(pipe, ui={"text": [value]})
 
 
-class RunInspect(io.ComfyNode):
-    @classmethod
-    def define_schema(cls):
-        return nodes_schema("RUN", "INSPECT", "Run Inspect", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")])
-
-    @classmethod
-    def execute(cls, pipe=None):
-        pipe = ensure_pipe(pipe)
-        pipe = ensure_pipe(pipe)
-        report = json.dumps(metadata(pipe), ensure_ascii=False, indent=2)
-        return io.NodeOutput(pipe, report, ui={"text": [report]})
-
-
 class PromptLibrary(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -334,6 +320,6 @@ class SaveRunMetadata(io.ComfyNode):
         return io.NodeOutput(pipe, str(target), ui={"text": [str(target)]})
 
 
-NODES = [ShowText, WorkflowPresets, LoraStack, SingleLora, RunInspect, PromptLibrary, SaveRunMetadata]
+NODES = [ShowText, WorkflowPresets, LoraStack, SingleLora, PromptLibrary, SaveRunMetadata]
 NODE_CLASS_MAPPINGS = {node.define_schema().node_id: node for node in NODES}
 NODE_DISPLAY_NAME_MAPPINGS = {node.define_schema().node_id: node.define_schema().display_name for node in NODES}

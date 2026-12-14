@@ -24,7 +24,7 @@ export const GROUPS = [
 ];
 
 export function parseAdvanced(value) {
-  let data = {};
+  let data;
   try { data = JSON.parse(value || "{}") || {}; } catch { data = {}; }
   for (const group of GROUPS) data[group.key] = Array.isArray(data[group.key]) ? data[group.key] : [];
   return data;

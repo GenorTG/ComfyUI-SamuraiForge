@@ -17,7 +17,7 @@ SHIPPED = DIR / "writer_presets.json"
 USER = data_store.path("writer_presets_user.json")
 LEGACY_USER = DIR / "writer_presets_user.json"
 FIELDS = ("temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
-          "agentic", "revisions", "length_words", "llm_quantization", "llm_context_size")
+          "length_words", "llm_quantization", "llm_context_size")
 
 
 def _read(path):

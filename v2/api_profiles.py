@@ -4,7 +4,6 @@ Profiles live in the Samurai Forge data folder under `models/`, so they travel b
 encrypted (Fernet) with a secret that sits beside the profiles; the plain key only ever reaches the local page that
 asks for it. `.env.katannaapi` in the pack can provide a key and endpoint for the "from .env" button.
 """
-import json
 import os
 from pathlib import Path
 
@@ -38,7 +37,7 @@ def _fernet():
     return Fernet(SECRET.read_bytes().strip())
 
 
-def _hide(value):
+def hide(value):
     if not value:
         return value
     fernet = _fernet()
@@ -47,7 +46,7 @@ def _hide(value):
     return "enc:" + fernet.encrypt(value.encode()).decode()
 
 
-def _show(value):
+def show(value):
     if not value:
         return ""
     if not value.startswith("enc:"):
@@ -95,7 +94,7 @@ def listing():
         entry = dict(entry) if isinstance(entry, dict) else {}
         plain = entry.pop("key", "")
         if plain:  # the first read of an older profile encrypts what it holds
-            entry["key_enc"] = _hide(plain)
+            entry["key_enc"] = hide(plain)
             dirty = True
         # the key never leaves the server: the page only needs to know that one is stored
         profiles[name] = {"url": entry.get("url", ""), "has_key": bool(entry.get("key_enc")),
@@ -121,11 +120,11 @@ def save(body):
     profiles = _read()
     for entry in profiles.values():  # fold anything still plaintext
         if isinstance(entry, dict) and entry.pop("key", ""):
-            entry["key_enc"] = _hide(entry["key"])
+            entry["key_enc"] = hide(entry["key"])
     key = str(body.get("key") or "").strip()
     if not key:  # editing a profile without retyping the key keeps the stored one
-        key = _show((profiles.get(name[:60]) or {}).get("key_enc", ""))
-    profiles[name[:60]] = {"url": url, "key_enc": _hide(key),
+        key = show((profiles.get(name[:60]) or {}).get("key_enc", ""))
+    profiles[name[:60]] = {"url": url, "key_enc": hide(key),
                            "type": kind if kind in TYPES else "auto", "model": str(body.get("model") or "").strip(),
                            "sampling": sampling if sampling in SAMPLING else "node"}
     _write(profiles)
@@ -143,7 +142,7 @@ def key_for(name):
     entry = _read().get(name or "")
     if not isinstance(entry, dict):
         return ""
-    return _show(entry.get("key_enc", ""))
+    return show(entry.get("key_enc", ""))
 
 
 def saved(name):
@@ -151,7 +150,7 @@ def saved(name):
     entry = _read().get(name or "")
     if not isinstance(entry, dict):
         return {}
-    return {"url": str(entry.get("url") or ""), "key": _show(entry.get("key_enc", "")),
+    return {"url": str(entry.get("url") or ""), "key": show(entry.get("key_enc", "")),
             "type": entry.get("type") if entry.get("type") in TYPES else "auto",
             "model": str(entry.get("model") or ""),
             "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node"}

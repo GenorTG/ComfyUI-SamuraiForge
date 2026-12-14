@@ -1,16 +1,95 @@
-import logging
 
+import torch
+import comfy.model_management
+import comfy.ops
+import comfy.quant_ops
+from comfy.ldm.minimax import model as h3
 from comfy.ldm.modules.attention import get_attention_function
 from comfy_api.latest import io
 from comfy_extras.nodes_model_advanced import ModelAttentionBackend
 from comfy_extras.nodes_sparse_attention import BlockSparseAttention
 from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
 
-from ..h3_generate import chunk_feed_forward
 from .. import preview_decoder, preview_override
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, require
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, patch_models, require, second_pass_model
+from ..console import say
 
 Pipe = io.Custom(PIPE)
+
+
+def chunk_feed_forward(model, chunks, threshold=4096):
+    """A copy of the MiniMax H3 model whose feed-forward layers run over the packed tokens in `chunks` pieces (exact: rows are independent)."""
+    patched = model.clone()
+    blocks = getattr(patched.get_model_object("diffusion_model"), "blocks", None)
+    if not blocks or not hasattr(blocks[0], "mlp") or not hasattr(blocks[0].mlp, "fc1"):
+        return model
+
+    def forward_of(mlp):
+        def forward(x):
+            if x.shape[0] <= threshold:
+                return comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(x), "swiglu")
+            out = torch.empty_like(x)
+            offset = 0
+            for part in torch.chunk(x, chunks, dim=0):
+                out[offset:offset + part.shape[0]] = comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(part), "swiglu")
+                offset += part.shape[0]
+            return out
+        return forward
+
+    for index, block in enumerate(blocks):
+        patched.add_object_patch(f"diffusion_model.blocks.{index}.mlp.forward", forward_of(block.mlp))
+    return patched
+
+
+def chunk_attention(model, rows=8192, threshold=32768):
+    """A copy of the MiniMax H3 model whose dense attention builds only keys and values for all tokens: each slice of queries is projected
+    again, attended and projected out on its own (exact: every query row is independent). Costs one more qkv projection per block, saves the
+    full query and output tensors. The sparse attention path projects in slices already and does not use this."""
+    patched = model.clone()
+    blocks = getattr(patched.get_model_object("diffusion_model"), "blocks", None)
+    if not blocks or not hasattr(blocks[0], "attn"):
+        return model
+    ck = comfy.quant_ops.ck
+
+    def forward_of(attn):
+        original = attn.forward
+        inner = attn.heads * attn.head_dim
+
+        def forward(x, rope_freqs=None, transformer_options={}):
+            count = x.shape[0]
+            if rope_freqs is None or count <= threshold:
+                return original(x, rope_freqs, transformer_options)
+            qw = comfy.model_management.cast_to(attn.q_norm.weight, device=x.device)
+            kw = comfy.model_management.cast_to(attn.k_norm.weight, device=x.device)
+            rot = rope_freqs.shape[-3] * 2
+
+            def project(start):
+                part = x[start:start + rows]
+                q, k, v = attn.qkv_proj(part).split(inner, dim=-1)
+                q, k = q.view(1, part.shape[0], attn.heads, attn.head_dim), k.view(1, part.shape[0], attn.heads, attn.head_dim)
+                ck.rms_rope_split_half_(q, k, rope_freqs[:, start:start + rows], qw, kw, epsilon=attn.q_norm.eps, rot_dim=rot)
+                return q[0], k[0], v.view(part.shape[0], attn.heads, attn.head_dim)
+
+            keys = torch.empty(count, attn.heads, attn.head_dim, dtype=x.dtype, device=x.device)
+            values = torch.empty_like(keys)
+            for start in range(0, count, rows):
+                _, k, v = project(start)
+                keys[start:start + k.shape[0]] = k
+                values[start:start + k.shape[0]] = v
+            result = torch.empty(count, x.shape[1], dtype=x.dtype, device=x.device)
+            for start in range(0, count, rows):
+                q, _, _ = project(start)
+                # a container is read once, so each slice of queries gets its own over the same keys and values
+                out = h3.optimized_attention(h3.AttentionTensorContainer(q.transpose(0, 1).unsqueeze(0)), h3.AttentionTensorContainer(keys.transpose(0, 1).unsqueeze(0)),
+                                             h3.AttentionTensorContainer(values.transpose(0, 1).unsqueeze(0)), attn.heads,
+                                             preferred_attention=attn.comfy_attention, mask=None, skip_reshape=True, transformer_options=transformer_options)
+                result[start:start + q.shape[0]] = attn.out_proj(out.squeeze(0))
+            return result
+        return forward
+
+    for index, block in enumerate(blocks):
+        patched.add_object_patch(f"diffusion_model.blocks.{index}.attn.forward", forward_of(block.attn))
+    return patched
 
 
 class Performance(io.ComfyNode):
@@ -31,24 +110,28 @@ class Performance(io.ComfyNode):
     def execute(cls, pipe=None, attention="as loaded", ffn_chunks=2, sparse_attention=False, keep_percent=10.0,
                 use_slg=False, slg_layers="22", slg_start=0.0, slg_end=0.5, model=None):
         pipe = evolve(ensure_pipe(pipe, model=model), artifacts={"model": model} if model is not None else None)
-        model = require(pipe, "model")
-        if attention != "as loaded":
-            model = ModelAttentionBackend.execute(model, attention).args[0]
-        if pipe["family"] == "minimax_h3":
-            if ffn_chunks > 1:
-                model = chunk_feed_forward(model, ffn_chunks)
-            if sparse_attention:
-                model = BlockSparseAttention.execute(model, {"selection": "vsa", "keep_percent": keep_percent},
-                                                     0.0, 1.0, dense_blocks="0, 1").args[0]
-        elif sparse_attention:
+        if sparse_attention and pipe["family"] != "minimax_h3":
             raise ValueError("This sparse-attention preset is specific to MiniMax H3.")
-        if use_slg:
-            model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).args[0]
+
+        def patch(model):
+            if attention != "as loaded":
+                model = ModelAttentionBackend.execute(model, attention).args[0]
+            if pipe["family"] == "minimax_h3":
+                if ffn_chunks > 1:
+                    model = chunk_feed_forward(model, ffn_chunks)
+                if sparse_attention:
+                    model = BlockSparseAttention.execute(model, {"selection": "vsa", "keep_percent": keep_percent},
+                                                         0.0, 1.0, dense_blocks="0, 1").args[0]
+            if use_slg:
+                model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).args[0]
+            return model
+
+        artifacts = patch_models(pipe, patch)
         return io.NodeOutput(evolve(pipe, "performance", {"attention": attention, "ffn_chunks": ffn_chunks,
                                                           "sparse_attention": sparse_attention, "keep_percent": keep_percent,
                                                           "use_slg": use_slg, "slg_layers": slg_layers,
                                                           "slg_start": slg_start, "slg_end": slg_end},
-                                   {"model": model}, invalidate=("images", "audio", "video")), model)
+                                   artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
 
 
 class PreviewSettings(io.ComfyNode):
@@ -69,13 +152,13 @@ class PreviewSettings(io.ComfyNode):
     def execute(cls, pipe=None, enabled=False, override_default_preview=True, max_resolution=512, preview_frames=4096, preview_fps=12,
                 preview_quality=80, tiny_vae=preview_decoder.LATENT2RGB, model=None):
         pipe = evolve(ensure_pipe(pipe, model=model), artifacts={"model": model} if model is not None else None)
-        model = require(pipe, "model")
+        artifacts = {"model": require(pipe, "model")}
         if enabled:
-            model = preview_override.apply(model, cls.hidden.unique_id if cls.hidden else None, label="V2", max_resolution=max_resolution,
-                                           quality=preview_quality, suppress_default=override_default_preview, frames=preview_frames, fps=preview_fps, tiny_vae=tiny_vae)
+            artifacts = patch_models(pipe, lambda model: preview_override.apply(model, cls.hidden.unique_id if cls.hidden else None, label="V2", max_resolution=max_resolution,
+                                     quality=preview_quality, suppress_default=override_default_preview, frames=preview_frames, fps=preview_fps, tiny_vae=tiny_vae))
         return io.NodeOutput(evolve(pipe, "preview", {"enabled": enabled, "override_default_preview": override_default_preview,
                                                         "max_resolution": max_resolution, "preview_frames": preview_frames,
-                                                        "preview_fps": preview_fps, "tiny_vae": tiny_vae}, {"model": model}))
+                                                        "preview_fps": preview_fps, "tiny_vae": tiny_vae}, artifacts))
 
 
 # label -> the name ComfyUI registers the attention function under; only those installed here are offered
@@ -106,32 +189,37 @@ class H3Speedup(io.ComfyNode):
         pipe = evolve(ensure_pipe(pipe, family="minimax_h3", model=model), artifacts={"model": model} if model is not None else None)
         if pipe["family"] != "minimax_h3":
             raise ValueError("Experimental Speedup is for MiniMax H3.")
-        model = require(pipe, "model")
+        artifacts = {"model": require(pipe, "model")}
         if attention_backend != "as loaded":
             function = get_attention_function(BACKENDS.get(attention_backend), None)
             if function is None:
                 raise ValueError(f"The attention backend '{attention_backend}' is not available on this machine.")
-            model = model.clone()
-            model.set_model_optimized_attention(function)
-        sparse = None
+
+            def backend(model):
+                model = model.clone()
+                model.set_model_optimized_attention(function)
+                return model
+            artifacts = patch_models(pipe, backend)
+        if sol_attention and pipe["settings"].get("performance", {}).get("sparse_attention"):
+            raise ValueError("Turn off sparse_attention on the Performance node to use Sol attention: one sparse method at a time.")
+
+        def sparse(model):
+            return BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": sol_tau}, sol_start_percent, sol_end_percent,
+                                                extra_tokens=sol_extra_tokens, sink_conditioning="exact_kv_and_rows", verbose=log_to_console).args[0]
+        # a pass that runs dense needs the model without the sparse wrapper; the refine pass keeps its own LoRAs
+        artifacts.update(sol_first_model=None, sol_refine_model=None)
         if sol_attention:
-            if pipe["settings"].get("performance", {}).get("sparse_attention"):
-                raise ValueError("Turn off sparse_attention on the Performance node to use Sol attention: one sparse method at a time.")
-            sparse = BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": sol_tau}, sol_start_percent, sol_end_percent,
-                                                  extra_tokens=sol_extra_tokens, sink_conditioning="exact_kv_and_rows", verbose=log_to_console).args[0]
-        # a pass that runs dense needs the model without the sparse wrapper
-        artifacts = {"model": model, "sol_first_model": None, "sol_refine_model": None}
-        if sparse is not None:
+            staged = evolve(pipe, artifacts=artifacts)
             if sol_when == "both passes":
-                artifacts["model"] = sparse
+                artifacts.update(patch_models(staged, sparse))
             elif sol_when == "first pass only":
-                artifacts["sol_first_model"] = sparse
+                artifacts["sol_first_model"] = sparse(artifacts["model"])
             else:
-                artifacts["sol_refine_model"] = sparse
+                artifacts["sol_refine_model"] = sparse(second_pass_model(staged))
         settings = {"sol_attention": sol_attention, "sol_when": sol_when, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
                     "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass}
         if log_to_console:
-            logging.info("[Samurai Forge] experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
+            say("experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
         return io.NodeOutput(evolve(pipe, "speedup", settings, artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
 
 

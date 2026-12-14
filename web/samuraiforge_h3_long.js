@@ -286,7 +286,8 @@ app.registerExtension({
     api.addEventListener("samuraiforge.v2.review", (event) => { showReview(event.detail); chime(); });
     for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, closeReview);
     // a reloaded page picks up the part that is still waiting
-    const reply = await api.fetchApi("/samuraiforge/v2/review");
+    const client = api.clientId || sessionStorage.getItem("clientId") || "";
+    const reply = await api.fetchApi(`/samuraiforge/v2/review?client=${encodeURIComponent(client)}`);
     if (reply.ok) { const [waiting] = await reply.json(); if (waiting) showReview(waiting); }
   },
   beforeRegisterNodeDef(nodeType, nodeData) {

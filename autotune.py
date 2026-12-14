@@ -4,7 +4,6 @@
 are really faster than bf16 on this GPU; it takes a fraction of a second and is stored in `autotune.json`
 beside this file, keyed by GPU name and torch version, so it runs once per setup.
 """
-import json
 import time
 from pathlib import Path
 
