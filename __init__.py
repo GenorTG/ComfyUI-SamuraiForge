@@ -2580,6 +2580,9 @@ class SAMURAI_PromptEnhancer:
             preferred = next((path for path in local if "distill" in path.lower()), local[0] if local else "")
             if preferred:
                 gguf_path = Path(preferred)
+        if gguf_path is not None:
+            # a catalog model picked by its file on disk still gets what belongs to it: its vision file and its speed-up head
+            entry = next((item for item in GGUF_MODELS if gguf_path.name in (item.get("quant_files") or {}).values()), None)
         if gguf_path is None:
             resolved = _resolve_model_entry(model_name) if (model_name and model_name != "auto") else None
             if resolved is None:
