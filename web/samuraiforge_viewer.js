@@ -35,7 +35,8 @@ function addViewer(node) {
   root.append(bar, stage);
   root.addEventListener("pointerdown", (event) => event.stopPropagation());
 
-  const state = { views: [], base: null, over: "", share: 1, liveURL: "" };
+  // `chosen` is the view the user picked last; every run comes back to it
+  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null };
   let layers = [];
 
   const layer = (source, video) => {
@@ -59,6 +60,12 @@ function addViewer(node) {
     if (state.base === LIVE && state.liveURL) layers.push(layer(state.liveURL, false));
     if (base) layers.push(layer(fileURL(base), base.kind === "video"));
     if (base && over) layers.push(layer(fileURL(over), over.kind === "video"));
+    // the viewed video plays with its sound; a browser that blocks sound before the first click gets it muted until then
+    const sound = layers[0];
+    if (sound?.tagName === "VIDEO" && state.base !== LIVE) {
+      sound.muted = false;
+      sound.play().catch(() => { sound.muted = true; sound.play().catch(() => {}); });
+    }
     blank.style.display = layers.length ? "none" : "flex";
     // the base plays with sound control; the laid-over copy follows its clock
     if (layers[0]?.tagName === "VIDEO") layers[0].controls = !layers[1];
@@ -76,7 +83,12 @@ function addViewer(node) {
     const names = [LIVE, ...state.views.map((view) => view.name)];
     for (const name of names) {
       const button = element("button", state.base === name ? PICKED : BUTTON, { textContent: name });
-      button.onclick = () => { state.base = name; if (state.over === name) state.over = ""; paint(); };
+      button.onclick = () => {
+        state.base = name;
+        if (state.over === name) state.over = "";
+        state.chosen = { base: name, over: state.over };
+        paint();
+      };
       bar.append(button);
     }
     const others = state.views.filter((view) => view.name !== state.base);
@@ -84,17 +96,18 @@ function addViewer(node) {
       const pick = element("select", "margin-left:auto;background:#222;color:#ddd;border:1px solid #555;border-radius:4px;font-size:12px;padding:2px 4px");
       pick.append(element("option", "", { value: "", textContent: "compare with…" }), ...others.map((view) => element("option", "", { value: view.name, textContent: view.name })));
       pick.value = state.over;
-      pick.onchange = () => { state.over = pick.value; paint(); };
+      pick.onchange = () => { state.over = pick.value; state.chosen = { base: state.base, over: state.over }; paint(); };
       bar.append(pick);
     }
   }
 
-  // the laid-over video keeps to the base's time, so a wipe always compares the same frame
+  // the laid-over video keeps to the base's time, so a wipe always compares the same frame; it is only moved once it can
+  // play, and not while it is still seeking, or it never gets going
   const follow = () => {
     const [base, over] = layers;
-    if (base?.tagName === "VIDEO" && over?.tagName === "VIDEO") {
-      if (Math.abs(over.currentTime - base.currentTime) > 0.06) over.currentTime = base.currentTime;
+    if (base?.tagName === "VIDEO" && over?.tagName === "VIDEO" && over.readyState >= 2 && !over.seeking) {
       if (base.paused !== over.paused) (base.paused ? over.pause() : over.play().catch(() => {}));
+      if (Math.abs(over.currentTime - base.currentTime) > 0.15) over.currentTime = base.currentTime;
     }
     if (root.isConnected) requestAnimationFrame(follow);
   };
@@ -105,10 +118,19 @@ function addViewer(node) {
     const box = stage.getBoundingClientRect();
     wipe(Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1));
   });
+  // any click lets the page play sound: the viewed video gets it, never the compared one
+  stage.addEventListener("pointerdown", () => { if (layers[0]?.tagName === "VIDEO") layers[0].muted = false; });
   // a click plays or pauses both
   stage.addEventListener("click", () => {
-    const base = layers[0];
-    if (base?.tagName === "VIDEO" && layers[1]) (base.paused ? base.play().catch(() => {}) : base.pause());
+    const [base, over] = layers;
+    if (base?.tagName !== "VIDEO" || !over) return;
+    if (base.paused) {
+      base.play().catch(() => {});
+      over.play().catch(() => {});
+    } else {
+      base.pause();
+      over.pause();
+    }
   });
 
   const widget = node.addDOMWidget("viewer", "samuraiforge_viewer", root, { serialize: false, hideOnZoom: false, getMinHeight: () => 320 });
@@ -119,10 +141,10 @@ function addViewer(node) {
     show(views) {
       if (!views?.length) return;
       state.views = views;
-      state.base = views.some((view) => view.name === "final") ? "final" : views[0].name;
-      state.over = views.some((view) => view.name === "first pass") && state.base !== "first pass" ? "first pass" : "";
-      // a still image compares straight away; videos start plain and the list offers the other passes
-      if (views[0].kind === "video") state.over = "";
+      const has = (name) => views.some((view) => view.name === name);
+      const chosen = state.chosen && state.chosen.base !== LIVE && has(state.chosen.base) ? state.chosen : null;
+      state.base = chosen ? chosen.base : has("final") ? "final" : views[0].name;
+      state.over = chosen && has(chosen.over) && chosen.over !== state.base ? chosen.over : "";
       paint();
     },
     started() {

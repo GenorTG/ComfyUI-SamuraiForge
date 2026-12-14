@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 
 // Only the Save node is the workflow's formal result, and the server reports only its file, so the queue and
 // assets show the final. On the page, the other nodes' run results are dropped so the results panel shows one
-// thing: the Save's own picture.
+// thing, and the image Save does not draw its picture under itself: the Preview node is the workflow's viewer.
 const FORMAL = new Set([
   "SAMURAI_V2_IMAGE_SAVE",
   "SAMURAI_V2_H3_PREVIEW_SAVE",
@@ -14,7 +14,13 @@ function filterResults() {
   for (const id of Object.keys(nodes)) {
     const node = app.graph?.getNodeById(+id);
     if (!node) continue;
-    if (!FORMAL.has(node.type) && node.type.startsWith("SAMURAI")) delete nodes[id];
+    if (!FORMAL.has(node.type) && node.type.startsWith("SAMURAI")) {
+      delete nodes[id];
+    } else if (node.type === "SAMURAI_V2_IMAGE_SAVE" && nodes[id]?.images) {
+      delete nodes[id].images;
+      node.imgs = undefined;
+      node.setDirtyCanvas(true, true);
+    }
   }
 }
 

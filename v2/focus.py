@@ -13,7 +13,7 @@ from server import PromptServer
 from . import masking
 
 # the settings a reference carries; the same names are widgets on Load Reference Image and fields of a Reference Manager row
-DEFAULTS = {"focus": "", "focus_crop": True, "focus_background": "keep", "focus_padding": 0.15, "focus_threshold": 0.5,
+DEFAULTS = {"focus": "", "focus_crop": False, "focus_background": "keep", "focus_padding": 0.15, "focus_threshold": 0.5,
             "focus_grow": 0, "focus_feather": 2}
 # the shared mask settings of a reference row; they decide what the encoder is given
 MASK_SETTINGS = ("mask_mode", "crop_padding", "mask_grow", "mask_feather", "fill_holes", "clear_disconnected", "min_island")

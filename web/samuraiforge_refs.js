@@ -125,6 +125,42 @@ async function previewFocus(node, item) {
   } catch (error) { status.textContent = `${error.message} (click to close)`; }
 }
 
+// A picture's description is edited on its card and on the Prompt node: both are one value, kept in step while typing
+const describers = new Map();
+
+export function describe(refs, index, text) {
+  const store = widget(refs, "items");
+  const items = read(refs);
+  if (!store || !items[index]) return;
+  items[index].description = text;
+  store.value = JSON.stringify(items);
+  store.callback?.(store.value);
+  for (const [field, at] of describers) {
+    if (!field.isConnected) describers.delete(field);
+    else if (at.refs === refs && at.index === index && field !== document.activeElement) {
+      field.value = text;
+      field.dispatchEvent(new Event("input"));
+    }
+  }
+}
+
+export function watchDescription(refs, index, field) {
+  describers.set(field, { refs, index });
+  field.addEventListener("input", (event) => { if (event.isTrusted) describe(refs, index, field.value); });
+}
+
+// Krea edit pictures are A, B or not used: rows from the old auto order take the free slots in list order
+function kreaSlots(node) {
+  const items = read(node);
+  let changed = false;
+  for (const entry of items) {
+    if (entry.kind !== "image" || entry.slot === "a" || entry.slot === "b" || entry.slot === "none") continue;
+    entry.slot = ["a", "b"].find((name) => !items.some((other) => other.slot === name)) || "none";
+    changed = true;
+  }
+  if (changed) write(node, items);
+}
+
 export function focusControls(node, item, index, redraw) {
   const box = element("div");
   box.style.cssText = "display:flex;flex-direction:column;gap:4px;min-width:0";
@@ -143,11 +179,22 @@ export function focusControls(node, item, index, redraw) {
     return label;
   };
   // which edit slot this picture fills: ten rows in the list, one or two in the run
+  const krea = node.type === "SAMURAI_V2_IMAGE_REFERENCES" && app.graph?._nodes?.some((entry) => entry.type === "SAMURAI_V2_KREA_EDIT_PREPARE");
+  if (krea) kreaSlots(node);
   const slot = element("select");
   slot.style.cssText = `${CONTROL};flex:1;max-width:100%`;
-  for (const [value, title] of [["", "used (auto order)"], ["a", "image A (base)"], ["b", "image B"], ["none", "not used"]]) slot.append(new Option(title, value));
-  slot.value = item.slot ?? "";
-  slot.addEventListener("change", () => set({ slot: slot.value }));
+  const choices = krea ? [["a", "image A (base)"], ["b", "image B"], ["none", "not used"]]
+    : [["", "used (auto order)"], ["a", "image A (base)"], ["b", "image B"], ["none", "not used"]];
+  for (const [value, title] of choices) slot.append(new Option(title, value));
+  slot.value = read(node)[index]?.slot ?? "";
+  slot.addEventListener("change", () => {
+    const items = read(node);
+    // a Krea edit takes one picture as A and one as B: the picture that had the slot gives it up
+    if (krea && slot.value !== "none") for (const [other, entry] of items.entries()) if (other !== index && entry.slot === slot.value) entry.slot = "none";
+    items[index].slot = slot.value;
+    write(node, items);
+    redraw();
+  });
   box.append(labelled("Slot", slot));
   const preset = element("select");
   preset.style.cssText = `${CONTROL};flex:1;max-width:100%`;
@@ -171,7 +218,7 @@ export function focusControls(node, item, index, redraw) {
   summary.addEventListener("click", () => { const items = read(node); items[index].focus_open = !details.open; write(node, items); });
   const grid = element("div");
   grid.style.cssText = "display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding-top:4px;overflow:hidden";
-  const crop = element("input", { type: "checkbox", checked: item.focus_crop !== false });
+  const crop = element("input", { type: "checkbox", checked: item.focus_crop === true });
   crop.addEventListener("change", () => set({ focus_crop: crop.checked }));
   const background = element("select");
   background.style.cssText = `${CONTROL};width:100%;max-width:100%`;
@@ -278,11 +325,8 @@ function card(node, item, index, redraw) {
 
   const description = element("input", { value: item.description || "", placeholder: "what it shows" });
   description.style.cssText = "font:12px sans-serif;padding:6px 8px;border-radius:5px;border:1px solid #fff2;background:#0004;color:inherit;min-width:0;opacity:.9";
-  description.addEventListener("change", () => {
-    const items = read(node);
-    items[index].description = description.value;
-    write(node, items);
-  });
+  watchDescription(node, index, description);
+  description.addEventListener("change", () => write(node, read(node)));
 
   const file = element("div", { textContent: item.file, title: item.file });
   file.dataset.text = "";

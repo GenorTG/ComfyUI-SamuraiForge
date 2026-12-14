@@ -2528,7 +2528,7 @@ class SAMURAI_PromptEnhancer:
                     payload["frequency_penalty"] = float(repetition_penalty) - 1.0
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
-        say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""), flush=True)
+        say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
         data = _api_post(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload)
         if kind == "anthropic":
             parts = data.get("content") or []
@@ -3401,7 +3401,7 @@ def _report_missing_dependencies():
     missing = [text for module, text in needed.items() if importlib.util.find_spec(module) is None]
     if missing:
         say("missing optional packages: " + "; ".join(missing), "warn")
-        say("install them with: pip install -r " + str(Path(__file__).resolve().parent / "requirements.txt"), flush=True)
+        say("install them with: pip install -r " + str(Path(__file__).resolve().parent / "requirements.txt"), "warn")
 
 
 _report_missing_dependencies()

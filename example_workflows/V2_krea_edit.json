@@ -492,7 +492,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 20
+          "link": null
         },
         {
           "name": "image_b",
@@ -502,7 +502,7 @@
         {
           "name": "mask",
           "type": "MASK",
-          "link": 21
+          "link": null
         },
         {
           "name": "mask_b",
@@ -2001,9 +2001,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "links": [
-            20
-          ]
+          "links": []
         },
         {
           "name": "image_b",
@@ -2023,9 +2021,7 @@
         {
           "name": "mask",
           "type": "MASK",
-          "links": [
-            21
-          ]
+          "links": []
         },
         {
           "name": "mask_b",
@@ -2234,22 +2230,6 @@
     }
   ],
   "links": [
-    [
-      20,
-      24,
-      1,
-      8,
-      11,
-      "IMAGE"
-    ],
-    [
-      21,
-      24,
-      5,
-      8,
-      13,
-      "MASK"
-    ],
     [
       40,
       1,

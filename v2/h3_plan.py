@@ -349,7 +349,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
     """The plan of the whole video, approved on the page when it is asked to be."""
     lengths = clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-    asks = auto.get("ask_plan", True) and node_id is not None and h3_runs.watched()
+    asks = auto.get("ask_plan", False) and node_id is not None and h3_runs.watched()
     seed, rejected = seed % (2**32 - 1), ""
     while True:
         if node_id is not None and progress_text:

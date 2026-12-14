@@ -66,7 +66,7 @@ class LoadImage(io.ComfyNode):
                                  io.Int.Input("index", default=1, min=1, max=1024), io.Boolean.Input("enabled", default=True),
                                  io.String.Input("description", default="", multiline=True),
                                  io.String.Input("focus", default="", optional=True, tooltip="Words for what to zoom in on, for example 'face, hair, neck' or 'person'. SAM3 finds it and the picture is cropped to its box. Empty uses the whole picture."),
-                                 io.Boolean.Input("focus_crop", default=True, optional=True, tooltip="Cut the picture to the focused subject."),
+                                 io.Boolean.Input("focus_crop", default=False, optional=True, tooltip="Cut the picture to the focused subject. Off: the whole picture stays, with the mask on it."),
                                  io.Combo.Input("focus_background", options=list(reference_focus.BACKGROUNDS), default="keep", optional=True, tooltip="keep: a plain rectangle crop of the picture. A colour also cuts the subject out and paints everything else."),
                                  io.Float.Input("focus_padding", default=0.15, min=0.0, max=2.0, step=0.05, optional=True, tooltip="Margin around the subject when cropping, as a share of its size."),
                                  io.Float.Input("focus_threshold", default=0.5, min=0.0, max=1.0, step=0.01, optional=True, tooltip="SAM3 confidence needed. Lower finds more."),
@@ -80,7 +80,7 @@ class LoadImage(io.ComfyNode):
         return changed(filename, enabled)
 
     @classmethod
-    def execute(cls, pipe=None, filename=None, role="reference", index=1, enabled=True, description="", focus="", focus_crop=True,
+    def execute(cls, pipe=None, filename=None, role="reference", index=1, enabled=True, description="", focus="", focus_crop=False,
                 focus_background="keep", focus_padding=0.15, focus_threshold=0.5, focus_grow=0, focus_feather=2, sam3_checkpoint="auto", loaded=None):
         pipe = ensure_pipe(pipe)
         if not enabled:

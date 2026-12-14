@@ -25,7 +25,7 @@ const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperatu
 // an optional section is applied only while its box is ticked; `more` fields show on request
 const SECTIONS = [
   { group: "Size and sampling", title: "Size and length", sizes: true,
-    fields: [...fields("format", "sizing", "aspect", "megapixels", "orientation", "width", "height", "seconds", "divisible_by")] },
+    fields: [...fields("format", "sizing", "aspect", "megapixels", "orientation", "width", "height", "divisible_by")] },
   { group: "Size and sampling", title: "Sampling", fields: fields("sampling", ...SAMPLING) },
   { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model") },
   { group: "Size and sampling", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
@@ -696,8 +696,10 @@ function director(node) {
     holder.paint = () => { input.checked = read(); };
     return holder;
   };
-  const asks = [ask("each prompt, before its clip renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
-    ask("each finished clip", () => section("run").review ?? false, (value) => set("run", "review", value))];
+  // unticked means no question: the run reads these with the same off default
+  const asks = [ask("the plan, before anything renders", () => auto().ask_plan ?? false, (value) => set("auto", "ask_plan", value)),
+    ask("each prompt, before its part renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
+    ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
   const planMode = element("select", FIELD + ";flex:0 0 auto", {});
   for (const [value, label] of [["each run", "Plan again every run"], ["keep", "Plan once, keep for next runs"], ["lock", "Lock the plan on the timeline"]]) {
     planMode.append(new Option(label, value));
@@ -1545,7 +1547,7 @@ function director(node) {
   }
 
   function describe(model) {
-    const values = ["width", "height", "seconds", "aspect", "megapixels", "orientation", "divisible_by"].map((name) => ({ name, value: get("format", name) }));
+    const values = ["width", "height", "aspect", "megapixels", "orientation", "divisible_by"].map((name) => ({ name, value: get("format", name) }));
     const size = h3Size(upstream("format") || { widgets: values, inputs: [] }).split("\n")[0];
     const total = model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS;
     const referenced = model.assets.some((item) => item.ref !== false && item.enabled !== false);

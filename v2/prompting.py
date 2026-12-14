@@ -1086,15 +1086,22 @@ def _clean_tags(text):
 _NEGATION_START = re.compile(r"(?i)^\W*(?:no|not|never|without|avoid)\b")
 
 
-# a negated clause after a comma or dash ("..., no props"), or a trailing "without X" / "but not X"; a plain "is not moving" stays
-_NEGATION_CLAUSE = re.compile(r"(?i)(?:\s*[,;\u2014\u2013]\s*(?:(?:but|and|with|while)\s+)?(?:no|not|without|never)\b|\s+(?:but\s+not|without)\b)[^,;.!?\u2014\u2013]*")
+# a negated clause after a comma or dash ("..., no props"), or one joined on by a word ("without X", "but not X", "and with no X",
+# "free of X", "lacking X"); a plain "is not moving" stays
+_NEGATION_CLAUSE = re.compile(r"(?i)(?:\s*[,;\u2014\u2013]\s*(?:(?:but|and|with|while)\s+)*(?:no|not|without|never|zero|free\s+of|devoid\s+of|lacking)\b"
+                              r"|\s+(?:but\s+not|without|(?:and\s+)?with\s+(?:no|zero)|(?:and\s+)?(?:free\s+of|devoid\s+of|lacking))\b)[^,;.!?\u2014\u2013]*"
+                              # the rest of a list the clause began: "with no tattoos on her arms, shoulders or neck"
+                              r"(?:,\s*(?:\w+\s+){0,3}?(?:or|and)\s+\w+(?=\s*[,;.!?]|\s*$))?")
+# a sentence that still says what is not there ("She wears no jewelry") only restates absence; spoken lines in quotes stay
+_NEGATION_LEFT = re.compile(r"(?i)\b(?:no|without)\s+(?!longer\b|one\b|matter\b)\w")
 
 
 def _drop_negations(text):
     """A prose prompt states what is there: negations the writer wrote are the brief's constraints echoed back, and an image model draws the noun."""
     # paragraph by paragraph, so a prompt written in parts keeps them
-    paragraphs = ([sentence for sentence in re.split(r"(?<=[.!?])\s+", paragraph) if not _NEGATION_START.match(sentence)] for paragraph in re.split(r"\n\s*\n", text))
-    return "\n\n".join(" ".join(_NEGATION_CLAUSE.sub("", sentence) for sentence in sentences) for sentences in paragraphs if sentences)
+    paragraphs = ([cut for cut in (_NEGATION_CLAUSE.sub("", sentence) for sentence in re.split(r"(?<=[.!?])\s+", paragraph) if not _NEGATION_START.match(sentence))
+                   if not _NEGATION_LEFT.search(re.sub(r'"[^"]*"', "", cut))] for paragraph in re.split(r"\n\s*\n", text))
+    return "\n\n".join(" ".join(sentences) for sentences in paragraphs if sentences)
 
 
 _GENITALS = {name: re.compile(rf"(?i)\b(?:{words})\b") for name, words in (
@@ -1354,7 +1361,7 @@ def negatives_rule(negative):
             "If the request itself asks for an unwanted thing, the request wins for that one thing.")
 
 
-def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0):
+def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0, seed=0):
     """The writer's system prompt: the family template, then only the facts of this request."""
     seconds = float(context.get("duration") or 5)
     text = _without_length_rules(service.SAMURAI_PRESETS[preset]["text"].replace("{video_seconds}", f"{seconds:.2f}"), length)
@@ -1384,6 +1391,18 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
         unit = "tags" if "tags" in preset.lower() else "words"
         parts.append(f"# Output length\nAt most {length} {unit}, set by the user. Spend them on the stated facts first, and never drop, merge or soften one." if length else
                      "# Output length\nThere is no length limit: describe everything the scene needs in full, and never drop, merge or soften a fact.")
+    if idea:
+        # a model asked to "pick a random hair colour" picks the same one every time: a number from the run's seed decides instead
+        parts.append("# Reading the request\nThe request can come in any form. Write the prompt it asks for:\n"
+                     "- Loose tags or keywords: build one coherent scene that uses every one of them.\n"
+                     "- A short idea: develop it fully with concrete details that fit it.\n"
+                     "- Talk addressed to you (\"I'd like you to...\", \"make it...\"): these are instructions; follow them and never copy the talk into the prompt.\n"
+                     "- Rules (\"always...\", \"keep...\", \"only...\"): the prompt obeys them.\n"
+                     f"- A choice (\"pick between A, B or C\", \"either A or B\"): count {seed % 8 + 1} round the options in the order given "
+                     "(after the last, start again at the first) and write only the one you land on.\n"
+                     "- Something to randomize (\"a random hairstyle\", \"randomize the hair colour\", \"surprise me with the outfit\"): "
+                     f"for each such thing, first list eight different options while you think, then take option {seed % 8 + 1} of each list, so every run picks anew. "
+                     "Write only the chosen value, never the word random.")
     if context.get("family") == "krea2":
         parts.append("# Sentences\nOne fact per sentence, each sentence on its own. Keep every sentence short and direct and use at most "
                      "one comma in it. Never chain facts into a long sentence and never run one sentence across lines. Name the exact "
@@ -1427,8 +1446,12 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
                      + ". The other sections are written by a separate call; do not write them.")
     if style_prefix:
         parts.append(f"Always start with: {style_prefix}.")
-    if negative:
-        parts.append(negatives_rule(negative))
+    # an image or video model reads "no excess hair" as "excess hair": every prompt only says what is there
+    parts.append(negatives_rule(negative) if negative else
+                 "# Only what is there\nThe prompt you write is positive: everything in it is shown. Never describe anything as absent or avoided "
+                 "(\"no X\", \"not X\", \"without X\", \"free of X\", \"lacking X\"): the model reads the X and draws it. Write what is there "
+                 "in its place: \"smooth bare skin\", not \"no excess hair\"; \"a plain blank wall\", not \"no text on the wall\". "
+                 "Spoken lines in quotes are the exception: they are said as written.")
     if not explicit:
         parts.append("If a person appears, they are dressed: name every garment they wear, with colour and material.")
     parts.append("Keep what the request states exactly: when it places the arms, hands, legs or camera, repeat that placement and give them no other position. "
@@ -1582,7 +1605,7 @@ class ImagePromptWriter(io.ComfyNode):
         negative = (prompt.get("avoid") or "").strip()
         explicit, male = _is_explicit(prompt), _male_present(prompt)
         sized = bool(_SIZE_WORDS.search(prompt.get("text", "")))
-        system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words,
+        system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words, seed=seed,
                                    brief=False, idea=prompt.get("text", "") if prompt.get("source") == "idea" else "",
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""

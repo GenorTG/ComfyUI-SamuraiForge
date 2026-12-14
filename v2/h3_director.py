@@ -353,7 +353,7 @@ class H3Director(io.ComfyNode):
         if opening is None:
             opening = next((load(item)[0][:1] for clip, item in clips if clip["track"] == "picture" and clip["start"] < .05), None)
         saved_format = {name: value for name, value in saved.get("format", {}).items()
-                        if name in ("sizing", "preset", "aspect", "megapixels", "orientation", "width", "height", "seconds", "divisible_by")}
+                        if name in ("sizing", "preset", "aspect", "megapixels", "orientation", "width", "height", "divisible_by")}
         pipe = format_video(pipe, image=opening, seed=seed % 2**32, **saved_format).args[0]
         references = settings_for(H3References, saved.get("references", {}))
         references["mode"] = "ref2v" if referenced else "t2v"
@@ -411,7 +411,7 @@ class H3Director(io.ComfyNode):
             script = auto.get("script", "").strip()
             if not script:
                 raise ValueError("Write the video prompt in the Director first.")
-            run["review"] = saved.get("run", {}).get("review", True)
+            run["review"] = saved.get("run", {}).get("review", False)
             plan_story = auto.get("plan_story", "")
             # plan_mode: "each run" (default) re-plans every run, "lock" reuses the plan on the timeline,
             # "keep" re-plans now and leaves the new plan for the next runs. Only "lock" keeps the old plan.
@@ -452,7 +452,7 @@ class H3Director(io.ComfyNode):
         keep_first = any(entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)
                          for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values())
         result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], keep_first, resume, writer_model, run["run_name"],
-                                                     run["review"], automatic and auto.get("ask_prompts", True), progress_text=False).args
+                                                     run["review"], automatic and auto.get("ask_prompts", False), progress_text=False).args
         audio = lay_over(audio, clips, load, replayed)
         prompts = [part["artifacts"]["text"] for part in result["artifacts"]["sequence_parts"]]
         return io.NodeOutput(evolve(result, artifacts={"audio": audio}), images, audio, report, ui={"samuraiforge_prompts": prompts})

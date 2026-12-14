@@ -1,5 +1,6 @@
 // The edit picks belong inside the Prompt node's own panel: native widgets would sit under it and overlap.
 import { app } from "../../scripts/app.js";
+import { watchDescription } from "./samuraiforge_refs.js";
 
 const PROMPT_NODES = ["SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_H3_PROMPT"];
 const MODEL_NODES = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_H3_MODEL"];
@@ -65,7 +66,9 @@ function attachReferences(node, row) {
     const items = (() => {
       try { return JSON.parse(widget(refs, "items")?.value || "[]"); } catch { return []; }
     })();
-    const images = items.filter((item) => item.kind === "image" && item.enabled !== false && String(item.slot || "") !== "none");
+    // positions in the list as the References node keeps it, so an edit lands on the picture it was typed for
+    const images = items.filter((item) => item?.kind).map((item, at) => Object.assign({}, item, { at }))
+      .filter((item) => item.kind === "image" && item.enabled !== false && String(item.slot || "") !== "none");
     const family = widget(upstreamModel(node), "family")?.value || "";
     box.style.display = node.samuraiforgeEditVisible && images.length ? "flex" : "none";
     const wanted = images.map((item) => `${item.file}:${item.name || ""}:${item.slot || ""}`).join("|");
@@ -92,18 +95,7 @@ function attachReferences(node, row) {
       };
       setTimeout(grow, 0);
       input.addEventListener("input", grow);
-      input.addEventListener("change", () => {
-        const target = widget(upstreamReferences(node), "items");
-        if (!target) return;
-        let list;
-        try { list = JSON.parse(target.value || "[]"); } catch { return; }
-        const hit = list.filter((entry) => entry.kind === "image" && entry.enabled !== false)[index];
-        if (!hit) return;
-        hit.description = input.value;
-        target.value = JSON.stringify(list);
-        target.callback?.(target.value);
-        node.setDirtyCanvas?.(true, true);
-      });
+      watchDescription(refs, item.at, input);
       line.append(number, input);
       lines.append(line);
     });

@@ -549,9 +549,7 @@
         {
           "name": "frames",
           "type": "IMAGE",
-          "links": [
-            9
-          ]
+          "links": []
         },
         {
           "name": "fps",
@@ -642,7 +640,7 @@
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 9
+          "link": null
         }
       ],
       "outputs": [
@@ -656,9 +654,7 @@
         {
           "name": "frames",
           "type": "IMAGE",
-          "links": [
-            11
-          ]
+          "links": []
         }
       ],
       "title": "Optional Cleanup",
@@ -793,7 +789,7 @@
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 11
+          "link": null
         },
         {
           "name": "audio",
@@ -1095,22 +1091,6 @@
     }
   ],
   "links": [
-    [
-      9,
-      6,
-      1,
-      7,
-      6,
-      "IMAGE"
-    ],
-    [
-      11,
-      7,
-      1,
-      8,
-      17,
-      "IMAGE"
-    ],
     [
       12,
       1,
