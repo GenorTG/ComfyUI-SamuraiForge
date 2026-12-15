@@ -293,7 +293,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                               (seed + attempt) % (2**32 - 1) or 1, max(options.get("max_tokens", 4096), 450 * len(lengths)), options.get("temperature", .6),
                               options.get("thinking") == "on" and attempt == 0,
                               options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4),
-                              options.get("thinking_tokens", 2048))
+                              options.get("thinking_tokens", 1024))
             # a small writer marks a cut where the camera only has to move, which is seen as a jump in the video
             planned = parse(reply, lengths, bool(_CUT_ASKED.search(auto["script"])))
             faults = [f"it did not come back as {len(lengths)} clips"]

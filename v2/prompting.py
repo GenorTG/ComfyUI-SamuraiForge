@@ -1529,7 +1529,7 @@ class ImagePromptWriter(io.ComfyNode):
                            tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
                     io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True, display_mode=io.NumberDisplay.slider,
                                  tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer; max_tokens still limits the reply."),
-                    io.Int.Input("thinking_tokens", default=2048, min=256, max=16384, step=256, optional=True,
+                    io.Int.Input("thinking_tokens", default=1024, min=256, max=16384, step=256, optional=True,
                                  tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, so keep this well below max_tokens. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
                     io.Combo.Input("writer_llm", options=_services().MODEL_OPTIONS, default=_services()._DEFAULT_MODEL, optional=True, display_name="writer model",
                                    tooltip="The language model that writes idea and action prompts. Local models are listed first; one that is not on disk is downloaded the first time it is used. Raw prompts never load it."),
@@ -1563,7 +1563,7 @@ class ImagePromptWriter(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True,
-                style_prefix="", text=None, length_words=0, thinking_tokens=2048,
+                style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
                 llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True, auto_loras=False):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
