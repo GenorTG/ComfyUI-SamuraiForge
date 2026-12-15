@@ -153,7 +153,8 @@ are written by the writer. **Prompt Inspect** shows exactly what gets encoded. *
 writer a picture that nothing else in the workflow sees; **Clear** takes it away again.
 
 - **Local** (default): the picker lists Qwen3.8-9B Distill Heretic Q4 (the default for every task) and Q8,
-  Qwen3.8-4B Distill Heretic Q4 and Q8 for 8–12 GB cards, and both as safetensors. GGUF models run through
+  Gemma 4 E4B Ultra Heretic Q4 and Q8, which keeps closest to the request, Qwen3.8-4B Distill Heretic Q4 and Q8
+  for 8–12 GB cards, and both Qwen models as safetensors. GGUF models run through
   `llama-cpp-python`, safetensors through `transformers` (the quantization setting applies to those only).
   The model and its vision file download the first time they are used. **Add Hugging Face model…** adds any
   other repo. A GGUF that does not fit in VRAM stops with an error saying what to free or pick instead.

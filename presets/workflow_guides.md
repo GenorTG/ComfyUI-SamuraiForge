@@ -142,6 +142,7 @@ The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the fra
 |---|---|---|
 | Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |
 | Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |
+| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |
 | Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |
 
 The writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.

@@ -37,6 +37,21 @@
       "recommended": "q4"
     },
     {
+      "key": "gguf_gemma4_e4b_ultra_heretic",
+      "label": "Gemma 4 E4B Ultra Heretic {quant} [E4B, vision]",
+      "repo_id": "llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF",
+      "params_b": 8,
+      "base_dir": "LLM/GGUF",
+      "mmproj_file": "gemma-4-E4B-it-mmproj-BF16.gguf",
+      "quant_files": {
+        "q4": "gemma-4-E4B-it-ultra-uncensored-heretic-Q4_K_M.gguf",
+        "q8": "gemma-4-E4B-it-ultra-uncensored-heretic-Q8_0.gguf"
+      },
+      "avail_match": [
+        "gemma-4-E4B-it-ultra-uncensored-heretic"
+      ]
+    },
+    {
       "key": "gguf_qwen38_4b_distill_heretic",
       "label": "Qwen3.8-4B Distill Heretic {quant} [4B, vision]",
       "repo_id": "mradermacher/Qwen3.8-4B-Distill-heretic-GGUF",

@@ -45,6 +45,52 @@
    "llm_context_size": 0
   }
  },
+ "gemma-e4b": {
+  "label": "Gemma 4 E4B Ultra Heretic · thinks",
+  "source": "the 9B sampling on Gemma 4 E4B: keeps closest to the request",
+  "model": [
+   "Gemma 4 E4B Ultra Heretic"
+  ],
+  "settings": {
+   "temperature": 0.7,
+   "top_p": 0.9,
+   "top_k": 30,
+   "min_p": 0.04,
+   "repetition_penalty": 1.05,
+   "presence_penalty": 0.5,
+   "thinking": true,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0
+  }
+ },
+ "gemma-e4b-fast": {
+  "label": "Gemma 4 E4B Ultra Heretic · fast (no thinking)",
+  "source": "Gemma 4 E4B without the reasoning pass",
+  "model": [
+   "Gemma 4 E4B Ultra Heretic"
+  ],
+  "settings": {
+   "temperature": 0.7,
+   "top_p": 0.9,
+   "top_k": 30,
+   "min_p": 0.04,
+   "repetition_penalty": 1.05,
+   "presence_penalty": 0.5,
+   "thinking": false,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0
+  }
+ },
  "distill-4b": {
   "label": "Qwen3.8-4B Distill Heretic · thinks",
   "source": "the 9B sampling on the 4B: for 8 GB cards or a faster writer",
