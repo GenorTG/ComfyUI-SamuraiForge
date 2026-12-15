@@ -7,7 +7,7 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _FACT_SYNONYMS, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _named_act,
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _FACT_SYNONYMS, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
                         _services, _write, negatives_rule, writer_from_pipe)
 from ..console import say
 
@@ -35,7 +35,7 @@ LOOK: the light, colours and visual style of that place
 SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
 MUSIC: the score, or N/A when the prompt asks for none
 REFERENCES:
-one line per reference as "name: what it shows, to keep the same", or N/A without references
+one line per reference as "name: what it shows, to keep the same", or N/A without references. For a person: woman or man, exact hair colour and cut, eye colour, and the two to four details that set them apart from an average face (teeth and what is worn on them, hairline, forehead, brows, nose, moles, freckles, scars), only as far as the picture clearly shows them
 CLIP 1 | CUT
 start: the first instant: who is where, in what pose, holding what, and what the camera shows (distance, angle)
 action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes, with every spoken line in quotation marks where it is said
@@ -288,6 +288,12 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     encoder.resident = {}
     best, wrong = None, ""
     try:
+        described = pipe["settings"].get("references", {}).get("descriptions", [])
+        people = _people(encoder, service, model, pipe["artifacts"].get("reference_images") or [], described, seed % (2**32 - 1) or 1)
+        if people:
+            names = {entry["index"]: entry["name"] for entry in described if entry.get("kind") == "image"}
+            request.append("How the people in the reference pictures look, checked. Take skin, hair, eyes and marks from here word for word, except where the video prompt says otherwise:\n"
+                           + "\n".join(f"{names.get(number, f'Picture {number}')}: {facts}" for number, facts in people.items()))
         for attempt in range(3):
             reply, _ = _write(encoder, service, model, SYSTEM, "\n\n".join(request) + wrong, images, None,
                               (seed + attempt) % (2**32 - 1) or 1, max(options.get("max_tokens", 4096), 450 * len(lengths)), options.get("temperature", .6),
@@ -329,6 +335,10 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         fix_camera(planned["parts"], script)
         for name in ("characters", "place", "look"):
             planned[name] = without_views(planned.get(name, ""))
+        # the clip writer would take sweat or drool from the plan as asked for
+        planned["characters"] = _drop_unasked_liquids(planned["characters"], script, False)
+        for part in planned["parts"]:
+            part["text"] = _drop_unasked_liquids(part["text"], script, False)
         # the clip writer takes the plan as the request, so what the plan invents is cut here
         if _EXPLICIT.search(script) and not _GARMENT.search(script):
             planned["characters"] = _drop_clauses(planned["characters"], _GARMENT)

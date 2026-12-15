@@ -95,11 +95,11 @@ Preserve the original audiovisual timing and visible action structure of <Video 
 non_diegetic_music:
 N/A"""
 DESCRIBE = ("Describe the character in this reference picture as one comma-separated English attribute list, from head to toe, in this order: gender, apparent height, body type, physique, shoulders, waist and proportions; "
-            "head and face shape, jawline, skin tone, eye color, distinctive facial features; hair color, style, length, texture and facial hair; upper-body clothing (garments, exact colors, fit, fabric, collars, sleeves, buttons, zippers, pockets, logos, patterns, layers); "
+            "head and face shape, jawline, skin tone, eye color, distinctive facial features (teeth gaps, dental braces, moles, freckles); hair color, style, length, texture and facial hair; upper-body clothing (garments, exact colors, fit, fabric, collars, sleeves, buttons, zippers, pockets, logos, patterns, layers); "
             "lower-body clothing (garments, colors, materials, fit, details); footwear (type, colors, materials, style); visible accessories (hats, glasses, earrings, necklaces, chains, watches, bracelets, rings, belts, bags, scarves, piercings); tattoos, scars, wrinkles, makeup. "
             "Only what is clearly visible; skip what cannot be seen. Never the background, camera, lighting or pose. Start with the gender (\"Male, ...\" or \"Female, ...\"), no article, no full stop. Only the list.")
 DESCRIBE_HEAD = ("Describe the head and face in this reference picture as one comma-separated English attribute list: gender, face shape, head size and jawline, skin tone, eye color, eyebrows, nose, mouth, "
-                 "hair color, style, length and hairline, facial hair, glasses, jewelry and other distinctive features. Only what is clearly visible. Start with the gender (\"Male, ...\" or \"Female, ...\"), no article, no full stop. Only the list.")
+                 "teeth gaps, dental braces, moles, freckles, hair color, style, length and hairline, facial hair, glasses, jewelry and other distinctive features. Only what is clearly visible. Start with the gender (\"Male, ...\" or \"Female, ...\"), no article, no full stop. Only the list.")
 
 
 @PromptServer.instance.routes.get("/samuraiforge/director/fields")

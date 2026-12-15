@@ -303,6 +303,23 @@ _SALIVA_MUCH = re.compile(r"(?i)\b(?:heav(?:y|ily)|lots|a lot|excessive\w*|every
 _WET_MOUTH = re.compile(r"(?i)\b(?:wet|shiny|moist|shines)\b[^.]*\b(?:lips?|mouth|chin)\b|\b(?:lips?|mouth|chin)\b[^.]*\b(?:wet|shiny|moist|shines)\b")
 # what a writer adds on its own; a scene with water in it keeps it
 _UNASKED_MOISTURE = re.compile(r"(?i)\b(?:sweat(?!er|shirt|pants|band)\w*|perspir\w*|moisture|moist|dewy|droplets?|glisten\w*)\b")
+def _develop_note(requested):
+    """A long request leaves a small writer nothing to do but hand it back; the length it has to reach and its own sentences make it write."""
+    words = len(requested.split())
+    return ("\n\n# Write it new\nThe request above is the user's quick notes. Write the finished prompt from them, in your own short, complete sentences, in this order: the person; the pose, what carries the weight and what each hand does; "
+            "the face and gaze; each garment from top to bottom; each object of the place, near to far, with where it stands; the light, where it comes from and what it falls on; the framing and camera. "
+            "Every note is in it, and nearly every sentence also carries something the notes leave open and the moment would really show: a material, a texture, a fold, wear, a shape, a reflection, what lies next to it. "
+            f"Add no new person, event or change to what the notes say. At least {max(180, round(words * 1.7 / 10) * 10)} words, and no run of the notes' own wording copied, except names and quoted text.")
+
+
+def _handed_back(requested, text):
+    """Whether the reply is the request with a few words changed."""
+    runs = lambda value: {tuple(words[index:index + 5]) for words in [re.findall(r"[^\W\d_]+", value.lower())] for index in range(len(words) - 4)}
+    asked = runs(requested)
+    return len(asked) > 30 and len(asked & runs(text)) > .3 * len(asked)
+
+
+_HANGS_ON = re.compile(r"(?i)\s*(?:and |as |which |that )?(?:\w+ly )?(?:\w+ing|catches|catch|glistens?|shines?|runs?|reflects?)\b")
 _WATERY = re.compile(r"(?i)\b(?:rain\w*|water\w*|pool|swim\w*|shower\w*|bath\w*|sea|lake|river|ocean|beach|surf\w*|snow\w*|fog\w*|mist\w*|steam\w*|sauna|storm\w*|dew)\b")
 
 
@@ -323,15 +340,38 @@ def _drop_unasked_liquids(text, requested, tags):
     unasked = [] if _SALIVA.search(requested) else [_SALIVA]
     if not _LIQUID.search(requested) and not _WATERY.search(requested):
         unasked.append(_UNASKED_MOISTURE)
-    # the look of a little drool is written; the word beside it would still be drawn as a thick string
-    if not tags and _SALIVA.search(requested) and not _SALIVA_MUCH.search(requested) and _WET_MOUTH.search(text):
-        unasked.append(_SALIVA)
     for pattern in unasked:
         if tags:
             text = ", ".join(tag.strip() for tag in text.split(",") if not pattern.search(tag)) or text
         else:
-            text = _drop_clauses(text, pattern) or text
+            text = _drop_liquid(text, pattern) or text
+    # the look of a little drool is written; the word beside it would still be drawn as a thick string
+    if not tags and _SALIVA.search(requested) and not _SALIVA_MUCH.search(requested):
+        cut = _drop_liquid(text, _SALIVA)
+        if _WET_MOUTH.search(cut):
+            return cut
     return text
+
+
+def _drop_liquid(text, pattern):
+    """text without the clauses the pattern finds and what hangs on them: "Drool runs down, glistening in the light." leaves nothing."""
+    def line(text):
+        sentences = []
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            kept, cut, before = [], False, False
+            for clause in re.split(r"(?<=[,;\u2014])\s*", sentence):
+                before = bool(pattern.search(clause) and not _NEGATED.search(clause) or before and _HANGS_ON.match(clause))
+                cut = cut or before
+                if not before:
+                    kept.append(clause)
+            # drool that is still here was asked for, and its sentence may shine
+            if not cut or pattern is not _SALIVA and _SALIVA.search(sentence):
+                sentences.append(sentence)
+            elif kept:
+                sentences.append(" ".join(kept).strip().rstrip(".,;\u2014").strip() + ".")
+        return " ".join(sentences)
+    # line by line, so the section headings and the paragraph layout stay
+    return "\n".join(line(text) if pattern.search(text) else text for text in text.split("\n"))
 
 
 _POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
@@ -1423,8 +1463,78 @@ def negatives_rule(negative):
 
 # jobs that keep the photo itself need no description of the face; every other one redraws it from the reference
 _PHOTO_STAYS = ("in-place", "add object", "remove object", "restyle")
+# a small writer reads a face right when that is all it has to do, and misplaces moles and eye colours when it also has the whole template to follow
+_LOOK = ("Describe the person in this picture as one line of plain facts, only what is clearly visible: woman or man; skin tone; hair colour by its own name (black, dark brown, auburn, copper, ash blonde), cut, length and any streak; how high the forehead is; eye colour; brows; nose; "
+         "teeth and anything worn on them; facial hair; every mole or scar with its exact place next to the nearest feature (for example beside the corner of the mouth); freckles; build when the body shows. "
+         "No clothes, no background, no guesses. Give sides as seen in the picture. Only the line. If the picture shows no person's face, reply only: none")
+# asked together with the rest, rings are missed or invented
+_LOOK_MARKS = ("Look closely at the face in this picture and list only its special marks: a beard, moustache or stubble with its colour, what is worn on the teeth or a gap between them, each ring or stud and where it sits, each clear mole or scar and the nearest feature, "
+               "freckles and where. If there are none, answer: none. Only what is clearly visible, sides as seen in the picture, nothing about what is absent, no clothes, no background. Answer with one comma-separated line only.")
+_BEARD = re.compile(r"(?i)\b(?:beard|moustache|mustache|stubble|goatee)\b")
+# "beard, grey and black" is one mark
+_MARK_COLOUR = re.compile(r"(?i)\b(beard|moustache|mustache|stubble|goatee),\s*((?:(?:light|dark|black|brown|grey|gray|white|blond|blonde|red|auburn|ginger|silver|salt-and-pepper|and)\b\s*)+)(?=[,;.]|$)")
+_TEETH = re.compile(r"(?i)\b(?:braces|gap)\b")
+_RING = re.compile(r"(?i)\b(?:rings?|studs?|pierc\w+|hoops?)\b")
+_SEEN = OrderedDict()
+
+
+def _people(encoder, service, config, images, descriptions, seed):
+    """What each reference picture of a person shows, by picture number; a picture is looked at once and its facts serve every part."""
+    people = {}
+    numbers = [entry["index"] for entry in descriptions if entry.get("kind") == "image" and not entry.get("memory")] or range(1, len(images) + 1)
+    for number in [number for number in numbers if number <= len(images)]:
+        image = images[number - 1]
+        image = image[:1] if image.ndim == 4 else image.unsqueeze(0)
+        key = _request_key(_LOOK, _model_label(config), image)
+        if key not in _SEEN:
+            say(f"looking at picture {number}.")
+            look, marks = ([clean for fact in re.split(r"\s*[,;]\s*", _MARK_COLOUR.sub(r"\2 \1", " ".join(reply.split())).strip(" ."))
+                            # "no streaks" in a prompt draws streaks
+                            if (clean := re.sub(r"(?i)\s*\b(?:with )?(?:no|without)\b.*", "", fact).strip())]
+                           for reply, _ in (_write(encoder, service, config, "You describe pictures exactly as asked, with nothing else in the reply.", question, [image], None, seed, 320, .2)
+                                            for question in (_LOOK, _LOOK_MARKS)))
+            missed = [pattern for pattern in (_BEARD, _TEETH) if not any(pattern.search(fact) for fact in look)]
+            _SEEN[key] = ", ".join([fact for fact in look if not _RING.search(fact) and not re.match(r"(?i)clean[- ]shaven", fact)]
+                                   + [mark for mark in marks if _RING.search(mark) or any(pattern.search(mark) for pattern in missed)])
+            while len(_SEEN) > KEPT_PROMPTS:
+                _SEEN.popitem(last=False)
+        if len(_SEEN[key].split()) > 5:
+            people[number] = _SEEN[key]
+    return people
+
+
+def _cite_pictures(text, people):
+    """A subject line that names no source is not tied to its reference: each person's picture goes into the line that describes them best."""
+    section = re.search(r"(?ms)^subject_definitions:.*?(?=^summary:|\Z)", text)
+    if section is None:
+        return text
+    body = section.group()
+    words = lambda value: set(re.findall(r"[a-z]{3,}", value.lower()))
+    known = [words(fact) for facts in people.values() for fact in facts.split(", ")]
+    theirs = []
+    for number, facts in people.items():
+        subjects = [line for line in body.split("\n") if re.match(r"<Subject \d+>", line)]
+        # the line that names the picture is theirs when it describes a person like this, not a room from the same picture
+        named = [line for line in subjects if f"<Picture {number}>" in line and len(words(line) & words(facts)) > 4]
+        line = max(named or subjects, key=lambda line: len(words(line) & words(facts)), default="<Picture 0>")
+        theirs.append(line)
+        if re.search(r"<(?:Picture|Video) \d+>", line):
+            continue
+        cited, found = re.subn(r"(?i)\b(woman|man|girl|boy|lady|person)\b", rf"\1 in <Picture {number}>", line, count=1)
+        theirs[-1] = cited if found else f"{line} The source is <Picture {number}>."
+        body = body.replace(line, theirs[-1], 1)
+    # a small writer gives a person it invents the looks it was just told about
+    for line in [line for line in body.split("\n") if re.match(r"<Subject \d+>", line) and line not in theirs and not re.search(r"<(?:Picture|Video) \d+>", line)]:
+        looks, stop, rest = line.partition(". ")
+        parts = re.split(r",\s*(?:and )?", looks)
+        copied = [part for part in parts[1:] if len(words(part)) > 1 and any(len(words(part) & fact) >= .75 * len(words(part)) for fact in known)]
+        if len(copied) > 2:
+            body = body.replace(line, ", ".join(part for part in parts if part not in copied).rstrip(".") + (stop + rest or "."), 1)
+    return text[:section.start()] + body + text[section.end():]
+
+
 _LIKENESS = ("\n\n# Likeness\nLook closely at every picture a person is taken from. "
-             "What the request or that picture's own description says about the person (origin, skin colour, a feature) is what matters most: write each of those in the user's words and add the exact detail the picture shows for it. "
+             "What the request or that picture's own description says about the person (origin, skin colour, a feature) is what matters most: write each of those as its own fact with the exact detail the picture shows for it. "
              "Then find the two to four details that set this person apart from an average face, the ones a copy gets wrong first and a friend would miss. Check the teeth and anything worn on them, the exact eye colour, "
              "the exact hair shade, hairstyle and hairline, facial hair, the height of the forehead, the brows, nose, lips, jaw and ears, the width of the neck, the skin tone, and the marks on the skin; when the whole body is taken over, its build and proportions too. "
              "Write them where that person is introduced, as plain facts with colour, size and place. Use the proper name of a hairstyle or a shape only when the picture leaves no doubt; a wrong name changes the face, so otherwise leave that feature to the picture. "
@@ -1809,9 +1919,25 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. Each names hair, eyes, "
                           "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
+        people = {}
         if picture_count and (mode == "ref2va" if cls.H3 else pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS):
             user_text += _LIKENESS
+            if cls.H3:
+                encoder.resident = {}
+                try:
+                    people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
+                finally:
+                    encoder.release()
+            if cls.H3:
+                user_text += " They belong in that person's <Subject N> line: the reply starts with the heading subject_definitions: and keeps all its sections."
+                if people:
+                    user_text += ("\n\n# What the pictures show, checked\n" + "\n".join(f"<Picture {number}>: {facts}" for number, facts in people.items())
+                                  + "\nThese facts are right: take colours, marks and their places from here word for word, and give none of them another colour or place; what is not listed is written as the picture shows it. Where the user's own words differ, the user's words win. Each line belongs to the person in that picture alone: anyone else in the video gets a different face, hair and skin, and none of these marks.")
         user_text += _liquid_note(requested, pipe["family"] == "anima") + _saliva_note(requested, pipe["family"] == "anima")
+        # an edit that moves people into a new picture is a whole new scene; one that changes a photo in place stays short
+        new_scene = not cls.H3 and picture_count and pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS and prompt.get("source") == "idea"
+        if new_scene and not length_words:
+            user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, video, *images)
@@ -1857,9 +1983,11 @@ class ImagePromptWriter(io.ComfyNode):
                 if prompt.get("source") == "idea" and not cls.H3:
                     text = _grounded(text, user_text, tags=pipe["family"] == "anima")
                 text = _drop_unasked_liquids(text, requested, pipe["family"] == "anima")
-                audio_text = ""
+                audio_text, undefined = "", False
                 if cls.H3 and text.strip():
                     text = _H3_EMPTY_REF.sub("", _h3_headings(text, mode))
+                    # the repair below fills a bare line in, which says nothing about the person
+                    undefined = mode == "ref2va" and picture_count and not re.search(r"(?m)^subject_definitions:\s*\S", text)
                     if prompt.get("source") == "idea":
                         text = _grounded_h3(text, user_text)
                     if explicit and not _GARMENT.search(prompt.get("text", "")):
@@ -1884,7 +2012,7 @@ class ImagePromptWriter(io.ComfyNode):
                         if "overall_soundscape" in audio_text:
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
-                    text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+                    text = _cite_pictures(_h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode), people)
                 request = json.dumps({"system": system, "user": user_text, "context": context}, ensure_ascii=False)
                 def check(value):
                     if not checks:
@@ -1922,6 +2050,10 @@ class ImagePromptWriter(io.ComfyNode):
                     return found
 
                 issues = check(text)
+                if checks and new_scene and _handed_back(requested, text):
+                    issues.append("the request was handed back: write it new in your own short sentences, with the materials, textures and light the notes leave open")
+                if checks and undefined:
+                    issues.append("subject_definitions was missing: start the reply with that section and describe each <Subject N> from its picture")
                 records.append({"seed": attempt_seed, "text": text, "validation": issues, "request": request, "thinking": thought})
                 if prompt.get("source") == "idea" and checks:
                     # measured, never enforced: the report lists what the prompt left out so a weak template shows up instead of costing retries
@@ -1978,7 +2110,7 @@ class ImagePromptWriter(io.ComfyNode):
             dump.parent.mkdir(parents=True, exist_ok=True)
             dump.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
             # a failing check is a warning, not a dead run: keep the best attempt and encode it anyway
-            best = min(records, key=lambda record: (len(record["validation"]), -len(record["text"].split())))
+            best = min(records, key=lambda record: ("reasoning or instruction leakage" in record["validation"], len(record["validation"]), -len(record["text"].split())))
             text, issues = best["text"], best["validation"]
             say(f"writer: no attempt passed every check, using the best of {attempts} anyway.")
             for issue in issues:
