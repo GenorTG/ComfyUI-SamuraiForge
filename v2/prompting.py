@@ -312,6 +312,17 @@ def _develop_note(requested):
             f"Add no new person, event or change to what the notes say. At least {max(180, round(words * 1.7 / 10) * 10)} words, and no run of the notes' own wording copied, except names and quoted text.")
 
 
+# without them the sentences are a list of looks that belongs to nobody, and the image model has to guess whose face is whose
+_WHO = {"two people": "Each begins with who it is and which photo: \"The <woman or man> from the first photo has\", then \"The <woman or man> from the second photo has\". Look at each photo to see who is in it. "}
+_NAMED = re.compile(r"(?i)\W*(?:the |a |an )?(?:[\w-]+ ){0,3}?(?:woman|man|girl|boy|lady|guy|teen|milf|female|male|person)\b")
+
+
+def _people_named(text):
+    """How many sentences before the first labelled part begin with a person."""
+    lead = re.split(r"(?i)\bSubject:", text, maxsplit=1)[0]
+    return sum(bool(_NAMED.match(sentence)) for sentence in re.split(r"(?<=[.!?])\s+|\n+", lead))
+
+
 def _handed_back(requested, text):
     """Whether the reply is the request with a few words changed."""
     runs = lambda value: {tuple(words[index:index + 5]) for words in [re.findall(r"[^\W\d_]+", value.lower())] for index in range(len(words) - 4)}
@@ -1916,7 +1927,7 @@ class ImagePromptWriter(io.ComfyNode):
                 user_text += "\n\n" + _CLOSING[preset]
         if pipe["family"] == "krea2" and context.get("edit_mode") not in (None, "", "off"):
             # the last thing a small writer reads is what it obeys: the identity lines and where the scene comes from
-            user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. Each names hair, eyes, "
+            user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. " + _WHO.get(context.get("edit_mode"), "") + "Each names hair, eyes, "
                           "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
         people = {}
@@ -2052,6 +2063,8 @@ class ImagePromptWriter(io.ComfyNode):
                 issues = check(text)
                 if checks and new_scene and _handed_back(requested, text):
                     issues.append("the request was handed back: write it new in your own short sentences, with the materials, textures and light the notes leave open")
+                if checks and context.get("edit_mode") == "two people" and (_people_named(text) < picture_count or "Subject:" not in text):
+                    issues.append("the identity sentences are incomplete: start with one sentence per photo, each saying who is in it, as in \"The woman from the first photo has\", then the labelled parts from Subject: on")
                 if checks and undefined:
                     issues.append("subject_definitions was missing: start the reply with that section and describe each <Subject N> from its picture")
                 records.append({"seed": attempt_seed, "text": text, "validation": issues, "request": request, "thinking": thought})
