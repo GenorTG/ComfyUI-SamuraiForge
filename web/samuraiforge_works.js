@@ -24,6 +24,8 @@ function button(label, title, action) {
   control.addEventListener("click", action);
   return control;
 }
+// the sidebar's chat belongs to the work that is open: it hears when another one is opened, started, copied or deleted
+export const tellChat = (detail) => window.dispatchEvent(new CustomEvent("samuraiforge-work", { detail }));
 const when = (seconds) => {
   const date = new Date(seconds * 1000);
   return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString();
@@ -106,6 +108,7 @@ export function worksUI(node) {
     const { missing } = applyWork(node.graph, nodesNow(), work.nodes);
     current.value = work.name;
     savedAs = contents(captured());
+    tellChat({ type: "open" });
     status.textContent = `Opened ${work.name}.${missing ? ` ${missing} of its nodes are not in this workflow.` : ""}`;
     await refresh();
   }
@@ -143,8 +146,9 @@ export function worksUI(node) {
       applyWork(node.graph, nodesNow(), blank);
     }
     await save(name, true);
+    const started = naming === "new", from = current.value && `works/${current.value}`;
     current.value = name;
-    const started = naming === "new";
+    tellChat(started ? { type: "new" } : { type: "copy", from });
     ask(null);
     status.textContent = started ? `Started ${name}.` : `Saved as ${name}.`;
     await refresh();
@@ -153,6 +157,7 @@ export function worksUI(node) {
     if (!confirm(`Delete the saved work "${name}"? What is on the nodes stays.`)) return;
     await request({ method: "DELETE" }, `?name=${encodeURIComponent(name)}`);
     if (current.value === name) current.value = "";
+    tellChat({ type: "gone", from: `works/${name}` });
     status.textContent = `Deleted ${name}.`;
     await refresh();
   }

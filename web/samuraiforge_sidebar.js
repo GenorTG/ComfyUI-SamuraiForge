@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { chatView } from "./samuraiforge_chat.js";
+import { chatView, followChat } from "./samuraiforge_chat.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
 
 const TAB_ID = "samuraiforge-browser";
@@ -917,4 +917,5 @@ app.registerExtension({
     registerLive();
     register();
   },
+  afterConfigureGraph() { followChat(); },
 });

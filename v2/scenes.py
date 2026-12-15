@@ -13,6 +13,7 @@ from server import PromptServer
 
 from .. import data_store
 from .api_profiles import hide, show
+from .chat import unlink
 
 FIELDS = ("parts_json", "story", "settings", "notes", "items", "seed")
 
@@ -84,6 +85,7 @@ async def scenes_save(request):
 async def scenes_delete(request):
     try:
         _file(request.query.get("name", "")).unlink(missing_ok=True)
+        unlink(f"scenes/{request.query['name']}")
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response({"deleted": True})
@@ -115,6 +117,7 @@ async def works_save(request):
 async def works_delete(request):
     try:
         _file(request.query.get("name", ""), "works").unlink(missing_ok=True)
+        unlink(f"works/{request.query['name']}")
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response({"deleted": True})

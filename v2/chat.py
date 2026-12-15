@@ -53,10 +53,17 @@ def _size(message):
 
 
 def fitted(messages, room):
-    """The system message and as many of the newest messages as fit in `room` tokens; the last one always stays."""
+    """The system message and as many of the newest messages as fit in `room` tokens; the last one always stays.
+
+    When older ones are left out, the words the conversation started with are kept in front of the rest."""
     head = messages[:1] if messages and messages[0]["role"] == "system" else []
     rest = messages[len(head):]
     room -= sum(map(_size, head))
+    first = ""
+    if sum(map(_size, rest)) > room:
+        first = rest[0]["content"]
+        first = (first if isinstance(first, str) else "\n".join(part["text"] for part in first if part["type"] == "text"))[:3000]
+        room -= len(first) // 3
     kept = []
     for message in reversed(rest):
         room -= _size(message)
@@ -67,6 +74,10 @@ def fitted(messages, room):
     # a conversation starts with the user
     while len(kept) > 1 and kept[0]["role"] != "user":
         kept.pop(0)
+    if first and kept[0] is not rest[0]:
+        start = f"[This conversation began with the request: {first}]\n\n"
+        content = kept[0]["content"]
+        kept[0] = {**kept[0], "content": start + content if isinstance(content, str) else [{"type": "text", "text": start}, *content]}
     return head + kept
 
 
@@ -347,8 +358,17 @@ def _listing():
             chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
         except ValueError:
             continue
-        chats.append({"id": target.stem, "title": chat.get("title", ""), "saved": chat.get("saved", 0)})
+        chats.append({"id": target.stem, "title": chat.get("title", ""), "work": chat.get("work", ""), "saved": chat.get("saved", 0)})
     return sorted(chats, key=lambda chat: -chat["saved"])
+
+
+def unlink(work):
+    """The work or scene was deleted: its chats stay, but a new one under the same name does not get them."""
+    for entry in _listing():
+        if entry["work"] == work:
+            target = _file(entry["id"])
+            chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
+            target.write_text(api_profiles.hide(json.dumps({**chat, "work": ""})), encoding="utf-8")
 
 
 @routes.get("/samuraiforge/chat/chats")
@@ -369,7 +389,7 @@ async def chats_save(request):
         target = _file(body.get("id", ""))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
-    chat = {"title": str(body.get("title") or "")[:120], "saved": time.time(), "model": str(body.get("model") or ""), "messages": body.get("messages") or []}
+    chat = {"title": str(body.get("title") or "")[:120], "saved": time.time(), "model": str(body.get("model") or ""), "work": str(body.get("work") or ""), "messages": body.get("messages") or []}
     target.write_text(api_profiles.hide(json.dumps(chat)), encoding="utf-8")
     return web.json_response({"ok": True})
 

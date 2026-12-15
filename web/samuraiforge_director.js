@@ -5,6 +5,7 @@ import { focusControls, openLibrary, openMediaLibrary, upload, viewUrl } from ".
 import { readParts } from "./samuraiforge_h3_long.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
+import { tellChat } from "./samuraiforge_works.js";
 import { writerPresetChooser } from "./samuraiforge_writer_presets.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
 
@@ -497,12 +498,14 @@ function director(node) {
     if (scene().name && scene().autosave !== false) await saveScene(true);
     for (const [name, value] of Object.entries(data.widgets || {})) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
     set("scene", "name", data.name);
+    tellChat({ type: "open" });
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
     past.length = future.length = 0;
     sceneStatus.textContent = `Opened ${data.name}.`;
     refresh();
   }
   function startScene(name, chosen, keep) {
+    const from = scene().name ? `scenes/${scene().name}` : "";
     if (keep) {
       set("scene", "name", name);
       set("scene", "mode", chosen);
@@ -521,12 +524,14 @@ function director(node) {
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
     refresh();
     saveScene();
+    tellChat(keep ? { type: "copy", from } : { type: "new" });
   }
   async function deleteScene() {
     const name = scene().name;
     if (!name || !confirm(`Delete the saved scene "${name}"? The Director keeps showing it until you start or open another.`)) return;
     await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`, { method: "DELETE" });
     set("scene", "name", "");
+    tellChat({ type: "gone", from: `scenes/${name}` });
     refresh();
   }
   sceneSelect.addEventListener("change", () => { if (sceneSelect.value && sceneSelect.value !== scene().name) openScene(sceneSelect.value); });

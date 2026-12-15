@@ -47,9 +47,33 @@ function paintText(host, text) {
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-export function chatView() {
+// the saved work or Director scene that is open now, "" when the workflow has none
+function openWork() {
+  const value = (type, name) => packNodes().find((node) => node.type === type)?.widgets?.find((entry) => entry.name === name)?.value;
+  const settings = value("SAMURAI_V2_H3_DIRECTOR", "settings");
+  if (settings !== undefined) {
+    let name = "";
+    try { name = JSON.parse(settings || "{}").scene?.name; } catch { /* settings that cannot be read name no scene */ }
+    return name ? `scenes/${name}` : "";
+  }
+  const name = value("SAMURAI_V2_PRESETS", "preset_name");
+  return name ? `works/${name}` : "";
+}
+
+let current = null;
+export const chatView = () => current ||= buildChat();
+export const followChat = () => current?.follow();
+window.addEventListener("samuraiforge-work", ({ detail }) => {
+  // a copy of a work also copies its conversation, whether or not the sidebar was opened yet
+  if (detail.type === "copy" && detail.from) chatView();
+  current?.changed(detail);
+});
+
+function buildChat() {
   const view = element("div", "display:flex;flex-direction:column;gap:6px;flex:1;min-height:0");
-  let chat = { id: newId(), title: "", messages: [] };
+  let chat = { id: newId(), title: "", work: "", messages: [] };
+  // `followed` is the work the chat last went to; `line` keeps changes of work in order
+  let followed = null, line = Promise.resolve(), later = [];
   let busy = null, attached = [], awaiting = false, landed = null, guide = {};
 
   const chats = element("select", `${BOX};flex:1;min-width:0`, { title: "Saved chats" });
@@ -117,17 +141,21 @@ export function chatView() {
     list.scrollTop = list.scrollHeight;
   }
 
-  async function fillChats() {
+  async function savedChats() {
     const response = await api.fetchApi("/samuraiforge/chat/chats");
-    const saved = response.ok ? (await response.json()).chats : [];
-    chats.replaceChildren(...(saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)]), ...saved.map((entry) => new Option(entry.title || "Untitled", entry.id)));
+    return response.ok ? (await response.json()).chats : [];
+  }
+
+  async function fillChats() {
+    const saved = await savedChats();
+    chats.replaceChildren(...(saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)]), ...saved.map((entry) => new Option((entry.work ? `${entry.work.slice(entry.work.indexOf("/") + 1)} · ` : "") + (entry.title || "Untitled"), entry.id)));
     chats.value = chat.id;
   }
 
   async function save(target = chat) {
     if (!target.messages.length) return;
     localStorage.setItem(OPEN_KEY, target.id);
-    const response = await api.fetchApi("/samuraiforge/chat/chats", { method: "POST", body: JSON.stringify({ id: target.id, title: target.title, model: model.value, messages: target.messages }) });
+    const response = await api.fetchApi("/samuraiforge/chat/chats", { method: "POST", body: JSON.stringify({ id: target.id, title: target.title, work: target.work, model: model.value, messages: target.messages.filter((message) => message.kind !== "nudge") }) });
     if (!response.ok) status.textContent = "This chat could not be saved.";
     await fillChats();
   }
@@ -136,11 +164,47 @@ export function chatView() {
     const response = await api.fetchApi(`/samuraiforge/chat/chats?id=${encodeURIComponent(id)}`);
     if (!response.ok) return;
     const saved = await response.json();
-    chat = { id, title: saved.title, messages: saved.messages };
+    chat = { id, title: saved.title, work: saved.work || "", messages: saved.messages };
+    awaiting = false;
     seen.clear();
     localStorage.setItem(OPEN_KEY, id);
     redraw();
     await fillChats();
+  }
+
+  function begin() {
+    chat = { id: newId(), title: "", work: "", messages: [] };
+    awaiting = false;
+    localStorage.removeItem(OPEN_KEY);
+    seen.clear();
+    redraw();
+    return fillChats();
+  }
+
+  // a saved work brings its own conversation; "open" and "new" never go on with one that is not about it
+  async function follow({ type, from, work = openWork() }) {
+    if (type === "gone") {
+      if (chat.work === from) chat.work = "";
+      return fillChats();
+    }
+    if (type === "load" && work === followed) return;
+    followed = work;
+    if (type === "new") return begin();
+    if (type === "copy") {
+      // the first save takes the conversation along, a copy of a work gets a copy of it
+      if (chat.work !== from || !chat.messages.length) return;
+      if (from) chat = { ...chat, id: newId(), messages: [...chat.messages] };
+      chat.work = work;
+      return save();
+    }
+    if (work && chat.work === work) return;
+    const own = work && (await savedChats()).find((entry) => entry.work === work);
+    if (own) return open(own.id);
+    if (chat.messages.length && (chat.work || type === "open")) return begin();
+  }
+  function changed(detail) {
+    if (busy) { later.push(detail); return; }
+    line = line.then(() => follow(detail)).catch((error) => { status.textContent = error.message; });
   }
 
   // only the newest pictures go along: each one takes about a thousand tokens
@@ -194,13 +258,17 @@ export function chatView() {
   }
 
   async function ask(text, pictures = [], shown) {
+    await line;
     if (busy) return;
     const here = chat, controller = new AbortController(), changes = new Changes();
     if (!here.messages.length) list.replaceChildren();
+    here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
     add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}) });
     busy = controller;
     send.textContent = "Stop";
+    // saved along the way, so a reload in the middle keeps what was said and done so far
+    save(here);
     let note = "", nudged = false, last = "";
     try {
       if (awaiting) {
@@ -230,6 +298,7 @@ export function chatView() {
           queued ||= Boolean(done.ends);
           add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture] } : {}) });
         }
+        await save(here);
         if (queued) { awaiting = true; note = "The run is queued; its result shows here."; break; }
         if (step === MAX_STEPS - 1) note = "Stopped after many steps. Say “go on” to continue.";
       }
@@ -257,6 +326,7 @@ export function chatView() {
       list.scrollTop = list.scrollHeight;
     }
     await save(here);
+    for (const detail of later.splice(0)) changed(detail);
   }
 
   function paintTray() {
@@ -314,11 +384,7 @@ export function chatView() {
   picker.addEventListener("change", () => { take([...picker.files]); picker.value = ""; });
   fresh.addEventListener("click", () => {
     if (busy) return;
-    chat = { id: newId(), title: "", messages: [] };
-    localStorage.removeItem(OPEN_KEY);
-    seen.clear();
-    redraw();
-    fillChats();
+    begin();
     input.focus();
   });
   remove.addEventListener("click", async () => {
@@ -349,7 +415,7 @@ export function chatView() {
   api.addEventListener("execution_error", (event) => finished(`The run failed: ${event.detail?.exception_message || "see the console"}`));
   api.addEventListener("execution_interrupted", () => finished("The run was stopped."));
 
-  async function start() {
+  async function start(work) {
     const response = await api.fetchApi("/samuraiforge/chat/models");
     if (!response.ok) { status.textContent = "Restart ComfyUI to use the chat."; return; }
     const { local, default: usual, api: profiles, guide: sections } = await response.json();
@@ -360,11 +426,20 @@ export function chatView() {
     if (!model.value) model.selectedIndex = 0;
     const last = localStorage.getItem(OPEN_KEY);
     if (last) await open(last);
+    followed = null;
+    await follow({ type: "load", work });
     redraw();
     await fillChats();
   }
   redraw();
   let started = false;
-  view.load = () => { if (!started) { started = true; start(); } };
+  view.load = () => { if (!started) { started = true; line = start(); } };
+  view.changed = (detail) => {
+    // anything but a copy is found when the tab is first shown
+    if (!started && !(detail.type === "copy" && detail.from)) return;
+    if (!started) { started = true; line = start(detail.from); }
+    changed(detail);
+  };
+  view.follow = () => { if (started) changed({ type: "load" }); };
   return view;
 }
