@@ -15,7 +15,7 @@ from server import PromptServer
 PACK_DIR = Path(__file__).resolve().parent.parent
 API_LEVEL = 1
 PREFIX = "/samuraiforge"
-FEATURES = ("live", "live.mjpg", "live.webp", "live_prompt_id", "live_since", "browser", "templates", "roles", "widgets")
+FEATURES = ("live", "live.mjpg", "live.webp", "live_prompt_id", "live_since", "live_status", "browser", "templates", "roles", "widgets")
 NO_STORE = {"Cache-Control": "no-store"}
 
 # role per V2 class suffix
