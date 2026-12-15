@@ -8,6 +8,8 @@ const PREFIX = "SAMURAI_V2_";
 const SKIP = /^(api_|llm_|sam3_|idea_advanced|auto_loras|preset)|_path$|^(items|loras|parts_json|settings|notes|control_after_generate|control_filter_list|preset_name)$/;
 const MASKS = { "whole picture": "", "face and hair": "face, hair, neck", "face": "face", "person": "person" };
 const LONG = 1500;
+// what a Director asset in a slot is for
+const ROLES = { source: "the video to edit", identity: "the picture the edit takes from", first: "the first frame", last: "the last frame", continue: "the video to continue" };
 
 const widget = (node, name) => node?.widgets?.find((entry) => entry.name === name);
 const json = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
@@ -39,6 +41,7 @@ const board = () => {
   return node;
 };
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
+const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
 
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
 export function snapshot() {
@@ -53,7 +56,8 @@ export function snapshot() {
     const items = pictures(node);
     lines.push("", "References (each has its own description and mask; change them with set_reference, by number):");
     items.forEach((item, index) => lines.push(`${index + 1}. ${item.kind} file=${JSON.stringify(item.file)} name=${JSON.stringify(item.name || "")} description=${JSON.stringify(item.description || "")}`
-      + (item.kind === "image" ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.enabled === false ? " (off)" : "")));
+      + (item.kind === "image" && !node.samuraiforgeDirector ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.role ? ` (${ROLES[item.role] || item.role})` : item.ref === false ? " (only on the timeline)" : "")
+      + (item.enabled === false ? " (off)" : "")));
     if (!items.length) lines.push("(none)");
     const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = JOB_PICTURES[job], active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
     if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
@@ -63,9 +67,16 @@ export function snapshot() {
     const items = Array.isArray(rows) ? rows : rows.items || [];
     lines.push("", "LoRAs: " + (items.map((row) => `${row.name} (${row.enabled === false ? "off" : `on, strength ${row.model_strength ?? 1}`})`).join("; ") || "none"));
   }
-  for (const node of holders("parts_json").slice(0, 1)) {
-    lines.push("", "Video parts:");
-    json(widget(node, "parts_json").value, []).forEach((part, index) => lines.push(`${index + 1}. ${part.seconds ?? 5} s: ${part.text || "(empty)"}${part.sound ? ` | sound: ${part.sound}` : ""}`));
+  const brief = director()?.brief();
+  if (brief) {
+    lines.push("", brief.edit ? `Director: edits the video in the slot "the video to edit", with the ${brief.edit} edit LoRA. The result is as long as that video; seconds do not apply.`
+      : `Director: mode ${brief.mode}, length ${brief.seconds} s in clips of up to ${brief.slice} s.`,
+      `Video idea: ${JSON.stringify(brief.script || "")}`,
+      ...(["character", "head"].includes(brief.edit) ? ["In this edit the idea is only the new person, head to toe, as one comma list starting with the gender, for example: \"Female, slim build, oval face, freckles, long red wavy hair, olive bomber jacket, white t-shirt, dark jeans\". No scene, no action, no camera."]
+        : brief.edit ? ["In this edit the idea is one sentence: what changes, then what is kept, for example: \"Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.\""] : []),
+      brief.script ? "Asked to rewrite or improve it: write the new idea yourself right away and set it with set_video; do not ask what to change first." : "The idea is empty: ask what the video should be, or offer one.");
+    if (brief.plan) lines.push(`Plan that holds for every clip: ${JSON.stringify(brief.plan)}`);
+    brief.clips.forEach((clip, index) => lines.push(`Planned clip ${index + 1}, ${clip.seconds} s: ${clip.text || "(empty)"}`));
   }
   return lines.join("\n");
 }
@@ -80,11 +91,12 @@ function taken() {
 /** The few lines a finished request is checked against. */
 export function state() {
   const value = (name) => widget(holders(name)[0], name)?.value, lines = [];
-  for (const name of ["text", "story"]) if (holders(name).length) lines.push(`${name === "text" ? "prompt text" : "story"}: ${JSON.stringify(value(name))}`);
+  if (holders("text").length) lines.push(`prompt text: ${JSON.stringify(value("text"))}`);
+  if (director()) lines.push(`video idea: ${JSON.stringify(director().brief().script)}`);
   const format = packNodes().find((node) => /_FORMAT$/.test(node.type));
   if (format) lines.push(`shape: ${widget(format, "aspect")?.value}, ${widget(format, "orientation")?.value}`);
   if (holders("edit_mode").length && value("edit_model") !== false) lines.push(`edit_mode: ${value("edit_mode")}${taken().length ? ` (takes reference ${taken().join(" and ")})` : ""}`);
-  for (const node of holders("items").slice(0, 1)) pictures(node).forEach((item, index) => lines.push(`reference ${index + 1}: ${item.description ? `description ${JSON.stringify(item.description)}` : "NO description yet"}${item.kind === "image" ? `, mask ${maskOf(node, item)}` : ""}${item.enabled === false ? ", off" : ""}`));
+  for (const node of holders("items").slice(0, 1)) pictures(node).forEach((item, index) => lines.push(`reference ${index + 1}: ${item.description ? `description ${JSON.stringify(item.description)}` : "NO description yet"}${item.kind === "image" && !node.samuraiforgeDirector ? `, mask ${maskOf(node, item)}` : ""}${item.enabled === false ? ", off" : ""}`));
   return lines.join("\n");
 }
 
@@ -199,6 +211,23 @@ async function shrunk(url, side = 896) {
   const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
   canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.88);
+}
+
+// a video is shown as four frames spread over it, each with its time
+async function stills(url, side = 896) {
+  const video = Object.assign(document.createElement("video"), { crossOrigin: "anonymous", muted: true, preload: "auto", src: url });
+  await new Promise((done, failed) => { video.onloadeddata = done; video.onerror = () => failed(new Error("That video could not be opened.")); });
+  const scale = Math.min(1, side / 2 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w * 2, height: h * 2 }), g = canvas.getContext("2d");
+  const times = [0.05, 0.35, 0.65, 0.95].map((at) => at * video.duration);
+  for (const [index, time] of times.entries()) {
+    await new Promise((done) => { video.onseeked = done; video.currentTime = time; });
+    g.drawImage(video, (index % 2) * w, Math.floor(index / 2) * h, w, h);
+    g.font = "bold 18px sans-serif"; g.fillStyle = "#000a"; g.fillRect((index % 2) * w, Math.floor(index / 2) * h, 64, 26); g.fillStyle = "#fff";
+    g.fillText(`${time.toFixed(1)} s`, (index % 2) * w + 6, Math.floor(index / 2) * h + 19);
+  }
+  video.removeAttribute("src");
+  return { picture: canvas.toDataURL("image/jpeg", 0.88), seconds: video.duration };
 }
 
 export { shrunk };
@@ -322,8 +351,14 @@ const TOOLS = {
   remove_reference: {
     use: '{"tool":"remove_reference","number":2}', about: "take a reference out of the workflow (the file stays)",
     run(changes, { number }) {
-      const node = board(), items = pictures(node);
-      items.splice(reference(number, items), 1);
+      const node = board(), items = pictures(node), index = reference(number, items);
+      if (node.samuraiforgeDirector) {
+        // its clips on the timeline go with it
+        for (const name of ["items", "settings"]) if (!changes.before.has(`${node.id}:${name}`)) changes.before.set(`${node.id}:${name}`, { node, name, value: widget(node, name).value });
+        node.samuraiforgeDirector.removeAsset(items[index].id);
+        return { text: `Removed reference ${number}.` };
+      }
+      items.splice(index, 1);
       changes.set(node, "items", JSON.stringify(items));
       changes.redraw(node);
       return { text: `Removed reference ${number}.` };
@@ -340,7 +375,7 @@ const TOOLS = {
     },
   },
   look_at: {
-    use: '{"tool":"look_at","picture":1}', about: 'see a picture yourself: a reference number, a file from the input folder, or "result" for the last finished picture',
+    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, or "result" for the last finished picture. A video comes as four frames with their times',
     async run(changes, { picture }) {
       if (String(picture) === "result") {
         if (!result.url) throw new Error("No picture has finished yet.");
@@ -349,8 +384,13 @@ const TOOLS = {
       let file = picture;
       if (/^\d+$/.test(String(picture))) {
         const items = pictures(board()), item = items[reference(picture, items)];
-        if (item.kind !== "image") throw new Error("That reference is not a picture.");
+        if (item.kind === "audio") throw new Error(`Reference ${picture} is a sound; it cannot be looked at. Its description: ${JSON.stringify(item.description || "")}.`);
         file = item.file;
+      }
+      if (/\.(mp4|webm|mov|mkv)$/i.test(String(file))) {
+        const shot = await stills(viewUrl(file));
+        seen.add(file);
+        return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached as four frames, left to right and top to bottom, each with its time.`, picture: shot.picture };
       }
       const shot = await shrunk(viewUrl(file));
       seen.add(file);
@@ -383,16 +423,16 @@ const TOOLS = {
       return { text: `Applied "${preset.label}". ${switchOn(changes)}`.trim() };
     },
   },
-  set_parts: {
-    use: '{"tool":"set_parts","parts":[{"text":"...","seconds":5},{"text":"...","seconds":5}]}', about: "write the parts of the Director's long video, in order", needs: "H3_DIRECTOR",
-    run(changes, { parts }) {
-      const node = holders("parts_json")[0];
-      if (!Array.isArray(parts) || !parts.length) throw new Error("set_parts needs a list of parts.");
-      const old = json(widget(node, "parts_json").value, []);
-      const next = parts.map((part, index) => ({ ...old[index], text: String(part.text || ""), seconds: Math.min(15, Math.max(1, Number(part.seconds) || old[index]?.seconds || 5)), ...(part.sound ? { sound: String(part.sound) } : {}) }));
-      changes.set(node, "parts_json", JSON.stringify(next));
-      changes.redraw(node);
-      return { text: `The video has ${next.length} parts now.` };
+  set_video: {
+    use: '{"tool":"set_video","idea":"...","seconds":30}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), and its length in seconds; leave out what stays", needs: "H3_DIRECTOR",
+    run(changes, { idea, seconds, slice }) {
+      const target = director();
+      if (idea === undefined && seconds === undefined && slice === undefined) throw new Error("set_video needs an idea, seconds or slice.");
+      // the panel keeps its state in these two fields, so they are what one click takes back
+      for (const name of ["settings", "parts_json"]) if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
+      target.setIdea({ script: idea, seconds, slice });
+      const brief = target.brief();
+      return { text: `The video idea is set${idea !== undefined ? ` (${String(idea).split(/\s+/).length} words)` : ""}; ${brief.seconds} s in clips of up to ${brief.slice} s.` };
     },
   },
   run_workflow: {
@@ -430,7 +470,8 @@ ${snapshot()}`;
 
 /** The actions of a reply, in order: [{ tool, ... }], or [{ error }] when the JSON cannot be read. */
 export function readActions(text) {
-  const block = /```(?:action|json|tool)?[ \t]*\n\s*(\{[\s\S]*?\})\s*(?:```|$)/.exec(text);
+  // a small model often leaves the fence out and writes the action as a bare line
+  const block = /```(?:action|json|tool)?[ \t]*\n\s*(\{[\s\S]*?\})\s*(?:```|$)/.exec(text) || /^\s*(\{\s*"tool"\s*:[\s\S]*\})\s*$/m.exec(text);
   if (!block || !/"tool"\s*:/.test(block[1])) return [];
   // raw line breaks inside a string are the usual slip
   const repaired = block[1].replace(/"(?:[^"\\]|\\[\s\S])*"/g, (part) => part.replace(/\n/g, "\\n").replace(/\t/g, "\\t"));

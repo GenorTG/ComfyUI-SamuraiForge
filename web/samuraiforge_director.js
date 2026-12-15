@@ -1629,6 +1629,23 @@ function director(node) {
       refresh();
     },
     prompts(list) { state.prompts = list; refresh(); },
+    // what the sidebar chat reads and writes: the idea box and the lengths under it
+    brief() {
+      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), planned: planned(), plan: auto().plan_story || "",
+        clips: planned() ? json("parts_json", []).map((part) => ({ seconds: part.seconds, text: part.text || "" })) : [] };
+    },
+    removeAsset(id) {
+      const model = read();
+      commit({ assets: model.assets.filter((item) => item.id !== id), clips: model.clips.filter((clip) => clip.asset !== id) });
+      refresh();
+    },
+    setIdea({ script: idea, seconds, slice: cut }) {
+      unplan();
+      if (idea !== undefined) set("auto", "script", String(idea));
+      if (Number.isFinite(Number(seconds)) && seconds !== undefined) set("auto", "seconds", Math.min(600, Math.max(4, Number(seconds))));
+      if (Number.isFinite(Number(cut)) && cut !== undefined) set("auto", "slice", Math.min(14, Math.max(3, Number(cut))));
+      refresh();
+    },
     autosave() { if (scene().name && scene().autosave !== false) saveScene(true); },
     result(url) { state.result = url; refresh(); },
     clearLive() {
