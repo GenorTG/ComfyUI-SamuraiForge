@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { chatView } from "./samuraiforge_chat.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
 
 const TAB_ID = "samuraiforge-browser";
@@ -200,7 +201,7 @@ export function createPanel() {
     toolsOpen: localStorage.getItem(TOOLS_KEY) === "1",
   };
   const panel = el("div", { display: "flex", flexDirection: "column", height: "100%", minHeight: "0", color: "var(--input-text, #ddd)", font: "12px sans-serif", background: "var(--comfy-menu-bg, #202020)" });
-  const tabs = el("div", { display: "flex", gap: "2px", padding: "8px 8px 0" });
+  const tabs = el("div", { display: "flex", flexWrap: "wrap", gap: "2px", padding: "8px 8px 0" });
   const body = el("div", { flex: "1", minHeight: "0", overflow: "auto", padding: "8px", display: "flex", flexDirection: "column", gap: "8px" });
   const views = {};
   const holder = el("div");
@@ -216,13 +217,13 @@ export function createPanel() {
     }
     if (name === "templates") loadTemplates();
     if (name === "loras") views.loras?.load?.();
-    if (name === "sync") views.sync?.load?.();
     if (name === "saved") views.saved?.load?.();
+    if (name === "chat") views.chat?.load?.();
     if (name === "preview") views.preview?.paint?.();
     else load(name);
   };
   const tabButtons = {};
-  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["sync", "Sync"], ["saved", "Saved"]]) {
+  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["saved", "Saved"], ["chat", "Chat"]]) {
     const control = button(label, () => show(key));
     Object.assign(control.style, { borderBottomLeftRadius: "0", borderBottomRightRadius: "0", borderBottom: "none", padding: "6px 12px" });
     tabButtons[key] = control;
@@ -500,7 +501,7 @@ export function createPanel() {
   function savedView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "10px" });
     const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap" });
-    view.append(el("div", { opacity: ".65", textContent: "Local-only saved prompts and plans. Nothing here is tracked by git. Use Sync to copy them between ComfyUI instances." }));
+    view.append(el("div", { opacity: ".65", textContent: "Saved prompts and plans, kept in models/SamuraiForge." }));
     let kind = "prompts";
     const tabs = el("div", { display: "flex", gap: "4px" });
     const list = el("div", { display: "flex", flexDirection: "column", gap: "4px", maxHeight: "300px", overflowY: "auto" });
@@ -531,25 +532,7 @@ export function createPanel() {
     for (const value of ["prompts", "plans"]) {
       tabs.append(button(value === "prompts" ? "Prompts" : "Plans", () => { kind = value; loadList(); }));
     }
-    view.append(tabs, list);
-
-    view.append(el("div", { fontWeight: "700", marginTop: "6px", textContent: "Sync saved prompts & plans" }));
-    const url = el("input", { ...FIELD, width: "100%" }, { type: "url", placeholder: "http://laptop:8188", value: localStorage.getItem("samuraiforge.saved.url") || "" });
-    const key = el("input", { ...FIELD, width: "100%" }, { type: "password", placeholder: "their key (optional)", value: localStorage.getItem("samuraiforge.saved.key") || "" });
-    view.append(url, key);
-    const run = async (direction) => {
-      localStorage.setItem("samuraiforge.saved.url", url.value.trim());
-      localStorage.setItem("samuraiforge.saved.key", key.value.trim());
-      status.textContent = "Working…";
-      try {
-        const result = await post("/samuraiforge/prompts/sync", { url: url.value.trim(), key: key.value.trim(), direction });
-        status.textContent = `Pulled ${result.pulled.length}, pushed ${result.pushed.length}, skipped ${result.skipped.length}.`;
-        loadList();
-      } catch (error) { status.textContent = error.message; }
-    };
-    const row = el("div", { display: "flex", gap: "4px", flexWrap: "wrap" });
-    row.append(button("Pull", () => run("pull")), button("Push", () => run("push")), button("Sync both", () => run("both")));
-    view.append(row, status);
+    view.append(tabs, list, status);
     view.load = loadList;
     return view;
   }
@@ -573,64 +556,6 @@ export function createPanel() {
     view.status = status;
     view.frame = frame;
     view.paint = () => { paintLive(); pullLive(); };
-    return view;
-  }
-
-  function syncView() {
-    const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
-    const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap" });
-    view.append(el("div", { opacity: ".65", textContent: "Copy lorebooks between two ComfyUI instances. Only files newer on one side are written; nothing is deleted. The other instance must have Samurai Forge and, when it sets a key, the same key is typed here." }));
-
-    view.append(el("div", { fontWeight: "700", marginTop: "4px", textContent: "This instance" }));
-    const own = el("input", { ...FIELD, width: "100%" }, { type: "password", placeholder: "key other instances must send (optional)", value: localStorage.getItem("samuraiforge.sync.own") || "" });
-    view.append(own, button("Save key", async () => {
-      try {
-        const result = await post("/samuraiforge/lorebooks/server", { key: own.value.trim() });
-        localStorage.setItem("samuraiforge.sync.own", own.value.trim());
-        status.textContent = result.key_set ? "Key set. Peers need it to write here." : "No key: any instance that can reach this server may push.";
-      } catch (error) { status.textContent = error.message; }
-    }));
-
-    view.append(el("div", { fontWeight: "700", marginTop: "4px", textContent: "Other instance" }));
-    const url = el("input", { ...FIELD, width: "100%" }, { type: "url", placeholder: "http://laptop:8188", value: localStorage.getItem("samuraiforge.sync.url") || "" });
-    const key = el("input", { ...FIELD, width: "100%" }, { type: "password", placeholder: "their key (optional)", value: localStorage.getItem("samuraiforge.sync.key") || "" });
-    view.append(url, key);
-    const run = async (direction) => {
-      localStorage.setItem("samuraiforge.sync.url", url.value.trim());
-      localStorage.setItem("samuraiforge.sync.key", key.value.trim());
-      status.textContent = "Working…";
-      try {
-        const result = await post("/samuraiforge/lorebooks/sync", { url: url.value.trim(), key: key.value.trim(), direction });
-        status.textContent = `Pulled ${result.pulled.length}, pushed ${result.pushed.length}, skipped ${result.skipped.length}.`;
-      } catch (error) { status.textContent = error.message; }
-    };
-    const row = el("div", { display: "flex", gap: "4px", flexWrap: "wrap" });
-    row.append(button("Pull from there", () => run("pull")), button("Push there", () => run("push")), button("Sync both", () => run("both")));
-    view.append(row);
-
-    view.append(el("div", { fontWeight: "700", marginTop: "4px", textContent: "Manual file" }));
-    const file = el("input", { ...FIELD, width: "100%" }, { type: "file", accept: ".zip" });
-    file.addEventListener("change", async () => {
-      if (!file.files?.[0]) return;
-      status.textContent = "Importing…";
-      try {
-        const response = await api.fetchApi("/samuraiforge/lorebooks/push", { method: "POST", body: file.files[0] });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || `${response.status}`);
-        status.textContent = `Imported ${result.written.length}, skipped ${result.skipped.length}.`;
-      } catch (error) { status.textContent = error.message; }
-      file.value = "";
-    });
-    const download = button("Download this instance's books (.zip)", () => window.open(api.apiURL("/samuraiforge/lorebooks/download"), "_blank"));
-    view.append(download, file, status);
-    view.dataset.replace = "1";
-    const load = async () => {
-      try {
-        const info = await get("/samuraiforge/lorebooks/server");
-        status.textContent = `${info.books} books here${info.key_set ? ", key set" : ", no key"}.`;
-      } catch (error) { status.textContent = error.message; }
-    };
-    view.load = load;
     return view;
   }
 
@@ -842,14 +767,14 @@ export function createPanel() {
   views.preview = previewView();
   liveView = views.preview;
   views.templates = templateView();
-  views.sync = syncView();
   views.saved = savedView();
+  views.chat = chatView();
   for (const view of [views.outputs, views.inputs]) {
     view.status = el("div", { fontSize: "11px", color: "#c88" });
     body.append(view);
   }
   views.loras = lorasView();
-  body.append(views.preview, views.templates, views.loras, views.sync, views.saved);
+  body.append(views.preview, views.templates, views.loras, views.saved, views.chat);
 
   const loadTemplates = () => views.templates.load?.();
 

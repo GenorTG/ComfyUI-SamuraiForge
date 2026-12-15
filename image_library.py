@@ -137,14 +137,15 @@ class Tagger:
         from llama_cpp import Llama, llama_chat_format
         path = Path(model_path)
         mmproj = package._local_mmproj(path, None)
-        handler = getattr(llama_chat_format, package._gguf_vision_handler(path.name), None)
+        handler_name = package._gguf_vision_handler(path.name)
+        handler = getattr(llama_chat_format, handler_name, None)
         if handler is None:
             raise ValueError("[Samurai Forge] this llama-cpp-python build cannot run this vision model.")
         package._free_vram()
         layers = -1
         if package._gguf_memory_estimate(path, 4096, layers, mmproj) > _free_bytes():
             layers = package._gguf_layers_that_fit(path, 4096, mmproj)
-        handler_instance = handler(clip_model_path=str(mmproj), verbose=False)
+        handler_instance = handler(clip_model_path=str(mmproj), verbose=False, **package._vision_options(handler_name))
         for gpu_layers, kv_on_gpu in ((layers, layers != 0), (0, False)):
             try:
                 self.llm = Llama(model_path=str(path), chat_handler=handler_instance, n_ctx=4096, n_gpu_layers=gpu_layers, offload_kqv=kv_on_gpu, verbose=False)

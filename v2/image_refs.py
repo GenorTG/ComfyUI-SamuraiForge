@@ -15,7 +15,7 @@ refined = masking.refined
 Pipe = io.Custom(PIPE)
 # a changed reference changes the conditioning, the latent and the Krea source latents alike
 DIRTY = ("positive", "negative", "latent", "images", "audio", "video", "first_pass_audio",
-         "krea_source_latents", "krea_references", "krea_text_references", "krea_masks")
+         "krea_source_latents", "krea_references", "krea_text_references", "krea_writer_references", "krea_masks")
 # a different set of pictures changes what should be written; typed text stays
 DIRTY_PROMPT = (*DIRTY, "text", "writer")
 MASK_MODES = ["no mask", "mask only", "crop to mask"]
@@ -101,13 +101,13 @@ class ImageReferences(io.ComfyNode):
                                              **{name: item[name] for name in focus.DEFAULTS if name in item}).args
             pipe = result[0]
             entries.append({"image": result[1], "mask": result[2], "name": item.get("name") or "", "description": item.get("description", ""),
-                            "slot": str(item.get("slot") or ""),
+                            "slot": str(item.get("slot") or ""), "focus": str(item.get("focus") or "").strip(),
                             **{key: item[key] for key in ("mask_mode", "crop_padding", "mask_grow", "mask_feather",
                                                           "fill_holes", "clear_disconnected", "min_island") if key in item}})
         for batch in sockets(extra_images):
             for index in range(batch.shape[0]):
                 frame = batch[index:index + 1]
-                entries.append({"image": frame, "mask": torch.zeros(frame.shape[:3], device=frame.device), "name": "", "description": ""})
+                entries.append({"image": frame, "mask": torch.zeros(frame.shape[:3], device=frame.device), "name": "", "description": "", "focus": ""})
         descriptions = []
         for number, entry in enumerate(entries, 1):
             entry["name"] = entry["name"] or f"image {number}"
@@ -129,7 +129,10 @@ class ImageReferences(io.ComfyNode):
             mask = refined(entry["mask"], int(grow), int(feather), bool(fill), bool(clear), island / 100)
             if mode == "crop to mask" and (mask > .5).any():
                 entry["image"], mask = focus.compose(entry["image"], mask, "keep", True, float(entry.get("crop_padding", crop_padding)))
-            entry["mask"] = mask
+            # a picture without a focus has an empty mask: kept, it would grey out the whole picture for the text encoder
+            entry["mask"] = mask if (mask > .5).any() else None
+            if entry["mask"] is not None:
+                descriptions[-1]["masked"] = entry["focus"]
         images = [entry["image"] for entry in entries]
         masks = [entry["mask"] for entry in entries]
         refs = dict(pipe["settings"].get("references", {}), selected_names=[entry["name"] for entry in entries], descriptions=descriptions)

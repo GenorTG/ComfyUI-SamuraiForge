@@ -1,0 +1,164 @@
+{
+ "two-people-new-outfits": {
+  "label": "Two people · new scene, new outfits",
+  "source": "Masks face and hair of both photos, so the prompt decides the clothes. The cleanest in our tests.",
+  "jobs": [
+   "two people"
+  ],
+  "focus": [
+   "face, hair, neck",
+   "face, hair, neck"
+  ],
+  "settings": {
+   "grounding_px": 1024,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "beside",
+   "position_b": "beside",
+   "ref_boost_a": 2.0,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "two-people-faces": {
+  "label": "Two people · faces only, fastest",
+  "source": "Cuts both photos to the head. Best faces and about 20% faster; the bodies come from the prompt alone.",
+  "jobs": [
+   "two people"
+  ],
+  "focus": [
+   "face, hair, neck",
+   "face, hair, neck"
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": true,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "beside",
+   "position_b": "beside",
+   "ref_boost_a": 2.0,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "two-people-keep-clothes": {
+  "label": "Two people · keep their clothes",
+  "source": "Masks the whole person, so what they wear in the photos comes along. Not for new outfits.",
+  "jobs": [
+   "two people"
+  ],
+  "focus": [
+   "person",
+   "person"
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": true,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "beside",
+   "position_b": "beside",
+   "ref_boost_a": 2.0,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "one-person-new-scene": {
+  "label": "One person · new scene",
+  "source": "Masks face and hair; the prompt decides clothes, pose and place.",
+  "jobs": [
+   "person into scene"
+  ],
+  "focus": [
+   "face, hair, neck"
+  ],
+  "settings": {
+   "grounding_px": 1024,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "beside",
+   "position_b": "beside",
+   "ref_boost_a": 2.0,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "person-into-scene-picture": {
+  "label": "Scene picture A + person B",
+  "source": "Keeps scene A in place and puts person B into it freely. The LoRA author's settings.",
+  "jobs": [
+   "two references"
+  ],
+  "focus": [
+   "",
+   ""
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "aligned",
+   "position_b": "beside",
+   "ref_boost_a": 1.0,
+   "ref_boost_b": 2.5,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "portrait": {
+  "label": "Portrait · same framing as the photo",
+  "source": "Keeps the photo's framing and face. The LoRA author's settings.",
+  "jobs": [
+   "person into scene"
+  ],
+  "focus": [
+   ""
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "aligned",
+   "position_b": "beside",
+   "ref_boost_a": 1.5,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
+ "change-picture": {
+  "label": "Change something in the picture",
+  "source": "Add, remove, recolour, relight or restyle and keep the rest. The LoRA author's settings.",
+  "jobs": [
+   "in-place",
+   "add object",
+   "remove object",
+   "restyle",
+   "swap background"
+  ],
+  "focus": [
+   ""
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "general edit",
+   "position_a": "aligned",
+   "position_b": "aligned",
+   "ref_boost_a": 4.0,
+   "ref_boost_b": 4.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ }
+}

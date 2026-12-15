@@ -79,12 +79,14 @@ export function ensureRole(node, uuid = createRoleId) {
 }
 
 function excluded(name, includeText, widget, value) {
-  if (["presets", "preset_name", "include_text"].includes(name)) return true;
+  if (["presets", "preset_name", "include_text", "api_key"].includes(name)) return true;
   if (typeof value === "string" && /^(data:|blob:)/i.test(value)) return true;
   const prose = typeof value === "string" && widget?.type !== "combo" && !Array.isArray(widget?.options?.values)
     && /(^|_)(prompt|prompts|positive|negative|text|description|descriptions|caption|captions|notes|instructions|entries|idea_advanced|story|parts_json|subject_[123])$/.test(name);
   return !includeText && prose;
 }
+// a picker the workflow file does not store (a preset or profile menu) acts on other fields when set: it is no setting itself
+const stored = (widget) => widget.serialize !== false && widget.options?.serialize !== false;
 const connected = (node, name) => node.inputs?.some((input) => (input.name === name || input.widget?.name === name) && input.link != null);
 
 export function capturePreset(nodes, includeText = false, uuid) {
@@ -95,7 +97,7 @@ export function capturePreset(nodes, includeText = false, uuid) {
     roles.add(role);
     const widgets = {};
     for (const widget of node.widgets || []) {
-      if (!widget.name || widget.options?.serialize === false || excluded(widget.name, includeText, widget, widget.value) || connected(node, widget.name)) continue;
+      if (!widget.name || !stored(widget) || excluded(widget.name, includeText, widget, widget.value) || connected(node, widget.name)) continue;
       if (widget.name === "loras") {
         const loras = typeof widget.value === "string" ? JSON.parse(widget.value) : widget.value;
         widgets.loras = parseLoras(loras);
@@ -116,7 +118,7 @@ export function applyPreset(graph, nodes, preset, includeText = false) {
       const node = matches[0];
       for (const [name, value] of Object.entries(saved.widgets)) {
         if (connected(node, name)) { report.push(`Skipped ${name}: connected input.`); continue; }
-        const widget = node.widgets?.find((entry) => entry.name === name && entry.options?.serialize !== false);
+        const widget = node.widgets?.find((entry) => entry.name === name && stored(entry));
         if (!widget) { report.push(`Skipped ${name}: widget missing.`); continue; }
         if (excluded(name, includeText, widget, value)) { report.push(`Skipped ${name}: prose excluded or media payload.`); continue; }
         const next = name === "loras" ? serializeLoras(widget.value, value) : clone(value);

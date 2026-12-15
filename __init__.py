@@ -1393,6 +1393,11 @@ def _gguf_vision_handler(name):
     return "Qwen3VLChatHandler"
 
 
+def _vision_options(handler_name):
+    """llama.cpp asks for at least 1024 tokens per picture with the Qwen-VL family, and warns on every load without them."""
+    return {"image_min_tokens": 1024} if handler_name.startswith("Qwen") else {}
+
+
 def _gguf_chat_format(name):
     low = (name or "").lower()
     if "gemma" in low:
@@ -1641,7 +1646,7 @@ def _test_gguf(option):
             handler_name = _gguf_vision_handler(f"{path.name} {(entry or {}).get('name', '')}")
             handler_cls = getattr(llama_chat_format, handler_name, None)
             if handler_cls is not None:
-                handler = handler_cls(clip_model_path=str(mmproj), verbose=False)
+                handler = handler_cls(clip_model_path=str(mmproj), verbose=False, **_vision_options(handler_name))
         except Exception:
             handler = None
     from llama_cpp import Llama
@@ -2582,7 +2587,7 @@ class SAMURAI_PromptEnhancer:
 
         n_ctx = max(512, int(context_size))
         # three characters per token over-counts English, so the real request always fits the context it gets
-        estimated = len(full_prompt) // 3 + len(images) * 1024 + int(max_tokens) + 512
+        estimated = len(full_prompt) // 3 + len(images) * 1100 + int(max_tokens) + 512
         if estimated > n_ctx:
             n_ctx = -(-estimated // 1024) * 1024
             say(f"this request needs about {estimated} tokens; context raised from {int(context_size)} to {n_ctx} so nothing is cut off.")
@@ -2629,7 +2634,7 @@ class SAMURAI_PromptEnhancer:
             if handler_cls is None:
                 raise ValueError(f"[Samurai Forge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
-            llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **switch)
+            llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)
         else:
             if "tokenizer.chat_template" not in metadata:
                 chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
@@ -2819,6 +2824,8 @@ class SAMURAI_PromptEnhancer:
                 say(f"writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).")
             raise ValueError("[Samurai Forge] the writer failed one turn three times.")
 
+        # the chat streams its replies from the same loaded model
+        turn.llm, turn.chat_template = llm, chat_template
         return turn
 
     # ------------------------------------------------------------------ #

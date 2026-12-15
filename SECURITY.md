@@ -17,17 +17,14 @@ Tailscale network. The pack is built so that the powerful parts stay on the mach
 
 ## Writing through an external endpoint
 
-The writer calls an HTTP endpoint only when the Prompt Writer's backend is set to `api`. The address
-comes from the node or from the profile; the key comes from the node or the profile. Nothing else is
-sent: no telemetry, no usage reporting, no update checks. This is the only outbound network path in
-the pack, apart from the explicit "sync to another instance" buttons described below.
+The writer calls an HTTP endpoint only when the Prompt Writer's backend is set to `api`, and the sidebar
+chat only when an API profile is picked as its model. The address comes from the node or from the profile;
+the key comes from the node or the profile. There is no telemetry, no usage reporting and no update check.
+Models download from Hugging Face on first use.
 
-## Sync between instances
+## Chats
 
-`/samuraiforge/lorebooks/*` and `/samuraiforge/prompts/*` exchange files only when the user presses a
-sync button. A key supplied in the request is used for that request. A key stored on the server is
-only used when the request targets the exact address that was stored with it. Addresses must be
-`https://` or a Tailscale host; plain `http://` is refused for anything else.
+Sidebar chats are stored encrypted in `models/SamuraiForge/chats`, with the same secret as the API profiles.
 
 ## File access
 

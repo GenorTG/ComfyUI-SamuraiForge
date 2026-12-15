@@ -703,8 +703,9 @@ def _writer_context(pipe, h3):
             roles = {"i2va": ("first_frame",), "l2va": ("last_frame",), "fl2va": ("first_frame", "last_frame")}.get(mode_key, ())
             inputs = [(key, artifacts[key]) for key in roles if artifacts.get(key) is not None]
     else:
-        # the writer sees what the image model's text encoder sees: the masked identity on grey, so a photo's room, water and clothes cannot reach the prompt
-        key = "krea_text_references" if artifacts.get("krea_text_references") else "krea_references" if artifacts.get("krea_references") else "reference_images"
+        # the masked identity on grey, as the image model's text encoder sees it, but cut to the mask so the writer gets it large;
+        # a photo's room, water and clothes cannot reach the prompt
+        key = "krea_writer_references" if artifacts.get("krea_writer_references") else "krea_references" if artifacts.get("krea_references") else "reference_images"
         inputs = [(f"{key}[{i}]", image) for i, image in enumerate(artifacts.get(key, []))]
         if not inputs and artifacts.get("source_image") is not None:
             inputs = [("source_image", artifacts["source_image"])]
@@ -1361,6 +1362,17 @@ def negatives_rule(negative):
             "If the request itself asks for an unwanted thing, the request wins for that one thing.")
 
 
+def _mask_note(focus):
+    """What a masked Krea reference is for; the writer gets it cut out on plain grey."""
+    note = (f" [The user masked this photo to carry over only this: {focus or 'the part that is visible'}. You see it cut out on plain grey. "
+            "The grey and the cut edge are not part of the picture: never mention them.")
+    if focus == "person":
+        return note + " The whole person is carried over: their identity sentence also names build, body shape and skin tone.]"
+    if "face" in focus:
+        return note + " The photo says nothing about the body, clothes or pose: those come from the request.]"
+    return note + "]"
+
+
 def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0, seed=0):
     """The writer's system prompt: the family template, then only the facts of this request."""
     seconds = float(context.get("duration") or 5)
@@ -1428,7 +1440,7 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
                 # MOSS keeps the numbered tag, but the name set in the loader is what it is called
                 return f"<Picture {item['index']}>" + (f" {item['name']}" if item.get("name") else "")
             return f"<{_REFERENCE_LABEL[item['kind']]} {item['index']}> {item['name']}"
-        lines = [label(item) + (f": {item['description']}" if item["description"] else "")
+        lines = [label(item) + (f": {item['description']}" if item["description"] else "") + (_mask_note(item["masked"]) if family == "krea2" and "masked" in item else "")
                  for item in context["descriptions"]] or list(context["references"])
         if context["contact_sheet"]:
             lines.append("The attached picture is a contact sheet: its cells are separate references, not the target composition.")

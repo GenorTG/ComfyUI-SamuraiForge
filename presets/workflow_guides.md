@@ -11,6 +11,8 @@
 
 **Edit Prepare** picks the edit LoRA and how strongly each picture is copied (`ref_boost` 2 is a good start). The edit LoRAs download by themselves the first time a job needs them.
 
+**Two people in a new scene:** pick the preset at the bottom of **Edit Prepare**. `new scene, new outfits` masks face and hair, so the prompt decides the clothes. `keep their clothes` masks the whole person. Name each outfit in the prompt and say how much of the body shows.
+
 === anima_t2i
 # Anima: text to image
 1. Type tags or a plain description in **Prompt**. With `source` on `idea`, the writer turns a description into Anima tags.
@@ -149,4 +151,5 @@ The writer downloads itself, with its vision file, the first time it is used. Sa
 
 ## LoRAs and presets
 - **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
-- **Presets** saves and restores this workflow's settings; **Run Inspect** lists what ran.
+- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.
+- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on.

@@ -110,7 +110,7 @@ async def preview_decoders(request):
 class WorkflowPresets(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PRESETS", "", "Workflow Presets", description="Capture and restore upstream pipe-node settings before queueing. Execution passes the pipe unchanged.",
+        return nodes_schema("PRESETS", "", "Workflow Presets", description="Saves what the nodes before it hold under a name, switches between saved works and starts empty ones. The pipe passes through unchanged.",
                          inputs=[Pipe.Input("pipe", optional=True), io.String.Input("preset_name", default=""),
                                  io.String.Input("presets", default='{"schema_version":2,"presets":{}}', multiline=True),
                                  io.Boolean.Input("include_text", default=False)], outputs=[Pipe.Output()])

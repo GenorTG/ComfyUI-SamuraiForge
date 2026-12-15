@@ -1,4 +1,4 @@
-"""Keep a sync or API key off plain http when the other end is not the local machine, the local network or Tailscale."""
+"""Keep an API key off plain http when the other end is not the local machine, the local network or Tailscale."""
 import ipaddress
 import socket
 import urllib.parse

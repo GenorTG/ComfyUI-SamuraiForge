@@ -1,0 +1,453 @@
+import { app } from "../../scripts/app.js";
+import { api } from "../../scripts/api.js";
+import { viewUrl } from "./samuraiforge_refs.js";
+import { applyEditPreset, ROUTE as EDIT_PRESETS } from "./samuraiforge_krea_presets.js";
+
+// What the chat may do to the open workflow. Only Samurai Forge nodes are listed or changed.
+const PREFIX = "SAMURAI_V2_";
+const SKIP = /^(api_|llm_|sam3_|idea_advanced|auto_loras|preset)|_path$|^(items|loras|parts_json|settings|notes|control_after_generate|control_filter_list|preset_name)$/;
+const MASKS = { "whole picture": "", "face and hair": "face, hair, neck", "face": "face", "person": "person" };
+const LONG = 1500;
+
+const widget = (node, name) => node?.widgets?.find((entry) => entry.name === name);
+const json = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
+
+export const packNodes = () => (app.graph?._nodes || []).filter((node) => String(node.type).startsWith(PREFIX));
+
+function labels() {
+  const nodes = packNodes(), names = nodes.map((node) => node.type.slice(PREFIX.length).toLowerCase());
+  return nodes.map((node, index) => ({ node, label: names.filter((name) => name === names[index]).length > 1 ? `${names[index]}#${node.id}` : names[index] }));
+}
+
+function find(label) {
+  const wanted = String(label || "").toLowerCase().replace(PREFIX.toLowerCase(), "").replace(/\s+/g, "_");
+  const listed = labels();
+  const hit = listed.find((entry) => entry.label === wanted) || listed.find((entry) => String(entry.node.id) === wanted.replace("#", "")) || listed.find((entry) => String(entry.node.title).toLowerCase().replace(/\s+/g, "_") === wanted);
+  if (!hit) throw new Error(`There is no node "${label}". Nodes: ${listed.map((entry) => entry.label).join(", ")}.`);
+  return hit.node;
+}
+
+const editable = (entry) => entry.name && !SKIP.test(entry.name) && entry.type !== "button" && entry.serialize !== false && entry.options?.serialize !== false
+  && ["string", "number", "boolean"].includes(typeof entry.value) && !/^\s*[[{]"?/.test(String(entry.value));
+
+// how many pictures each edit job uses; the others take every picture. Same numbers as EDIT_REFS in v2/contracts.py
+const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
+const holders = (name) => packNodes().filter((node) => widget(node, name));
+const board = () => {
+  const node = holders("items")[0];
+  if (!node) throw new Error("This workflow has no references node.");
+  return node;
+};
+const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
+
+/** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
+export function snapshot() {
+  const lines = [];
+  for (const { node, label } of labels()) {
+    // its fields are the mask's fine print; the pictures themselves are listed below
+    if (/IMAGE_REFERENCES$/.test(node.type)) continue;
+    const fields = (node.widgets || []).filter(editable).map((entry) => `${entry.name}=${JSON.stringify(String(entry.value).length > LONG ? `${String(entry.value).slice(0, LONG)}…` : entry.value)}`);
+    if (fields.length) lines.push(`${label}${node.mode === 4 || node.mode === 2 ? " (switched off)" : ""}: ${fields.join(", ")}`);
+  }
+  for (const node of holders("items").slice(0, 1)) {
+    const items = pictures(node);
+    lines.push("", "References (each has its own description and mask; change them with set_reference, by number):");
+    items.forEach((item, index) => lines.push(`${index + 1}. ${item.kind} file=${JSON.stringify(item.file)} name=${JSON.stringify(item.name || "")} description=${JSON.stringify(item.description || "")}`
+      + (item.kind === "image" ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.enabled === false ? " (off)" : "")));
+    if (!items.length) lines.push("(none)");
+    const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = JOB_PICTURES[job], active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
+    if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
+  }
+  for (const node of holders("loras").slice(0, 1)) {
+    const rows = json(widget(node, "loras").value || "{}", {});
+    const items = Array.isArray(rows) ? rows : rows.items || [];
+    lines.push("", "LoRAs: " + (items.map((row) => `${row.name} (${row.enabled === false ? "off" : `on, strength ${row.model_strength ?? 1}`})`).join("; ") || "none"));
+  }
+  for (const node of holders("parts_json").slice(0, 1)) {
+    lines.push("", "Video parts:");
+    json(widget(node, "parts_json").value, []).forEach((part, index) => lines.push(`${index + 1}. ${part.seconds ?? 5} s: ${part.text || "(empty)"}${part.sound ? ` | sound: ${part.sound}` : ""}`));
+  }
+  return lines.join("\n");
+}
+
+/** The numbers of the references the job takes: the first ones that are switched on. */
+function taken() {
+  const items = holders("items").length ? pictures(holders("items")[0]) : [];
+  const on = items.filter((item) => item.kind === "image" && item.enabled !== false).map((item) => items.indexOf(item) + 1);
+  return on.slice(0, JOB_PICTURES[widget(holders("edit_mode")[0], "edit_mode")?.value] ?? on.length);
+}
+
+/** The few lines a finished request is checked against. */
+export function state() {
+  const value = (name) => widget(holders(name)[0], name)?.value, lines = [];
+  for (const name of ["text", "story"]) if (holders(name).length) lines.push(`${name === "text" ? "prompt text" : "story"}: ${JSON.stringify(value(name))}`);
+  const format = packNodes().find((node) => /_FORMAT$/.test(node.type));
+  if (format) lines.push(`shape: ${widget(format, "aspect")?.value}, ${widget(format, "orientation")?.value}`);
+  if (holders("edit_mode").length && value("edit_model") !== false) lines.push(`edit_mode: ${value("edit_mode")}${taken().length ? ` (takes reference ${taken().join(" and ")})` : ""}`);
+  for (const node of holders("items").slice(0, 1)) pictures(node).forEach((item, index) => lines.push(`reference ${index + 1}: ${item.description ? `description ${JSON.stringify(item.description)}` : "NO description yet"}${item.kind === "image" ? `, mask ${maskOf(node, item)}` : ""}${item.enabled === false ? ", off" : ""}`));
+  return lines.join("\n");
+}
+
+function maskOf(node, item) {
+  if (widget(node, "mask_mode")?.value === "no mask" || item.mask_mode === "no mask" || !item.focus) return "whole picture";
+  return Object.keys(MASKS).find((name) => MASKS[name] === item.focus) || item.focus;
+}
+
+/** Keeps what the fields held before, so one click takes a reply's changes back. */
+export class Changes {
+  constructor() { this.before = new Map(); }
+  set(node, name, value) {
+    const target = widget(node, name);
+    const key = `${node.id}:${name}`;
+    if (!this.before.has(key)) this.before.set(key, { node, name, value: target.value });
+    target.value = value;
+    target.callback?.(value);
+    target.value = value;
+  }
+  redraw(node) {
+    // a node's own panels redraw the way they do when a workflow is loaded
+    node.onConfigure?.(node.serialize());
+    if (widget(node, "items")) window.dispatchEvent(new CustomEvent("samuraiforge:references", { detail: { node } }));
+    node.setDirtyCanvas?.(true, true);
+  }
+  undo() {
+    const touched = new Set();
+    for (const { node, name, value } of this.before.values()) {
+      const target = widget(node, name);
+      if (!target) continue;
+      target.value = value;
+      target.callback?.(value);
+      target.value = value;
+      touched.add(node);
+    }
+    for (const node of touched) this.redraw(node);
+    this.before.clear();
+  }
+}
+
+// a model writes "8" for 8 and "Landscape" for "landscape"; anything further off is told what is allowed
+function fitted(target, value) {
+  const options = typeof target.options?.values === "function" ? target.options.values() : target.options?.values;
+  if (Array.isArray(options)) {
+    const exact = options.find((option) => String(option).toLowerCase() === String(value).toLowerCase());
+    const close = exact ?? (String(value).length > 3 ? options.find((option) => String(option).toLowerCase().includes(String(value).toLowerCase())) : undefined);
+    if (close === undefined) throw new Error(`${target.name} takes one of: ${options.slice(0, 60).join(" | ")}`);
+    return close;
+  }
+  if (typeof target.value === "boolean") return value === true || /^(true|on|yes|1)$/i.test(String(value));
+  if (typeof target.value === "number") {
+    const number = Number(value);
+    if (!Number.isFinite(number)) throw new Error(`${target.name} takes a number.`);
+    return Math.min(target.options?.max ?? Infinity, Math.max(target.options?.min ?? -Infinity, number));
+  }
+  return String(value);
+}
+
+function reference(number, items) {
+  const index = Number(number) - 1;
+  if (!items[index]) throw new Error(`There is no reference ${number}; there are ${items.length}.`);
+  return index;
+}
+
+/** A job for two people with one of them switched off invents the other, so the job brings its pictures back. */
+function switchOn(changes) {
+  const node = holders("items")[0], job = widget(holders("edit_mode")[0], "edit_mode")?.value;
+  if (!node) return "";
+  const items = pictures(node), images = items.filter((item) => item.kind === "image"), on = images.filter((item) => item.enabled !== false).length;
+  const back = images.filter((item) => item.enabled === false).slice(0, Math.max(0, (JOB_PICTURES[job] || 0) - on));
+  if (!back.length) return "";
+  for (const item of back) item.enabled = true;
+  changes.set(node, "items", JSON.stringify(items));
+  changes.redraw(node);
+  return `"${job}" needs more pictures, so reference ${back.map((item) => items.indexOf(item) + 1).join(" and ")} is switched on again.`;
+}
+
+/** Which pictures a job with fewer places really takes. */
+function unused() {
+  const job = widget(holders("edit_mode")[0], "edit_mode")?.value, items = holders("items").length ? pictures(holders("items")[0]) : [];
+  const on = items.filter((item) => item.kind === "image" && item.enabled !== false), used = JOB_PICTURES[job];
+  if (!used || on.length <= used) return "";
+  const number = (item) => items.indexOf(item) + 1;
+  return `"${job}" takes only reference ${on.slice(0, used).map(number).join(" and ")} now, not ${on.slice(used).map(number).join(" and ")}. If the request is about another one, switch off the one it should not take: {"tool":"set_reference","number":${number(on[0])},"enabled":false}`;
+}
+
+// a small model changes a good mask on its own when it checks its work
+const ASKS_FOR_SAMPLING = /\b(steps?|cfg|sampl\w*|scheduler|seeds?|denois\w*|refine\w*|second|stages?|upscal\w*|draft|fast\w*|quick\w*|speed|quality|details?|sharp\w*|settings?|again|another|variations?|different)\b/i;
+const ASKS_FOR_MASK = /\b(mask|masks|masked|face|faces|hair|crop|cut ?out|keep|(her|his|their|same|old) (clothes|outfits?))\b/i;
+
+function fillReference(changes, node, item, values) {
+  for (const name of ["file", "name", "description"]) if (values[name] !== undefined) item[name] = String(values[name]);
+  if (values.enabled !== undefined) item.enabled = values.enabled !== false;
+  if (values.mask === undefined || item.kind !== "image") return;
+  const asked = String(values.mask).trim().toLowerCase();
+  const words = ["", "none", "no mask", "whole", "full"].includes(asked) ? "" : /^(the )?(whole|full|entire)[ -](person|body)$|^(body|man|woman)$/.test(asked) ? "person" : MASKS[asked] ?? String(values.mask).trim();
+  Object.assign(item, { focus: words, focus_own: Boolean(words) && !Object.values(MASKS).includes(words), focus_crop: false, focus_background: "keep", mask_mode: words ? "mask only" : "no mask" });
+  if (words && widget(node, "mask_mode")?.value === "no mask") changes.set(node, "mask_mode", "mask only");
+}
+
+async function checkFile(file) {
+  const response = await fetch(viewUrl(file), { method: "GET" });
+  response.body?.cancel?.();
+  if (!response.ok) throw new Error(`There is no file "${file}" in the input folder. Use find_files.`);
+}
+
+async function shrunk(url, side = 896) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  await new Promise((done, failed) => { image.onload = done; image.onerror = () => failed(new Error("That picture could not be opened.")); image.src = url; });
+  const scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.88);
+}
+
+export { shrunk };
+export const result = { url: "" };
+
+// pictures the model was shown: a small model describes one from its file name otherwise
+export const seen = new Set();
+function mustHaveSeen(values) {
+  const file = values.file;
+  if (values.description && /\.(png|jpe?g|webp|bmp|gif)$/i.test(file) && !seen.has(file)) throw new Error(`Nothing changed: you have not seen this picture. Use look_at first (${JSON.stringify({ tool: "look_at", picture: file })}), then describe what it shows.`);
+}
+
+// the references belong to their own action, but a model also writes them as fields of the node: {"mask":[{"number":2,"mask":"person"}]}
+async function viaReferences(changes, values, request) {
+  const lists = Object.values(values).filter(Array.isArray).flat().filter((entry) => entry && typeof entry === "object");
+  const entries = lists.length ? lists : values.number ? [values] : [];
+  if (!entries.length) throw new Error(`References are changed one by one with set_reference: ${TOOLS.set_reference.use}`);
+  const texts = [];
+  for (const [index, entry] of entries.entries()) texts.push((await TOOLS.set_reference.run(changes, { number: index + 1, ...entry }, request)).text);
+  return { text: texts.join(" ") };
+}
+
+const SHAPE = ["aspect", "orientation", "width", "height", "sizing", "megapixels", "preset"];
+const asksForRun = (text) => /\b(run|queue|render|start|launch|try) (it|this|that|the|now|again|please)|\b(run|go|render)\b[.! ]*$|^(run|queue|render)\b|\b(and|then) (run|queue|render)\b|\bgenerate (it|this|that|now|again|the (picture|image|video))|\b(odpal|uruchom|puść|wygeneruj)/i.test(text || "");
+
+const TOOLS = {
+  set_fields: {
+    use: '{"tool":"set_fields","node":"image_prompt","values":{"text":"..."}}', about: "change fields of one node, by the names in the workflow list",
+    async run(changes, { node: label, values }, request) {
+      const node = find(label);
+      if (widget(node, "items") && Object.keys(values || {}).some((name) => ["description", "mask", "file", "name", "enabled", "references", "items"].includes(name))) return viaReferences(changes, values, request);
+      if (/SAMPLING_SETTINGS$/.test(node.type) && !ASKS_FOR_SAMPLING.test(request)) return { text: "The sampling settings stay as they are: they are tuned for this model and the request is not about them. Go on.", quiet: true };
+      const done = [], failed = [];
+      if (/_FORMAT$/.test(node.type) && Object.keys(values || {}).some((name) => SHAPE.includes(name))) {
+        // the size fields depend on each other, so whatever the model wrote goes through set_shape
+        const { width, height, megapixels } = values, words = SHAPE.map((name) => values[name]).join(" ").toLowerCase(), turned = /portrait|landscape|square/.exec(words)?.[0];
+        const ratio = /\d+\s*:\s*\d+/.exec(words)?.[0], wide = Number(width), high = Number(height);
+        done.push(TOOLS.set_shape.run(changes, { ratio, megapixels, shape: turned || (!ratio && wide && high ? (wide < high ? "portrait" : wide > high ? "landscape" : "square") : undefined) }).text.replace(/\.$/, ""));
+        values = Object.fromEntries(Object.entries(values).filter(([name]) => !SHAPE.includes(name)));
+      }
+      for (const [name, value] of Object.entries(values || {})) {
+        // a field named on the wrong node still has only one place it can mean
+        const others = holders(name), owner = widget(node, name) || others.length !== 1 ? node : others[0], target = widget(owner, name);
+        try {
+          if (!target || !editable(target)) throw new Error(`${label} has no field ${name}; it has ${node.widgets.filter(editable).map((entry) => entry.name).join(", ")}.`);
+          const next = fitted(target, value);
+          changes.set(owner, name, next);
+          if (owner !== node) changes.redraw(owner);
+          done.push(String(next).length > 60 ? `${name} (the whole text, ${String(next).split(/\s+/).length} words)` : `${name} = ${next}`);
+        } catch (error) { failed.push(error.message); }
+      }
+      changes.redraw(node);
+      if (values?.edit_mode) failed.push(switchOn(changes), unused());
+      return { text: [done.length ? `Set on ${label}: ${done.join("; ")}.` : "", ...failed].filter(Boolean).join("\n"), failed: !done.length };
+    },
+  },
+  set_shape: {
+    use: '{"tool":"set_shape","shape":"portrait","ratio":"4:3","megapixels":1}', about: 'the size of the picture: shape "portrait", "landscape" or "square", a ratio such as 4:3, 3:2 or 16:9, and megapixels; leave out what stays',
+    run(changes, { shape, ratio, megapixels }) {
+      const node = packNodes().find((entry) => /_FORMAT$/.test(entry.type));
+      if (!node) throw new Error("This workflow sets its size in the Director, by the user.");
+      let [wide, high] = (/^(\d+)\s*:\s*(\d+)$/.exec(String(ratio || "").trim()) || []).slice(1).map(Number);
+      const now = widget(node, "aspect").value;
+      let turned = shape || (wide < high ? "portrait" : wide > high ? "landscape" : widget(node, "orientation").value);
+      if (wide < high) [wide, high] = [high, wide];
+      const aspect = turned === "square" ? "1:1" : wide ? `${wide}:${high}` : /^\d+:\d+$/.test(now) && now !== "1:1" ? now : "4:3";
+      if (turned === "square") turned = "landscape";
+      const next = [["sizing", "megapixels"], ...(shape || wide ? [["aspect", aspect], ["orientation", turned]] : []), ...(megapixels ? [["megapixels", megapixels]] : [])]
+        .filter(([name]) => widget(node, name)).map(([name, value]) => [name, fitted(widget(node, name), value)]);
+      for (const [name, value] of next) changes.set(node, name, value);
+      changes.redraw(node);
+      return { text: `The picture is ${next.map(([name, value]) => `${name} ${value}`).join(", ")}.` };
+    },
+  },
+  field_options: {
+    use: '{"tool":"field_options","node":"image_format","field":"aspect"}', about: "what a field accepts and what it does",
+    run(changes, { node: label, field }) {
+      const target = widget(find(label), field);
+      if (!target || !editable(target)) throw new Error(`${label} has no field ${field}.`);
+      const options = typeof target.options?.values === "function" ? target.options.values() : target.options?.values;
+      const range = typeof target.value === "number" ? `number from ${target.options?.min} to ${target.options?.max}` : typeof target.value === "boolean" ? "true or false" : "text";
+      return { text: `${field}: ${Array.isArray(options) ? options.slice(0, 120).join(" | ") : range}. ${target.tooltip || target.options?.tooltip || ""}` };
+    },
+  },
+  set_reference: {
+    use: '{"tool":"set_reference","number":1,"description":"...","mask":"person"}',
+    about: 'change a reference: file, name, description (who or what the photo itself shows, never the new clothes), enabled, mask ("whole picture", "face and hair", "face", "person", or words for what to keep)',
+    async run(changes, values, request) {
+      const node = board(), items = pictures(node), index = reference(values.number, items);
+      const kept = values.mask !== undefined && items[index].focus && request !== undefined && !ASKS_FOR_MASK.test(request);
+      if (kept) values = { ...values, mask: undefined };
+      if (values.file) await checkFile(values.file);
+      const file = values.file || items[index].file;
+      if (values.description && items[index].kind === "image" && !seen.has(file)) {
+        const picture = await shrunk(viewUrl(file));
+        seen.add(file);
+        return { text: `Not changed yet: you described reference ${values.number} without having seen it. Here it is. Set its description again, from what this picture shows.`, picture, failed: true };
+      }
+      fillReference(changes, node, items[index], values);
+      changes.set(node, "items", JSON.stringify(items));
+      changes.redraw(node);
+      return { text: `Reference ${values.number} updated.${kept ? ` Its mask stays ${maskOf(node, items[index])}: that is right for this request. Go on.` : ""}` };
+    },
+  },
+  add_reference: {
+    use: '{"tool":"add_reference","file":"folder/photo.png","description":"...","mask":"whole picture"}', about: "add a picture, video or sound from the input folder as a reference",
+    async run(changes, values) {
+      const node = board(), items = pictures(node);
+      if (!values.file) throw new Error("add_reference needs a file. Use find_files.");
+      await checkFile(values.file);
+      mustHaveSeen(values);
+      const kind = /\.(mp4|webm|mov|mkv)$/i.test(values.file) ? "video" : /\.(wav|mp3|flac|ogg|m4a)$/i.test(values.file) ? "audio" : "image";
+      const item = { kind, file: "", name: `${kind} ${items.filter((entry) => entry.kind === kind).length + 1}`, description: "", enabled: true };
+      fillReference(changes, node, item, values);
+      items.push(item);
+      changes.set(node, "items", JSON.stringify(items));
+      changes.redraw(node);
+      return { text: `Added as reference ${items.length}.` };
+    },
+  },
+  remove_reference: {
+    use: '{"tool":"remove_reference","number":2}', about: "take a reference out of the workflow (the file stays)",
+    run(changes, { number }) {
+      const node = board(), items = pictures(node);
+      items.splice(reference(number, items), 1);
+      changes.set(node, "items", JSON.stringify(items));
+      changes.redraw(node);
+      return { text: `Removed reference ${number}.` };
+    },
+  },
+  find_files: {
+    use: '{"tool":"find_files","search":"beach"}', about: "search the input folder by name, tag and description; an empty search lists the newest",
+    async run(changes, { search = "", kind = "all" }) {
+      const response = await api.fetchApi(`/samuraiforge/browser/list?root=input&q=${encodeURIComponent(search)}&kind=${encodeURIComponent(kind)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      const files = (data.files || []).sort((a, b) => b.mtime - a.mtime).slice(0, 25);
+      return { text: files.map((file) => `${file.path}${file.meta?.description ? `: ${file.meta.description.slice(0, 120)}` : ""}`).join("\n") || "Nothing found." };
+    },
+  },
+  look_at: {
+    use: '{"tool":"look_at","picture":1}', about: 'see a picture yourself: a reference number, a file from the input folder, or "result" for the last finished picture',
+    async run(changes, { picture }) {
+      if (String(picture) === "result") {
+        if (!result.url) throw new Error("No picture has finished yet.");
+        return { text: "The last result is attached.", picture: await shrunk(result.url) };
+      }
+      let file = picture;
+      if (/^\d+$/.test(String(picture))) {
+        const items = pictures(board()), item = items[reference(picture, items)];
+        if (item.kind !== "image") throw new Error("That reference is not a picture.");
+        file = item.file;
+      }
+      const shot = await shrunk(viewUrl(file));
+      seen.add(file);
+      return { text: `Picture ${picture} is attached.`, picture: shot };
+    },
+  },
+  set_lora: {
+    use: '{"tool":"set_lora","name":"part of its name","enabled":true,"strength":0.8}', about: "switch a LoRA of the list on or off, or change its strength",
+    run(changes, { name, enabled, strength }) {
+      const node = holders("loras")[0];
+      if (!node) throw new Error("This workflow has no LoRA list.");
+      const state = json(widget(node, "loras").value || "{}", {}), rows = Array.isArray(state) ? state : state.items || [];
+      const row = rows.find((entry) => entry.name.toLowerCase().includes(String(name || "").toLowerCase()));
+      if (!name || !row) throw new Error(`No LoRA in the list matches "${name}".`);
+      if (enabled !== undefined) row.enabled = Boolean(enabled);
+      if (Number.isFinite(Number(strength)) && strength !== undefined) row.model_strength = Number(strength);
+      changes.set(node, "loras", JSON.stringify(state));
+      changes.redraw(node);
+      return { text: `${row.name}: ${row.enabled === false ? "off" : `on at ${row.model_strength}`}.` };
+    },
+  },
+  edit_preset: {
+    use: '{"tool":"edit_preset","name":"..."}', about: "apply a preset of the Krea edit_prepare node: LoRA, positions, boosts and masks together; a wrong name lists them", needs: "KREA_EDIT_PREPARE",
+    async run(changes, { name }) {
+      const node = find("krea_edit_prepare"), presets = Object.values(await (await api.fetchApi(EDIT_PRESETS)).json());
+      const preset = presets.find((entry) => entry.label.toLowerCase() === String(name || "").toLowerCase()) || (name ? presets.find((entry) => entry.label.toLowerCase().includes(String(name).toLowerCase())) : null);
+      if (!preset) throw new Error(`Edit presets: ${presets.map((entry) => `${entry.label} (${entry.source})`).join("; ")}`);
+      for (const holder of [node, ...holders("edit_mode"), ...holders("items")]) for (const entry of holder.widgets) if (!changes.before.has(`${holder.id}:${entry.name}`)) changes.before.set(`${holder.id}:${entry.name}`, { node: holder, name: entry.name, value: entry.value });
+      applyEditPreset(node, preset);
+      return { text: `Applied "${preset.label}". ${switchOn(changes)}`.trim() };
+    },
+  },
+  set_parts: {
+    use: '{"tool":"set_parts","parts":[{"text":"...","seconds":5},{"text":"...","seconds":5}]}', about: "write the parts of the Director's long video, in order", needs: "H3_DIRECTOR",
+    run(changes, { parts }) {
+      const node = holders("parts_json")[0];
+      if (!Array.isArray(parts) || !parts.length) throw new Error("set_parts needs a list of parts.");
+      const old = json(widget(node, "parts_json").value, []);
+      const next = parts.map((part, index) => ({ ...old[index], text: String(part.text || ""), seconds: Math.min(15, Math.max(1, Number(part.seconds) || old[index]?.seconds || 5)), ...(part.sound ? { sound: String(part.sound) } : {}) }));
+      changes.set(node, "parts_json", JSON.stringify(next));
+      changes.redraw(node);
+      return { text: `The video has ${next.length} parts now.` };
+    },
+  },
+  run_workflow: {
+    use: '{"tool":"run_workflow"}', about: "queue the workflow. Only when the user's last message asks for a run. It ends your turn: you leave the GPU and the user sees the result",
+    async run(changes, action, request) {
+      // a small model likes to run what it has just set up, even when the action was not offered
+      if (!asksForRun(request)) return { text: "The workflow was not started and is not running. The user starts it.", quiet: true };
+      await app.queuePrompt(0, 1);
+      return { text: "Queued.", ends: true };
+    },
+  },
+};
+
+const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (!tool.needs || packNodes().some((node) => node.type === PREFIX + tool.needs)));
+
+/** What the model is told: the guide's part on the nodes, the sections for the open kind of workflow, the actions, and the workflow itself. */
+export function instructions(guide, request) {
+  const model = holders("family")[0] || packNodes().find((node) => /_MODEL$/.test(node.type));
+  const family = widget(model, "family")?.value || (model?.type.includes("H3") ? "minimax_h3" : "");
+  const edits = widget(model, "edit_model")?.value === true || packNodes().some((node) => /_REFERENCES$|KREA_EDIT_PREPARE$/.test(node.type));
+  const sections = ["work", family, ...(edits && family !== "minimax_h3" ? ["edit", `${family} edit`] : [])].map((name) => guide[name]).filter(Boolean);
+  return `${sections.join("\n\n")}
+
+# Actions
+To do something, write an action block and stop; the result comes back to you and you go on. Several actions may stand in one block, one per line:
+\`\`\`action
+{"tool":"set_fields","node":"image_prompt","values":{"text":"A red fox asleep in fresh snow, close-up, low winter sun."}}
+\`\`\`
+${available(request).map(([name, tool]) => `- ${name}: ${tool.about}. ${tool.use}`).join("\n")}
+${asksForRun(request) ? "" : "Nothing is running. The user starts the run with the Run button when they are ready; do not say it was started or queued.\n"}An action is valid JSON; a line break inside a text is written \\n.
+
+# The open workflow right now
+${snapshot()}`;
+}
+
+/** The actions of a reply, in order: [{ tool, ... }], or [{ error }] when the JSON cannot be read. */
+export function readActions(text) {
+  const block = /```(?:action|json|tool)?[ \t]*\n\s*(\{[\s\S]*?\})\s*(?:```|$)/.exec(text);
+  if (!block || !/"tool"\s*:/.test(block[1])) return [];
+  // raw line breaks inside a string are the usual slip
+  const repaired = block[1].replace(/"(?:[^"\\]|\\[\s\S])*"/g, (part) => part.replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
+  // several objects one after another, with or without a comma between them
+  try { return JSON.parse(`[${repaired.replace(/\}\s*,?\s*(?=\{\s*"tool")/g, "},")}]`); } catch (error) { return [{ error: `The action was not valid JSON (${error.message}). Write it again.` }]; }
+}
+
+export async function perform(action, changes, request) {
+  if (action.error) return { text: action.error, failed: true };
+  const tool = Object.fromEntries(available())[action.tool];
+  if (!tool) return { text: `There is no action "${action.tool}". Actions: ${available().map(([name]) => name).join(", ")}.`, failed: true };
+  app.graph?.beforeChange?.();
+  try {
+    return await tool.run(changes, action, request);
+  } catch (error) {
+    return { text: error.message, failed: true };
+  } finally {
+    app.graph?.afterChange?.();
+  }
+}

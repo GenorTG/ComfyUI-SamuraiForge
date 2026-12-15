@@ -284,7 +284,7 @@ class ImageFormat(io.ComfyNode):
         settings = {"aspect": aspect, "megapixels": megapixels, "orientation": orientation,
                     "width": width, "height": height, "batch_size": batch_size, "divisible_by": int(divisible_by)}
         result = evolve(pipe, section="format", settings=settings,
-                        invalidate=("positive", "negative", "latent", "images", "krea_source_latents", "krea_references", "krea_text_references", "krea_masks"))
+                        invalidate=("positive", "negative", "latent", "images", "krea_source_latents", "krea_references", "krea_text_references", "krea_writer_references", "krea_masks"))
         latent = None
         if model_obj is not None:
             lf = model_obj.model.latent_format

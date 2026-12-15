@@ -2,7 +2,8 @@ import { app } from "../../scripts/app.js";
 import { pasteNode, pasteWindow, readClipboard } from "./samuraiforge_paste.js";
 import { api } from "../../scripts/api.js";
 import { createLibrary, thumb, nsfwShown, setNsfwShown, BLUR } from "./samuraiforge_library.js";
-import { PREFIX, ensureRole, upstreamNodes, parsePresets, capturePreset, applyPreset } from "./samuraiforge_v2_presets.js";
+import { PREFIX, ensureRole, upstreamNodes } from "./samuraiforge_v2_presets.js";
+import { worksUI } from "./samuraiforge_works.js";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 function element(tag, props = {}) {
@@ -46,61 +47,20 @@ function migrateSampling(node) {
   values.splice(7, 0, 0.25, 4);
   node.widgets_values = values;
 }
-function download(value) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
-  const link = element("a", { href: url, download: "samuraiforge-v2-presets.json" });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 function presetsUI(node) {
   const root = panel(node, "preset_controls", 210);
-  const select = element("select", { ariaLabel: "Saved presets" });
-  const status = element("pre");
-  status.style.cssText = "white-space:pre-wrap;margin:0";
-  const store = widget(node, "presets");
-  const name = widget(node, "preset_name");
-  const include = () => !!widget(node, "include_text")?.value;
-  const read = () => parsePresets(store.value);
-  const refresh = () => {
-    try {
-      select.replaceChildren(...Object.keys(read().presets).map((key) => new Option(key, key)));
-      select.value = name.value;
-    } catch (error) { status.textContent = error.message; }
-  };
-  select.onchange = () => change(node, () => { name.value = select.value; });
-  const run = (action) => async () => { try { await action(); } catch (error) { status.textContent = error.message; } };
-  const save = (data) => { store.value = JSON.stringify(data); refresh(); };
-  const bar = element("div");
-  bar.style.cssText = "display:flex;gap:4px;flex-wrap:wrap";
-  bar.append(
-    button("Capture", run(() => {
-      const key = name.value.trim();
-      if (!key) throw new Error("Enter a preset_name first.");
-      const data = read();
-      change(node, () => { data.presets = { ...data.presets, [key]: capturePreset(upstreamNodes(node), include()) }; save(data); });
-      status.textContent = `Captured ${data.presets[key].nodes.length} upstream V2 nodes as ${key}.`;
-    })),
-    button("Apply", run(() => {
-      const preset = read().presets[name.value];
-      if (!preset) throw new Error("Choose a saved preset.");
-      status.textContent = applyPreset(node.graph, upstreamNodes(node), preset, include()).join("\n") || "No settings to apply.";
-    })),
-    button("Delete", run(() => { const data = read(); change(node, () => { delete data.presets[name.value]; save(data); }); status.textContent = "Preset deleted."; })),
-    button("Export", run(() => download(read()))),
-    button("Import", () => file.click()),
-  );
-  const file = element("input", { type: "file", accept: ".json,application/json", hidden: true });
-  file.onchange = run(async () => {
-    if (!file.files[0]) return;
-    const data = parsePresets(await file.files[0].text());
-    change(node, () => save({ schema_version: 2, presets: { ...read().presets, ...data.presets } }));
-    status.textContent = "Imported presets (matching names replaced).";
-    file.value = "";
-  });
-  const seeds = seedPanel(node);
-  root.append(seeds.element, element("div", { textContent: "Workflow presets", style: "font-weight:600;opacity:.8" }), select, bar, file, status);
+  // the name, the old in-workflow presets and their switch are kept for saved workflows; the panel below shows what matters
+  for (const name of ["preset_name", "presets", "include_text"]) {
+    const item = widget(node, name);
+    item.hidden = true;
+    item.computeSize = () => [0, -4];
+    if (item.inputEl) item.inputEl.style.display = "none";
+  }
+  const works = worksUI(node), seeds = seedPanel(node);
+  root.append(works.element, seeds.element);
+  const refresh = () => { works.refresh(); seeds.refresh(); };
   refresh();
-  return () => { refresh(); seeds.refresh(); };
+  return refresh;
 }
 
 // the seed widget of every node feeding this one, editable here; the after-generate mode is the node's own

@@ -92,7 +92,8 @@ Huihui Qwen3-VL 4B Q8 GGUF text encoder (`text_encoders`, [Hugging Face](https:/
 Change a picture you give it. Pick the job in the **Edit** row of **Prompt** (`in-place`, `add object`,
 `person into scene`, `two people` and more), put the picture on **References** as Picture A (and B for
 two-picture jobs), say what changes and queue. **Edit Prepare** picks the edit LoRA and how strongly each
-picture is kept. Same models as Krea 2 text to image; the edit LoRAs download by themselves.
+picture is kept; its **preset** list at the bottom sets the job, LoRA, strengths and masks together, for example
+for two people in a new scene, and keeps your own presets. Same models as Krea 2 text to image; the edit LoRAs download by themselves.
 
 ### MOSS Image: text to image and edit (`V2_moss_t2i.json`, `V2_moss_edit.json`)
 
@@ -173,8 +174,16 @@ All nodes are under **Samurai Forge V2** in the node menu. Every input is descri
 - **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
   Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
 
-The pack also adds a sidebar with input and output browsers, the templates, saved prompts and a live view
-of the running sampler.
+The pack also adds a sidebar with input and output browsers, the templates, saved prompts, a live view
+of the running sampler and a chat.
+
+### Chat
+
+The **Chat** tab talks to any model from the writer's list or to an API profile, with pictures if the model can see.
+With **Work on my workflow** on, it can also fill in the Samurai Forge nodes of the open workflow: prompts, size,
+references with their descriptions and masks, edit presets, LoRAs and the Director's parts. Every change can be
+undone, and it runs the workflow only when you ask; the model then unloads to free the GPU. Gemma 4 E4B Q8 is the
+default because it follows the workflow best. Chats are stored encrypted in `models/SamuraiForge/chats`.
 
 ## Where models go
 
@@ -196,7 +205,7 @@ Only the prompt writer, the edit LoRAs, the Director's swap LoRAs and the Steppe
 themselves, from Hugging Face, when a run needs them. Models, text encoders and VAEs you download yourself
 (many are behind a Civitai login).
 
-Your own data (writer presets, model profiles, API profiles, saved prompts, image descriptions) is stored in
+Your own data (works, Director scenes, chats, edit presets, writer presets, model profiles, API profiles, saved prompts, image descriptions) is stored in
 `models/SamuraiForge/`. Outputs go to ComfyUI's output folder.
 
 ## Speed

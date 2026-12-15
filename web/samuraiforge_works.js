@@ -1,0 +1,212 @@
+import { api } from "../../scripts/api.js";
+import { applyPreset, capturePreset, parsePresets, typeOf, upstreamNodes } from "./samuraiforge_v2_presets.js";
+
+// A work is everything the pack nodes before this one hold: prompt, pictures, LoRAs, settings and seeds. It is saved under a
+// name in models/SamuraiForge/works, like the Director's scenes, so you can switch between pieces of work or start an empty one.
+const NODE = "SAMURAI_V2_PRESETS", DIRECTOR = "SAMURAI_V2_H3_DIRECTOR";
+const EMPTY = {
+  SAMURAI_V2_IMAGE_PROMPT: { text: "", negative: "", subject_1: "", subject_2: "", subject_3: "", notes: "", soundscape: "", music: "N/A", idea_advanced: "" },
+  SAMURAI_V2_IMAGE_REFERENCES: { items: "[]" },
+  SAMURAI_V2_PROMPT_WRITER_REFERENCE: { enabled: false, instructions: "" },
+};
+EMPTY.SAMURAI_V2_H3_PROMPT = EMPTY.SAMURAI_V2_IMAGE_PROMPT;
+const BUTTON = "cursor:pointer;font:12px sans-serif;padding:4px 10px;border-radius:5px;color:#eef5fa;border:1px solid #65717c;background:#252b31;white-space:nowrap";
+const BAR = "display:flex;gap:4px;flex-wrap:wrap;align-items:center";
+const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
+
+function element(tag, style = "", props = {}) {
+  const item = Object.assign(document.createElement(tag), props);
+  item.style.cssText = style;
+  return item;
+}
+function button(label, title, action) {
+  const control = element("button", BUTTON, { type: "button", textContent: label, title });
+  control.addEventListener("click", action);
+  return control;
+}
+const when = (seconds) => {
+  const date = new Date(seconds * 1000);
+  return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString();
+};
+
+async function request(options, query = "") {
+  const reply = await api.fetchApi(`/samuraiforge/works${query}`, options);
+  const data = await reply.json().catch(() => ({}));
+  if (!reply.ok) throw new Error(data.error || "The works could not be reached.");
+  return data;
+}
+
+// the family and the job of a workflow: only works made in the same kind of workflow are offered
+function kindOf(nodes) {
+  const model = nodes.find((node) => widget(node, "family")) || nodes.find((node) => /_MODEL$/.test(typeOf(node)));
+  const family = model ? widget(model, "family")?.value || typeOf(model).replace("SAMURAI_V2_", "").toLowerCase() : "workflow";
+  return family + (nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_REFERENCES") ? " edit" : "");
+}
+
+/** Writes saved nodes into the workflow: by their role, or by type where a copy of the workflow gave them another one. */
+export function applyWork(graph, nodes, saved) {
+  const pairs = [];
+  for (const entry of saved) {
+    const typed = nodes.filter((node) => typeOf(node) === entry.type);
+    const node = typed.find((item) => item.properties?.samuraiforge_role === entry.role) || (typed.length === 1 ? typed[0] : null);
+    if (node) pairs.push([node, entry]);
+  }
+  applyPreset(graph, nodes, { nodes: pairs.map(([node, entry]) => ({ ...entry, role: node.properties.samuraiforge_role })) }, true);
+  for (const [node, entry] of pairs) {
+    // a node may rewrite its other fields while one is set (Format its sizes, Model its file): the saved values have the last word
+    for (const [name, value] of Object.entries(entry.widgets)) {
+      const target = widget(node, name);
+      if (!target || name === "loras" || target.value === value) continue;
+      if (target.type === "combo" && Array.isArray(target.options?.values) && !target.options.values.includes(value)) continue;
+      target.value = value;
+    }
+    // the node's own panels redraw the way they do when a workflow is loaded
+    node.onConfigure?.(node.serialize());
+  }
+  return { applied: pairs.length, missing: saved.length - pairs.length };
+}
+
+const panels = new Set();
+let listening = false;
+
+export function worksUI(node) {
+  const current = widget(node, "preset_name");
+  const autosaves = () => node.properties?.samuraiforgeAutosave !== false;
+  const root = element("div", "display:flex;flex-direction:column;gap:5px;flex:1;min-height:0");
+  const title = element("div", "flex:1;min-width:80px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
+  const status = element("div", "opacity:.7;min-height:15px;overflow-wrap:anywhere");
+  const list = element("div", "display:flex;flex-direction:column;gap:3px;flex:1;min-height:60px;overflow:auto");
+  const auto = element("input", "", { type: "checkbox" });
+  const autoLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer", { title: "Save this work every time the workflow is queued" });
+  autoLabel.append(auto, "save on every run");
+  auto.addEventListener("change", () => { node.properties.samuraiforgeAutosave = auto.checked; });
+
+  const nodesNow = () => upstreamNodes(node).filter((item) => typeOf(item) !== NODE);
+  const captured = () => capturePreset(nodesNow(), true).nodes;
+  const contents = (nodes) => JSON.stringify(nodes.map(({ type, widgets }) => [type, Object.entries(widgets).filter(([name]) => !/(^|_)seed$/.test(name))]));
+  const written = () => captured().some(({ type, widgets }) => Object.entries(EMPTY[type] || {}).some(([name, blank]) => widgets[name] !== undefined && widgets[name] !== blank));
+  let savedAs = null, naming = null;
+  const guarded = (action) => async () => { try { await action(); } catch (error) { status.textContent = error.message; } };
+
+  async function save(name = current.value, fresh = false) {
+    const nodes = captured();
+    await request({ method: "POST", body: JSON.stringify({ name, kind: kindOf(nodesNow()), nodes, new: fresh }) });
+    savedAs = contents(nodes);
+    status.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+  }
+  // what is on the nodes is about to be replaced: keep it in its work, or ask when nothing keeps it
+  async function keepCurrent() {
+    if (current.value && autosaves()) { await save(); return true; }
+    const open = current.value ? contents(captured()) !== savedAs : written();
+    return !open || confirm(current.value ? `Leave "${current.value}" without saving its changes?` : "What is on the nodes now is not saved under a name. Replace it?");
+  }
+  async function open(name) {
+    const work = await request(undefined, `?name=${encodeURIComponent(name)}`);
+    if (name !== current.value && !await keepCurrent()) return;
+    const { missing } = applyWork(node.graph, nodesNow(), work.nodes);
+    current.value = work.name;
+    savedAs = contents(captured());
+    status.textContent = `Opened ${work.name}.${missing ? ` ${missing} of its nodes are not in this workflow.` : ""}`;
+    await refresh();
+  }
+  function openEmbedded(name) {
+    const { missing } = applyWork(node.graph, nodesNow(), embedded()[name].nodes);
+    status.textContent = `Applied ${name}.${missing ? ` ${missing} of its nodes are not in this workflow.` : ""}`;
+  }
+  // presets captured before works existed sit in the workflow file itself
+  const embedded = () => { try { return parsePresets(widget(node, "presets").value).presets; } catch { return {}; } };
+
+  const nameInput = element("input", "flex:1;min-width:120px;padding:4px 6px", { type: "text", placeholder: "Name, e.g. red coat portrait", maxLength: 80 });
+  const nameDone = button("", "", guarded(finishNaming));
+  const nameRow = element("div", BAR + ";display:none");
+  nameRow.append(nameInput, nameDone, button("Cancel", "", () => ask(null)));
+  nameInput.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Enter") nameDone.click();
+    if (event.key === "Escape") ask(null);
+  });
+  function ask(mode) {
+    naming = mode;
+    nameRow.style.display = mode ? "flex" : "none";
+    nameDone.textContent = mode === "new" ? "Start empty" : "Save";
+    nameInput.value = "";
+    status.textContent = mode === "new" ? "The prompt and pictures start empty; model, LoRAs and settings stay." : "";
+    if (mode) nameInput.focus();
+  }
+  async function finishNaming() {
+    const name = nameInput.value.trim();
+    if (!name) return nameInput.focus();
+    if (naming === "new") {
+      if ((await request()).works.some((work) => work.name === name)) throw new Error(`"${name}" already exists. Pick another name, or open it.`);
+      if (!await keepCurrent()) return;
+      const blank = captured().filter(({ type }) => EMPTY[type]).map((entry) => ({ ...entry, widgets: EMPTY[entry.type] }));
+      applyWork(node.graph, nodesNow(), blank);
+    }
+    await save(name, true);
+    current.value = name;
+    const started = naming === "new";
+    ask(null);
+    status.textContent = started ? `Started ${name}.` : `Saved as ${name}.`;
+    await refresh();
+  }
+  async function remove(name) {
+    if (!confirm(`Delete the saved work "${name}"? What is on the nodes stays.`)) return;
+    await request({ method: "DELETE" }, `?name=${encodeURIComponent(name)}`);
+    if (current.value === name) current.value = "";
+    status.textContent = `Deleted ${name}.`;
+    await refresh();
+  }
+
+  const bar = element("div", BAR);
+  bar.append(title,
+    button("New", "Save this work, then start an empty one: the prompt and pictures are cleared, model, LoRAs and settings stay", () => ask("new")),
+    button("Save", "Save this work now", guarded(async () => { if (!current.value) return ask("save"); await save(); await refresh(); })),
+    button("Save as…", "Save what is on the nodes under another name and go on with that one", () => ask("save")));
+  const foot = element("div", BAR);
+  foot.append(autoLabel);
+  const note = element("div", "opacity:.7;display:none", { textContent: "The Director saves its own scenes: use the Scene bar at its top." });
+  root.append(note, bar, nameRow, status, list, foot);
+
+  function row(label, detail, active, action, erase) {
+    const line = element("div", `display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${active ? "#78c9ff" : "#ffffff1f"};background:${active ? "#24445a" : "#ffffff08"}`, { title: active ? "Open now. Click to go back to how it was last saved" : "Open this work" });
+    line.append(element("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: label }), element("span", "opacity:.6;font-size:11px", { textContent: detail }));
+    line.addEventListener("click", action);
+    if (erase) {
+      const cross = button("×", "Delete this saved work", (event) => { event.stopPropagation(); erase(); });
+      line.append(cross);
+    }
+    return line;
+  }
+  async function refresh() {
+    const nodes = nodesNow();
+    const directed = nodes.some((item) => typeOf(item) === DIRECTOR);
+    note.style.display = directed ? "" : "none";
+    for (const part of [bar, list, foot]) part.style.display = directed ? "none" : "flex";
+    if (directed) return;
+    title.textContent = current.value || "Not saved yet";
+    auto.checked = autosaves();
+    let works;
+    try { works = (await request()).works.filter((work) => work.mode === kindOf(nodes)); }
+    catch (error) { status.textContent = error.message; return; }
+    const back = (work) => guarded(async () => {
+      if (work.name !== current.value || confirm(`Go back to "${work.name}" as it was last saved?`)) await open(work.name);
+    });
+    list.replaceChildren(
+      ...works.map((work) => row(work.name, when(work.saved), work.name === current.value, back(work), guarded(() => remove(work.name)))),
+      ...Object.keys(embedded()).map((name) => row(name, "in this workflow", false, guarded(() => openEmbedded(name)))));
+    if (!list.childElementCount) list.append(element("div", "opacity:.6", { textContent: "No saved works for this kind of workflow yet. Press Save to keep what is on the nodes." }));
+  }
+
+  const entry = { node, async autosave() { if (current.value && autosaves()) { await guarded(save.bind(null, undefined, false))(); await refresh(); } } };
+  panels.add(entry);
+  const removed = node.onRemoved;
+  node.onRemoved = function () { panels.delete(entry); return removed?.apply(this, arguments); };
+  if (!listening) {
+    listening = true;
+    api.addEventListener("execution_start", () => {
+      // the panel of a workflow that was closed or switched away from must not save its old state over newer work
+      for (const item of panels) if (item.node.graph?._nodes?.includes(item.node)) item.autosave();
+    });
+  }
+  return { element: root, refresh };
+}

@@ -13,7 +13,10 @@ const MODES = {
 const MODE_LABELS = { "two people": "two people into new scene" };
 const FIELD = "flex:1 1 110px;min-width:0;background:var(--comfy-input-bg,#0f1419);color:var(--input-text,#e7eef5);border:1px solid #3b4a56;border-radius:4px;padding:3px 5px;font:11px sans-serif";
 
-const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
+// how many pictures a job uses; the others take all. Same numbers as EDIT_REFS in v2/contracts.py
+const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
+
+const widget = (node, name) => node?.widgets?.find((entry) => entry.name === name);
 const element = (tag, props = {}, css = "") => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 // the graph keeps links in a Map now; older builds expose a plain object
 const linkTo = (id) => app.graph?.getLink?.(id) ?? app.graph?.links?.get?.(id) ?? app.graph?.links?.[id];
@@ -71,8 +74,18 @@ function attachReferences(node, row) {
       .filter((item) => item.kind === "image" && item.enabled !== false && String(item.slot || "") !== "none");
     const family = widget(upstreamModel(node), "family")?.value || "";
     box.style.display = node.samuraiforgeEditVisible && images.length ? "flex" : "none";
-    const wanted = images.map((item) => `${item.file}:${item.name || ""}:${item.slot || ""}`).join("|");
-    if (box.dataset.files === wanted && box.dataset.count === String(images.length)) return;
+    const used = JOB_PICTURES[widget(upstreamModel(node), "edit_mode")?.value] || images.length;
+    const wanted = `${used}|${images.map((item) => `${item.file}:${item.name || ""}:${item.slot || ""}`).join("|")}`;
+    if (box.dataset.files === wanted && box.dataset.count === String(images.length)) {
+      // the chat, a preset or a saved work may have written a description since
+      [...lines.querySelectorAll("textarea")].forEach((field, index) => {
+        const text = images[index]?.description || "";
+        if (field === document.activeElement || field.value === text) return;
+        field.value = text;
+        field.style.height = `${Math.min(96, Math.max(26, field.scrollHeight + 2))}px`;
+      });
+      return;
+    }
     box.dataset.files = wanted;
     box.dataset.count = String(images.length);
     lines.replaceChildren();
@@ -96,6 +109,10 @@ function attachReferences(node, row) {
       setTimeout(grow, 0);
       input.addEventListener("input", grow);
       watchDescription(refs, item.at, input);
+      if (index >= used) {
+        number.textContent += " · not used by this job";
+        number.style.cssText += ";color:#ffb870;opacity:1";
+      }
       line.append(number, input);
       lines.append(line);
     });

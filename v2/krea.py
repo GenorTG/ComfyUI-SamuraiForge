@@ -654,16 +654,18 @@ class KreaEditPrepare(io.ComfyNode):
         settings = {"fit_mode": fit_mode, "position_a": position_a, "position_b": position_b,
                     "mask_boost_a": float(mask_boost_a), "mask_boost_b": float(mask_boost_b),
                     "ref_boost_a": ref_boost_a, "ref_boost_b": ref_boost_b, "grounding_px": grounding_px}
-        text_references = []
+        text_references, writer_references = [], []
         for reference, reference_mask in zip(references, masks):
             if reference_mask is None:
                 text_references.append(reference)
+                writer_references.append(reference)
                 continue
             keep = F.interpolate(reference_mask.reshape(-1, 1, *reference_mask.shape[-2:])[:1].float(), size=reference.shape[1:3], mode="bilinear").movedim(1, -1).clamp(0, 1)
             text_references.append(reference[..., :3] * keep + .5 * (1 - keep))
+            writer_references.append(_crop_to_mask(text_references[-1], keep[..., 0])[0])
         masks = [None if reference_mask is None else _fit_reference(reference_mask.reshape(-1, *reference_mask.shape[-2:], 1), fmt["height"] // 8, fmt["width"] // 8, fit_mode)[..., 0]
                  for reference_mask in masks]
-        artifacts = {"krea_references": references, "krea_text_references": text_references, "krea_source_latents": source_latents, "krea_masks": masks}
+        artifacts = {"krea_references": references, "krea_text_references": text_references, "krea_writer_references": writer_references, "krea_source_latents": source_latents, "krea_masks": masks}
         result = evolve(pipe, section="krea_edit", settings=settings, artifacts=artifacts,
                         invalidate=("positive", "negative", "latent", "images"))
         if edit_lora != "off":
