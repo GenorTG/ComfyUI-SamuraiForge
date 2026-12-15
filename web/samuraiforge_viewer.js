@@ -36,8 +36,10 @@ function addViewer(node) {
   root.addEventListener("pointerdown", (event) => event.stopPropagation());
 
   // `chosen` is the view the user picked last; every run comes back to it
-  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null, muted: false, volume: 1 };
+  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null, muted: false, volume: 1, playing: false };
   let layers = [];
+  // two videos over each other: `state.playing` is what the user asked for, the sync loop drives both from it
+  const paired = () => layers[0]?.tagName === "VIDEO" && layers[1]?.tagName === "VIDEO";
 
   const layer = (source, video) => {
     const media = video
@@ -54,7 +56,7 @@ function addViewer(node) {
 
   function paint(fresh = false) {
     // another pass of the same run goes on where the last one was, playing only if that one was
-    const before = layers[0]?.tagName === "VIDEO" ? { time: layers[0].currentTime, playing: !layers[0].paused } : null;
+    const before = layers[0]?.tagName === "VIDEO" ? { time: layers[0].currentTime, playing: paired() ? state.playing : !layers[0].paused } : null;
     for (const media of layers) {
       media.remove();
       if (media.tagName !== "VIDEO") continue;
@@ -78,8 +80,11 @@ function addViewer(node) {
       });
       if (before && !fresh) {
         viewed.currentTime = before.time;
-        if (before.playing) viewed.play().catch(() => {});
+        if (before.playing && !paired()) viewed.play().catch(() => {});
       }
+      state.playing = Boolean(before?.playing && !fresh);
+      // the sync loop restarts a pair together, so neither wraps around alone
+      if (paired()) for (const media of layers) media.loop = false;
     }
     stage.title = layers[1]?.tagName === "VIDEO" ? "Click to play or pause" : "";
     blank.style.display = layers.length ? "none" : "flex";
@@ -117,17 +122,38 @@ function addViewer(node) {
     }
   }
 
-  // the laid-over video keeps to the base's time, so a wipe always compares the same frame; it is only moved once it can
-  // play, and not while it is still seeking, or it never gets going
-  const follow = () => {
+  // Keeps a pair on the same frame. Paused: the laid-over video sits exactly at the base's time. Playing: both start only
+  // once both are ready at the same time, a small drift is steered away, and a stall of either one holds the other too.
+  const ready = (media) => !media.seeking && (media.readyState >= 3 || media.duration - media.currentTime < 0.1);
+  const sync = () => {
+    if (!paired() || !root.isConnected) return;
     const [base, over] = layers;
-    if (base?.tagName === "VIDEO" && over?.tagName === "VIDEO" && over.readyState >= 2 && !over.seeking) {
-      if (base.paused !== over.paused) (base.paused ? over.pause() : over.play().catch(() => {}));
-      if (Math.abs(over.currentTime - base.currentTime) > 0.15) over.currentTime = base.currentTime;
+    if (base.readyState < 1 || over.readyState < 1) return;
+    if (state.playing && (base.ended || over.ended)) {
+      base.pause();
+      over.pause();
+      base.currentTime = over.currentTime = 0;
+      return;
     }
-    if (root.isConnected) requestAnimationFrame(follow);
+    const drift = over.currentTime - Math.min(base.currentTime, over.duration);
+    const running = !base.paused && !over.paused;
+    if (state.playing && running && ready(base) && ready(over) && Math.abs(drift) < 0.4) {
+      over.playbackRate = Math.abs(drift) < 0.015 ? 1 : 1 - Math.min(Math.max(drift * 3, -0.5), 0.5);
+      return;
+    }
+    if (!base.paused) base.pause();
+    if (!over.paused) over.pause();
+    if (base.seeking || over.seeking) return;
+    if (Math.abs(drift) > 0.001) over.currentTime = Math.min(base.currentTime, over.duration);
+    else if (state.playing && ready(base) && ready(over)) {
+      over.playbackRate = 1;
+      for (const media of layers) media.play().catch((error) => { if (error.name === "NotAllowedError") state.playing = false; });
+    }
   };
-  requestAnimationFrame(follow);
+  const follow = () => {
+    sync();
+    if (viewers.has(viewer)) requestAnimationFrame(follow);
+  };
 
   stage.addEventListener("pointermove", (event) => {
     if (!layers[1]) return;
@@ -136,14 +162,12 @@ function addViewer(node) {
   });
   // a click plays or pauses both
   stage.addEventListener("click", () => {
-    const [base, over] = layers;
-    if (base?.tagName !== "VIDEO" || !over) return;
-    if (base.paused) {
-      base.play().catch(() => {});
-      over.play().catch(() => {});
-    } else {
-      base.pause();
-      over.pause();
+    if (paired()) {
+      state.playing = !state.playing;
+      sync();
+    } else if (layers[1] && layers[0].tagName === "VIDEO") {
+      if (layers[0].paused) layers[0].play().catch(() => {});
+      else layers[0].pause();
     }
   });
 
@@ -177,6 +201,8 @@ function addViewer(node) {
     },
   };
   paintBar();
+  viewers.add(viewer);
+  requestAnimationFrame(follow);
   return viewer;
 }
 
@@ -219,7 +245,6 @@ app.registerExtension({
     nodeType.prototype.onNodeCreated = function () {
       const result = created?.apply(this, arguments);
       this.samuraiforgeViewer = addViewer(this);
-      viewers.add(this.samuraiforgeViewer);
       this.setSize([Math.max(this.size[0], 640), Math.max(this.size[1], 560)]);
       const removed = this.onRemoved;
       this.onRemoved = function () { viewers.delete(this.samuraiforgeViewer); return removed?.apply(this, arguments); };
