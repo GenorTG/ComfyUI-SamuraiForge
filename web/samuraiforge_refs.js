@@ -288,6 +288,7 @@ function card(node, item, index, redraw) {
   const toggle = iconButton(item.enabled === false ? "◻" : "◼", "Enabled", () => {
     const items = read(node);
     items[index].enabled = items[index].enabled === false;
+    delete items[index].auto_off;
     write(node, items);
     redraw();
   });

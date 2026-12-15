@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { fitPictures } from "./samuraiforge_edit_mode_ui.js";
 
 // Krea Edit Prepare presets: one pick sets the edit LoRA, positions and boosts here, the edit job on Model and the mask of each picture on References.
 export const ROUTE = "/samuraiforge/v2/krea-edit-presets";
@@ -29,6 +30,7 @@ export function applyEditPreset(node, preset) {
   if (model && preset.jobs?.length) {
     set(model, "edit_model", true);
     if (!preset.jobs.includes(widget(model, "edit_mode")?.value)) set(model, "edit_mode", preset.jobs[0]);
+    fitPictures(node.graph, widget(model, "edit_mode")?.value);
   }
   const focus = preset.focus || [];
   for (const board of boards(node)) {

@@ -40,12 +40,12 @@ ROLES = {
     "KREA_EDIT_PREPARE": "edit_prepare", "SUBJECT_MASK": "subject_mask", "MASK_PREPARE": "edit_mask",
     "H3_CONTINUITY": "continuity", "H3_JOIN": "join_source", "H3_DIRECTOR": "director", "H3_PARTS": "director", "H3_SEQUENCE": "director",
     "FRAME_INTERPOLATE": "optional_rife", "VIDEO_CLEANUP": "optional_cleanup",
-    "LOREBOOK": "lorebook", "PROMPT_WRITER_REFERENCE": "writer_reference",
+    "PROMPT_WRITER_REFERENCE": "writer_reference",
 }
 
 SECTIONS = {
     "presets": "Presets", "model": "Model", "writer_model": "Model", "edit_lora": "Model", "loras": "LoRAs",
-    "format": "Format", "prompt": "Prompt", "prompt_writer": "Prompt", "prompt_review": "Prompt", "lorebook": "Prompt",
+    "format": "Format", "prompt": "Prompt", "prompt_writer": "Prompt", "prompt_review": "Prompt",
     "writer_reference": "Prompt", "director": "Director", "sampling_first": "Sampling", "sampling_settings": "Sampling",
     "sample_first": "Sampling", "sample_refine": "Sampling", "save_image": "Output", "save_video": "Output",
     "compare": "Output", "run_inspect": "Output", "reference": "Inputs", "references": "Inputs", "reference_board": "Inputs",
@@ -55,7 +55,7 @@ SECTIONS = {
 
 ORDER = ["presets", "model", "writer_model", "loras", "edit_lora", "reference", "references", "reference_board", "source_video",
          "source_clip", "audio", "edit_prepare", "subject_mask", "edit_mask", "format", "prompt", "prompt_writer", "prompt_review",
-         "lorebook", "writer_reference", "director", "sampling_first", "sampling_settings", "sample_first", "sample_refine",
+         "writer_reference", "director", "sampling_first", "sampling_settings", "sample_first", "sample_refine",
          "save_image", "save_video", "compare", "run_inspect"]
 
 # widget name (as the web JS adds it) -> editor kind

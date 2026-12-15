@@ -4,7 +4,7 @@ Every V2 stage passes one `SAMURAI_V2_PIPE` value. It carries three kinds of dat
 
 | Part | What it is | Who writes it |
 |---|---|---|
-| `settings` | configuration: format, sampling, prompt, references, lorebooks | the node that owns that section |
+| `settings` | configuration: format, sampling, prompt, references | the node that owns that section |
 | `artifacts` | live tensors and models: model, clip, vae, latent, positive, negative, text, images | the stage that produced them |
 | `history` | the names of the sections that ran, in order | `evolve()` |
 
@@ -53,7 +53,6 @@ Prompt node is set to `raw`, the text is yours, so it is never dropped.
 | Encoder | `images` | new latent |
 | Sampler | `images` | new samples |
 | Sampling Settings | `images` | new seed or steps |
-| Lorebook | `text`, `positive`, `negative` | the book changes the prompt |
 | Writer | `positive`, `negative` | a new prompt must be encoded again |
 
 Text you typed yourself (`source: raw` on the Prompt node) is **never** dropped by a reference

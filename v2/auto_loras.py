@@ -11,11 +11,12 @@ import re
 from pathlib import Path
 
 import folder_paths
+import numpy as np
+import torch
 from aiohttp import web
 from server import PromptServer
 
 from .. import data_store, lora_loader
-from .lorebook import embed as _embed_texts
 from ..console import say
 
 SUFFIX = ".samuraiforge.json"
@@ -26,7 +27,34 @@ NAME_MAX = 80
 # words too common to say anything about the request; they never act as triggers
 STOPWORDS = {"a", "an", "and", "are", "at", "by", "for", "from", "her", "his", "in", "is", "its",
              "of", "on", "or", "the", "their", "to", "with"}
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"
+_EMBEDDER = {}
 _index = {}  # sidecar path -> ((mtime, size), entry)
+
+
+def _embedder():
+    """The embedding model and its tokenizer, loaded once per session; a download only happens the first time."""
+    if "model" not in _EMBEDDER:
+        from transformers import AutoModel, AutoTokenizer
+        say(f"automatic LoRAs: loading {EMBED_MODEL} (downloaded on first use)...")
+        tokenizer = AutoTokenizer.from_pretrained(EMBED_MODEL)
+        model = AutoModel.from_pretrained(EMBED_MODEL).eval()
+        model.to("cuda" if torch.cuda.is_available() else "cpu")
+        _EMBEDDER.update(tokenizer=tokenizer, model=model)
+    return _EMBEDDER["tokenizer"], _EMBEDDER["model"]
+
+
+def embed(texts):
+    tokenizer, model = _embedder()
+    vectors = []
+    with torch.no_grad():
+        for start in range(0, len(texts), 32):
+            batch = tokenizer(texts[start:start + 32], padding=True, truncation=True, max_length=256, return_tensors="pt").to(model.device)
+            hidden = model(**batch).last_hidden_state
+            mask = batch["attention_mask"].unsqueeze(-1)
+            pooled = (hidden * mask).sum(1) / mask.sum(1).clamp(min=1)
+            vectors.append(torch.nn.functional.normalize(pooled, dim=-1).cpu().numpy())
+    return np.concatenate(vectors) if vectors else np.zeros((0, 384), dtype=np.float32)
 
 
 def _roots():
@@ -297,7 +325,7 @@ def _vectors(family, listed):
     if cached and cached[0] == stamp:
         return cached[1]
     try:
-        vectors = _embed_texts([_entry_text(entry) for entry in listed])
+        vectors = embed([_entry_text(entry) for entry in listed])
     except Exception as error:  # a download or model failure must not stop the writer
         say(f"auto LoRA vectors unavailable ({error}); using wording only.", "warn")
         return None
@@ -314,7 +342,7 @@ def rank(family, text, limit=8, threshold=0.0):
     if vectors is None or len(vectors) != len(listed):
         return []
     try:
-        query = _embed_texts([text or ""])[0]
+        query = embed([text or ""])[0]
     except Exception as error:
         say(f"auto LoRA vectors unavailable ({error}); using wording only.", "warn")
         return []

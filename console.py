@@ -11,7 +11,7 @@ COLOUR = not os.environ.get("NO_COLOR")
 BADGE = "\x1b[1;97;41m 侍 SAMURAI FORGE \x1b[0m" if COLOUR else "[Samurai Forge]"
 LEVELS = {"info": "\x1b[0m", "done": "\x1b[32m", "warn": "\x1b[33m", "error": "\x1b[1;31m", "detail": "\x1b[2m"}
 # the module that speaks, named for the part of the pack it belongs to
-AREAS = {"prompting": "writer", "h3_plan": "planner", "agent": "writer", "writer_reference": "writer", "lorebook": "writer",
+AREAS = {"prompting": "writer", "h3_plan": "planner", "agent": "writer", "writer_reference": "writer",
          "h3_director": "director", "h3_sequence": "director", "h3_runs": "director", "h3": "video", "minimax_decode": "video",
          "video_save": "save", "frame_interpolation": "rife", "rtx": "rtx", "image": "image", "krea": "krea", "upscale": "upscale",
          "steppe_upscale": "upscale", "shared": "loras", "lora_loader": "loras", "auto_loras": "loras", "edit_loras": "loras",

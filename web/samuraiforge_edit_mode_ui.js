@@ -43,6 +43,33 @@ function upstreamModel(node) {
 
 const REFERENCE_NODE = "SAMURAI_V2_IMAGE_REFERENCES";
 
+/** Switches off the pictures an edit job has no place for, and back on when a job needs them again; one you switched off yourself stays off. */
+export function fitPictures(graph, job) {
+  const used = JOB_PICTURES[job] || Infinity;
+  for (const board of (graph?._nodes || []).filter((entry) => entry.type === REFERENCE_NODE)) {
+    let items;
+    try { items = JSON.parse(widget(board, "items")?.value || "[]"); } catch { continue; }
+    const slot = (item) => String(item.slot || "");
+    const listed = items.filter((item) => item?.kind === "image" && slot(item) !== "none" && (item.enabled !== false || item.auto_off));
+    // the order the node passes them on: once a slot is picked, A comes first and the rest stay out
+    const slotted = ["a", "b"].flatMap((name) => listed.filter((item) => slot(item) === name));
+    let changed = false;
+    (slotted.length ? slotted : listed).forEach((item, index) => {
+      const on = index < used;
+      if (on === (item.enabled !== false)) return;
+      item.enabled = on;
+      if (on) delete item.auto_off;
+      else item.auto_off = true;
+      changed = true;
+    });
+    if (!changed) continue;
+    const target = widget(board, "items");
+    target.value = JSON.stringify(items);
+    target.callback?.(target.value);
+    board.onConfigure?.(board.serialize());
+  }
+}
+
 function upstreamReferences(node) {
   const seen = new Set();
   let current = node;
@@ -165,6 +192,7 @@ function attachPrompt(node) {
     if (!target) return;
     target.value = mode.value;
     target.callback?.(mode.value);
+    fitPictures(node.graph, mode.value);
     node.samuraiforgeEditPaint?.();
     node.graph?.setDirtyCanvas?.(true, true);
   });

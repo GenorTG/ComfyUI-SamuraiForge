@@ -22,7 +22,6 @@ from PIL import Image, ImageDraw
 from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, picture_allowance
-from . import lorebook as _lorebook
 from . import auto_loras as auto_lora_library
 from .. import lora_loader
 from ..console import say
@@ -277,6 +276,25 @@ _CUMSHOT_NOTE = ("\n\nCumshot: first he pulls out and holds his penis in his han
                  "and lands there, thick, white and glossy, and stays where it lands. The act before it stops. Nothing comes from anywhere but the tip of the penis. "
                  "The pull-out ends the penetration: any rule that the shaft stays inside her holds only until then. Afterwards there is one penis, in his hand, "
                  "and nothing is inside her.")
+# image and video models turn one "sweaty" or "wet" into droplets over the whole person; small writers copy the word unless told beside the request
+_LIQUID = re.compile(r"(?i)\b(?:sweat(?:y|s|ing|ed)?|perspir\w*|wet|wetness|damp|moist\w*|dripping|drenched|soak(?:ed|ing)|glisten\w*|oiled|oily|tears|crying|drool\w*|saliva|spit|droplets?)\b")
+_LIQUID_MUCH = re.compile(r"(?i)\b(?:dripping|drenched|soak(?:ed|ing)|covered in|all over|pouring|heav(?:y|ily)|beads|droplets?)\b")
+_LIQUID_SMALL = ("It is a small amount on one or two exact places, the ones the request names or else the one or two where it would really show, "
+                 "and every other part of the skin is written with its normal tone and texture. ")
+_LIQUID_LARGE = "Write as much as the request asks for, place by place, naming each body part it is on; parts the request leaves out keep their normal skin. "
+
+
+def _liquid_note(requested, tags):
+    if not _LIQUID.search(requested):
+        return ""
+    amount = _LIQUID_LARGE if _LIQUID_MUCH.search(requested) else _LIQUID_SMALL
+    if tags:
+        return ("\n\nLiquid on a person: " + amount + "Every liquid tag names its place, like \"light sweat on forehead\" or \"wet hair\"; "
+                "that tag stands in for the request's own word, so leave out bare tags such as sweaty, sweat, wet or shiny skin.")
+    return ("\n\nLiquid on a person: " + amount + "Say it once, like \"a light sheen of sweat on the forehead and collarbones\" or \"wet hair and a few water drops on the shoulders\"; "
+            "that sentence stands in for the request's own word, so never call the person, the body or the skin sweaty, wet, damp, slick or glistening.")
+
+
 _POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
 
 
@@ -723,6 +741,12 @@ def _writer_context(pipe, h3):
         videos = [video]
     if video is None and videos:
         video = videos[0]
+    allow = picture_allowance(pipe)
+    descriptions = references.get("descriptions", [])
+    if allow:
+        images, mapping = images[:allow], mapping[:allow]
+        pictures = [entry for entry in descriptions if entry.get("kind") == "image"][:allow]
+        descriptions = [entry for entry in descriptions if entry.get("kind") != "image" or entry in pictures]
     picture_count = len(images)
     # Extra clips are represented by sampled frames, retaining their own video labels.
     for index, frames in enumerate(videos[1:], 2):
@@ -751,17 +775,13 @@ def _writer_context(pipe, h3):
                               "semantics": "unavailable; use supplied user descriptions"})
     width, height = fmt.get("width"), fmt.get("height")
     orientation = fmt.get("orientation") or ("landscape" if width > height else "portrait" if height > width else "square") if width and height else fmt.get("orientation")
-    allow = picture_allowance(pipe)
-    if allow:
-        images = images[:allow]
-        mapping = mapping[:allow]
     context = {"family": pipe["family"], "mode": mode, "writer_mode": mode_key,
                "edit_mode": edit_mode(pipe),
                "orientation": orientation, "width": width, "height": height,
                "duration": fmt.get("duration", fmt.get("seconds")), "fps": fmt.get("fps"),
                "references": mapping + [f"Video {i + 1}: reference video" for i in range(len(videos))],
                "picture_count": picture_count, "video_count": len(videos), "contact_sheet": contact_sheet,
-               "audio": audio_context, "descriptions": references.get("descriptions", []),
+               "audio": audio_context, "descriptions": descriptions,
                "audio_semantics": "unavailable" if audios else "no audio reference",
                "continuity": pipe["settings"].get("continuity", {}),
                "writer_reference": str(guide_settings.get("instructions", "")) if extra else "",
@@ -1623,25 +1643,7 @@ class ImagePromptWriter(io.ComfyNode):
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
         user_text = prompt["text"]
         requested = prompt.get("facts") or prompt["text"]
-        lore = pipe["settings"].get("lorebooks") or ([pipe["settings"]["lorebook"]] if pipe["settings"].get("lorebook") else [])
-        lore_entries = []
-        if lore:
-            idea = prompt["text"].split(_POSITION_REFERENCE)[0]
-            if any(entry.get("position_reference") == "replace" for entry in lore):
-                user_text = requested = idea
-            # respect the Lorebook node's max_entries: the old fixed 5-entry cap ignored it
-            budget = min(64, sum(int(entry.get("max_entries", 4)) for entry in lore))
-            for entry in lore:
-                if budget <= 0:
-                    break
-                found = _lorebook.matched(entry["book"], idea, min(entry["max_entries"], budget), entry.get("semantic", False), entry.get("threshold", .45), entry.get("entry_toggles"))
-                lore_entries += found
-                budget -= len(found)
-            lore_entries = list({(entry.get("comment") or entry["key"][0]): entry for entry in lore_entries}.values())
-            if lore_entries:
-                system_base += _lorebook.section(lore_entries)
-                say("lorebook: " + ", ".join(entry.get("comment") or entry["key"][0] for entry in lore_entries))
-        if _CUMSHOT.search(requested) and not lore_entries:
+        if _CUMSHOT.search(requested):
             user_text += _CUMSHOT_NOTE
         # an idea's own Sound and Music fields; an action brief and Idea Advanced already carry theirs in the text
         directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
@@ -1759,6 +1761,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. Each names hair, eyes, "
                           "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
+        user_text += _liquid_note(requested, pipe["family"] == "anima")
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, video, *images)
@@ -1888,7 +1891,7 @@ class ImagePromptWriter(io.ComfyNode):
                     if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                         text = _fix_clone_opener(text, requested, male)
                     text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
-                    writer = {"status": "valid", "model": _model_label(writer_model), "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries], "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
+                    writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
                     if auto_loras:
                         try:
@@ -1933,7 +1936,6 @@ class ImagePromptWriter(io.ComfyNode):
                 text = _fix_clone_opener(text, requested, male)
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
             writer = {"status": "unchecked", "model": _model_label(writer_model),
-                      "lorebook": [entry.get("comment") or entry["key"][0] for entry in lore_entries],
                       "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                       "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
             if auto_loras:

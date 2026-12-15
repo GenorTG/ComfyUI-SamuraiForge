@@ -101,8 +101,6 @@ def markdown(pipe, title, settings=False):
                 lines += ["Problems found in this attempt:", *(f"- {issue}" for issue in record["validation"]), ""]
         if attempts and attempts[-1].get("request"):
             lines += ["### What the writer was asked", *_fence(attempts[-1]["request"]), ""]
-        if writer.get("lorebook"):
-            lines += ["### Lorebook entries used", *(f"- {entry}" for entry in writer["lorebook"]), ""]
         if writer.get("preset_mismatch"):
             lines += [f"_Template note: {writer['preset_mismatch']}_", ""]
     if text:

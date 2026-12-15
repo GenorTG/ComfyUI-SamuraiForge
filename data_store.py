@@ -1,7 +1,7 @@
 """What the user adds to Samurai Forge lives in one folder inside ComfyUI's models directory, so it travels with the models.
 
 Shipped presets and templates stay in the pack; everything the user saves or imports (their own profiles, presets, action
-entries, lorebooks, saved prompts, ideas, image descriptions and tags, caches) is read from and written to `models/SamuraiForge`.
+entries, saved prompts, ideas, image descriptions and tags, caches) is read from and written to `models/SamuraiForge`.
 A store that has not been moved yet is still read from its old place.
 """
 import json

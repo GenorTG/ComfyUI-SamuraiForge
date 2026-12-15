@@ -6,7 +6,7 @@ import json
 import torch
 from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, picture_allowance
 from . import focus, masking, media
 from .h3 import grown
 
@@ -92,6 +92,9 @@ class ImageReferences(io.ComfyNode):
         ordered = listed
         if any(slot in ("a", "b") for slot in slots):
             ordered = [item for slot in ("a", "b") for item in listed if str(item.get("slot") or "") == slot]
+        # a job for one picture gets one: the writer, Edit Prepare and the encoder all read what this node passes on
+        allowance = picture_allowance(pipe) or None
+        ordered = ordered[:allowance]
         for item in ordered:
             file = item.get("file") or ""
             if not file:
@@ -108,6 +111,7 @@ class ImageReferences(io.ComfyNode):
             for index in range(batch.shape[0]):
                 frame = batch[index:index + 1]
                 entries.append({"image": frame, "mask": torch.zeros(frame.shape[:3], device=frame.device), "name": "", "description": "", "focus": ""})
+        entries = entries[:allowance]
         descriptions = []
         for number, entry in enumerate(entries, 1):
             entry["name"] = entry["name"] or f"image {number}"
