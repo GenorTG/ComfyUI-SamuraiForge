@@ -123,7 +123,7 @@ function attachReferences(node, row) {
         ? (slot === "b" ? "Picture B" : slot === "a" ? "Picture A" : index === 0 ? "Picture A" : "Picture B")
         : (item.name || `Picture ${index + 1}`);
       const number = element("span", { textContent: tag }, "opacity:.65;flex:0 0 auto");
-      const input = element("textarea", { rows: 1, value: item.description || "", placeholder: "what this picture gives the edit" },
+      const input = element("textarea", { rows: 1, value: item.description || "", placeholder: "who or what this is, and what must stay: braces, grey eyes, dark skin…" },
         `${FIELD};resize:none;min-height:26px;max-height:96px;line-height:1.35;overflow:hidden`);
       // start one line tall and grow to the text, so a long instruction is readable without dragging
       const grow = () => {

@@ -277,7 +277,7 @@ _CUMSHOT_NOTE = ("\n\nCumshot: first he pulls out and holds his penis in his han
                  "The pull-out ends the penetration: any rule that the shaft stays inside her holds only until then. Afterwards there is one penis, in his hand, "
                  "and nothing is inside her.")
 # image and video models turn one "sweaty" or "wet" into droplets over the whole person; small writers copy the word unless told beside the request
-_LIQUID = re.compile(r"(?i)\b(?:sweat(?:y|s|ing|ed)?|perspir\w*|wet|wetness|damp|moist\w*|dripping|drenched|soak(?:ed|ing)|glisten\w*|oiled|oily|tears|crying|drool\w*|saliva|spit|droplets?)\b")
+_LIQUID = re.compile(r"(?i)\b(?:sweat(?:y|s|ing|ed)?|perspir\w*|wet|wetness|damp|moist\w*|dripping|drenched|soak(?:ed|ing)|glisten\w*|oiled|oily|tears|crying|droplets?)\b")
 _LIQUID_MUCH = re.compile(r"(?i)\b(?:dripping|drenched|soak(?:ed|ing)|covered in|all over|pouring|heav(?:y|ily)|beads|droplets?)\b")
 _LIQUID_SMALL = ("It is a small amount on one or two exact places, the ones the request names or else the one or two where it would really show, "
                  "and every other part of the skin is written with its normal tone and texture. ")
@@ -293,6 +293,45 @@ def _liquid_note(requested, tags):
                 "that tag stands in for the request's own word, so leave out bare tags such as sweaty, sweat, wet or shiny skin.")
     return ("\n\nLiquid on a person: " + amount + "Say it once, like \"a light sheen of sweat on the forehead and collarbones\" or \"wet hair and a few water drops on the shoulders\"; "
             "that sentence stands in for the request's own word, so never call the person, the body or the skin sweaty, wet, damp, slick or glistening.")
+
+
+# saliva is written only when asked for: naming it in any other note is enough for a small writer to add it, and the image model then pours it
+_SALIVA = re.compile(r"(?i)\b(?:drool\w*|saliva|spit(?:s|ting|tle)?|slobber\w*|dribbl\w*)\b")
+
+
+_SALIVA_MUCH = re.compile(r"(?i)\b(?:heav(?:y|ily)|lots|a lot|excessive\w*|everywhere|all over|covered in|pouring|streaming)\b")
+_WET_MOUTH = re.compile(r"(?i)\b(?:wet|shiny|moist|shines)\b[^.]*\b(?:lips?|mouth|chin)\b|\b(?:lips?|mouth|chin)\b[^.]*\b(?:wet|shiny|moist|shines)\b")
+# what a writer adds on its own; a scene with water in it keeps it
+_UNASKED_MOISTURE = re.compile(r"(?i)\b(?:sweat(?!er|shirt|pants|band)\w*|perspir\w*|moisture|moist|dewy|droplets?|glisten\w*)\b")
+_WATERY = re.compile(r"(?i)\b(?:rain\w*|water\w*|pool|swim\w*|shower\w*|bath\w*|sea|lake|river|ocean|beach|surf\w*|snow\w*|fog\w*|mist\w*|steam\w*|sauna|storm\w*|dew)\b")
+
+
+def _saliva_note(requested, tags):
+    if not _SALIVA.search(requested):
+        return ""
+    if tags:
+        return ("\n\nDrool: think about how much this moment would really show and tag only that, with its place, like \"wet lower lip\" or \"thin drool at corner of mouth\", "
+                "in place of bare tags such as drooling or saliva. More than that only when the request's own words say more.")
+    # tested on Krea 2: the nouns saliva, drool, streak and trickle come out as thick white strings, the wet look itself comes out real
+    return ("\n\nDrool: think about how much this moment would really show, and describe in one sentence how it looks on the skin: \"his lower lip is wet and shiny\", "
+            "\"a faint transparent wet line shines on the skin below the corner of her mouth\". That look stands in for the words drool, saliva, spit, streak, string and drip, which the model draws as thick white strings. "
+            "A little is one such spot; more than that only when the request's own words say more.")
+
+
+def _drop_unasked_liquids(text, requested, tags):
+    """Sweat, moisture or drool the request never asked for is the writer's decoration, and the image model spreads it over the whole person."""
+    unasked = [] if _SALIVA.search(requested) else [_SALIVA]
+    if not _LIQUID.search(requested) and not _WATERY.search(requested):
+        unasked.append(_UNASKED_MOISTURE)
+    # the look of a little drool is written; the word beside it would still be drawn as a thick string
+    if not tags and _SALIVA.search(requested) and not _SALIVA_MUCH.search(requested) and _WET_MOUTH.search(text):
+        unasked.append(_SALIVA)
+    for pattern in unasked:
+        if tags:
+            text = ", ".join(tag.strip() for tag in text.split(",") if not pattern.search(tag)) or text
+        else:
+            text = _drop_clauses(text, pattern) or text
+    return text
 
 
 _POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
@@ -1382,6 +1421,16 @@ def negatives_rule(negative):
             "If the request itself asks for an unwanted thing, the request wins for that one thing.")
 
 
+# jobs that keep the photo itself need no description of the face; every other one redraws it from the reference
+_PHOTO_STAYS = ("in-place", "add object", "remove object", "restyle")
+_LIKENESS = ("\n\n# Likeness\nLook closely at every picture a person is taken from. "
+             "What the request or that picture's own description says about the person (origin, skin colour, a feature) is what matters most: write each of those in the user's words and add the exact detail the picture shows for it. "
+             "Then find the two to four details that set this person apart from an average face, the ones a copy gets wrong first and a friend would miss. Check the teeth and anything worn on them, the exact eye colour, "
+             "the exact hair shade, hairstyle and hairline, facial hair, the height of the forehead, the brows, nose, lips, jaw and ears, the width of the neck, the skin tone, and the marks on the skin; when the whole body is taken over, its build and proportions too. "
+             "Write them where that person is introduced, as plain facts with colour, size and place. Use the proper name of a hairstyle or a shape only when the picture leaves no doubt; a wrong name changes the face, so otherwise leave that feature to the picture. "
+             "Call a grown person a woman or a man. Write only what the picture clearly shows or the user says, and follow the request where it changes one of them.")
+
+
 def _mask_note(focus):
     """What a masked Krea reference is for; the writer gets it cut out on plain grey."""
     note = (f" [The user masked this photo to carry over only this: {focus or 'the part that is visible'}. You see it cut out on plain grey. "
@@ -1668,8 +1717,7 @@ class ImagePromptWriter(io.ComfyNode):
         if explicit and _SEX_REQUEST.search(requested):
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
                           "Wetness stays a small, local detail at the join: a faint shine on her lips and the entering shaft, no more. "
-                          "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet. "
-                          "Saliva stays a small amount at the lips when the request includes the mouth, never running from it or covering the face.")
+                          "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet.")
             if male and on("anatomy"):
                 user_text += (" He has exactly one penis and it is the only one in the frame: one shaft growing from his pubic bone, one glans at its tip, the scrotum below the base, "
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "
@@ -1761,7 +1809,9 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. Each names hair, eyes, "
                           "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
-        user_text += _liquid_note(requested, pipe["family"] == "anima")
+        if picture_count and (mode == "ref2va" if cls.H3 else pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS):
+            user_text += _LIKENESS
+        user_text += _liquid_note(requested, pipe["family"] == "anima") + _saliva_note(requested, pipe["family"] == "anima")
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
                                    checks, thinking_tokens, video, *images)
@@ -1806,6 +1856,7 @@ class ImagePromptWriter(io.ComfyNode):
                         text = _drop_unrequested_garments(text, prompt.get("text", ""))
                 if prompt.get("source") == "idea" and not cls.H3:
                     text = _grounded(text, user_text, tags=pipe["family"] == "anima")
+                text = _drop_unasked_liquids(text, requested, pipe["family"] == "anima")
                 audio_text = ""
                 if cls.H3 and text.strip():
                     text = _H3_EMPTY_REF.sub("", _h3_headings(text, mode))
