@@ -24,9 +24,9 @@ const CSS = `
 .pfmp-status[hidden]{display:none}
 `;
 
-// auto-apply is per workflow: nothing touches your sampling settings unless the node's auto box is on
-const autoOn = (node) => node?.properties?.samuraiforgeProfileAuto === true;
 const typeOf = (node) => node.comfyClass || node.type;
+// auto-apply is per workflow: on for H3 models until you untick it, off for image models until you tick it
+const autoOn = (node) => node?.properties?.samuraiforgeProfileAuto ?? typeOf(node) === H3_NODE;
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const tagless = (value) => String(value || "").replace(TAG, "").trim();
 const pathOf = (value) => tagless(value).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();

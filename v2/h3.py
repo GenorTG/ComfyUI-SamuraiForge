@@ -354,8 +354,8 @@ def sampling_inputs():
         io.Int.Input("steps", default=8, min=1, max=1000), io.Float.Input("cfg", default=1.0, min=0, max=100, step=0.1),
         io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
         io.Combo.Input("scheduler", options=list(dict.fromkeys([*comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="beta57"),
-        io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1),
-        io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1)]
+        io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1, tooltip="0 = the model's own video shift (12 for MiniMax H3)."),
+        io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1, tooltip="0 = the model's own audio shift (3 for MiniMax H3).")]
 
 
 def refresh_keyframes(pipe, positive, latent):
@@ -586,8 +586,8 @@ class H3Sample(io.ComfyNode):
             io.Float.Input("cfg", default=1.0, min=0.0, max=100.0, step=0.1),
             io.Combo.Input("sampler_name", options=comfy.samplers.KSampler.SAMPLERS, default="euler"),
             io.Combo.Input("scheduler", options=list(dict.fromkeys([*comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="beta57"),
-            io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1),
-            io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1)],
+            io.Float.Input("shift_video", default=0.0, min=0.0, max=100, step=0.1, tooltip="0 = the model's own video shift (12 for MiniMax H3)."),
+            io.Float.Input("shift_audio", default=0.0, min=0.0, max=100, step=0.1, tooltip="0 = the model's own audio shift (3 for MiniMax H3).")],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
     @classmethod
