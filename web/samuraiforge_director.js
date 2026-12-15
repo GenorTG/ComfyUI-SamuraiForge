@@ -157,8 +157,6 @@ function director(node) {
   const settingsFull = element("div", "display:none;flex:1;min-height:0;overflow:auto;padding:12px;gap:10px;flex-direction:column");
   const settingsNav = element("div", "display:flex;gap:4px;flex-wrap:wrap;flex:none");
   const settingsBody = element("div", "display:flex;flex-direction:column;gap:8px");
-  // the runs of this Director (prompt ids): live frames of any other run on the server are not shown here
-  const ownRuns = new Set();
   const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan", clip: null };
   const auto = () => section("auto");
   const scene = () => section("scene");
@@ -454,7 +452,7 @@ function director(node) {
     keys.focus({ preventScroll: true });
   });
   const autoTab = button("Write", "The video prompt: the writer plans it into parts, and you can change each part on the timeline", () => { state.view = "plan"; state.centre = "write"; refresh(); });
-  const previewModeTab = button("Live preview", "Watch the sampling in progress and the parts already made", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
+  const previewModeTab = button("Run preview", "The plan, and each part as soon as it is made. The sampling itself shows in the Preview node.", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
   const settingsModeTab = button("Settings", "Size, sampling, second pass, joining parts, the prompt writer and the run", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
   toolbar.append(autoTab, previewModeTab, settingsModeTab, message, summary, full);
   // ---- scenes: each piece of work is a scene, saved under a name in models/SamuraiForge/scenes ----
@@ -862,24 +860,20 @@ function director(node) {
   // long text reads from the top and scrolls, instead of spilling over the top edge of the centred screen
   const READING = "position:absolute;inset:0;overflow:auto;padding:14px 16px;text-align:left;white-space:pre-wrap;line-height:1.55;opacity:.9";
   const liveClips = element("div", "position:absolute;inset:0;display:none;gap:8px;padding:10px;overflow:auto;flex-wrap:wrap;align-content:flex-start");
-  // a live preview of the sampling in progress, from the Live Preview node upstream
-  const liveVideo = element("video", "width:100%;height:100%;object-fit:contain", { muted: true, playsInline: true, loop: true });
   // a finished part, at its saved resolution and with its sound
   const clipVideo = element("video", "width:100%;height:100%;object-fit:contain", { preload: "auto", playsInline: true, controls: true });
   clipVideo.style.display = "none";
-  const liveImage = element("img", "width:100%;height:100%;object-fit:contain", { style: "display:none", alt: "Live sampling preview" });
-  const liveStrip = element("div", "position:absolute;left:6px;right:6px;top:6px;display:none;padding:2px 8px;border-radius:4px;background:#000a;font:12px sans-serif;pointer-events:none");
-  screen.append(blank, still, motion, result, liveVideo, liveImage, clipVideo, liveClips, liveStrip, caption);
-  // the preview tab: plan text, the clips already rendered, and the sampling in progress
+  screen.append(blank, still, motion, result, clipVideo, liveClips, caption);
+  // the run preview tab: the plan text and the parts already rendered
   const previewTabs = element("div", "display:none;gap:4px;padding:5px;flex:none;flex-wrap:wrap;align-items:center");
   const previewPane = (name) => {
     if (name === "clips" && state.previewPane === "clips" && state.clip) { state.clip = null; clipVideo.pause(); clipVideo.removeAttribute("src"); clipVideo.style.display = "none"; }
     state.previewPane = name;
     paintPreviewTabs(); refresh();
   };
-  const previewTabBar = ["plan", "clips", "current"].map((name) => {
-    const control = button({ plan: "Plan text", clips: "Finished clips", current: "Sampling now" }[name],
-      name === "plan" ? "The plan and every part's prompt" : name === "clips" ? "The parts already rendered" : "The sampling in progress",
+  const previewTabBar = ["plan", "clips"].map((name) => {
+    const control = button({ plan: "Plan text", clips: "Finished parts" }[name],
+      name === "plan" ? "The plan and every part's prompt" : "The parts already rendered",
       () => previewPane(name));
     return [name, control];
   });
@@ -898,6 +892,7 @@ function director(node) {
   const sounds = new Map();
 
   function show(model) {
+    show.spans = model.spans;
     const watching = state.view === "result" && state.result;
     const previewing = state.view === "live";
     const total = model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS;
@@ -920,37 +915,6 @@ function director(node) {
     liveClips.style.display = previewing && state.previewPane === "clips" && !clipOpen ? "flex" : "none";
     clipVideo.style.display = clipOpen ? "" : "none";
     if (previewing) {
-      // the Preview tab: the plan, the clips already rendered, or the sampling in progress
-      const wantVideo = state.previewPane === "current" && liveVideo.src;
-      liveVideo.style.display = wantVideo ? "" : "none";
-      // the sampling preview is the animated WebP the store keeps (37 frames), refreshed only when a new step lands;
-      // data-URL mp4 is blocked by --disable-api-nodes and stalls on its first frame in the node
-      const wantStream = state.previewPane === "current" && !liveVideo.src;
-      if (wantStream && liveImage.dataset.live !== "1") {
-        liveImage.dataset.live = "1";
-        const tick = async () => {
-          if (liveImage.dataset.live !== "1") return;
-          if (liveStoreReady) await liveStoreReady;
-          try {
-            const reply = await api.fetchApi(`/samuraiforge/live.webp?t=${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-              { cache: "no-store", headers: { "Cache-Control": "no-cache", "Pragma": "no-cache" } });
-            if (reply.status === 204 || !ownRuns.has(reply.headers.get("X-Preview-Prompt"))) { reply.body?.cancel?.(); }
-            else {
-              const stamp = reply.headers.get("X-Preview-Time") || "";
-              if (stamp !== liveImage.dataset.stamp) {
-                liveImage.dataset.stamp = stamp;
-                liveImage.src = URL.createObjectURL(await reply.blob());
-              } else {
-                reply.body?.cancel?.();
-              }
-            }
-          } catch { /* restarting */ }
-          setTimeout(tick, 1000);
-        };
-        tick();
-      }
-      if (!wantStream && liveImage.dataset.live === "1") { liveImage.dataset.live = ""; liveImage.removeAttribute("src"); }
-      liveImage.style.display = wantStream ? "" : "none";
       motion.style.display = "none";
       still.style.display = "none";
       caption.style.display = "none";
@@ -959,34 +923,30 @@ function director(node) {
         const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
-      } else if (state.previewPane === "clips") {
-        liveClips.replaceChildren();
-        let any = false;
-        (state.live || []).forEach((url, index) => {
-          if (!url) return;
-          any = true;
-          const card = element("div", "display:flex;flex-direction:column;gap:3px;cursor:pointer");
-          const thumb = element("img", "width:180px;height:110px;object-fit:cover;border:1px solid #4a86b8;border-radius:4px", { src: url });
-          const label = element("span", "font:11px sans-serif;opacity:.8", { textContent: "Part " + (index + 1) });
-          card.append(thumb, label);
-          card.addEventListener("click", () => {
-            state.playhead = (model.spans[index]?.start || 0) / FPS;
-            state.clip = url;
-            clipVideo.src = url;
-            clipVideo.play().catch(() => {});
-            refresh();
-          });
-          liveClips.append(card);
-        });
-        blank.style.cssText = CENTRED + (any ? ";display:none" : "");
-        blank.textContent = "No finished clips yet: each appears here as soon as it is decoded.";
       } else {
-        blank.style.cssText = CENTRED + (liveVideo.src || liveImage.src ? ";display:none" : "");
-        blank.textContent = "No live preview yet. It shows here while a clip samples.";
+        const made = JSON.stringify(state.live), any = state.live.some(Boolean);
+        // built once per new part: a redraw must not load every video again
+        if (liveClips.dataset.made !== made) {
+          liveClips.dataset.made = made;
+          liveClips.replaceChildren(...state.live.flatMap((url, index) => {
+            if (!url) return [];
+            const card = element("div", "display:flex;flex-direction:column;gap:3px;cursor:pointer");
+            card.append(element("video", "width:180px;height:110px;object-fit:cover;border:1px solid #4a86b8;border-radius:4px", { src: `${url}#t=0.1`, muted: true, preload: "metadata", playsInline: true }),
+              element("span", "font:11px sans-serif;opacity:.8", { textContent: `Part ${index + 1}` }));
+            card.addEventListener("click", () => {
+              state.playhead = (show.spans[index]?.start || 0) / FPS;
+              state.clip = url;
+              clipVideo.src = url;
+              clipVideo.play().catch(() => {});
+              refresh();
+            });
+            return [card];
+          }));
+        }
+        blank.style.cssText = CENTRED + (any ? ";display:none" : "");
+        blank.textContent = "No finished parts yet: each appears here as soon as it is decoded.";
       }
-      liveStrip.style.display = state.previewPane === "current" && liveStrip.textContent ? "block" : "none";
     } else {
-      if (liveStrip.style.display === "none") { liveVideo.style.display = "none"; liveImage.style.display = "none"; }
       motion.style.display = !watching && moving ? "" : "none";
       still.style.display = !watching && shown ? "" : "none";
       blank.style.cssText = CENTRED + (!watching && !shown && !moving ? "" : ";display:none");
@@ -1667,13 +1627,6 @@ function director(node) {
     autosave() { if (scene().name && scene().autosave !== false) saveScene(true); },
     result(url) { state.result = url; refresh(); },
     clearLive() {
-      liveVideo.pause();
-      liveVideo.removeAttribute("src");
-      liveStrip.style.display = "none";
-      liveImage.dataset.live = "";
-      liveImage.dataset.stamp = "";
-      liveImage.removeAttribute("src");
-      liveImage.style.display = "none";
       state.clip = null;
       clipVideo.pause();
       clipVideo.removeAttribute("src");
@@ -1688,20 +1641,7 @@ function director(node) {
       (state.live = state.live || [])[detail.index] = url;
       refresh();
     },
-    // the live sampling preview comes from the Live Preview node upstream, at its
-    // resolution / quality / fps settings: a short mp4 (or still) per sampling step
-    started(promptId) { self.clearLive(); ownRuns.add(promptId); },
-    live(detail) {
-      if (!detail.image || !ownRuns.has(detail.prompt_id)) return;
-      // sampling frames land in the live store, which the Current pane reads as one animated WebP;
-      // a finished clip's video is put away so it does not cover the new sampling
-      liveVideo.pause();
-      liveVideo.removeAttribute("src");
-      liveVideo.style.display = "none";
-      liveStrip.textContent = `${detail.label || "live preview"} · step ${detail.step}/${detail.total}`;
-      liveStrip.style.display = "block";
-      refresh();
-    },
+    started() { self.clearLive(); },
     // the plan as it was accepted, to keep and edit
     planned(detail) {
       put("parts_json", JSON.stringify(detail.parts));
@@ -1726,12 +1666,8 @@ function director(node) {
   return self;
 }
 
-// the live store outlives a page refresh; clear it before the pane reads it again
-let liveStoreReady = null;
-function resetLiveStore() {
-  liveStoreReady = api.fetchApi("/samuraiforge/live/clear", { method: "POST" }).catch(() => {});
-  return liveStoreReady;
-}
+// the server keeps the last sampling frames past a page refresh; the Preview node must not replay them
+const resetLiveStore = () => api.fetchApi("/samuraiforge/live/clear", { method: "POST" }).catch(() => {});
 
 app.registerExtension({
   name: "Samurai Forge.V2Director",
@@ -1739,9 +1675,8 @@ app.registerExtension({
     try { Object.assign(definitions, await (await api.fetchApi("/samuraiforge/director/fields")).json()); } catch { /* the panel shows what it can */ }
   },
   setup() {
-    // a finished, failed or stopped run leaves no preview behind: the pane is emptied
+    // a finished, failed or stopped run leaves no sampling frames behind; its parts stay until the next run
     const clearFrame = () => {
-      for (const entry of directors) entry.node.samuraiforgeDirector?.clearLive?.();
       resetLiveStore();
       // the preview encoder finishes its last job after the run reports success
       setTimeout(resetLiveStore, 1500);
@@ -1752,7 +1687,6 @@ app.registerExtension({
     // a refreshed page must not replay the previous run's sampling
     api.fetchApi("/queue").then((response) => response.json()).then((queue) => {
       if (!(queue.queue_running && queue.queue_running.length)) resetLiveStore();
-      else liveStoreReady = Promise.resolve();
     }).catch(() => resetLiveStore());
     api.addEventListener("samuraiforge.v2.plan", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.planned(detail);
@@ -1761,10 +1695,8 @@ app.registerExtension({
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.clip(detail);
     });
     api.addEventListener("samuraiforge.v2.director_run", ({ detail }) => {
-      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.started(detail.prompt_id);
+      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.started();
     });
-    // each Director keeps only the frames of the runs it announced, whatever node or workflow made the others
-    api.addEventListener("samuraiforge.preview", ({ detail }) => { for (const entry of directors) entry.live(detail); });
     api.addEventListener("execution_start", () => {
       resetLiveStore();
       for (const entry of directors) entry.autosave();

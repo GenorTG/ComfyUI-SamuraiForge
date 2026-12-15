@@ -36,12 +36,12 @@ function addViewer(node) {
   root.addEventListener("pointerdown", (event) => event.stopPropagation());
 
   // `chosen` is the view the user picked last; every run comes back to it
-  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null };
+  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null, muted: false, volume: 1 };
   let layers = [];
 
   const layer = (source, video) => {
     const media = video
-      ? element("video", LAYER, { src: source, muted: true, loop: true, autoplay: true, playsInline: true })
+      ? element("video", LAYER, { src: source, muted: true, loop: true, preload: "auto", playsInline: true })
       : element("img", LAYER, { src: source, draggable: false });
     stage.insertBefore(media, line);
     return media;
@@ -52,20 +52,36 @@ function addViewer(node) {
     line.style.left = `${share * 100}%`;
   };
 
-  function paint() {
-    for (const media of layers) { media.pause?.(); media.remove(); }
+  function paint(fresh = false) {
+    // another pass of the same run goes on where the last one was, playing only if that one was
+    const before = layers[0]?.tagName === "VIDEO" ? { time: layers[0].currentTime, playing: !layers[0].paused } : null;
+    for (const media of layers) {
+      media.remove();
+      if (media.tagName !== "VIDEO") continue;
+      media.pause();
+      media.removeAttribute("src");
+      media.load();
+    }
     layers = [];
     const base = state.base === LIVE ? null : state.views.find((view) => view.name === state.base);
     const over = state.views.find((view) => view.name === state.over && view.name !== state.base);
     if (state.base === LIVE && state.liveURL) layers.push(layer(state.liveURL, false));
     if (base) layers.push(layer(fileURL(base), base.kind === "video"));
     if (base && over) layers.push(layer(fileURL(over), over.kind === "video"));
-    // the viewed video plays with its sound; a browser that blocks sound before the first click gets it muted until then
-    const sound = layers[0];
-    if (sound?.tagName === "VIDEO" && state.base !== LIVE) {
-      sound.muted = false;
-      sound.play().catch(() => { sound.muted = true; sound.play().catch(() => {}); });
+    // a finished video waits for the user; its sound and volume stay as they were last set
+    const viewed = layers[0];
+    if (viewed?.tagName === "VIDEO") {
+      viewed.muted = state.muted;
+      viewed.volume = state.volume;
+      viewed.addEventListener("volumechange", () => {
+        if (viewed === layers[0]) Object.assign(state, { muted: viewed.muted, volume: viewed.volume });
+      });
+      if (before && !fresh) {
+        viewed.currentTime = before.time;
+        if (before.playing) viewed.play().catch(() => {});
+      }
     }
+    stage.title = layers[1]?.tagName === "VIDEO" ? "Click to play or pause" : "";
     blank.style.display = layers.length ? "none" : "flex";
     // the base plays with sound control; the laid-over copy follows its clock
     if (layers[0]?.tagName === "VIDEO") layers[0].controls = !layers[1];
@@ -118,8 +134,6 @@ function addViewer(node) {
     const box = stage.getBoundingClientRect();
     wipe(Math.min(Math.max((event.clientX - box.left) / box.width, 0), 1));
   });
-  // any click lets the page play sound: the viewed video gets it, never the compared one
-  stage.addEventListener("pointerdown", () => { if (layers[0]?.tagName === "VIDEO") layers[0].muted = false; });
   // a click plays or pauses both
   stage.addEventListener("click", () => {
     const [base, over] = layers;
@@ -140,12 +154,14 @@ function addViewer(node) {
     node,
     show(views) {
       if (!views?.length) return;
+      // the page replays the last result when it redraws the node: the player goes on undisturbed
+      if (state.base !== LIVE && JSON.stringify(views) === JSON.stringify(state.views)) return;
       state.views = views;
       const has = (name) => views.some((view) => view.name === name);
       const chosen = state.chosen && state.chosen.base !== LIVE && has(state.chosen.base) ? state.chosen : null;
       state.base = chosen ? chosen.base : has("final") ? "final" : views[0].name;
       state.over = chosen && has(chosen.over) && chosen.over !== state.base ? chosen.over : "";
-      paint();
+      paint(true);
     },
     started() {
       state.base = LIVE;
