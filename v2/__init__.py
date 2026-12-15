@@ -1,5 +1,5 @@
 """V2 nodes are registered separately from the frozen legacy keys."""
-from . import shared, live, media, refs, masking, performance, image, upscale, swap, krea, prompting, h3, h3_director, report, browser, resources, prompt_store, model_profiles, writer_presets, krea_presets, api_profiles, image_refs, writer_reference, auto_loras, edit_loras, mobile, pipe_check, scenes, chat  # noqa: F401  (these only register routes)
+from . import shared, live, media, refs, masking, performance, image, upscale, swap, krea, prompting, h3, h3_director, report, browser, resources, prompt_store, model_profiles, writer_presets, krea_presets, api_profiles, image_refs, writer_reference, auto_loras, edit_loras, mobile, pipe_check, scenes, chat, run_status  # noqa: F401  (these only register routes)
 
 MODULES = (shared, media, refs, masking, performance, image, upscale, swap, krea, prompting, h3, h3_director, report, browser, resources, prompt_store, image_refs, writer_reference)
 NODE_CLASS_MAPPINGS = {key: value for module in MODULES for key, value in module.NODE_CLASS_MAPPINGS.items()}
