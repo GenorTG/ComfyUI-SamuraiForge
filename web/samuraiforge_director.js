@@ -479,11 +479,19 @@ function director(node) {
   })]);
   const modeBar = element("div", "display:flex;gap:3px;flex-wrap:wrap;margin-left:auto");
   modeBar.append(...modeButtons.map(([, control]) => control));
+  const copyRow = element("div", "display:none;gap:4px;align-items:center"), copyName = element("input", FIELD + ";width:200px", { placeholder: "Name of the copy" });
+  copyName.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Enter") duplicateScene();
+    if (event.key === "Escape") copyRow.style.display = "none";
+  });
+  copyRow.append(copyName, button("Save copy", "", () => duplicateScene()), button("Cancel", "", () => { copyRow.style.display = "none"; }));
   sceneBar.append(element("b", "font-size:13px", { textContent: "Scene" }), sceneSelect,
     button("New", "Start a new scene: settings stay, prompt, inputs and timeline start empty", () => { state.starting = true; refresh(); }),
     button("Save", "Save this scene now", () => saveScene()),
+    button("Duplicate", "Save a copy of this scene under another name and go on with the copy; this one stays as it is", () => askCopy()),
     button("Delete", "Delete this scene's saved file", () => deleteScene()),
-    autosaveLabel, sceneStatus, modeBar);
+    copyRow, autosaveLabel, sceneStatus, modeBar);
   const widgetsNow = () => Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
   async function sceneList() {
     try {
@@ -497,6 +505,25 @@ function director(node) {
     const reply = await api.fetchApi("/samuraiforge/scenes", { method: "POST", body: JSON.stringify({ name, mode: mode(), widgets: widgetsNow() }) });
     sceneStatus.textContent = reply.ok ? `Saved ${new Date().toLocaleTimeString()}` : "Saving the scene failed.";
     if (!quiet) listScenes();
+    return reply.ok;
+  }
+  function askCopy() {
+    if (!scene().name) return say("Open or start a scene first.");
+    copyRow.style.display = "flex";
+    copyName.value = `${scene().name} copy`;
+    copyName.focus();
+    copyName.select();
+  }
+  async function duplicateScene() {
+    // the same reduction the server makes for the file name
+    const name = copyName.value.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().slice(0, 80).trim(), original = scene().name;
+    if (!name) return copyName.focus();
+    if (name === original || (await sceneList()).some((entry) => entry.name === name)) { sceneStatus.textContent = `"${name}" already exists. Pick another name.`; return copyName.focus(); }
+    if (scene().autosave !== false && !await saveScene(true)) return;
+    copyRow.style.display = "none";
+    // saved takes belong to the original's run
+    set("run", "run_name", "");
+    if (await startScene(name, mode() || "t2v", true)) sceneStatus.textContent = `Now on the copy. "${original}" stays as it was saved.`;
   }
   async function openScene(name) {
     const reply = await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`);
@@ -531,8 +558,9 @@ function director(node) {
     }
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
     refresh();
-    saveScene();
+    const saved = saveScene();
     tellChat(keep ? { type: "copy", from } : { type: "new" });
+    return saved;
   }
   async function deleteScene() {
     const name = scene().name;
@@ -722,6 +750,8 @@ function director(node) {
   const asks = [ask("the plan, before anything renders", () => auto().ask_plan ?? false, (value) => set("auto", "ask_plan", value)),
     ask("each prompt, before its part renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
     ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
+  const skipSingle = ask("One clip: skip the plan", () => auto().skip_single ?? true, (value) => set("auto", "skip_single", value));
+  skipSingle.title = "With one clip there is nothing to share out: its prompt is written straight from your words, without a plan first";
   const chatCheck = ask("Chat check (API)", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
   chatCheck.title = "The API model picked in the sidebar's chat reads the plan and each clip's prompt before they are used, compares them with your idea and your talk, and approves, corrects or sends them back. For an edit it watches the video and checks your words, or the description of the new person. With a question ticked on the left you decide after it.";
   const planMode = element("select", FIELD + ";flex:0 0 auto", {});
@@ -748,7 +778,7 @@ function director(node) {
   const planningLine = line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode);
   writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
     modeHint, slots, script, holdsBox,
-    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck),
+    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, skipSingle),
     planningLine, storeRow, line(go, replan, planState));
   function paintWriting(model = read()) {
     const want = wanted(), done = planned(), editing = mode() === "edit";
@@ -769,7 +799,7 @@ function director(node) {
     count.placeholder = editing ? "auto" : "";
     if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
     cutInto.textContent = editing ? "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
-    for (const holder of [...asks, chatCheck]) holder.paint();
+    for (const holder of [...asks, chatCheck, skipSingle]) holder.paint();
     planMode.paint();
     planState.textContent = editing ? "Every part uses the same prompt, sent as written." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
     replan.style.display = done && !editing ? "" : "none";

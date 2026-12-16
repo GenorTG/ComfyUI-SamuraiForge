@@ -5,6 +5,7 @@ import os
 import math
 import re
 from collections import Counter, OrderedDict
+from pathlib import Path
 
 import gc
 import hashlib
@@ -1553,6 +1554,77 @@ _LIKENESS = ("\n\n# Likeness\nLook closely at every picture a person is taken fr
              "Call a grown person a woman or a man. Write only what the picture clearly shows or the user says, and follow the request where it changes one of them.")
 
 
+def lora_note(pipe):
+    """What the LoRAs of this run do to people, voices and things, so the prompt goes the same way instead of against them."""
+    active = auto_lora_library.telling(pipe["artifacts"].get("active_loras") or [])
+    if not active:
+        return ""
+    spoken = auto_lora_library.accent(active)
+    return ("# Add-ons switched on for this run\nThey change by themselves what the model makes. Work out from each name and note what it does:\n"
+            + "\n".join(f"- {Path(entry['name']).stem} (strength {entry['strength']:g}{', reversed: it does the opposite' if entry['strength'] < 0 else ''})"
+                        + (f": {entry['about']}" if entry["about"] else "") for entry in active[:12])
+            + "\nWhere one changes a feature of a person, clothes, a voice, a movement or a thing that this request shows, describe that feature the way the add-on makes it, "
+              "stronger above 1 and only slightly below 0.5. The request's own words win where they differ. One for a style, light or quality, or for something the request does not show, "
+              "changes nothing in your text. Never write an add-on's name or strength, and add no new person, thing or event because of one."
+            + (f"\nEvery spoken line is spoken in a {spoken} accent: say so in the words around the line, as in: she says in a {spoken} accent <d>[English] Good morning.</d> "
+               "The accent is only how it sounds: the line itself stays word for word in the language and spelling the request gives it and is never translated." if spoken else ""))
+
+
+def _with_accent(text, accent):
+    """The accent of a switched-on LoRA in front of every spoken line the writer left it out of."""
+    def said(match):
+        before = match.string[:match.start()].rstrip()
+        return match.group(0) if re.search(r"(?i)\baccent", before[-90:]) else f" in a {accent} accent <d>"
+    return re.sub(r"[\s:,]*<d>", said, text) if accent else text
+
+
+LINT = """You are a strict script editor. Someone else wrote the draft below for a video model, from the request. You did not write it. You judge whether the film made from the draft alone shows what the request asks for.
+
+Work through it in writing:
+1. List every action and spoken line the request wants on screen, then every look, garment, colour, count, side, object, place and camera instruction it gives for what is on screen, one per line, and after each write "shown", "missing" or "different: " with what the draft has instead. Other words for the same thing count as shown. An action counts as shown only when the draft has it happen on screen; that its people or objects are in the picture, or that it is already over, is not enough.
+2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
+
+3. The request may say how things stand at the start and at the end, what holds for the whole video, and what belongs to other clips. Those are there so you understand the clip: what stands so at the start is not acted out, and what belongs to another clip is a fault only when the draft shows it happening.
+
+End with the heading VERDICT on a line of its own. Under it write one line per real fault, worst first, at most three: the request's own words it goes against in quotation marks, then exactly what to change. Leave out matters of taste and anything you cannot quote the request for. A draft that shows everything gets only the word OK, and many drafts do."""
+FIX = """You correct a draft from an editor's notes. Reply with the whole corrected draft and nothing else.
+- Put every note right where it belongs in the order of events, in the style of the text around it. Where a note goes against the request, follow the request.
+- A missing action is written out as it happens. To make room, shorten descriptions of things that do not move, never another action.
+- Everything the notes do not name stays word for word, with the same headings, labels, shot marks and tags. Spoken lines stay exactly as the request has them.
+- Never mention the notes, the request or the draft."""
+
+
+def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
+    """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
+    `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
+    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 2000, .2, False, .9, 20, 1.0, 0.0)
+    _, ended, verdict = reply.rpartition("VERDICT")
+    notes = [note for line in verdict.splitlines() if (note := line.strip(" -*#:\t")) and note.strip(".!").upper() != "OK"] if ended else []
+    if not notes:
+        return draft, []
+    fixed, _ = write(encoder, service, config, FIX, f"# Request\n{request}\n\n# Draft\n{draft}\n\n# Editor's notes\n" + "\n".join(f"- {note}" for note in notes),
+                     [], None, (seed + 7) % (2**32 - 1) or 1, 3000, .3, False, .9, 20, 1.0, 0.0)
+    fixed = re.sub(r"(?i)^\s*#+ *draft\s*\n", "", fixed).strip()
+    return (fixed, notes) if whole(fixed) else (draft, notes)
+
+
+_PLAN_LINE = re.compile(r"(First frame|Opens on|Camera|Ends on|What this clip shows)\b[^:\n]*:\s*")
+
+
+def _clip_request(text, story):
+    """A clip's request as the editor reads it, with what has to happen on screen apart from how the clip starts and ends."""
+    heads = {"First frame": "How things stand when the clip starts", "Opens on": "How things stand when the clip starts", "Camera": "Camera", "Ends on": "How things stand when the clip is over"}
+    parts = {}
+    for line in text.splitlines():
+        found = _PLAN_LINE.match(line)
+        parts.setdefault(heads.get(found.group(1), "") if found else "", []).append(line[found.end():] if found else line)
+    acts = parts.pop("", [])
+    return "\n\n".join(part for part in (
+        "What has to happen on screen, in this order:\n" + "\n".join(acts) if acts else "",
+        *(f"{head}:\n" + "\n".join(lines) for head, lines in parts.items()),
+        f"Looks for the whole video, only to compare with. Who or what of it is not in this clip is not missing and must not be added:\n{story}" if story else "") if part)
+
+
 def _mask_note(focus):
     """What a masked Krea reference is for; the writer gets it cut out on plain grey."""
     note = (f" [The user masked this photo to carry over only this: {focus or 'the part that is visible'}. You see it cut out on plain grey. "
@@ -1904,6 +1976,13 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _PICTURE_EDIT if picture_count else ""
         elif not cls.H3 and pipe["family"] != "anima":
             user_text += "\n\n" + _ONE_FRAME
+        if note := lora_note(pipe):
+            user_text += "\n\n" + note
+        # an accent the user names is the user's choice
+        accent = auto_lora_library.accent(auto_lora_library.telling(pipe["artifacts"].get("active_loras") or []))
+        # a plan names the LoRA's own accent; only another one is the user's choice
+        if re.search(r"(?i)\baccent", requested) and accent.lower() not in requested.lower():
+            accent = ""
         if prompt.get("brief"):
             user_text += "\n\n" + _NOTES_HEAD + prompt["brief"]
         if context.get("writer_reference"):
@@ -2000,6 +2079,15 @@ class ImagePromptWriter(io.ComfyNode):
                         text = _grounded_h3(text, user_text)
                     if explicit and not _GARMENT.search(prompt.get("text", "")):
                         text = _drop_clauses(text, _GARMENT)
+                    if prompt.get("source") == "idea" and checks:
+                        say(" H3 writer: a fresh look at the picture.")
+                        before = text
+                        text, notes = reviewed(_write, encoder, service, writer_model, _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + ("\n\n" + note if note else ""),
+                                               text, attempt_seed,
+                                               lambda fixed: len(fixed.split()) > .6 * len(before.split()) and all(mark in fixed for mark in re.findall(r"(?m)^\w+:|\[Shot 1\]", before))
+                                               and fixed.count("<d>") == fixed.count("</d>") == len(re.findall(r"<d>\s*\[", fixed)))
+                        if notes:
+                            say(f" H3 writer: {len(notes)} point{'s' if len(notes) != 1 else ''} looked at again.")
                     if sound_sections:
                         # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
                         sound_user = ("Name the sound for this clip. Every sound comes from a person, an action or a thing the clip already shows; add no other source such as a fan, fridge, traffic or rain." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
@@ -2020,6 +2108,7 @@ class ImagePromptWriter(io.ComfyNode):
                         if "overall_soundscape" in audio_text:
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
+                    text = _with_accent(text, accent)
                     text = _cite_pictures(_h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode), people)
                 request = json.dumps({"system": system, "user": user_text, "context": context}, ensure_ascii=False)
                 def check(value):
@@ -2047,11 +2136,15 @@ class ImagePromptWriter(io.ComfyNode):
                         found.append("anal sex the request does not have: write only the act it names")
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
+                        # a line that stands only in the soundscape has nobody who says it
+                        value = re.split(r"(?m)^overall_soundscape:", value)[0]
                         if _SCROTUM_AS_VULVA.search(value):
                             found.append("female anatomy written onto the man's scrotum: write it as a loose rounded pouch hanging below the shaft")
                         if prompt.get("source") == "idea" and _LEAVES_THE_BODY.search(value) and _library("h3_actions").penetration_modes(str(prompt.get("action", "")).split(": ", 1)[-1] or str(prompt.get("text", ""))):
                             found.append("the shaft leaves the body during the stroke: keep it inside through the whole stroke")
                         found.extend(f'spoken line missing, write it word for word: "{line}"' for line in _missing_speech(prompt.get("speech") or (), value))
+                        if prompt.get("source") == "idea" and pipe["settings"].get("parts", {}).get("outline"):
+                            found.extend(_library("v2.h3_plan").strange_lines(prompt.get("text", ""), value))
                         if prompt.get("source") == "idea":
                             quoted = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', requested) if line not in (prompt.get("speech") or ())]
                             found.extend(f'quoted text missing, write it word for word: "{line}"' for line in _missing_speech(quoted, value))
@@ -2078,7 +2171,7 @@ class ImagePromptWriter(io.ComfyNode):
                 blemish = all(issue.startswith((
                     "negative wording", "the shaft leaves", "female anatomy written", "a shot or action is timed after",
                     "spoken line missing", "quoted text missing", "the camera asked for", "the camera height asked for",
-                    "the moving camera asked for", "the position is contradicted",
+                    "the moving camera asked for", "the position is contradicted", "a line of another clip",
                     *(() if collage_matters else ("write one single photograph",)))) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
@@ -2113,7 +2206,7 @@ class ImagePromptWriter(io.ComfyNode):
                     say(f"writer: attempt {index + 1} of {attempts} failed a check ({'; '.join(issue.split(':')[0] for issue in issues) or 'shot conflict'}); writing it again.", "warn")
                 feedback = ("Rewrite affirmatively: drop these words and replace each with what is visible in the scene: "
                             "no, not, never, without, avoid. Failures: " + "; ".join(issues + [conflict] if conflict else issues))
-                feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing")))
+                feedback += "".join("\n" + issue for issue in issues if issue.startswith(("spoken line missing", "quoted text missing", "a line of another clip")))
                 if any(issue.startswith(("a shot starts after", "a shot or action is timed after")) for issue in issues):
                     feedback += "\n" + _clip_length_line(float(context.get("duration") or 5))
             dump = data_store.path("SamuraiForge_writer_failed.json")

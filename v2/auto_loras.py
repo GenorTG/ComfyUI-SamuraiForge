@@ -220,6 +220,46 @@ def metadata_words(file):
     return words
 
 
+# what only makes a picture faster or cleaner says nothing about what is in it
+_TECHNICAL = re.compile(r"(?i)(?:turbo|lightning|lcm|hyper|dmd|distill|detail|sharp|quality|upscal|enhanc|realis|refine)")
+_ACCENT = re.compile(r"(?i)\b(?!(?:an?|the|this|with|strong|heavy|thick|light|slight|native|voice|speech|any|no|of|and|for)\b)([a-z]{4,}) accents?\b")
+
+
+def about(file):
+    """What is known about a LoRA in one line: the user's own words about it first, then its notes, its description and its trained words."""
+    path = folder_paths.get_full_path("loras", file)
+    if path is None:
+        return ""
+    own = _read_sidecar(sidecar(path)) or {}
+    try:
+        card = json.loads(Path(path).with_suffix(".metadata.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        card = {}
+    said = own.get("does") or card.get("notes") or lora_loader._plain(card.get("modelDescription") or "")
+    said = " ".join(str(said).split())
+    said = said if len(said) <= 220 else said[:220].rsplit(" ", 1)[0] + "…"
+    title = str(card.get("model_name") or "").strip()
+    words = ", ".join(metadata_words(file)[:8])
+    return "; ".join(part for part in (title if title.lower() != Path(file).stem.lower() else "", said, f"trained on the words: {words}" if words else "") if part)
+
+
+def accent(active):
+    """The accent a switched-on LoRA gives to the voices, such as "Russian", or ""."""
+    for entry in active:
+        if entry["strength"] <= 0:
+            continue
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])|[_\-.]+", " ", Path(entry["name"]).stem)
+        found = _ACCENT.search(name) or _ACCENT.search(entry["about"]) or re.search(r"(?i)\baccent (?!lora|minimax|voice|audio|version)([a-z]{4,})", name)
+        if found:
+            return found.group(1).capitalize()
+    return ""
+
+
+def telling(active):
+    """The LoRAs of a run that change what is shown or heard, not only how fast or clean it comes out."""
+    return [entry for entry in active if entry["strength"] and not lora_loader.managed(entry["name"]) and not _TECHNICAL.search(Path(entry["name"]).stem)]
+
+
 def trigger_words(entry):
     """The wording this entry allows for trigger words, in the order it is allowed."""
     source = entry.get("triggers_source") or TRIGGER_SOURCES[0]
@@ -393,6 +433,13 @@ def block_for(family, text, limit=6):
 
 
 routes = PromptServer.instance.routes
+
+
+@routes.post("/samuraiforge/v2/lora-notes")
+async def _notes_route(request):
+    """What is known about the LoRAs of the open workflow, for the chat."""
+    names = (await request.json()).get("names") or []
+    return web.json_response({"notes": {name: about(name) for name in names[:60] if isinstance(name, str)}})
 
 
 @routes.get("/samuraiforge/v2/auto-loras")

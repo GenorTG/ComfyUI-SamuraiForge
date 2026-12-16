@@ -1041,12 +1041,14 @@ class H3PreviewSave(io.ComfyNode):
                            tooltip="half speed writes the frames at half the frame rate so a clip can be studied slowly; the audio stays at its real speed."),
             io.Combo.Input("audio_preset", options=["lossless-ish 512", "high 320", "standard 192", "small 96"], default="high 320", optional=True,
                            tooltip="Sets the audio bitrate. A distorted soundtrack usually means the encoder is crushing it; high 320 is the practical ceiling for AAC."),
-            io.Combo.Input("downscaled_copy", options=["off", "half per side", "megapixels"], default="off", optional=True,
-                           tooltip="Also saves a smaller copy next to the full one. Half per side undoes the 2x VAE decode: the noise averages out, "
+            io.Combo.Input("downscaled_copy", options=["off", "half per side", "megapixels"], default="off", optional=True, display_name="downscaled copy",
+                           tooltip="Makes a smaller copy beside the full video; off skips it. Half per side undoes the 2x VAE decode: the noise averages out, "
                                    "so it looks sharper than a clip rendered at that size, in a quarter of the file. Megapixels shrinks to the area below."),
             io.Float.Input("downscaled_megapixels", default=2.0, min=0.1, max=64.0, step=0.1, optional=True),
             io.Float.Input("downscaled_sharpen", default=0.25, min=0.0, max=1.0, step=0.05, optional=True,
-                           tooltip="Light unsharp mask on the smaller copy; 0 is off.")],
+                           tooltip="Light unsharp mask on the smaller copy; 0 is off."),
+            io.Boolean.Input("save_downscaled", default=True, optional=True, label_on="save file", label_off="preview only", display_name="save downscaled copy",
+                             tooltip="Off: the smaller copy is only shown in the Preview node and goes to ComfyUI's temp folder. It is also not saved when save is off.")],
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
@@ -1054,7 +1056,7 @@ class H3PreviewSave(io.ComfyNode):
                 encoder_preset="auto by size", codec="h265 (nvenc)", speed="slow", rate_control="quality",
                 quality=17, bitrate_mbit=40, bit_depth="10", pingpong=False, save_metadata=True,
                 audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time",
-                downscaled_copy="off", downscaled_megapixels=2.0, downscaled_sharpen=0.25):
+                downscaled_copy="off", downscaled_megapixels=2.0, downscaled_sharpen=0.25, save_downscaled=True):
         pipe = take(checked(ensure_pipe(pipe, family="minimax_h3")), images=images, audio=audio)
         audio_bitrate_kbps = {"lossless-ish 512": 512, "high 320": 320, "standard 192": 192, "small 96": 96}.get(audio_preset, audio_bitrate_kbps)
         if codec not in video_save.CODECS or speed not in video_save.SPEEDS or rate_control not in ("quality", "bitrate") or bit_depth not in ("8", "10"):
@@ -1100,7 +1102,7 @@ class H3PreviewSave(io.ComfyNode):
         if downscaled_copy != "off":
             small = shrunk(images, downscaled_copy, downscaled_megapixels, downscaled_sharpen)
             copy = video_save.SAMURAI_SaveVideo().save(small, fps, filename_prefix + "_downscaled", codec, speed,
-                rate_control, quality, bitrate_mbit, bit_depth, save, pingpong, save_metadata, audio=audio,
+                rate_control, quality, bitrate_mbit, bit_depth, save and save_downscaled, pingpong, save_metadata, audio=audio,
                 audio_bitrate_kbps=audio_bitrate_kbps, film_grain=film_grain)
             views["downscaled"] = dict(copy["ui"]["images"][0], kind="video")
             del small
@@ -1109,7 +1111,7 @@ class H3PreviewSave(io.ComfyNode):
             "pingpong": pingpong, "save_metadata": save_metadata, "audio_bitrate_kbps": audio_bitrate_kbps,
             "film_grain": film_grain, "show_preview": show_preview, "loop_preview": loop_preview,
             "autoplay_preview": autoplay_preview, "filename_prefix": filename_prefix,
-            "encoder_preset": encoder_preset, "downscaled_copy": downscaled_copy}, artifacts={"video": video, "views": {**pipe["artifacts"].get("views", {}), **views}})
+            "encoder_preset": encoder_preset, "downscaled_copy": downscaled_copy, "save_downscaled": save_downscaled}, artifacts={"video": video, "views": {**pipe["artifacts"].get("views", {}), **views}})
         # sent even with the preview off: the node hides the player, so the switch works without another run
         preview = ui.PreviewVideo([ui.SavedResult(item["filename"], item["subfolder"],
             io.FolderType.output if save else io.FolderType.temp)])

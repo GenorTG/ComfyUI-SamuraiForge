@@ -13,7 +13,7 @@ from comfy_api.latest import io
 from server import PromptServer
 
 from .. import lora_loader
-from . import action_store
+from . import action_store, auto_loras
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require, take
 from ..console import say
 
@@ -221,10 +221,13 @@ class LoraStack(io.ComfyNode):
             # the prompt is encoded once, so it carries the trigger words of both passes
             triggers = ", ".join(dict.fromkeys(filter(None, triggers.split(", ") + words.split(", "))))
             report = "\n".join(filter(None, (report, "second pass:", lines or "no LoRAs")))
+        # what really runs, with the strengths drawn for this seed: the prompt writer reads it
+        active = [{"name": item["name"], "strength": strength, "about": auto_loras.about(item["name"])} for item, strength, _ in lora_loader.choose(state["items"], seed)
+                  if f"skipped {item['name']}:" not in report and f"missing {item['name']}:" not in report]
         updated = evolve(pipe, "loras", {"loras": state, "seed": seed, "layer_controls": layer_controls,
                                         "resolved_layer_controls": resolved_controls,
                                         "skip_mismatched": skip_mismatched, "balance": balance, "balance_floor": balance_floor},
-                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, **second,
+                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, "active_loras": [*pipe["artifacts"].get("active_loras", []), *active], **second,
                           **({"edit_lora": hit, "edit_lora_by": "the LoRA stack"} if hit else {})},
                          invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
         return io.NodeOutput(updated, model, clip, triggers, report)
@@ -254,7 +257,7 @@ class SingleLora(io.ComfyNode):
         patch = {**({"layers": "mlp"} if mlp_only else {}), **({"rank": max_rank} if max_rank else {})}
         state = json.dumps({"items": [{"name": lora_name, "on": True, "model": model_strength, "clip": clip_strength, **patch}]})
         result = LoraStack.execute(pipe, state, skip_mismatched=False).args[0]
-        artifacts = {key: result["artifacts"][key] for key in ("model", "clip", "second_pass") if key in result["artifacts"]}
+        artifacts = {key: result["artifacts"][key] for key in ("model", "clip", "second_pass", "active_loras") if key in result["artifacts"]}
         artifacts["lora_report"] = "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), result["artifacts"].get("lora_report"))))
         artifacts["lora_triggers"] = ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), result["artifacts"].get("lora_triggers"))))
         result = evolve(pipe, "single_loras", {"items": items}, artifacts,

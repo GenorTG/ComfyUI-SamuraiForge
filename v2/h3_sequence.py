@@ -115,7 +115,9 @@ def story_note(prompt):
 
 
 _MUSIC = re.compile(r"(?ms)^non_diegetic_music:\s*(.*)\Z")
-_SPOKEN = re.compile(r'(?i)\b(?:says?|said|whispers?|shouts?|asks?|replies|calls?|sings?)\b[^"\u201c.!?\n]{0,40}["\u201c]([^"\u201d\n]{2,})["\u201d]')
+_SPOKEN = re.compile(r'(?i)\b(?:says?|said|whispers?|shouts?|asks?|replies|answers?|calls?|sings?)\b[^"\u201c.!?\n]{0,40}["\u201c]([^"\u201d\n]{2,})["\u201d]')
+# the same with the line first: "How much?" he asks
+_SPOKEN_FIRST = re.compile(r'(?i)["\u201c]([^"\u201d\n]{2,})["\u201d],?\s+(?:[\w-]+\s+){0,5}?(?:says?|said|whispers?|shouts?|asks?|replies|answers?|calls?|sings?)\b')
 _SOUND = re.compile(r"(?ms)^overall_soundscape:\s*(.*?)(?=^non_diegetic_music:|\Z)")
 
 
@@ -129,7 +131,7 @@ def writer_brief(pipe, index, clips, overlap):
     """What the writer is told about the whole video before it writes one part."""
     parts = pipe["settings"]["parts"]
     total = len(parts["plan"])
-    lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."]
+    lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."] if total > 1 else []
     if parts.get("story"):
         lines.append("Holds for every part: " + parts["story"])
     descriptions = [str(item.get("description", "")) for item in pipe["settings"].get("media", {}).values() if isinstance(item, dict) and item.get("description")]
@@ -139,7 +141,12 @@ def writer_brief(pipe, index, clips, overlap):
     if descriptions:
         lines.append("Reference descriptions:\n" + "\n".join(descriptions))
     new_scene = parts["plan"][index].get("new_scene", False)
-    if clips:
+    if clips and parts.get("outline"):
+        # the plan's request already opens on the last instant of the clip before; its finished prompt here is copied by a small writer, lines and all
+        lines.append("The video cuts to a new scene here: open it fresh, with its own first shot, and carry over only what holds for every part." if new_scene else
+                     "It goes straight on from the part before: open on the request's first frame, with whatever was moving still moving and the camera where it was, "
+                     "and go on into the request's own actions at once. Nothing said or done before is said or done again.")
+    elif clips:
         earlier = list(enumerate(clips, 1))[-4:]
         lines.append("Already made, never show these events again:\n" + "\n".join(
             f"- Part {number}: {story_note(clip['artifacts']['text'])[0]}" for number, clip in earlier))
@@ -360,7 +367,7 @@ def written(working, part, brief, writer_model, seed):
     prompt.pop("brief", None)
     prompt.pop("exact", None)
     # words quoted as speech have to reach the written prompt, or nobody says them
-    spoken = _SPOKEN.findall(part["text"])
+    spoken = list(dict.fromkeys(sorted(_SPOKEN.findall(part["text"]) + _SPOKEN_FIRST.findall(part["text"]), key=part["text"].find)))
     if spoken and prompt["source"] != "raw" and not prompt.get("speech"):
         prompt["speech"] = spoken
     if prompt["source"] == "raw":

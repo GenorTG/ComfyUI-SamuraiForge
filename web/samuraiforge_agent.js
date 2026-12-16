@@ -53,6 +53,34 @@ function fullIdea(seconds, clips) {
   return `A video idea you write for ${seconds} s is cut into ${clips} ${clips > 1 ? "clips" : "clip"}. Write it clip by clip, ${low} to ${high} words for each, starting with its label: ${labels.join(" ")} For each clip say who is there (looks and clothes, in the same words every time), where each one is and how they stand or sit, then what happens moment by moment from the first second to the last: hands, faces, where they look, what moves in the background. Then the place and its materials, the light, how the camera frames it and moves, and what is said (in quotes) and heard. Concrete things the eye and ear notice, no mood words to fill it up. Keep everything the user asked for; never shorten their idea.`;
 }
 
+const loraNotes = new Map();
+/** Every LoRA of the open workflow with its switch and strength. */
+function lorasNow() {
+  const strength = (row) => row.random ? `random ${row.min} to ${row.max}` : row.model_strength ?? row.model ?? 1;
+  const listed = holders("loras").flatMap((node) => {
+    const rows = json(widget(node, "loras").value || "{}", {});
+    return (Array.isArray(rows) ? rows : rows.items || []).map((row) => ({ name: row.name, on: (row.enabled ?? row.on) !== false, strength: strength(row),
+      second: row.refine ? row.refine.enabled === false ? "off" : `strength ${row.refine.model_strength ?? strength(row)}` : "" }));
+  });
+  const single = packNodes().filter((node) => node.type === `${PREFIX}SINGLE_LORA` && !["", "(none)"].includes(widget(node, "lora_name")?.value ?? ""))
+    .map((node) => ({ name: widget(node, "lora_name").value, on: widget(node, "enabled")?.value !== false, strength: widget(node, "model_strength")?.value ?? 1, second: "" }));
+  return [...listed, ...single];
+}
+/** The same as text, with what is known about each; only the ones that are on when `on` is given. */
+export function loraList(on = false) {
+  const rows = lorasNow().filter((row) => row.on || !on);
+  return rows.length ? ["LoRAs, and what is known about each:", ...rows.map((row) => `- ${row.name} (${row.on ? `on, strength ${row.strength}` : "off"}${row.second ? `; second pass: ${row.second}` : ""})${loraNotes.get(row.name) ? ` ${loraNotes.get(row.name)}` : ""}`)].join("\n") : "";
+}
+/** Reads what is known about the workflow's LoRAs, once for each; without it the chat goes by their names. */
+export async function learnLoras() {
+  const names = [...new Set(lorasNow().map((row) => row.name))].filter((name) => !loraNotes.has(name));
+  if (!names.length) return;
+  try {
+    const reply = await api.fetchApi("/samuraiforge/v2/lora-notes", { method: "POST", body: JSON.stringify({ names }) });
+    if (reply.ok) for (const [name, words] of Object.entries((await reply.json()).notes)) loraNotes.set(name, words);
+  } catch { /* the names alone still say a lot */ }
+}
+
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
 export function snapshot() {
   const lines = [];
@@ -72,11 +100,7 @@ export function snapshot() {
     const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = JOB_PICTURES[job], active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
     if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
   }
-  for (const node of holders("loras").slice(0, 1)) {
-    const rows = json(widget(node, "loras").value || "{}", {});
-    const items = Array.isArray(rows) ? rows : rows.items || [];
-    lines.push("", "LoRAs: " + (items.map((row) => `${row.name} (${row.enabled === false ? "off" : `on, strength ${row.model_strength ?? 1}`})`).join("; ") || "none"));
-  }
+  if (lorasNow().length || holders("loras").length) lines.push("", loraList() || "LoRAs: none");
   const brief = director()?.brief();
   if (brief) {
     lines.push("", brief.edit ? `Director: edits the video in the slot "the video to edit", with the ${brief.edit} edit LoRA. The result is as long as that video; seconds do not apply.`

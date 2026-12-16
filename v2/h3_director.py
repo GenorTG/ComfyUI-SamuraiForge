@@ -471,7 +471,10 @@ class H3Director(io.ComfyNode):
                 about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
                 about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
                 typed = evolve(pipe, section="parts", settings={"story": story.strip()})
-                planned = h3_plan.plan(node_id, typed, auto, about, seed, writer_model)
+                # one clip is the whole idea: nothing to share out, so its prompt is written straight from the user's words
+                alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
+                planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", True) else
+                           h3_plan.plan(node_id, typed, auto, about, seed, writer_model))
                 plan_story, auto = h3_plan.story_of(planned), dict(auto, plan_about=planned.get("about", ""))
                 parts_json = json.dumps(planned["parts"])
                 pipe, filled = fill_blanks(pipe, referenced, planned)
@@ -481,7 +484,7 @@ class H3Director(io.ComfyNode):
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:
-            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=True))
+            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=len(pipe["settings"]["parts"]["plan"]) > 1 or bool(plan_story)))
         pipe = H3Continuity.execute(pipe, **settings_for(H3Continuity, {"memory_frames": 3, **saved.get("continuity", {})})).args[0]
         lead_frames = 0 if lead is None else lead.shape[0]
         plan, held = pin_clips(pipe, clips, lead_frames, load, {"first_frame": first_frame, "last_frame": last_frame})

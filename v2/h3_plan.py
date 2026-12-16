@@ -7,67 +7,80 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _FACT_SYNONYMS, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
-                        _services, _write, negatives_rule, writer_from_pipe)
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
+                        _services, _write, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
 
-SYSTEM = """You are the director of one long video that is filmed as consecutive clips by a video model. You write the shooting script: the user's video prompt split into exactly the number of clips asked for, in order. The model that films a clip reads only that clip's lines, so each clip must be complete and precise, and the clips must read as one continuous film.
+CAST = """You read a video prompt and list who is in it. For every person, animal or character that acts, write one line:
+name | the prompt's own words about how they look and what they wear, copied exactly and separated by commas
+The name is the prompt's own name for them, or a short one made of its words, such as "the grey-haired baker". Someone who is named later is the same one line. Copy only looks and clothes: no actions, no things they carry or pick up, and nothing the prompt does not say; write "nothing" when it says nothing. Reply with these lines only."""
 
-What happens:
-- Keep every action, person, object, place, line of dialogue and detail the prompt asks for, in the prompt's order, each in the clip where it happens. Leave nothing out, soften nothing, and add nothing that contradicts it or changes where the story goes.
-- A short prompt has to be developed: break each requested action into its physical steps (how it starts, what moves, how people react, how it finishes) and spread them over the clips. Do not invent new events, people or places, and never repeat a finished action.
-- Give each clip only what fits its length at a natural pace.
+OUTLINE = """You are the director of one long video that is filmed as consecutive clips. The user's video prompt is given as numbered lines. Decide which clip films which line, and collect what stays the same through the whole video.
 
-Continuity:
-- A clip is CONTINUE when it carries straight on from the clip before as the same unbroken shot. Use CUT only when the prompt asks for a cut or the place or time changes.
-- Every clip begins exactly where the clip before ended: same people, positions, poses, objects in hands, clothes and camera view. "end" of one clip and "start" of the next describe the same instant.
-- Nothing appears, disappears or changes without an action that shows it. Keep track of what each person holds, wears and where they stand, and of how things changed in earlier clips.
-- Keep track of every person's posture (standing, sitting, kneeling, lying on the back or front, on all fours). "start" and "end" give each person's posture, and when it changes the action shows that person's own move into the new one. A position named by its name (cowgirl, doggy style, missionary and the like) is spelled out once where it begins: who lies, kneels or sits where, facing which way, and where each person's hands are, as the prompt gives them.
-- Pace the video: a move into a new position takes about three seconds and each position needs about five seconds of its own action. Give a clip at most one change of position; when the video prompt holds more changes than the clips can carry this way, start a clip with the change instead of cramming two into one, and give the ending its own seconds.
-- The camera only changes by moving: say how it moves and where it stops. After a close view, say what comes back into frame, naming the people, objects and background that were there before.
-- Each clip names every person the same way, sex first and then the identifying look ("the grey-haired female baker", never just "the baker" or "she" alone). Everyone keeps their looks and clothes as the prompt gives them.
+Sharing out the lines:
+- Every line number goes to the clip where it happens, in the order of the prompt. Share the actions out evenly: every clip has some, none waits for the next. A line that only describes a person, the place, the light, the style, the music or the camera for the whole video goes under THROUGHOUT instead.
+- Give each clip only what fits its length at a natural pace: a move into a new position takes about three seconds, and each position or activity needs about five seconds of its own. The ending gets its own seconds.
+- With fewer lines than clips, one line may go to several clips: break its action into its physical steps and say in "shows" which step each clip films. Add no new event, person or place.
+- A clip is CONTINUE when it carries straight on from the clip before as one unbroken shot, and CUT only when the prompt asks for a cut or the place or time changes.
 
-Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, framing or shot size, no actions, poses or momentary positions.
+Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, no actions, no poses, nothing that is put on, taken off, picked up or changed during the video.
 ABOUT: two or three sentences on what happens over the whole video, from beginning to end
-CHARACTERS: every person as female or male with face, hair, body and clothes, one sentence or two each; name the reference that shows them
-PLACE: the place, its fixed objects and where they stand. A reference picture of a person is only a backdrop: its wall, garden, pool or studio is not the place unless the prompt names it. With no place in the prompt, choose one interior that fits the people and the act
-LOOK: the light, colours and visual style of that place
+CHARACTERS: one line per person as "name: female or male, then age, face, hair, body and clothes as the prompt gives them". The name is how every clip will call them: the prompt's own name or a short one such as "the grey-haired baker". The list of who is in the prompt gives the names and the words that have to be there; add only what it leaves open and nothing that goes against it, and leave out what is not known. For a person shown in reference material, use the reference's name and write only what the prompt itself says about them, such as their clothes; their looks are added from the picture
+PLACE: the place, its fixed objects and where they stand. The background of a person's reference picture is only a backdrop, never the place. With no place in the prompt, choose one that fits what happens
+LOOK: the light, colours and visual style
 SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
 MUSIC: the score, or N/A when the prompt asks for none
-REFERENCES:
-one line per reference as "name: what it shows, to keep the same", or N/A without references. For a person: woman or man, exact hair colour and cut, eye colour, and the two to four details that set them apart from an average face (teeth and what is worn on them, hairline, forehead, brows, nose, moles, freckles, scars), only as far as the picture clearly shows them
+REFERENCES: one line per reference as "name: what it shows, to keep the same", or N/A without references
+THROUGHOUT: the numbers of the lines that hold for the whole video, or none
 CLIP 1 | CUT
+lines: the numbers of the lines this clip films
+shows: one or two sentences on what this clip films, from where to where
+CLIP 2 | CONTINUE
+lines: ...
+shows: ..."""
+
+CLIP = """You write the shooting script of one clip of a longer video. A video model films the clip from your lines alone, so they are complete and precise.
+
+- Film every one of the user's lines for this clip, with each action, person, object, colour, number, side (left or right), place and spoken line as the user gives it, in that order. Break each action into its physical steps: how it starts, what moves, how people react, how it finishes. Add no new event, person, object, place or spoken line.
+- Film only this clip's share. What the clips before and after film is listed so you stay out of it: a finished action is not repeated and a later one is not begun.
+- Call every person by the name given in CHARACTERS, the same each time, never just "she" or "the man" where two could be meant. Their looks and clothes are as given there, and are only mentioned when they change.
+- Keep track of what each person holds and wears, where they stand and their posture (standing, sitting, kneeling, lying). Nothing appears, disappears or changes without an action that shows it. A body position given only by its name is spelled out once where it begins: who is where, facing which way, where the hands are.
+- The camera only changes by moving: say how it moves and where it stops. Keep the height and distance the user asks for.
+- Something happens from the first second to the last. Write only what is seen and heard, never what is absent or does not happen.
+
+Reply in exactly this form and nothing else, with all five lines:
 start: the first instant: who is where, in what pose, holding what, and what the camera shows (distance, angle)
 action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes, with every spoken line in quotation marks where it is said
-camera: what the camera does during this clip, or that it holds still
-end: the last instant as a still picture: who is where, in what pose, holding what and what the camera shows. What is finished is written as how things now are ("the kettle stands on the stove"), never as the act again; only a movement still under way is written as moving
 sound: what is heard, with any spoken words in quotation marks and who says them
-CLIP 2 | CONTINUE
-start: the end of clip 1
-action: Continuing from that instant, ...
-camera: ...
-end: ...
-sound: ..."""
+camera: what the camera does during this clip, or that it holds still
+end: the last instant as a still picture: who is where, in what pose, holding what, and what the camera shows. What is finished is written as how things now are ("the kettle stands on the stove"); only a movement still under way is written as moving"""
 
-HEADERS = ("ABOUT", "CHARACTERS", "PLACE", "LOOK", "SOUNDSCAPE", "MUSIC", "REFERENCES")
+SHEET = """You check a fact sheet that someone else made from a user's video prompt. You did not write it. The sheet says who the people are and what they look like and wear, what the place is, and how the picture looks (light, colours, film look). Every clip of the video is drawn from it, so a wrong look there is wrong everywhere.
+
+The sheet never holds actions, events, spoken words, sounds, camera moves or things that only turn up later. They are left out on purpose and written elsewhere: their absence is no fault, and one that is in the sheet is a fault to take out.
+
+Work through it in writing: list every descriptive fact of the prompt (hair, glasses, clothes, colours, age, body, place, weather, time of day, light, film look) and whose it is, one per line, and after each write "there", "missing" or "different: " with what the sheet has. Looks the prompt leaves open are filled in by the sheet, which is welcome as long as they contradict nothing.
+
+End with the heading VERDICT on a line of its own. Under it write one line per real fault: the prompt's own words in quotation marks, then what to change under CHARACTERS, PLACE or LOOK. A right sheet gets only the word OK."""
+
+HEADERS = ("ABOUT", "CHARACTERS", "PLACE", "LOOK", "SOUNDSCAPE", "MUSIC", "REFERENCES", "THROUGHOUT")
 _HEADER = re.compile(rf"(?ms)^\W{{0,4}}({'|'.join(HEADERS)})\W{{0,3}}:[ \t*]*(.*?)(?=^\W{{0,4}}(?:{'|'.join(HEADERS)})\W{{0,3}}:|^\W{{0,4}}CLIP\s*\d+\b|\Z)")
 _CLIP = re.compile(r"(?ims)^\W{0,4}CLIP\s*(\d+)\b([^\n]*)$(.*?)(?=^\W{0,4}CLIP\s*\d+\b|\Z)")
-_FIELDS = ("start", "action", "camera", "end", "sound")
+_FIELDS = ("start", "action", "camera", "end", "sound", "lines", "shows")
 _FIELD = re.compile(rf"(?ims)^\W{{0,4}}({'|'.join(_FIELDS)})\W{{0,3}}:[ \t*]*(.*?)(?=^\W{{0,4}}(?:{'|'.join(_FIELDS)})\W{{0,3}}:|\Z)")
 # the story goes into every clip, so a view named there would hold the camera in place for the whole video
-_VIEW = re.compile(r"(?i)\b(camera|close[- ]?ups?|(wide|medium|full|tracking|establishing) (shot|view|angle)|framing|framed|zoom\w*|dolly\w*|point of view)\b")
-# the start and the camera line must agree on the height; a chest-height camera under an overhead start draws both
-_HIGH = re.compile(r"(?i)\b(?:overhead|from above|high above|from high|high[- ]angle|top[- ]down|bird'?s[- ]eye|looking down|over (?:his|her|their) head)\b")
-_EYE = re.compile(r"(?i)\b(?:chest height|eye[- ]level|at eye level)\b")
-_MOTION = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:around|along|with|in)|pans?|tracks?|tracking|arcs?|circles?|drift\w*|follows?|dolly|steadicam)\b")
+_VIEW = re.compile(r"(?i)\b(camera|close[- ]?ups?|(wide|medium|full|tracking|establishing) (shot|view|angle)|zoom(?:s|ing)? (?:in|out)|dolly|point of view)\b")
+# words like "follows" or "looking down" are about the camera only in a line that names it
+_CAMERA = re.compile(r"(?i)\b(?:camera|shot|lens|angle|filmed|footage|steadicam|drone|dolly|zoom\w*)\b")
 
-
-# a place that changes or time that jumps is the only reason a clip may open on a new shot
 # a reference backdrop leaking into PLACE: the prompt has to name it, or the place is invented
-_BACKDROP = re.compile(r"(?i)\b(?:pool|garden|outdoors?|backdrop|studio|plain (?:grey |gray )?wall|photo studio|patio|terrace|lawn)\b")
-_CUT_ASKED = re.compile(r"(?i)\b(cuts?|later|meanwhile|next (day|morning|evening|night|scene)|new scene|scene \d|elsewhere|switch(es|ing)? to|flashback|montage)\b")
+_BACKDROP = re.compile(r"(?i)\b(?:backdrop|studio|plain (?:grey |gray |white )?wall)\b")
+# a place that changes or time that jumps is the only reason a clip may open on a new shot
+_CUT_ASKED = re.compile(r"(?i)\b(?:(?:cut(?:s|ting)?|switch(?:es|ing)?) (?:to|back|away)|(?:hard|jump|smash|match) cut|later|meanwhile|next (?:day|morning|evening|night|scene)|new scene|scene \d+|elsewhere|flashback|montage)\b|\bcut[.:]")
+# a prompt that already says what each clip shows
+_OWN_SPLIT = re.compile(r"(?i)^\W{0,4}(?:clip|part|shot|scene)\s*#?\s*(\d+)\b")
 
-# what a request states, cut to its fact-bearing words: the plan check looks for each in the written clips
+# what a line states, cut to its clauses: tells how much there is to film in it
 _STOP = set("""a an the of to in on at and or with her his hers she he is are be as it its their them they there this that these those by for from but one each also very into over under while which who
 then other another keep keeps unchanged change put make makes give gives seen picture image photo video scene shot view hold holds holding wear wears wearing
 reference references ref int much than him herself himself""".split())
@@ -76,9 +89,11 @@ _CLAUSE = re.compile(r"\s*\n\s*|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|[,;:]\s+(?![^
 _LAYOUT = re.compile(r"(?m)^\s*(?:(?:-|\d+\.)\s+)?(?:[A-Z][A-Za-z ]{0,30}:(?:\s+|$))?")
 # a clause that rules something out is no fact the prompt has to state
 _RULED_OUT = re.compile(r"(?i)\b(?:no|not|never|nobody|nothing|without|avoid|don't)\b")
-# colours, counts and sides: the words a plan most easily swaps
-_VALUES = [dict.fromkeys(group.split()) for group in
-           ("red orange yellow green blue navy purple pink black white grey gray brown silver gold golden ginger blonde", "two three four five six seven eight nine ten", "left right")]
+
+
+_UNKNOWN = re.compile(r"(?i)\b(?:unknown|unspecified|unclear|(?:described|specified|mentioned|visible|given|stated) (?:in|by) the prompt|not (?:\w+ )?(?:described|specified|mentioned|visible|given|stated|known))\b")
+_STATIC = re.compile(r"(?i)^(?:\W*(?:there|it) (?:is|are)\b|[^.,]*?\b(?:is|are|sits?|stands?|lies|waits?|works?|lives?|wears?|has|have)\b(?!.*\b(?:and|then)\b.*\b\w+s\b \w+))")
+_TALK = re.compile(r"(?i)\b(?:say|said|ask|talk|speak|spoke|chat|tell|told|argu|shout|whisper|sing|voice|answer|repl|greet|call|dialog|conversation|yell|explain|introduc|joke)\w*")
 
 
 def _content(text):
@@ -92,6 +107,28 @@ def _parts(request):
     return [piece for piece in pieces if _content(piece) and not _RULED_OUT.search(piece)]
 
 
+def numbered(script):
+    """The video prompt cut into lines that each go to a clip, word for word; a quoted line is never cut."""
+    pieces, start = [], 0
+    for match in re.finditer(r"\s*\n\s*|(?<=[.!?])\s+|(?<=[.!?][\"”])\s+|(?<=;)\s+|,?\s+(?=(?:and )?then\b)", script.strip()):
+        before = script.strip()[:match.start()]
+        if before.count('"') % 2 or before.count("“") > before.count("”"):
+            continue
+        pieces.append(script.strip()[start:match.start()])
+        start = match.end()
+    pieces.append(script.strip()[start:])
+    lines, held = [], ""
+    for piece in filter(None, (piece.strip() for piece in pieces)):
+        piece = f"{held} {piece}".strip()
+        # a heading or a lone "Cut." belongs to what follows it
+        held = piece if len(piece.split()) < 3 and '"' not in piece else ""
+        if not held:
+            lines.append(piece)
+    if held:
+        lines = [*lines[:-1], f"{lines[-1]} {held}"] if lines else [held]
+    return lines
+
+
 def clip_lengths(seconds, slice_seconds):
     """The video cut into equal clips no longer than the slice asked for."""
     count = max(1, math.ceil(seconds / slice_seconds - .01))
@@ -99,8 +136,8 @@ def clip_lengths(seconds, slice_seconds):
 
 
 def without_views(story):
-    """The story without the sentences that set a camera view."""
-    return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", story) if not _VIEW.search(sentence))
+    """The story without the clauses that set a camera view."""
+    return _drop_clauses(story, _VIEW)
 
 
 def story_of(planned):
@@ -108,130 +145,153 @@ def story_of(planned):
     return "\n".join(planned[name] for name in ("characters", "place", "look") if planned.get(name))
 
 
-def parse(reply, lengths, cuts=True):
-    """(plan, what is wrong with it) of the writer's reply, or None when it did not give one block with an action per clip."""
+def _numbers(text):
+    """The line numbers in a reply such as "1, 3-5"."""
+    found = set()
+    for first, last in re.findall(r"(\d+)(?:\s*(?:-|–|to)\s*(\d+))?", text):
+        found.update(range(int(first), min(int(last or first), int(first) + 200) + 1))
+    return found
+
+
+def share_out(lines, wanted, throughout):
+    """(line numbers of each clip, numbers that hold throughout). Every line ends up in one of them, whatever the writer forgot."""
+    count, known = len(wanted), range(1, len(lines) + 1)
+    owners = {number: [clip for clip in range(count) if number in wanted[clip]] for number in known}
+    # what is said is said in a clip, and a line a clip films is not a description
+    always = {number for number in known if number in throughout and not owners[number] and not re.search(r'["“]', lines[number - 1])}
+    last = 0
+    for number in known:
+        if number in always:
+            continue
+        if not owners[number]:
+            owners[number] = [last]
+        last = owners[number][-1]
+    return [[number for number in known if clip in owners[number] and number not in always] for clip in range(count)], sorted(always)
+
+
+def outline(reply, lines, count):
+    """The writer's outline: the fields that hold for the whole video and each clip's lines, or None without the right clips."""
     found = _CLIP.findall(reply)
-    if [int(number) for number, _, _ in found] != list(range(1, len(lengths) + 1)):
+    if [int(number) for number, _, _ in found] != list(range(1, count + 1)):
         return None
-    parts, faults, ending = [], [], ""
-    for (number, heading, body), seconds in zip(found, lengths):
-        fields = {name.lower(): text.strip() for name, text in _FIELD.findall(body)}
-        action = fields.get("action") or (body.strip() if not fields else "")
-        if not action:
-            return None
-        cut = cuts and int(number) > 1 and bool(re.search(r"(?i)\bCUT\b", heading))
-        missing = [name for name in ("start", "action", "camera", "end") if not fields.get(name)]
-        if missing:
-            faults.append(f"clip {number} has no {', '.join(missing)} line")
-        if len(action.split()) < 5 * min(seconds, 8):
-            faults.append(f"the action of clip {number} is too short; describe it step by step")
-        start, camera = fields.get("start", ""), fields.get("camera", "")
-        if (_HIGH.search(start) and _EYE.search(camera)) or (_EYE.search(start) and _HIGH.search(camera)):
-            faults.append(f"clip {number}: the camera line gives another height than its start")
-        # a continued clip opens on the very words the one before ended on, so the two cannot drift apart
-        opening = ending if ending and not cut else fields.get("start", "")
-        lines = [f"{'First frame, already so and not acted out again' if int(number) > 1 and not cut else 'Opens on'}: {opening}" if opening else "", action,
-                 f"Camera: {fields['camera']}" if fields.get("camera") else "", f"Ends on: {fields['end']}" if fields.get("end") else ""]
-        part = {"text": "\n".join(line for line in lines if line), "seconds": seconds, "source": "idea"}
-        if cut:
-            part["new_scene"] = True
-        if fields.get("sound"):
-            part["sound"] = fields["sound"]
-        parts.append(part)
-        ending = fields.get("end", "")
     planned = {name.lower(): text.strip() for name, text in _HEADER.findall(reply)}
-    missing = [name.upper() for name in ("about", "characters", "place", "look", "soundscape") if not planned.get(name)]
-    if missing:
-        faults.append(f"{', '.join(missing)} missing")
-    if _VIEW.search(story_of(planned)):
-        faults.append("CHARACTERS, PLACE or LOOK describe a camera view; keep every view in the clips")
+    bodies = [{name.lower(): text.strip() for name, text in _FIELD.findall(body)} for _, _, body in found]
+    shares, always = share_out(lines, [_numbers(body.get("lines", "")) for body in bodies], _numbers(planned.pop("throughout", "")))
+    clips = [{"lines": share, "shows": " ".join(body.get("shows", "").split()), "cut": bool(re.search(r"\bCUT\b", heading, re.I))}
+             for share, body, (_, heading, _) in zip(shares, bodies, found)]
     described = (line.split(":", 1) for line in planned.get("references", "").splitlines() if ":" in line)
     planned["references"] = {name.strip(" -*\"<>").lower(): text.strip() for name, text in described if text.strip()}
     if planned.get("music", "").strip(" .").upper() in ("N/A", "NONE", "NO MUSIC"):
         planned["music"] = "N/A"
-    return dict(planned, parts=parts), faults
+    return dict(planned, clips=clips, always=always)
 
 
-REVIEW = """You check one shooting plan against the user's video prompt as a director checks their own shot list. Read the prompt first, then the plan, and name what the plan fails to carry: an instruction, action, person, prop, place, spoken line, camera move, look or act the prompt asks for that no clip or story line states.
-A natural stage direction added for continuity is not a loss, and a synonym, a tighter wording or a detail placed in the clip where it happens still carries it.
-A plan that states the fact in other words carries it, and instructions about which reference picture shows whom or which body part to copy are carried by the CHARACTERS and REFERENCE lines: do not ask for the prompt's exact phrase.
-Reply with one line per missing thing, each quoting the prompt's own words; reply NONE only when nothing is lost."""
+def _load(line):
+    """Roughly how much a line has to film: its clauses, and its spoken lines once more. One that only sets the scene is no action for a clip."""
+    if len(_parts(line)) < 3 and _STATIC.search(line) and not re.search(r'["“]', line):
+        return .5
+    return max(1, len(_parts(line))) + len(re.findall(r'["“]', line)) // 2
 
 
-def _plan_text(planned):
-    """The whole plan as the reviewer reads it: story, references, clips and sound."""
-    shown = "\n".join(f"{name.upper()}: {planned[name]}" for name in ("about", "characters", "place", "look") if planned.get(name))
-    refs = "\n".join(f"REFERENCE {name}: {text}" for name, text in (planned.get("references") or {}).items())
-    clips = "\n".join(f"CLIP {number}:\n{part['text']}" + (f"\nsound: {part['sound']}" if part.get("sound") else "")
-                      for number, part in enumerate(planned["parts"], 1))
-    return f"{shown}\n{refs}\n{clips}\nsoundscape: {planned.get('soundscape', '')}"
+def balanced(lines, shares, always):
+    """The shares with the lines spread over the clips by how much they hold, where the writer's own sharing leaves a clip idle or crams one."""
+    events = [number for number in range(1, len(lines) + 1) if number not in always]
+    count = len(shares)
+    if len(events) < count:
+        return shares
+    loads = [_load(lines[number - 1]) for number in events]
+    # best[clips][lines]: the fullest clip when the first lines are cut into that many clips, and where the last cut falls
+    best = [[(0 if not upto else math.inf, 0) for upto in range(len(events) + 1)]]
+    for _ in range(count):
+        best.append([min(((max(best[-1][cut][0], sum(loads[cut:upto])), cut) for cut in range(upto)), default=(math.inf, 0)) for upto in range(len(events) + 1)])
+    given = [sum(_load(lines[number - 1]) for number in share) for share in shares]
+    single = sum(map(len, shares)) == len(events) and [number for share in shares for number in share] == events
+    if single and min(given) >= 1 and max(given) <= 1.5 * best[count][-1][0]:
+        return shares
+    edges = [len(events)]
+    for clips in range(count, 0, -1):
+        edges.append(best[clips][edges[-1]][1])
+    edges.reverse()
+    return [events[low:high] for low, high in zip(edges, edges[1:])]
 
 
-def _covered_by(part, text):
-    """Share of the clause's words the plan states anywhere, synonyms and shared stems counting as the word."""
-    wanted, have = _content(part), _content(text)
-    if not wanted:
-        return 1.0
-    for group in _FACT_SYNONYMS:
-        stems = set().union(*(_content(word) for word in group))
-        if wanted & stems and have & stems:
-            wanted -= stems
-    # "over" is carried by "overhead" and "body" by "bodies": five-letter stems share their first three
-    stated = {word for word in wanted if word in have or any(word[:3] == other[:3] for other in have)}
-    return 1.0 if not wanted else 1 - len(wanted - stated) / len(wanted)
+def own_split(lines, count):
+    """Each clip's lines when the prompt itself is written clip by clip, or None."""
+    heads = [(at, int(match.group(1))) for at, line in enumerate(lines, 1) if (match := _OWN_SPLIT.match(line))]
+    if count < 2 or [number for _, number in heads] != list(range(1, count + 1)):
+        return None
+    ends = [at for at, _ in heads[1:]] + [len(lines) + 1]
+    shares = [set(range(at, end)) for (at, _), end in zip(heads, ends)]
+    for at, _ in heads:
+        lines[at - 1] = re.sub(r"^[\s:.,|-]+", "", _OWN_SPLIT.sub("", lines[at - 1])) or lines[at - 1]
+    return shares, set(range(1, heads[0][0]))
 
 
-def left_out(script, planned):
-    """What of the video prompt the plan does not carry: (spoken lines outside the whole plan, clauses stated by less than half,
-    word-level facts that need no judgement)."""
-    text = "\n".join(part["text"] for part in planned["parts"]) + "\n" + story_of(planned) + "\n" + planned.get("about", "") + "\n" + planned.get("soundscape", "")
-    text += "\n" + "\n".join(f"{name}: {value}" for name, value in (planned.get("references") or {}).items())
-    for part in planned["parts"]:
-        text += "\n" + part.get("sound", "")
-    lines = [line for line in re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', script) if line.strip(" .,!?").lower() not in text.lower()]
-    missing = [part for part in _parts(script) if len(_content(part)) >= 2 and _covered_by(part, text) < .55]
-    # word-level facts that drown in a longer clause, and an angle either class names: no model judgement needed
-    checked = []
-    for group in _VALUES:
-        for value in group:
-            if re.search(rf"\b{value}", script, re.I) and not re.search(rf"\b{value}", text, re.I):
-                checked.append(f'the word "{value}"')
-    for pattern, label in ((_HIGH, "overhead or from above"), (_EYE, "chest or eye height")):
-        hit = pattern.search(script)
-        if hit and not pattern.search(text):
-            checked.append(f'the camera "{hit.group(0)}" ({label})')
-    motion = _MOTION.search(script)
-    if motion and not _MOTION.search(text):
-        checked.append(f'the moving camera "{motion.group(0)}"')
-    return lines, list(dict.fromkeys(missing)), checked
+def even_split(lines, count):
+    """An outline without the writer: the lines in order, each clip as many as the others."""
+    edges = [round(clip * len(lines) / count) for clip in range(count + 1)]
+    shares, _ = share_out(lines, [set(range(low + 1, high + 1)) for low, high in zip(edges, edges[1:])], set())
+    return {"references": {}, "clips": [{"lines": share, "shows": "", "cut": False} for share in shares], "always": []}
 
 
-def confirmed_lost(script, planned, suspects, encoder, service, model, seed, options):
-    """What the writer itself still sees missing when it rereads the prompt against its own plan (the code suspects lead the review)."""
-    candidates = "\n".join(f"- {part}" for part in suspects[:8])
-    question = (f"Video prompt:\n{script}\n\nPlan:\n{_plan_text(planned)}\n"
-                + (f"\nThe code already suspects these; check them too:\n{candidates}\n" if candidates else ""))
-    # keep the cheap review on the quant the plan just ran on instead of swapping the 9 GB Q8 back in
-    reviewed = dict(model, quantization="q4") if model.get("source") == "GGUF" and model.get("quantization") in (None, "", "auto") else model
-    answer, _ = _write(encoder, service, reviewed, REVIEW, question, [], None, seed, 600, 0.0, False, .9, 20, 1.05, .4, 512)
-    if answer.strip().strip(".!").upper() in ("NONE", "N/A"):
-        return []
-    kept = [" ".join(line.split()) for line in answer.splitlines() if line.strip(" -*\t") and line.strip().strip(".!").upper() not in ("NONE", "N/A")]
-    return (kept or suspects)[:8]
+def without_denials(camera):
+    """The camera line without what the camera does not do: "no pans" reads as a pan further on."""
+    sentences = (re.sub(r"(?i)\s*[,;\u2014\u2013-]*\s*\b(?:with(?:out| no)|no|not|nor|never)\b[^.]*", "", sentence).strip() for sentence in re.split(r"(?<=[.!?])\s+", camera)
+                 if not re.match(r"(?i)\W*(?:no|there (?:is|are) no)\b", sentence))
+    return " ".join(sentence if sentence.endswith((".", "!", "?")) else sentence + "." for sentence in sentences if len(sentence.split()) > 2) or "The camera holds still."
 
 
-def fix_camera(parts, script):
-    """The clip writer follows the part's Camera line: put a height or a move the prompt names back into it, part by part."""
-    move = "slow high-angle orbit around the pair" if _HIGH.search(script) else \
-           "slow orbit at chest height around the pair" if _EYE.search(script) else "slow continuous orbit around the pair, both bodies fully in frame"
-    for part in parts:
-        cameras = "\n".join(line for line in part["text"].splitlines() if line.startswith("Camera:"))
-        if _MOTION.search(script) and not _MOTION.search(cameras):
-            part["text"] = re.sub(r"(?m)^Camera: .*$", f"Camera: {move}.", part["text"])
-        elif _HIGH.search(script) and not _HIGH.search(cameras):
-            part["text"] = re.sub(r"(?m)^Camera: .*$", "Camera: static high-angle shot from above.", part["text"])
-        elif _EYE.search(script) and not _EYE.search(cameras):
-            part["text"] = re.sub(r"(?m)^Camera: .*$", "Camera: static shot at chest height.", part["text"])
+def _said(text):
+    return re.findall(r'["\u201c]([^"\u201d\n]{2,})["\u201d]', text)
+
+
+def _plain(text):
+    return " ".join(re.findall(r"\w+", text.lower()))
+
+
+def strange_lines(request, text):
+    """Spoken lines of a finished clip prompt that its request does not have."""
+    given = _plain(request)
+    return [f'a line of another clip is spoken, leave it out: "{said.strip()}"' for said in re.findall(r"<d>\s*(?:\[[^\]]*\])?\s*([^<]+)</d>", re.split(r"(?m)^overall_soundscape:", text)[0])
+            if _plain(said) not in given] if _said(request) else []
+
+
+def clip_faults(fields, lines, seconds):
+    """What code can tell for certain about one clip's script: a field that is not there and a spoken line that is not word for word. The rest is the editor's."""
+    action = fields.get("action", "")
+    missing = [name for name in ("start", "action", "camera", "end") if not fields.get(name)]
+    faults = [f"there is no {', '.join(missing)} line"] if missing else []
+    if action and len(action.split()) < 5 * min(seconds, 8):
+        faults.append("the action is too short; describe it step by step")
+    if not any(_TALK.search(line) or _said(line) for line in lines):
+        faults += [f'nobody says "{said}" in the user\'s lines' for said in _said(action)]
+    return faults + [f'the action does not have anyone say "{said}"' for line in lines for said in _said(line) if _plain(said) not in _plain(action)]
+
+
+def clip_part(fields, opening, seconds, new_scene):
+    """One clip of the plan as the timeline holds it."""
+    lines = [f"{'First frame, already so and not acted out again' if opening else 'Opens on'}: {opening or fields['start']}" if opening or fields.get("start") else "", fields["action"],
+             f"Camera: {fields['camera']}" if fields.get("camera") else "", f"Ends on: {fields['end']}" if fields.get("end") else ""]
+    return {"text": "\n".join(line for line in lines if line), "seconds": seconds, "source": "idea",
+            **({"new_scene": True} if new_scene else {}), **({"sound": fields["sound"]} if fields.get("sound") else {})}
+
+
+def with_looks(planned, looks, cast):
+    """The plan with every person of a reference picture as the picture shows them, word for word, and then the prompt's own words about them."""
+    lines, added = [], set()
+    # two people on one line would both go when the first one's look is put in
+    names = "|".join(re.escape(name) for name in (*looks, *cast))
+    characters = re.sub(rf"(?i)(?<=[.;])\s+(?=(?:the )?(?:{names}):)", "\n", planned.get("characters", "")) if names else planned.get("characters", "")
+    for line in characters.splitlines():
+        name = next((name for name in looks if re.match(rf"(?i)\W*{re.escape(name)}\b", line)), None)
+        if name is None or name in added:
+            lines.append(line)
+            continue
+        added.add(name)
+        said = next((words for other, words in cast.items() if re.search(rf"(?i)\b{re.escape(name)}\b", other)), "")
+        lines.append(f"{name}: {looks[name].rstrip('.')}." + (f" In this video: {said}" if said else ""))
+    lines += [f"{name}: {look.rstrip('.')}." for name, look in looks.items() if name not in added]
+    return dict(planned, characters="\n".join(lines), references={**planned.get("references", {}), **{name.lower(): look for name, look in looks.items()}})
 
 
 def _writer(pipe, writer_model):
@@ -262,98 +322,169 @@ def describe(pipe, image, instruction, seed, writer_model):
 
 
 def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
-    """The plan from the writer model: asked again until the reply has the right clips."""
+    """The plan from the writer model: first which clip films which line of the prompt, then each clip on its own from those lines."""
     model = _writer(pipe, writer_model)
     options = pipe["settings"].get("writer_options", {})
-    request = [f"Clips: {len(lengths)}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all."]
+    script, count = auto["script"].strip(), len(lengths)
+    lines = numbered(script)
+    shared = []
     if pipe["settings"]["parts"].get("story"):
-        request.append("Holds for the whole video: " + pipe["settings"]["parts"]["story"])
+        shared.append("Holds for the whole video: " + pipe["settings"]["parts"]["story"])
     if assets:
-        request.append("Reference material, call people and things by these names:\n" + "\n".join(assets))
-    request.append("Video prompt:\n" + auto["script"].strip())
+        shared.append("Reference material, call people and things by these names:\n" + "\n".join(assets))
     avoid = (pipe["settings"].get("prompt", {}).get("avoid") or "").strip()
     if avoid:
-        request.append(negatives_rule(avoid))
-    # each act the prompt names, in its order: a small writer otherwise stages a blowjob like cunnilingus
-    acts = dict.fromkeys(label for clause in re.split(r"(?i)\bthen\b|[.;]", auto["script"]) if (label := _named_act(clause, "h3")))
-    if acts:
-        request.append(_POSITION_REFERENCE.strip() + "\n" + "\n\n".join(_action_text(f"h3: {label}", ("", "", ""), "", "auto") for label in acts))
-    if _CUMSHOT.search(auto["script"]):
-        request.append(_CUMSHOT_NOTE.strip())
-    if rejected:
-        request.append(rejected)
+        shared.append(negatives_rule(avoid))
+    if note := lora_note(pipe):
+        shared.append(note)
     service = _services()
     images = [image for image in pipe["artifacts"].get("reference_images") or []][:3]
     encoder = service.SAMURAI_PromptEnhancer()
     encoder.resident = {}
-    best, wrong = None, ""
+
+    def ask(system, request, pictures, offset, tokens, thinking=False):
+        reply, _ = _write(encoder, service, model, system, "\n\n".join(part for part in request if part), pictures, None, (seed + offset) % (2**32 - 1) or 1, tokens,
+                          options.get("temperature", .6), thinking, options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05),
+                          options.get("presence_penalty", .4), options.get("thinking_tokens", 1024))
+        return reply
     try:
         described = pipe["settings"].get("references", {}).get("descriptions", [])
         people = _people(encoder, service, model, pipe["artifacts"].get("reference_images") or [], described, seed % (2**32 - 1) or 1)
-        if people:
-            names = {entry["index"]: entry["name"] for entry in described if entry.get("kind") == "image"}
-            request.append("How the people in the reference pictures look, checked. Take skin, hair, eyes and marks from here word for word, except where the video prompt says otherwise:\n"
-                           + "\n".join(f"{names.get(number, f'Picture {number}')}: {facts}" for number, facts in people.items()))
+        entries = {entry["index"]: entry for entry in described if entry.get("kind") == "image"}
+        # the user's own description of a reference comes before what the writer sees in it
+        looks = {entries[number]["name"]: entries[number].get("description", "").strip() or facts for number, facts in people.items() if number in entries}
+        request = [f"Clips: {count}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all.", *shared,
+                   "How the people in the reference pictures look:\n" + "\n".join(f"{name}: {look}" for name, look in looks.items()) if looks else "",
+                   "Video prompt:\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1)), rejected]
+        cast = {}
+        for row in ask(CAST, ["Video prompt:\n" + script], [], 17, 500).splitlines():
+            name, _, words = row.strip(" -*").partition("|")
+            # only what really stands in the prompt is the prompt's own word
+            words = [word for word in (word.strip(" .\"") for word in words.split(",")) if word and word.lower() in script.lower()]
+            if name.strip() and words:
+                cast[name.strip(" *\"")] = ", ".join(words)
+        if cast:
+            request.insert(-1, "Who is in it, in the prompt's own words:\n" + "\n".join(f"{name}: {words}" for name, words in cast.items()))
+        planned, wrong = None, ""
         for attempt in range(3):
-            reply, _ = _write(encoder, service, model, SYSTEM, "\n\n".join(request) + wrong, images, None,
-                              (seed + attempt) % (2**32 - 1) or 1, max(options.get("max_tokens", 4096), 450 * len(lengths)), options.get("temperature", .6),
-                              options.get("thinking") == "on" and attempt == 0,
-                              options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4),
-                              options.get("thinking_tokens", 1024))
-            # a small writer marks a cut where the camera only has to move, which is seen as a jump in the video
-            planned = parse(reply, lengths, bool(_CUT_ASKED.search(auto["script"])))
-            faults = [f"it did not come back as {len(lengths)} clips"]
-            if planned:
-                lines, suspects, checked = left_out(auto["script"], planned[0])
-                backdrop = _BACKDROP.search(planned[0].get("place", ""))
-                place_faults = [f'the PLACE "{backdrop.group(0)}" comes from the reference backdrop; the prompt never names it, so set the video in a fitting room'] \
-                    if backdrop and not re.search(rf"(?i)\b{re.escape(backdrop.group(0))}", auto["script"]) else []
-                try:
-                    lost = confirmed_lost(auto["script"], planned[0], suspects, encoder, service, model, (seed + 7919 + attempt) % (2**32 - 1), options)
-                except Exception:  # a reviewer that cannot run must not cost the plan
-                    lost = suspects
-                faults = planned[1] + place_faults + [f'the spoken line "{line}" is in no clip\'s action' for line in lines] + (
-                    [f"instruction not carried: {part}" for part in lost] if lost else [])
-                # every lost instruction counts, so a plan that loses a whole act never beats one with two small faults;
-                # a word-level nit alone never costs a rewrite, it only ties-breaks between plans
-                score = len(planned[1]) + len(place_faults) + len(lines) + len(lost) + len(checked)
-                if best is None or score < best[2]:
-                    best = planned[0], faults, score
-                # a rewrite that does not improve on the second attempt will not improve on the third
-                elif attempt:
-                    break
-            if not faults:
+            planned = outline(ask(OUTLINE, [*request, wrong], images, attempt, max(options.get("max_tokens", 4096), 1024 + 120 * count),
+                                  options.get("thinking") == "on" and attempt == 0), lines, count) or planned
+            backdrop = _BACKDROP.search(planned.get("place", "")) if planned and images else None
+            if planned is None:
+                wrong = f"Your last reply did not have exactly the clips CLIP 1 to CLIP {count}. Give every one of them, with its lines and shows."
+            elif backdrop and not re.search(rf"(?i)\b{re.escape(backdrop.group(0))}", script) and attempt == 0:
+                wrong = f'In your last reply PLACE had "{backdrop.group(0)}", which is the background of a reference picture. Use the place the prompt gives or one that fits it.'
+            else:
                 break
-            wrong = ("\n\nYour last reply was not usable: " + "; ".join(faults)
-                     + ". Check the plan against the video prompt: did you lose any instruction, person, prop, place or line? Keep every one, in the clip where it happens.")
-            if attempt < 2:
-                say(f"asking the writer for the plan again: {'; '.join(faults)}.")
+        if planned is None:
+            say("the writer gave no usable outline; the lines of the prompt are shared out evenly.", "warn")
+            planned = even_split(lines, count)
+        split = own_split(lines, count)
+        if split:
+            shares, planned["always"] = share_out(lines, *split)
+        else:
+            shares = balanced(lines, [clip["lines"] for clip in planned["clips"]], planned["always"])
+        for clip, share in zip(planned["clips"], shares):
+            if share != clip["lines"]:
+                clip.update(lines=share, shows="")
+        for name in ("characters", "place", "look"):
+            planned[name] = _drop_clauses(without_views(planned.get(name, "")), _UNKNOWN)
+        # the clip writer takes the plan as the request, so what the plan invents is cut here
+        planned["characters"] = _drop_unasked_liquids(planned["characters"], script, False)
+        bare = _EXPLICIT.search(script) and not _GARMENT.search(script)
+        if bare:
+            planned["characters"] = _drop_clauses(planned["characters"], _GARMENT)
+        planned = with_looks(planned, looks, cast)
+        always, clips = [lines[number - 1] for number in planned.pop("always")], planned.pop("clips")
+        def headed():
+            return "\n".join(f"{name.upper()}: {planned[name]}" for name in ("characters", "place", "look") if planned.get(name))
+        story = headed()
+        # every clip is drawn from these lines, so they are read against the prompt before anything is built on them
+        described = "\n".join([script, *(f"{name}: {words}" for name, words in cast.items()), *(f"{name} looks like this in the reference picture: {look}" for name, look in looks.items())])
+        story, notes = reviewed(_write, encoder, service, model, described, story, seed + 53,
+                                lambda fixed: bool(_HEADER.search(fixed)) and .6 < len(fixed.split()) / max(1, len(headed().split())) < 1.6, SHEET)
+        if notes:
+            read = {name.lower(): text.strip() for name, text in _HEADER.findall(story)}
+            planned = with_looks(dict(planned, **{name: read[name] for name in ("characters", "place", "look") if read.get(name)}), looks, cast)
+            story = headed()
+        owners = {number: [at for at, clip in enumerate(clips) if number in clip["lines"]] for number in range(1, len(lines) + 1)}
+        parts, ending = [], ""
+        for index, (clip, seconds) in enumerate(zip(clips, lengths)):
+            own = [lines[number - 1] for number in clip["lines"]]
+            cut = index > 0 and clip["cut"] and any(_CUT_ASKED.search(line) for line in own)
+            opening = "" if cut else ending
+            # a line several clips share is held against the last of them, once all are written
+            exact = [lines[number - 1] for number in clip["lines"] if len(owners[number]) == 1]
+            # each act the lines name: a small writer otherwise stages one like another
+            acts = dict.fromkeys(label for line in own if (label := _named_act(line, "h3")))
+            told = lambda at: clips[at]["shows"] or " ".join(line for number in clips[at]["lines"] if not _CAMERA.search(line := lines[number - 1]))  # noqa: E731
+            request = [story, *shared, f"This is clip {index + 1} of {count}, about {seconds:g} seconds long.",
+                       "Already filmed in the clips before:\n" + "\n".join(f"- {told(at)}" for at in range(index)) if index else "",
+                       f"Filmed later, in the next clip: {told(index + 1)}" if index + 1 < count else "",
+                       "The clip opens on a cut." if cut else f"The clip goes straight on from this last instant of the clip before. Repeat it as your start line:\n{opening}" if opening else "",
+                       _POSITION_REFERENCE.strip() + "\n" + "\n\n".join(_action_text(f"h3: {label}", ("", "", ""), "", "auto") for label in acts) if acts else "",
+                       _CUMSHOT_NOTE.strip() if any(_CUMSHOT.search(line) for line in own) else "",
+                       rejected,
+                       "Holds in every clip:\n" + "\n".join(f"- {line}" for line in always) if always else "",
+                       "The user's lines for this clip:\n" + "\n".join(f"- {line}" for line in own) if own else "",
+                       f"This clip's share of them: {clip['shows']}" if clip["shows"] else ""]
+            best, wrong = None, ""
+            for attempt in range(2):
+                reply = ask(CLIP, [*request, wrong], [], 101 * (index + 1) + attempt, 1200)
+                fields = {name.lower(): text.strip() for name, text in _FIELD.findall(reply) if name.lower() not in ("lines", "shows")}
+                if fields.get("camera"):
+                    fields["camera"] = without_denials(fields["camera"])
+                if opening:
+                    # the clip opens on the last frame of the one before: what stands only in its own start line is never used
+                    fields["start"] = opening
+                faults = clip_faults(fields, exact, seconds)
+                if fields.get("action") and (best is None or len(faults) < len(best[1])):
+                    best = fields, faults
+                if fields.get("action") and not faults:
+                    break
+                if attempt == 0:
+                    say(f"asking the writer for clip {index + 1} of the plan again: {len(faults)} fault{'s' if len(faults) != 1 else ''}.")
+                # shown its last version, a small writer hands it back unchanged
+                wrong = "Faults of your last version, put them right: " + "; ".join(faults) + "."
+            fields = best[0] if best else {"action": " ".join(own) or clip["shows"]}
+            wanted = "\n\n".join(part for part in (
+                f"How things stand when the clip starts:\n{opening}" if opening else "",
+                "What has to happen on screen in this clip, in this order, in the user's words:\n" + "\n".join(f"- {line}" for line in own) if own else "",
+                f"This clip's share of them: {clip['shows']}" if clip["shows"] else "",
+                "Holds in every clip:\n" + "\n".join(f"- {line}" for line in always) if always else "",
+                "Belongs to other clips, must not happen in this one:\n" + "\n".join(f"- {told(at)}" for at in (index - 1, index + 1) if 0 <= at < count) if count > 1 else "",
+                "The end line has to show how things stand after this clip's actions, with everyone who came in and without everyone who left. One that repeats the start is a fault.",
+                f"Looks for the whole video, only to compare with. Who or what of it is not in this clip is not missing and must not be added:\n{story}",
+                lora_note(pipe)) if part)
+            form = lambda text: {name.lower(): words.strip() for name, words in _FIELD.findall(text) if name.lower() not in ("lines", "shows")}  # noqa: E731
+            text, notes = reviewed(_write, encoder, service, model, wanted, "\n".join(f"{name}: {words}" for name, words in fields.items()), seed + 211 * (index + 1),
+                                   lambda fixed: len(clip_faults(form(fixed), exact, seconds)) <= len(clip_faults(fields, exact, seconds)))  # noqa: B023
+            if notes:
+                say(f"clip {index + 1} of the plan: a fresh look put {len(notes)} point{'s' if len(notes) != 1 else ''} right.")
+                fields = form(text)
+            # a spoken line the writer lost every time still reaches the clip, in the user's words
+            lost = [line for line in exact if any(_plain(said) not in _plain(fields["action"]) for said in _said(line))]
+            if lost:
+                fields["action"] = f"{fields['action']}\nWhat this clip shows, in the user's own words: {' '.join(lost)}"
+            part = clip_part(fields, opening, seconds, cut)
+            # the clip writer would take sweat or drool from the plan as asked for
+            part["text"] = _drop_unasked_liquids(part["text"], script, False)
+            if bare:
+                part["text"] = _drop_clauses(part["text"], _GARMENT)
+            parts.append(part)
+            ending = fields.get("end", "")
     finally:
         encoder.release()
-    if best:
-        planned, script = best[0], auto["script"]
-        fix_camera(planned["parts"], script)
-        for name in ("characters", "place", "look"):
-            planned[name] = without_views(planned.get(name, ""))
-        # the clip writer would take sweat or drool from the plan as asked for
-        planned["characters"] = _drop_unasked_liquids(planned["characters"], script, False)
-        for part in planned["parts"]:
-            part["text"] = _drop_unasked_liquids(part["text"], script, False)
-        # the clip writer takes the plan as the request, so what the plan invents is cut here
-        if _EXPLICIT.search(script) and not _GARMENT.search(script):
-            planned["characters"] = _drop_clauses(planned["characters"], _GARMENT)
-            for part in planned["parts"]:
-                part["text"] = _drop_clauses(part["text"], _GARMENT)
-        heard = {word.lower() for word in _AMBIENT_SOURCE.findall(script + " " + planned["place"])}
-        invented = {word.lower() for word in _AMBIENT_SOURCE.findall(" ".join([planned.get("soundscape", "")] + [part.get("sound", "") for part in planned["parts"]]))} - heard
-        if invented:
-            sources = re.compile(r"(?i)\b(?:" + "|".join(map(re.escape, sorted(invented))) + r")\b")
-            planned["soundscape"] = _drop_clauses(planned.get("soundscape", ""), sources)
-            for part in planned["parts"]:
-                if part.get("sound"):
-                    part["sound"] = _drop_clauses(part["sound"], sources)
-        return planned
-    raise ValueError(f"The writer model could not split the video into {len(lengths)} parts. Use fewer clips, a stronger writer, or raise its max_tokens.")
+    planned["parts"] = parts
+    heard = {word.lower() for word in _AMBIENT_SOURCE.findall(script + " " + planned["place"])}
+    invented = {word.lower() for word in _AMBIENT_SOURCE.findall(" ".join([planned.get("soundscape", "")] + [part.get("sound", "") for part in parts]))} - heard
+    if invented:
+        sources = re.compile(r"(?i)\b(?:" + "|".join(map(re.escape, sorted(invented))) + r")\b")
+        planned["soundscape"] = _drop_clauses(planned.get("soundscape", ""), sources)
+        for part in parts:
+            if part.get("sound"):
+                part["sound"] = _drop_clauses(part["sound"], sources)
+    return planned
 
 
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
