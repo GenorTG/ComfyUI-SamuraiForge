@@ -18,7 +18,6 @@ function filterResults() {
       delete nodes[id];
     } else if (node.type === "SAMURAI_V2_IMAGE_SAVE" && nodes[id]?.images) {
       delete nodes[id].images;
-      node.imgs = undefined;
       node.setDirtyCanvas(true, true);
     }
   }
@@ -26,6 +25,10 @@ function filterResults() {
 
 app.registerExtension({
   name: "Samurai Forge.FinalResult",
+  beforeRegisterNodeDef(nodeType, nodeData) {
+    // the page puts the picture into `imgs` whenever it has loaded, which can be long after the run: this node never takes it
+    if (nodeData.name === "SAMURAI_V2_IMAGE_SAVE") Object.defineProperty(nodeType.prototype, "imgs", { configurable: true, get: () => undefined, set() {} });
+  },
   async setup() {
     const { api } = await import("../../scripts/api.js");
     api.addEventListener("executed", () => {
