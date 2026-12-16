@@ -9,6 +9,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -128,15 +129,27 @@ def watched():
     return server.client_id is not None and server.client_id in server.sockets
 
 
-def ask(node_id, payload):
-    """Shows a part on the page that queued the run and waits for the answer. Cancelling the run ends the wait."""
+# how often the chat may send one plan or prompt back
+CHAT_REWRITES = 2
+
+
+def ask(node_id, payload, unattended=None):
+    """Shows a part on the page that queued the run and waits for the answer. Cancelling the run ends the wait.
+
+    `unattended` is the answer when only the chat was asked and its page went away or never replied."""
     slot = {"event": threading.Event(), "reply": None, "client": PromptServer.instance.client_id,
             "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
     _waiting[str(node_id)] = slot
     PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
+    began = seen = time.monotonic()
     try:
         while not slot["event"].wait(0.5):
             comfy.model_management.throw_exception_if_processing_interrupted()
+            now = time.monotonic()
+            # a page that reloads is back within seconds
+            seen = now if watched() else seen
+            if unattended is not None and (now - seen > 60 or now - began > 900):
+                return unattended
     finally:
         _waiting.pop(str(node_id), None)
     return slot["reply"]

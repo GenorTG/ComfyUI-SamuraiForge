@@ -353,25 +353,29 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                 if part.get("sound"):
                     part["sound"] = _drop_clauses(part["sound"], sources)
         return planned
-    raise ValueError(f"The writer model could not split the video into {len(lengths)} parts. Use a longer part length, a stronger writer, or raise its max_tokens.")
+    raise ValueError(f"The writer model could not split the video into {len(lengths)} parts. Use fewer clips, a stronger writer, or raise its max_tokens.")
 
 
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
     """The plan of the whole video, approved on the page when it is asked to be."""
     lengths = clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-    asks = auto.get("ask_plan", False) and node_id is not None and h3_runs.watched()
+    open_page = node_id is not None and h3_runs.watched()
+    asks, checks = auto.get("ask_plan", False) and open_page, auto.get("chat_check", False) and open_page
+    sent_back = 0
     seed, rejected = seed % (2**32 - 1), ""
     while True:
         if node_id is not None and progress_text:
             PromptServer.instance.send_progress_text(f"Planning {len(lengths)} parts", node_id)
         planned = write(pipe, auto, lengths, assets, seed, rejected, writer_model)
-        if not asks:
+        if not asks and not checks:
             return planned
-        reply = h3_runs.ask(node_id, {"stage": "plan", **planned})
+        reply = h3_runs.ask(node_id, {"stage": "plan", "ask_user": asks, **planned, **({"check": {"idea": auto["script"], "rewrites": h3_runs.CHAT_REWRITES - sent_back}} if checks else {})},
+                            None if asks else {"action": "approve", "plan": planned})
         if reply["action"] == "approve":
             return reply["plan"]
         if reply["action"] != "rewrite":
             raise comfy.model_management.InterruptProcessingException()
+        sent_back += reply.get("by") == "chat"
         seed = random.getrandbits(31)
         shown = "\n".join(f"{name.upper()}: {planned[name]}" for name in ("about", "characters", "place", "look") if planned.get(name))
         clips = "\n".join(f"CLIP {number}:\n{part['text']}" for number, part in enumerate(planned["parts"], 1))

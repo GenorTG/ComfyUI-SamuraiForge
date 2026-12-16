@@ -1,6 +1,8 @@
 // Long H3 videos: part cards on the Parts node, a run name button on Sequence, and the review of each part.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { checkRun } from "./samuraiforge_chat.js";
+import { checkable, checkReply } from "./samuraiforge_check.js";
 
 const PARTS = "SAMURAI_V2_H3_PARTS";
 const SEQUENCE = "SAMURAI_V2_H3_SEQUENCE";
@@ -149,6 +151,9 @@ function chime() {
   } catch { /* a browser that blocks sound still shows the panel */ }
 }
 
+const answer = async (detail, values) => (await api.fetchApi("/samuraiforge/v2/review", { method: "POST",
+  body: JSON.stringify({ node: detail.node, token: detail.token, ...values }) })).ok;
+
 function popup(detail, width, place) {
   closeReview();
   panel = element("div", `position:fixed;${place};width:min(${width}px,94vw);max-height:94vh;overflow:auto;z-index:10010;display:flex;flex-direction:column;gap:8px;padding:14px;box-sizing:border-box;background:var(--comfy-menu-bg,#222);background-color:#1b2026;color:var(--input-text,#ddd);border:2px solid #4a90e2;border-radius:8px;box-shadow:0 6px 40px #000c;font:13px sans-serif`);
@@ -157,11 +162,10 @@ function popup(detail, width, place) {
   const own = panel;
   const status = element("div", "color:#e88", { textContent: detail.notice || "" });
   const send = async (action, values = {}) => {
-    const reply = await api.fetchApi("/samuraiforge/v2/review", { method: "POST",
-      body: JSON.stringify({ node: detail.node, token: detail.token, action, ...values }) });
-    if (!reply.ok) { status.textContent = "The run is no longer waiting for this review."; return; }
+    if (!await answer(detail, { action, ...values })) { status.textContent = "The run is no longer waiting for this review."; return; }
     if (panel === own) closeReview();
   };
+  if (detail.checked) panel.append(element("div", "order:-1;white-space:pre-wrap;max-height:120px;overflow:auto;flex:none;padding:7px 9px;border-radius:6px;background:#24445a", { textContent: detail.checked }));
   document.body.append(panel);
   return { status, send };
 }
@@ -276,6 +280,26 @@ function showTake(detail) {
     video, status, keep, text, redo, ...(detail.can_rewrite ? [criticism("Write a better prompt and render again", (change) => send("rewrite", { change }))] : []));
 }
 
+let checking = null;
+const stopCheck = () => { checking?.abort(); checking = null; };
+
+// the chat reads it first when the Director says so; what it sends back or decides alone needs no window
+async function review(detail) {
+  closeReview();
+  if (checkable(detail)) {
+    stopCheck();
+    const own = checking = new AbortController();
+    const result = await checkRun(detail, own.signal);
+    // the run ended, or asks something newer by now
+    if (own.signal.aborted) return;
+    checking = null;
+    if (result.verdict === "rewrite" || !detail.ask_user) { await answer(detail, checkReply(result)); return; }
+    detail = { ...result.detail, checked: result.said };
+  }
+  showReview(detail);
+  chime();
+}
+
 function showReview(detail) {
   ({ plan: showPlan, prompt: showPrompt }[detail.stage] || showTake)(detail);
 }
@@ -283,12 +307,12 @@ function showReview(detail) {
 app.registerExtension({
   name: "Samurai Forge.H3Long",
   async setup() {
-    api.addEventListener("samuraiforge.v2.review", (event) => { showReview(event.detail); chime(); });
-    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, closeReview);
+    api.addEventListener("samuraiforge.v2.review", (event) => review(event.detail));
+    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => { stopCheck(); closeReview(); });
     // a reloaded page picks up the part that is still waiting
     const client = api.clientId || sessionStorage.getItem("clientId") || "";
     const reply = await api.fetchApi(`/samuraiforge/v2/review?client=${encodeURIComponent(client)}`);
-    if (reply.ok) { const [waiting] = await reply.json(); if (waiting) showReview(waiting); }
+    if (reply.ok) { const [waiting] = await reply.json(); if (waiting) review(waiting); }
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData.name !== PARTS && nodeData.name !== SEQUENCE) return;

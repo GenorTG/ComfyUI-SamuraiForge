@@ -131,7 +131,7 @@ Video with sound, from a few seconds to minutes.
 1. Pick the mode on the right of the Director's top bar: text to video, references, image to video, first
    and last frame, last frame, continue or edit a video. Only the inputs that mode uses are shown.
 2. Write the **whole video**: what happens in order, who, where, what is said and heard.
-3. Set **Video length**, **Part length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
+3. Set **Video length**, **Clips** (how many equal clips it is cut into, 3 to 14 s each) and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
 4. **Generate video.** The writer splits the video into parts and shows **the plan**: edit it, accept it,
    or have it split again.
 5. Before each part you see its prompt; after it renders you judge it. Each part goes on from the end of
@@ -183,7 +183,10 @@ The **Chat** tab talks to any model from the writer's list or to an API profile,
 With **Work on my workflow** on, it can also fill in the Samurai Forge nodes of the open workflow: prompts, size,
 references with their descriptions and masks, edit presets, LoRAs and the Director's parts. Every change can be
 undone, and it runs the workflow only when you ask; the model then unloads to free the GPU. Gemma 4 E4B Q8 is the
-default because it follows the workflow best. Chats are stored encrypted in `models/SamuraiForge/chats`.
+default because it follows the workflow best. **Retry** answers your last message again, after a failure or when you
+do not like the reply; what the old reply changed in the workflow is taken back first. With **Ask me first** on, it tells
+you its plan and asks what is unclear before it changes anything. It looks at the references before it writes and says what
+it sees in them; for videos the run report also lists what the Prompt Writer saw. Chats are stored encrypted in `models/SamuraiForge/chats`.
 
 ## Where models go
 

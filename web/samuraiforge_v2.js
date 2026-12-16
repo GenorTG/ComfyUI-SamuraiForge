@@ -69,12 +69,17 @@ export function seedRows(nodes) {
   for (const source of [...nodes].reverse()) {
     for (const entry of source.widgets || []) {
       if (!/(^|_)seed$/.test(entry.name) || entry.hidden || source.inputs?.some((input) => (input.name === entry.name || input.widget?.name === entry.name) && input.link != null)) continue;
-      const mode = entry.linkedWidgets?.find((other) => other.options?.values?.includes?.("randomize"));
-      rows.push({ node: source, widget: entry, mode, label: `${String(source.title || source.type).split(" · ").pop()}${entry.name === "seed" ? "" : ` · ${entry.name}`}` });
+      // the second stage's seed has a mode of its own, which can also follow the first seed
+      const own = source.widgets.find((other) => other.name === `${entry.name}_mode`), first = own && source.widgets.find((other) => other.name === "seed");
+      const mode = own || entry.linkedWidgets?.find((other) => other.options?.values?.includes?.("randomize"));
+      rows.push({ node: source, widget: entry, mode, first, label: `${String(source.title || source.type).split(" · ").pop()}${entry.name === "seed" ? "" : ` · ${entry.name.replaceAll("_", " ")}`}` });
     }
   }
   return rows;
 }
+
+// which of the seeds a run reports belongs to which node
+const STAGES = [["LoRA stack", /LORA_STACK$/], ["Prompt writer", /PROMPT_WRITER$/], ["Sampling", /SAMPLING_SETTINGS$/]];
 
 function seedPanel(node) {
   const box = element("div");
@@ -85,10 +90,34 @@ function seedPanel(node) {
   used.style.cssText = "white-space:pre-line;opacity:.75;user-select:text";
   let shown = "", rows = [];
   const set = (row, name, value) => change(row.node, () => { const target = name === "mode" ? row.mode : row.widget; target.value = value; target.callback?.(value); });
-  const all = (value) => () => { for (const row of rows) if (row.mode) set(row, "mode", value); refresh(); };
+  const all = (value) => () => {
+    for (const row of rows) {
+      if (!row.mode) continue;
+      if (!row.first) {
+        // a randomized field already holds the next seed: what is worth keeping is the one the last run used
+        const last = Number(node.samuraiforgeSeeds?.[STAGES.find(([, type]) => type.test(row.node.type))?.[0]]);
+        if (value === "fixed" && row.mode.value === "randomize" && last) set(row, "seed", last);
+        set(row, "mode", value);
+      }
+      else if (value === "randomize" && row.mode.value === "fixed") set(row, "mode", "random");
+      else if (value === "fixed" && row.mode.value === "random") {
+        // one that follows the first seed is fixed with it; a random one keeps the seed of the last run
+        const last = Number(node.samuraiforgeSeeds?.["Second pass"]);
+        if (last) set(row, "seed", last);
+        set(row, "mode", "fixed");
+      }
+    }
+    refresh();
+  };
+  // what the second stage will use, as far as it is known before the run
+  const shownSeed = (row) => {
+    if (!row.first || row.mode.value === "fixed") return String(row.widget.value);
+    if (row.mode.value === "random") return "new each run";
+    return String(Number(row.first.value) + ({ "+1": 1, "-1": -1 }[row.mode.value] || 0));
+  };
   const head = element("div");
   head.style.cssText = "display:flex;gap:4px;align-items:center";
-  head.append(element("div", { textContent: "Seeds", style: "font-weight:600;opacity:.8;flex:1" }), button("Fix all", all("fixed")), button("Randomize all", all("randomize")));
+  head.append(element("div", { title: "Fix all keeps the seeds the last run used", textContent: "Seeds", style: "font-weight:600;opacity:.8;flex:1" }), button("Fix all", all("fixed")), button("Randomize all", all("randomize")));
   function refresh() {
     rows = seedRows(upstreamNodes(node));
     const shape = rows.map((row) => `${row.node.id}|${row.widget.name}|${row.label}|${!!row.mode}`).join(";");
@@ -103,15 +132,20 @@ function seedPanel(node) {
         input.style.cssText = "flex:1 1 110px;min-width:0";
         input.addEventListener("change", () => {
           const value = Number(input.value.trim());
-          if (/^\d+$/.test(input.value.trim())) set(row, "seed", Math.min(value, row.widget.options?.max ?? value));
-          input.value = String(row.widget.value);
+          if (/^\d+$/.test(input.value.trim())) {
+            set(row, "seed", Math.min(value, row.widget.options?.max ?? value));
+            if (row.first) set(row, "mode", "fixed");
+          }
+          refresh();
+          input.value = shownSeed(row);
         });
         row.input = input;
         line.append(name, input);
         if (row.mode) {
           const mode = element("select", { ariaLabel: `${row.label} after generate` });
           for (const value of row.mode.options.values) mode.append(new Option(value, value));
-          mode.addEventListener("change", () => set(row, "mode", mode.value));
+          if (row.first) mode.title = "same, +1 and -1 follow the first seed; typing a seed switches to fixed";
+          mode.addEventListener("change", () => { set(row, "mode", mode.value); refresh(); });
           row.select = mode;
           line.append(mode);
         }
@@ -122,7 +156,7 @@ function seedPanel(node) {
     } else rows.forEach((row, index) => Object.assign(row, { input: list.samuraiforgeRows[index].input, select: list.samuraiforgeRows[index].select }));
     // typing is not overwritten
     for (const row of rows) {
-      if (row.input && row.input !== globalThis.document?.activeElement) row.input.value = String(row.widget.value);
+      if (row.input && row.input !== globalThis.document?.activeElement) row.input.value = shownSeed(row);
       if (row.select) row.select.value = row.mode.value;
     }
     const last = node.samuraiforgeSeeds;

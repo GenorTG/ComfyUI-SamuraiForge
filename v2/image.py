@@ -388,7 +388,8 @@ def refine_seed(sampling):
     if mode == "fixed":
         return int(sampling.get("refine_seed", 0)) % 2**64
     import secrets
-    return secrets.randbits(64)
+    # as large as the page can hold exactly, so "Fix all" repeats it
+    return secrets.randbits(53)
 
 
 def refine(pipe, latent, prompt=None):
@@ -474,7 +475,8 @@ def refine(pipe, latent, prompt=None):
                                        sampling.get("refine_cfg") or sampling.get("cfg", 1.0), pick(sampling, "refine_sampler", "sampler_name", "euler"),
                                        pick(sampling, "refine_scheduler", "scheduler", "simple"), positive, negative, latent,
                                        denoise=sampling.get("refine_denoise", 0.25))[0])
-    return evolve(pipe, artifacts={"latent": latent, "first_pass_latent": first_pass}, invalidate=("images",))
+    return evolve(pipe, section="sampling", settings={**pipe["settings"].get("sampling", {}), "refine_seed_used": sampling["refine_seed_used"]},
+                  artifacts={"latent": latent, "first_pass_latent": first_pass}, invalidate=("images",))
 
 
 class ImageEncode(io.ComfyNode):

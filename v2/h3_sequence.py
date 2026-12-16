@@ -463,14 +463,15 @@ def jumps(images, overlap):
     return bool(steps[overlap - 1:overlap + 8].max() > max(.07, 5 * float(steps.median())))
 
 
-def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite):
+def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite, ask_user=True, check=None):
     """The answer to a written prompt shown before it renders, with an edited text already checked."""
     from . import h3
     notice = ""
     while True:
         reply = h3_runs.ask(node_id, {"stage": "prompt", "index": index, "total": total, "beat": beat, "text": prompted["artifacts"]["text"],
-                                      "notice": notice, "can_rewrite": can_rewrite})
-        if reply["action"] not in ("render", "render_all"):
+                                      "notice": notice, "can_rewrite": can_rewrite, "ask_user": ask_user, **({"check": check} if check else {})},
+                            None if ask_user else {"action": "render", "text": prompted["artifacts"]["text"]})
+        if reply["action"] not in ("render", "render_all") or not ask_user and reply["text"] == prompted["artifacts"]["text"]:
             return reply
         try:
             mode = working["settings"]["references"].get("mode", "t2v")
@@ -480,8 +481,10 @@ def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite):
             notice = str(error)
 
 
-def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True):
-    """Renders, reviews and joins the parts planned on the pipe, for the node `node_id`."""
+def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check=""):
+    """Renders, reviews and joins the parts planned on the pipe, for the node `node_id`.
+
+    `chat_check` is the video idea the page's chat compares each prompt with; empty leaves the chat out."""
     pipe = ensure_pipe(pipe, family="minimax_h3")
     if not pipe["settings"].get("parts"):
         raise ValueError("Connect Parts before Sequence.")
@@ -498,9 +501,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         writer_model = writer_from_pipe(pipe)
         if writer_model is None:
             raise ValueError("Writing ideas or actions needs a writer model: put a Prompt Writer node before Parts and pick the model there.")
-    if (review or review_prompts) and (node_id is None or not h3_runs.watched()):
+    if (review or review_prompts or chat_check) and (node_id is None or not h3_runs.watched()):
         say("no open ComfyUI page queued this run (API or headless): every review is accepted.")
         review = review_prompts = False
+        chat_check = ""
     if resume is not None:
         h3.checked(resume)
         if resume["artifacts"].get("sequence_format") != fmt:
@@ -547,6 +551,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         saved = h3_runs.load(runs, index, key) if runs else None
         if saved is None and max_parts and rendered >= max_parts:
             break
+        sent_back = 0
         edited, writer_seed, stop, change, abandoned, retried = None, seed, False, "", False, False
         while True:
             if saved is None:
@@ -556,17 +561,19 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                     prompted = written(working, part, brief, writer_model, writer_seed)
                     if linked and part.get("source", "raw") != "raw" and not part.get("music"):
                         prompted = evolve(prompted, artifacts={"text": same_music(prompted["artifacts"]["text"], previous["artifacts"]["text"])})
-                    if review_prompts:
-                        status(f"Part {index + 1}/{len(plan)}: waiting for you to approve the prompt")
+                    if review_prompts or chat_check:
+                        status(f"Part {index + 1}/{len(plan)}: waiting for {'the chat to check' if chat_check else 'you to approve'} the prompt")
                         rewrites = part.get("source", "raw") != "raw" and writer_model is not None
-                        reply = ask_prompt(node_id, working, index, len(plan), part["text"], prompted, rewrites)
+                        reply = ask_prompt(node_id, working, index, len(plan), part["text"], prompted, rewrites, review_prompts,
+                                           {"idea": chat_check, "seconds": round(working["settings"]["format"]["seconds"], 2), "carried": round(overlap / 24, 2), "rewrites": h3_runs.CHAT_REWRITES - sent_back if rewrites else 0} if chat_check else None)
                         if reply["action"] == "rewrite":
+                            sent_back += reply.get("by") == "chat"
                             writer_seed, change = random.getrandbits(32), h3_runs.criticism("prompt", prompted["artifacts"]["text"], reply.get("change", ""))
                             continue
                         if reply["action"] not in ("render", "render_all"):
                             abandoned = True
                             break
-                        review_prompts = reply["action"] == "render"
+                        review_prompts = review_prompts and reply["action"] == "render"
                         prompted = evolve(prompted, artifacts={"text": reply["text"]})
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),

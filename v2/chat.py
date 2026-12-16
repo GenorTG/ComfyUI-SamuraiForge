@@ -5,13 +5,18 @@ reply at a time and streams it. A local model stays loaded between replies and l
 after a few quiet minutes. Chats are kept in `models/SamuraiForge/chats`, encrypted with the key the API profiles use.
 """
 import asyncio
+import base64
+import fractions
+import functools
 import gc
+import io as streams
 import json
 import queue
 import re
 import threading
 import time
 
+import av
 import comfy.model_management
 import torch
 from aiohttp import web
@@ -20,6 +25,7 @@ from server import PromptServer
 from .. import data_store
 from ..console import say
 from . import api_profiles
+from .browser import _resolve
 from .prompting import API_FIELDS, _services, _writer_choice
 from .writer_presets import DIR
 
@@ -30,6 +36,9 @@ IDLE_SECONDS = 300
 CONTEXT = 16384
 STOPS = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
 IMAGE_TOKENS = 1100
+VIDEO_TOKENS = 4000
+# servers that turned a video down: they get its still frames from then on
+NO_VIDEO = set()
 ID = re.compile(r"^[a-z0-9]{6,40}$")
 # the page runs one tool at a time: nothing written after a finished call is wanted
 ACTION = re.compile(r"```action\s*\n.*?\n\s*```", re.S)
@@ -49,7 +58,7 @@ def _size(message):
     content = message["content"]
     if isinstance(content, str):
         return len(content) // 3 + 8
-    return sum(IMAGE_TOKENS if part["type"] == "image_url" else len(part["text"]) // 3 for part in content) + 8
+    return sum({"image_url": IMAGE_TOKENS, "video": VIDEO_TOKENS}.get(part["type"]) or len(part["text"]) // 3 for part in content) + 8
 
 
 def fitted(messages, room):
@@ -180,6 +189,7 @@ class Engine:
 
     @staticmethod
     def _answer(turn, job, model):
+        job.send(type="status", text="The model is thinking…")
         llm, options = turn.llm, job.options
         limit = int(options.get("max_tokens", 3072))
         thinking = bool(options.get("thinking"))
@@ -226,6 +236,86 @@ def _leave_for_run(prompt):
 PromptServer.instance.add_on_prompt_handler(_leave_for_run)
 
 
+def _without_pictures(messages):
+    """For a model that cannot see: its pictures become a note."""
+    return [message if isinstance(message["content"], str) else {"role": message["role"], "content": "\n".join(
+        part["text"] if part["type"] == "text" else "[A picture you cannot see. Do not describe it; go by its description.]" for part in message["content"])} for message in messages]
+
+
+@functools.lru_cache(maxsize=4)
+def _small_video(path, _changed):
+    """A video of the input folder as a short data URL: 12 pictures a second, 480 pixels, its first minute, no sound."""
+    buffer = streams.BytesIO()
+    with av.open(str(path)) as source, av.open(buffer, "w", format="mp4") as target:
+        video = source.streams.video[0]
+        scale = min(1, 480 / max(video.width, video.height))
+        out = target.add_stream("libx264", rate=12, options={"crf": "28", "preset": "veryfast"})
+        out.width, out.height, out.pix_fmt = round(video.width * scale / 2) * 2, round(video.height * scale / 2) * 2, "yuv420p"
+        first, written = None, 0
+        for frame in source.decode(video):
+            first = frame.time if first is None else first
+            if frame.time - first > 60:
+                break
+            # a source slower than 12 a second repeats a picture, so the clip keeps its length
+            while written / 12 <= frame.time - first + 1e-3:
+                picture = frame.reformat(width=out.width, height=out.height, format="yuv420p")
+                picture.pts, picture.time_base = written, fractions.Fraction(1, 12)
+                target.mux(out.encode(picture))
+                written += 1
+        target.mux(out.encode(None))
+    return "data:video/mp4;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+def _has_video(messages):
+    return any(part["type"] == "video" for message in messages if isinstance(message["content"], list) for part in message["content"])
+
+
+def _with_media(messages, video):
+    """The videos as the server takes them: as they are, or as the still frames the page drew from them."""
+    def ready(part):
+        if part["type"] != "video":
+            return part
+        if video:
+            path = _resolve("input", part["file"])[1]
+            return {"type": "video_url", "video_url": {"url": _small_video(path, path.stat().st_mtime_ns)}}
+        return {"type": "image_url", "image_url": {"url": part["still"]}}
+    return [message if isinstance(message["content"], str) else {**message, "content": [ready(part) for part in message["content"]]} for message in messages]
+
+
+def _api_send(service, job, config, kind, payload):
+    url = service._api_endpoint(config["api_url"], kind, "messages" if kind == "anthropic" else "chat/completions")
+
+    def pause(seconds, error):
+        job.send(type="status", text="The API server is busy or restarting, trying again…")
+        if job.cancelled.wait(seconds):
+            raise error
+        job.send(type="status", text="The model is thinking…")
+
+    job.send(type="status", text="The model is thinking…")
+    return service._api_ask(url, kind, config["api_key"], payload, pause)
+
+
+def _api_text(service, job, config, kind, model, messages):
+    payload = {"model": model, "max_tokens": int(job.options.get("max_tokens", 3072)), "stream": False}
+    if kind == "anthropic":
+        payload["system"] = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
+        payload["messages"] = [{"role": message["role"], "content": message["content"] if isinstance(message["content"], str) else [
+            part if part["type"] == "text" else {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": part["image_url"]["url"].split(",", 1)[1]}}
+            for part in message["content"]]} for message in messages if message["role"] != "system"]
+    else:
+        payload["messages"] = messages
+    data = _api_send(service, job, config, kind, payload)
+    if kind == "anthropic":
+        text = "".join(part.get("text", "") for part in data.get("content") or [] if part.get("type") == "text")
+        full = data.get("stop_reason") == "max_tokens"
+    else:
+        choice = (data.get("choices") or [{}])[0]
+        text, full = (choice.get("message") or {}).get("content") or "", choice.get("finish_reason") == "length"
+    if full and not text.strip():
+        raise ValueError("The model used up its whole answer on thinking and wrote nothing. Retry, or switch its thinking off on the server.")
+    return text
+
+
 def _api_reply(job, profile):
     """One reply from a saved API profile, sent whole."""
     service = _services()
@@ -236,20 +326,21 @@ def _api_reply(job, profile):
         if not model or model == "auto":
             raise ValueError("This API profile has no model saved. Set one in the API tab.")
         kind = service._api_kind(config["api_url"], config["api_type"])
-        messages = fitted(job.messages, 60000)
-        payload = {"model": model, "max_tokens": int(job.options.get("max_tokens", 3072)), "stream": False}
-        if kind == "anthropic":
-            payload["system"] = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
-            payload["messages"] = [{"role": message["role"], "content": message["content"] if isinstance(message["content"], str) else [
-                part if part["type"] == "text" else {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": part["image_url"]["url"].split(",", 1)[1]}}
-                for part in message["content"]]} for message in messages if message["role"] != "system"]
-        else:
-            payload["messages"] = messages
-        data = service._api_post(service._api_endpoint(config["api_url"], kind, "messages" if kind == "anthropic" else "chat/completions"), kind, config["api_key"], payload)
-        if kind == "anthropic":
-            text = "".join(part.get("text", "") for part in data.get("content") or [] if part.get("type") == "text")
-        else:
-            text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        talk, server = fitted(job.messages, 60000), (config["api_url"], model)
+        refused = lambda error, words: not isinstance(error, (service.ApiBusy, service.ApiUnreachable)) and re.search(words, str(error), re.I)
+        native = kind != "anthropic" and server not in NO_VIDEO
+        try:
+            try:
+                text = _api_text(service, job, config, kind, model, _with_media(talk, native))
+            except ValueError as error:
+                if not (native and _has_video(talk) and refused(error, r"video|content|type|image|media|multimodal")):
+                    raise
+                text = _api_text(service, job, config, kind, model, _with_media(talk, False))
+                NO_VIDEO.add(server)
+        except ValueError as error:
+            if not (_has_pictures(talk) and refused(error, r"image|vision|multimodal|mmproj")):
+                raise
+            text = _api_text(service, job, config, kind, model, _without_pictures(talk))
         done = ACTION.search(text)
         job.send(type="text", text=text[:done.end()] if done else text)
         job.send(type="done")
@@ -265,8 +356,10 @@ def _messages(value):
         if role not in ("system", "user", "assistant") or not content:
             continue
         if isinstance(content, list):
-            content = [{"type": "text", "text": str(part["text"])} if part.get("type") == "text" else {"type": "image_url", "image_url": {"url": part["image_url"]["url"]}}
-                       for part in content if part.get("type") == "text" or str(part.get("image_url", {}).get("url", "")).startswith("data:image/")]
+            content = [{"type": "text", "text": str(part["text"])} if part.get("type") == "text"
+                       else {"type": "video", "file": str(part["file"]), "still": part["still"]} if part.get("type") == "video"
+                       else {"type": "image_url", "image_url": {"url": part["image_url"]["url"]}}
+                       for part in content if part.get("type") == "text" or str(part.get("still") or part.get("image_url", {}).get("url", "")).startswith("data:image/")]
         else:
             content = str(content)
         if cleaned and cleaned[-1]["role"] == role:

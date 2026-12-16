@@ -43,10 +43,14 @@ const board = () => {
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
 const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
 const clipCount = (seconds, slice) => Math.max(1, Math.ceil(seconds / slice - 0.01));
-function fullIdea(seconds, slice) {
-  const clips = clipCount(seconds, slice), span = seconds / clips;
+const share = (seconds, clips) => `${seconds} s in ${clips} clip${clips > 1 ? "s" : ""} of ${+(seconds / clips).toFixed(2)} s`;
+// a short video gets a full paragraph per clip; a long one has to fit the model's answer
+const clipWords = (clips) => clips <= 2 ? [260, 350] : clips <= 5 ? [150, 220] : [80, 120];
+function fullIdea(seconds, clips) {
+  const span = seconds / clips;
+  const [low, high] = clipWords(clips);
   const labels = Array.from({ length: clips }, (_, index) => `Clip ${index + 1} (${+(index * span).toFixed(1)}-${+((index + 1) * span).toFixed(1)} s):`);
-  return `A video idea you write for ${seconds} s is cut into ${clips} clips. Write it clip by clip, one paragraph of 50 to 90 words for each, starting with its label: ${labels.join(" ")} Each paragraph says what happens and how it moves on from the clip before, who (looks and clothes, in the same words every time), where, the light, the camera, and what is said (in quotes) and heard. Keep everything the user asked for; never shorten their idea.`;
+  return `A video idea you write for ${seconds} s is cut into ${clips} ${clips > 1 ? "clips" : "clip"}. Write it clip by clip, ${low} to ${high} words for each, starting with its label: ${labels.join(" ")} For each clip say who is there (looks and clothes, in the same words every time), where each one is and how they stand or sit, then what happens moment by moment from the first second to the last: hands, faces, where they look, what moves in the background. Then the place and its materials, the light, how the camera frames it and moves, and what is said (in quotes) and heard. Concrete things the eye and ear notice, no mood words to fill it up. Keep everything the user asked for; never shorten their idea.`;
 }
 
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
@@ -76,12 +80,12 @@ export function snapshot() {
   const brief = director()?.brief();
   if (brief) {
     lines.push("", brief.edit ? `Director: edits the video in the slot "the video to edit", with the ${brief.edit} edit LoRA. The result is as long as that video; seconds do not apply.`
-      : `Director: mode ${brief.mode}, length ${brief.seconds} s in clips of up to ${brief.slice} s.`,
+      : `Director: mode ${brief.mode}, ${share(brief.seconds, brief.count)}.`,
       `Video idea: ${JSON.stringify(brief.script || "")}`,
       ...(["character", "head"].includes(brief.edit) ? ["In this edit the idea is only the new person, head to toe, as one comma list starting with the gender, for example: \"Female, slim build, oval face, freckles, long red wavy hair, olive bomber jacket, white t-shirt, dark jeans\". No scene, no action, no camera."]
         : brief.edit ? ["In this edit the idea is one sentence: what changes, then what is kept, for example: \"Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.\""] : []),
       brief.script ? "Asked to rewrite or improve it: write the new idea yourself right away and set it with set_video; do not ask what to change first." : "The idea is empty: ask what the video should be, or offer one.");
-    if (!brief.edit) lines.push(fullIdea(brief.seconds, brief.slice));
+    if (!brief.edit) lines.push(fullIdea(brief.seconds, brief.count));
     if (brief.plan) lines.push(`Plan that holds for every clip: ${JSON.stringify(brief.plan)}`);
     brief.clips.forEach((clip, index) => lines.push(`Planned clip ${index + 1}, ${clip.seconds} s: ${clip.text || "(empty)"}`));
   }
@@ -242,6 +246,28 @@ export const result = { url: "" };
 
 // pictures the model was shown: a small model describes one from its file name otherwise
 export const seen = new Set();
+
+/** The switched-on pictures and videos among the references the model has not been shown yet, at most `limit` of them. */
+export async function unseenReferences(limit) {
+  const node = holders("items")[0], shots = [];
+  for (const [index, item] of (node ? pictures(node) : []).entries()) {
+    if (shots.length >= limit) break;
+    if (!item.file || item.enabled === false || (item.ref === false && !item.role) || !["image", "video"].includes(item.kind) || seen.has(item.file)) continue;
+    try {
+      shots.push({ file: item.file, label: `reference ${index + 1}${item.role ? `, ${ROLES[item.role] || item.role}` : ""}${item.kind === "video" ? " (a video; where you get four frames instead, each has its time)" : ""}`, video: item.kind === "video" ? item.file : "", picture: item.kind === "video" ? (await stills(viewUrl(item.file))).picture : await shrunk(viewUrl(item.file)) });
+    } catch { /* a file that is gone is reported by the run itself */ }
+  }
+  for (const shot of shots) seen.add(shot.file);
+  return shots;
+}
+
+/** Lets the next look show the edited video and the new character again, however long ago that was. */
+export function forgetRoles() {
+  for (const node of holders("items").slice(0, 1)) for (const item of pictures(node)) if (["source", "identity"].includes(item.role)) seen.delete(item.file);
+}
+
+/** An action that writes about what is in the picture, so it has to come after looking. */
+export const writes = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined) || (action.tool === "set_reference" && action.description !== undefined);
 function mustHaveSeen(values) {
   const file = values.file;
   if (values.description && /\.(png|jpe?g|webp|bmp|gif)$/i.test(file) && !seen.has(file)) throw new Error(`Nothing changed: you have not seen this picture. Use look_at first (${JSON.stringify({ tool: "look_at", picture: file })}), then describe what it shows.`);
@@ -382,7 +408,7 @@ const TOOLS = {
     },
   },
   look_at: {
-    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, or "result" for the last finished picture. A video comes as four frames with their times',
+    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, or "result" for the last finished picture. A video comes whole, or as four frames with their times',
     async run(changes, { picture }) {
       if (String(picture) === "result") {
         if (!result.url) throw new Error("No picture has finished yet.");
@@ -397,7 +423,7 @@ const TOOLS = {
       if (/\.(mp4|webm|mov|mkv)$/i.test(String(file))) {
         const shot = await stills(viewUrl(file));
         seen.add(file);
-        return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached as four frames, left to right and top to bottom, each with its time.`, picture: shot.picture };
+        return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached; where you get four frames instead, they run left to right and top to bottom, each with its time.`, picture: shot.picture, video: file };
       }
       const shot = await shrunk(viewUrl(file));
       seen.add(file);
@@ -431,25 +457,25 @@ const TOOLS = {
     },
   },
   set_video: {
-    use: '{"tool":"set_video","idea":"...","seconds":30}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), and its length in seconds; leave out what stays", needs: "H3_DIRECTOR",
-    run(changes, { idea, seconds, slice }, request) {
+    use: '{"tool":"set_video","idea":"...","seconds":30,"clips":4}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), its whole length in seconds and into how many clips it is cut (each 3 to 14 s); leave out what stays", needs: "H3_DIRECTOR",
+    run(changes, { idea, seconds, clips }, request) {
       const target = director(), now = target.brief();
-      if (idea === undefined && seconds === undefined && slice === undefined) throw new Error("set_video needs an idea, seconds or slice.");
+      if (idea === undefined && seconds === undefined && clips === undefined) throw new Error("set_video needs an idea, seconds or clips.");
       // a small model writes a few lines for a minute of video; it is sent back once, and the user's own words always go in
-      const length = Number(seconds ?? now.seconds), cut = Number(slice ?? now.slice), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
-      if (idea !== undefined && !now.edit && !changes.toldLength && words < clipCount(length, cut) * 35 && !String(request || "").includes(String(idea).trim())) {
+      const length = Number(seconds ?? now.seconds), cut = Number(clips) || clipCount(length, now.slice), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
+      if (idea !== undefined && !now.edit && !changes.toldLength && words < cut * clipWords(cut)[0] * 0.7 && !String(request || "").includes(String(idea).trim())) {
         changes.toldLength = true;
         return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
       }
       // the panel keeps its state in these two fields, so they are what one click takes back
       for (const name of ["settings", "parts_json"]) if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
-      target.setIdea({ script: idea, seconds, slice });
+      target.setIdea({ script: idea, seconds, count: clips });
       const brief = target.brief();
-      return { text: `The video idea is set${idea !== undefined ? ` (${String(idea).split(/\s+/).length} words)` : ""}; ${brief.seconds} s in clips of up to ${brief.slice} s.` };
+      return { text: `The video idea is set${idea !== undefined ? ` (${String(idea).split(/\s+/).length} words)` : ""}; ${share(brief.seconds, brief.count)}.` };
     },
   },
   run_workflow: {
-    use: '{"tool":"run_workflow"}', about: "queue the workflow. Only when the user's last message asks for a run. It ends your turn: you leave the GPU and the user sees the result",
+    use: '{"tool":"run_workflow"}', about: "queue the workflow. Only when the user's last message asks for a run. It ends your turn: you leave the GPU and the user sees the result, so write your summary of what you set in front of this action",
     async run(changes, action, request) {
       // a small model likes to run what it has just set up, even when the action was not offered
       if (!asksForRun(request)) return { text: "The workflow was not started and is not running. The user starts it.", quiet: true };
@@ -462,7 +488,7 @@ const TOOLS = {
 const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (!tool.needs || packNodes().some((node) => node.type === PREFIX + tool.needs)));
 
 /** What the model is told: the guide's part on the nodes, the sections for the open kind of workflow, the actions, and the workflow itself. */
-export function instructions(guide, request) {
+export function instructions(guide, request, askFirst) {
   const model = holders("family")[0] || packNodes().find((node) => /_MODEL$/.test(node.type));
   const family = widget(model, "family")?.value || (model?.type.includes("H3") ? "minimax_h3" : "");
   const edits = widget(model, "edit_model")?.value === true || packNodes().some((node) => /_REFERENCES$|KREA_EDIT_PREPARE$/.test(node.type));
@@ -478,7 +504,10 @@ ${available(request).map(([name, tool]) => `- ${name}: ${tool.about}. ${tool.use
 ${asksForRun(request) ? "" : "Nothing is running. The user starts the run with the Run button when they are ready; do not say it was started or queued.\n"}An action is valid JSON; a line break inside a text is written \\n.
 
 # The open workflow right now
-${snapshot()}`;
+${snapshot()}${askFirst ? `
+
+# Ask first
+The user wants to be asked before you change anything, so write no action block in this answer. When the message asks for something to be made or changed: say in two to four lines what you would set and write, then ask up to three short questions about what is unclear or could go two ways, each with your own suggestion, so that "yes" is enough of an answer. When nothing is unclear, ask only whether to go ahead. When the message is just a question or talk, answer it.` : ""}`;
 }
 
 /** The actions of a reply, in order: [{ tool, ... }], or [{ error }] when the JSON cannot be read. */

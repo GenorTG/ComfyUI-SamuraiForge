@@ -94,6 +94,10 @@ def markdown(pipe, title, settings=False):
         lines += ["## How the prompt was written",
                   " · ".join(filter(None, (f"**Writer** {writer['model']}" if writer.get("model") else "", f"**Template** {writer['preset']}" if writer.get("preset") else "",
                                            f"**Result** {status}"))), ""]
+        if writer.get("seen"):
+            names = {entry.get("index"): entry.get("name") for entry in (pipe["settings"].get("references") or {}).get("descriptions") or [] if entry.get("kind") == "image"}
+            lines += ["## What the writer saw in the references",
+                      *(f"- **Picture {number}{f' · {names[number]}' if names.get(number) else ''}**: {facts}" for number, facts in writer["seen"].items()), ""]
         attempts = writer.get("attempts") or []
         for number, record in enumerate(attempts, 1):
             lines.append(f"### Attempt {number} of {len(attempts)} · seed {record.get('seed')}")

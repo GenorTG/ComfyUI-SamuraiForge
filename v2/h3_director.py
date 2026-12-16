@@ -18,7 +18,7 @@ from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
 from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
 from .refs import ReferenceManager, parse, _load
-from . import edit_loras, focus, h3_plan, media
+from . import edit_loras, focus, h3_plan, h3_runs, media
 from .. import lora_loader
 from ..console import say
 
@@ -125,6 +125,24 @@ def with_swap_lora(pipe, kind, seed):
         artifacts["second_pass"] = (patched, loader.load(pair[1], stack, seed, True, second_pass=True)[0])
     say(f"Director edit video: {found[0]} at 1.0.")
     return evolve(pipe, artifacts=artifacts)
+
+
+def chat_checked(node_id, auto, kind, text, idea):
+    """The edit's words after the page's chat compared them with the video, when the Director's chat check is on."""
+    if not auto.get("chat_check") or node_id is None or not h3_runs.watched():
+        return text
+    reply = h3_runs.ask(node_id, {"stage": "edit", "kind": kind, "text": text, "ask_user": False, "check": {"idea": idea, "rewrites": 0}},
+                        {"action": "render", "text": text})
+    return reply.get("text", "").strip() or text
+
+
+def edit_share(frames, count, carried):
+    """The longest part, in seconds, that cuts an edited video into `count` parts; a part after the first repeats the carried frames.
+    No part gets longer than 14 seconds or shorter than 3, so a count that does not fit ends at the nearest that does."""
+    carried = max(5, carried) - (max(5, carried) - 5) % 17
+    count = max(1, min(count, frames // 72))
+    longest = -(-(frames + (count - 1) * carried) // count)
+    return min(336, longest + (5 - longest) % 17) / 24
 
 
 def edit_lengths(frames, slice_seconds, carried):
@@ -425,15 +443,17 @@ class H3Director(io.ComfyNode):
             script = auto.get("script", "").strip()
             if kind in ("character", "head"):
                 details = script.rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, seed, writer_model)
+                details = chat_checked(node_id, auto, kind, details, script)
                 text = (CHARACTER_SWAP if kind == "character" else HEAD_SWAP).replace("{details}", details)
             elif not script:
                 raise ValueError("Write what the edit changes in the Director's prompt.")
             else:
-                text = f"{EDIT_TRIGGERS[kind]} {script}"
+                text = f"{EDIT_TRIGGERS[kind]} {chat_checked(node_id, auto, kind, script, script)}"
             pipe = with_swap_lora(pipe, kind, seed)
-            carried = saved.get("continuity", {}).get("carried_frames", 22)
+            carried, length = saved.get("continuity", {}).get("carried_frames", 22), load(edit_source)[0].shape[0]
+            part_seconds = edit_share(length, int(auto["edit_clips"]), carried) if auto.get("edit_clips") else float(auto.get("slice", 8))
             parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": (frames - .5) / 24}
-                                     for frames in edit_lengths(load(edit_source)[0].shape[0], float(auto.get("slice", 8)), carried)])
+                                     for frames in edit_lengths(length, part_seconds, carried)])
             story = ""
         # one prompt for the whole video, planned into clips by the writer; the review step can still change each clip
         automatic = edit_source is None
@@ -482,7 +502,8 @@ class H3Director(io.ComfyNode):
         keep_first = any(entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)
                          for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values())
         result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], keep_first, resume, writer_model, run["run_name"],
-                                                     run["review"], automatic and auto.get("ask_prompts", False), progress_text=False).args
+                                                     run["review"], automatic and auto.get("ask_prompts", False), progress_text=False,
+                                                     chat_check=auto["script"].strip() if automatic and auto.get("chat_check") else "").args
         audio = lay_over(audio, clips, load, replayed)
         prompts = [part["artifacts"]["text"] for part in result["artifacts"]["sequence_parts"]]
         return io.NodeOutput(evolve(result, artifacts={"audio": audio}), images, audio, report, ui={"samuraiforge_prompts": prompts})

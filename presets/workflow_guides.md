@@ -108,7 +108,7 @@ The nodes always run in this order: **Model** > **LoRA Stack** > **References** 
 # MiniMax H3: the Director
 1. Pick what to make on the right of the top bar: text to video, references, image to video, first and last frame, last frame, continue or edit a video. Only the inputs that mode uses are shown.
 2. Write the **whole video** in the box: what happens, in order, who, where, what is said and heard.
-3. Set **Video length**, **Part length** and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
+3. Set **Video length**, **Clips** (how many equal clips it is cut into, 3 to 14 s each) and a size preset (0.5 → 1 MP is quick, 1 → 2 MP is the full look).
 4. **Generate video**. The writer splits the video into parts and shows **the plan**. Edit it, accept it, or have it split again.
 5. Before each part you see **its prompt**; after it renders you **judge the part**. Untick what you do not want to be asked.
 

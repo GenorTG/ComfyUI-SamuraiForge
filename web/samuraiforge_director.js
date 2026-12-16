@@ -166,12 +166,19 @@ function director(node) {
   // an edited video takes one prompt as written, never a plan
   const automatic = () => mode() !== "edit";
   const editKind = () => scene().swap || "character";
-  const wanted = () => ({ script: (auto().script || "").trim(), seconds: Number(auto().seconds ?? 60), slice: Number(auto().slice ?? 8) });
-  const planned = () => auto().planned === true;
-  const equalClips = ({ seconds, slice }) => {
-    const count = Math.max(1, Math.ceil(seconds / slice - 0.01));
-    return Array.from({ length: count }, () => ({ text: "", seconds: Math.round((seconds / count) * 100) / 100, source: "idea" }));
+  const clipCount = (seconds, slice) => Math.max(1, Math.ceil(seconds / slice - 0.01));
+  const wanted = () => {
+    const seconds = Number(auto().seconds ?? 60), slice = Number(auto().slice ?? 8);
+    return { script: (auto().script || "").trim(), seconds, slice, count: clipCount(seconds, slice) };
   };
+  // a clip is 3 to 14 seconds long; the saved value is that length, so older workflows and the run read it as before
+  const setLengths = (seconds, count) => {
+    const total = Math.min(600, Math.max(4, seconds)), clips = Math.min(Math.max(1, Math.floor(total / 3)), Math.max(Math.ceil(total / 14 - 0.01), Math.round(count) || 1));
+    set("auto", "seconds", total);
+    set("auto", "slice", Math.round((total / clips) * 10000) / 10000);
+  };
+  const planned = () => auto().planned === true;
+  const equalClips = ({ seconds, count }) => Array.from({ length: count }, () => ({ text: "", seconds: Math.round((seconds / count) * 100) / 100, source: "idea" }));
   const past = [], future = [];
   let typing = "";
 
@@ -684,12 +691,16 @@ function director(node) {
     set("auto", "planned", false);
   };
   script.addEventListener("input", () => { unplan(); set("auto", "script", script.value); runDefault(); redrawTimeline(); paintWriting(); });
-  const amount = (name, min, max, step, fallback) => {
-    const input = element("input", FIELD + ";width:84px", { type: "number", min, max, step });
-    input.addEventListener("change", () => { unplan(); set("auto", name, Math.min(max, Math.max(min, Number(input.value) || fallback))); refresh(); });
+  const amount = (min, max, title, write) => {
+    const input = element("input", FIELD + ";width:84px", { type: "number", min, max, step: 1, title });
+    input.addEventListener("change", () => { unplan(); write(Number(input.value)); refresh(); });
     return input;
   };
-  const length = amount("seconds", 4, 600, 1, 60), slice = amount("slice", 3, 14, 0.5, 8);
+  const length = amount(4, 600, "How long the whole video is", (value) => setLengths(value || 60, wanted().count));
+  const count = amount(1, 200, "Each clip gets an equal share of the video length, from 3 to 14 seconds; a count outside of that goes to the nearest that fits", (value) => {
+    if (mode() === "edit") set("auto", "edit_clips", Math.max(0, Math.round(value) || 0));
+    else setLengths(wanted().seconds, value);
+  });
   const cutInto = element("span", "opacity:.75");
   const seedField = element("input", FIELD + ";width:150px", { type: "number", min: 0, step: 1, title: spec("seed")?.tip || "First part's seed; the rest count up from it" });
   seedField.addEventListener("change", () => { put("seed", Math.max(0, Math.floor(Number(seedField.value) || 0))); });
@@ -697,7 +708,7 @@ function director(node) {
   topBar.append(element("b", "font-size:13px", { textContent: "Settings" }),
     element("span", "opacity:.75", { textContent: "Seed" }), seedField,
     element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
-    element("span", "opacity:.75", { textContent: "Part length (s)" }), slice, cutInto);
+    element("span", "opacity:.75", { textContent: "Clips" }), count, cutInto);
   toolbar.append(element("span", "width:10px"), topBar);
   const ask = (label, read, write) => {
     const holder = element("label", "display:flex;gap:6px;align-items:center;cursor:pointer");
@@ -711,6 +722,8 @@ function director(node) {
   const asks = [ask("the plan, before anything renders", () => auto().ask_plan ?? false, (value) => set("auto", "ask_plan", value)),
     ask("each prompt, before its part renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
     ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
+  const chatCheck = ask("Chat check (API)", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
+  chatCheck.title = "The API model picked in the sidebar's chat reads the plan and each clip's prompt before they are used, compares them with your idea and your talk, and approves, corrects or sends them back. For an edit it watches the video and checks your words, or the description of the new person. With a question ticked on the left you decide after it.";
   const planMode = element("select", FIELD + ";flex:0 0 auto", {});
   for (const [value, label] of [["each run", "Plan again every run"], ["keep", "Plan once, keep for next runs"], ["lock", "Lock the plan on the timeline"]]) {
     planMode.append(new Option(label, value));
@@ -735,10 +748,10 @@ function director(node) {
   const planningLine = line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode);
   writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
     modeHint, slots, script, holdsBox,
-    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks),
+    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck),
     planningLine, storeRow, line(go, replan, planState));
   function paintWriting(model = read()) {
-    const want = wanted(), done = planned(), count = equalClips(want).length, editing = mode() === "edit";
+    const want = wanted(), done = planned(), editing = mode() === "edit";
     paintSlots(model);
     const swap = editing && ["character", "head"].includes(editKind());
     scriptTitle.textContent = swap ? "The new character, head to toe" : editing ? "The edit, sent as written" : "The video, in your words";
@@ -749,13 +762,14 @@ function director(node) {
         : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
     planningLine.style.display = editing ? "none" : "flex";
     length.disabled = mode() === "edit";
-    length.title = mode() === "edit" ? "An edited video is as long as the video it edits" : "";
+    length.title = mode() === "edit" ? "An edited video is as long as the video it edits" : "How long the whole video is";
     if (document.activeElement !== script) script.value = auto().script || "";
     if (document.activeElement !== length) length.value = want.seconds;
-    if (document.activeElement !== slice) slice.value = want.slice;
+    if (document.activeElement !== count) count.value = editing ? auto().edit_clips || "" : want.count;
+    count.placeholder = editing ? "auto" : "";
     if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
-    cutInto.textContent = `→ ${count} clip${count === 1 ? "" : "s"} of ${(want.seconds / count).toFixed(1)} s`;
-    for (const holder of asks) holder.paint();
+    cutInto.textContent = editing ? "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
+    for (const holder of [...asks, chatCheck]) holder.paint();
     planMode.paint();
     planState.textContent = editing ? "Every part uses the same prompt, sent as written." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
     replan.style.display = done && !editing ? "" : "none";
@@ -1403,7 +1417,7 @@ function director(node) {
 
   const infoPage = () => {
     const out = [heading("Plan"), note((typeof auto().plan_story === 'string' ? auto().plan_story : '') || 'No plan yet.'),
-      heading("Settings"), note(JSON.stringify({ seed: text('seed'), auto: { seconds: auto().seconds, slice: auto().slice, plan_mode: auto().plan_mode || 'each run' }, run: section('run') }, null, 1))];
+      heading("Settings"), note(JSON.stringify({ seed: text('seed'), auto: { seconds: auto().seconds, clips: wanted().count, plan_mode: auto().plan_mode || 'each run' }, run: section('run') }, null, 1))];
     const parts = json('parts_json', []);
     if (Array.isArray(parts)) {
       out.push(heading('Written prompts'));
@@ -1563,11 +1577,12 @@ function director(node) {
       commit({ assets: model.assets.filter((item) => item.id !== id), clips: model.clips.filter((clip) => clip.asset !== id) });
       refresh();
     },
-    setIdea({ script: idea, seconds, slice: cut }) {
+    setIdea({ script: idea, seconds, count: clips }) {
       unplan();
       if (idea !== undefined) set("auto", "script", String(idea));
-      if (Number.isFinite(Number(seconds)) && seconds !== undefined) set("auto", "seconds", Math.min(600, Math.max(4, Number(seconds))));
-      if (Number.isFinite(Number(cut)) && cut !== undefined) set("auto", "slice", Math.min(14, Math.max(3, Number(cut))));
+      // a new length alone keeps the clips about as long as they are
+      const now = wanted(), total = Number(seconds) || now.seconds;
+      if (seconds !== undefined || clips !== undefined) setLengths(total, Number(clips) || clipCount(total, now.slice));
       refresh();
     },
     autosave() { if (scene().name && scene().autosave !== false) saveScene(true); },

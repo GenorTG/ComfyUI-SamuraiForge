@@ -128,7 +128,7 @@ def used_seeds(pipe):
     attempts = pipe["artifacts"].get("writer", {}).get("attempts") or [{}]
     seeds = {"LoRA stack": settings.get("loras", {}).get("seed"), "Prompt writer": attempts[-1].get("seed"),
              "Sampling": sampling.get("seed", sampling.get("first", {}).get("seed")),
-             "Second pass": sampling.get("refine", {}).get("seed")}
+             "Second pass": sampling.get("refine", {}).get("seed", sampling.get("refine_seed_used"))}
     # as text: a 64-bit seed does not survive a browser number
     return {stage: str(seed) for stage, seed in seeds.items() if seed is not None}
 

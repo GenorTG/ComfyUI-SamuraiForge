@@ -2085,7 +2085,7 @@ class ImagePromptWriter(io.ComfyNode):
                         text = _fix_clone_opener(text, requested, male)
                     text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
                     writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
-                              "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
+                              "context": context, "preset": preset, "seen": people, **({"preset_mismatch": mismatch} if mismatch else {})}
                     if auto_loras:
                         try:
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
@@ -2130,7 +2130,7 @@ class ImagePromptWriter(io.ComfyNode):
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
             writer = {"status": "unchecked", "model": _model_label(writer_model),
                       "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
-                      "context": context, "preset": preset, **({"preset_mismatch": mismatch} if mismatch else {})}
+                      "context": context, "preset": preset, "seen": people, **({"preset_mismatch": mismatch} if mismatch else {})}
             if auto_loras:
                 try:
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,

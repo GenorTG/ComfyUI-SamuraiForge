@@ -29,6 +29,7 @@ from pathlib import Path
 from .v2 import api_profiles as _api_profiles
 from .v2.net_guard import require_secure_url
 
+import comfy.model_management
 import psutil
 import torch
 from tqdm import tqdm
@@ -2022,6 +2023,10 @@ def _api_headers(kind, key):
     return headers
 
 
+class ApiBusy(ValueError):
+    """The server answered that it cannot serve right now: starting, stopping or overloaded."""
+
+
 class ApiUnreachable(ValueError):
     """The endpoint did not answer at all: refused, reset, timed out, dropped mid-answer."""
 
@@ -2057,7 +2062,7 @@ def _api_post(url, kind, key, payload, timeout=300):
             return _api_post(target, kind, key, payload, timeout)
         # the server answered, so the endpoint is alive: the request or the key is wrong
         detail = exc.read().decode("utf-8", "replace")[:1200]
-        raise ValueError(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
+        raise (ApiBusy if exc.code in (429, 502, 503, 504) else ValueError)(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
         # a server that redirects hangs up on a large request before its answer can be read
         target = _https_address(url) if isinstance(exc.reason, ConnectionError) else ""
@@ -2075,6 +2080,28 @@ def _api_post(url, kind, key, payload, timeout=300):
         message = error.get("message") if isinstance(error, dict) else error
         raise ValueError(f"[Samurai Forge] API error: {message}")
     return data
+
+
+# a server that swaps models or restarts is asked again for about a minute
+API_PAUSES = (3, 6, 10, 15, 25)
+
+
+def _api_ask(url, kind, key, payload, pause):
+    """`_api_post` for a server that may be busy; `pause(seconds)` waits between the tries and may raise to stop."""
+    for seconds in API_PAUSES:
+        try:
+            return _api_post(url, kind, key, payload)
+        except ApiBusy as error:
+            say(f"the API server is busy or restarting, asking again in {seconds} s.", "warn")
+            pause(seconds, error)
+    return _api_post(url, kind, key, payload)
+
+
+def _pause_run(seconds, _error):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        comfy.model_management.throw_exception_if_processing_interrupted()
+        time.sleep(.5)
 
 
 def _api_models(url, key, kind):
@@ -2561,7 +2588,7 @@ class SAMURAI_PromptEnhancer:
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
         say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
-        data = _api_post(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload)
+        data = _api_ask(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload, _pause_run)
         if kind == "anthropic":
             parts = data.get("content") or []
             return _drop_reasoning("".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip())
