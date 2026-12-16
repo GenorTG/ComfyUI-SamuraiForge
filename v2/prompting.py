@@ -1832,66 +1832,62 @@ class ImagePromptWriter(io.ComfyNode):
                 # without this a small writer adds garments that then contradict the act
                 user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
         # the old hard-appended notes are instructions now: the writer says these things in its own words.
-        # PF_GUARDS switches them for tests: all (default), none, or comma-separated names
-        guards = open("/tmp/pf_guards").read().strip() if os.path.exists("/tmp/pf_guards") else os.getenv("PF_GUARDS", "all")
-        minus = {part[1:] for part in guards.split(",") if part.startswith("-")}
-        on = lambda name: name not in minus and (guards == "all" or (guards != "none" and name in guards.split(",")))
         if explicit and _SEX_REQUEST.search(requested):
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
                           "Wetness stays a small, local detail at the join: a faint shine on her lips and the entering shaft, no more. "
                           "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet.")
-            if male and on("anatomy"):
+            if male:
                 user_text += (" He has exactly one penis and it is the only one in the frame: one shaft growing from his pubic bone, one glans at its tip, the scrotum below the base, "
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "
                               "Below the base hangs only the scrotum, a single loose pouch with two testicles; nothing else protrudes there.")
-            if cls.H3 and on("frame"):
+            if cls.H3:
                 user_text += (" Frame both bodies whole: the camera stands back far enough that head, feet and hands of both are inside the picture and nothing of them pokes in blurred from the front edge; only bed is around them.")
-            if cls.H3 and on("motion"):
+            if cls.H3:
                 user_text += (" The thrust runs along one line: his hips travel forward into her and back again along the frame's horizontal axis, deep and forceful, "
                               "once per beat, while both torsos stay planted on the bed and the camera holds still so the body motion carries the shot.")
-            if cls.H3 and on("travel"):
+            if cls.H3:
                 user_text += (" Each stroke is short: the same one shaft reaches from his pubic bone into her, part of it outside her belly and the rest inside her lips; it shortens and "
                               "lengthens there, only the root and a hand's width of it ever showing, and nothing of it ever comes back out to the opening. "
                               "Once it is introduced call it only the shaft, one noun for one thing; the part outside her is that same shaft. "
                               "The clip opens already inside her, already mid-stroke, and ends the same way, so there is no approach or re-entry: the shaft is seated from the first frame. "
                               "The shaft travels with his pelvis: it visibly drives in and slides back with him while her lips ride on it, so it is never a fixed rod standing between them. "
                               "The summary says he stays inside her throughout.")
-            if cls.H3 and on("head"):
+            if cls.H3:
                 user_text += " The head of the shaft never leaves her lips the whole clip, not even for one frame."
-            if cls.H3 and on("root"):
+            if cls.H3:
                 user_text += " The root of the shaft and his scrotum stay visible against his own pelvis, with a clear stretch of shaft showing between his body and her vulva."
-            if cls.H3 and on("hand"):
+            if cls.H3:
                 user_text += (" Both his hands stay away from her vulva and from his cock once he is inside: no finger pushed in beside the shaft, nothing held at the base. "
                               "They rest beside her shoulders or on her waist with the wrist in frame, which marks them as hands, and the shaft holds itself. "
                               "Account for every limb where it really is: both his arms and both his legs, both her arms and both her legs, and what supports each body, "
                               "so no part is left unplaced for the model to invent somewhere else.")
-            if cls.H3 and on("scale"):
+            if cls.H3:
                 user_text += " Keep the size gap the references show: she is a small, light woman under a bigger man, and his body covers hers."
-            if cls.H3 and on("place"):
+            if cls.H3:
                 user_text += (" The place is only what the text says: the reference pictures supply the people, and their own backgrounds stay out unless a place is named. "
                               "State plainly where the bodies are and what they rest on: on a bed it is the mattress under them, dry, the room around it; no water and no pool unless the text says so.")
-            if cls.H3 and on("vulva"):
+            if cls.H3:
                 user_text += (" Say how her pussy looks: a neat innie, the lips tucked inward and closed in a soft seam around the shaft, pale pink only where it shows, snug and tight, "
                               "with no puffy mound and no gaping hole.")
-            if cls.H3 and on("single"):
+            if cls.H3:
                 user_text += " Nothing else grows or swings out from the root beside it: one shaft leaves his body, nothing pivots or phases out of her skin."
-            if cls.H3 and on("grip"):
+            if cls.H3:
                 user_text += (" Her lips grip the shaft: stretched just enough around it, flesh folding and moving with each stroke, no gaping hole and no hard plastic rim. The lips follow the shaft on the pull-back and stay hugging it.")
-            if cls.H3 and on("people"):
+            if cls.H3:
                 user_text += (" Only these two people are in the shot: one man and one woman, nobody else enters and no third body lies alongside. The one penis in frame is his.")
-            if cls.H3 and on("angles"):
+            if cls.H3:
                 user_text += (" Put the bodies where that position really is and keep the camera on the join: doggy is her on all fours with him kneeling behind, camera low at hip height from the side-rear. "
                               "Standing from behind is both standing with her back to him, his chest against her back, her hips pushed back onto him, her hands braced on a wall, camera at hip height from the side. "
                               "Spooning is both lying on their sides facing the same way, her top leg lifted over his hip, camera level with the bed from the side. "
                               "Missionary is him on top between her legs, camera at chest height from the side.")
-            if cls.H3 and on("position"):
+            if cls.H3:
                 user_text += (" The position stays the one the text names for the whole clip: in missionary he stays on top between her legs and she stays under him, nobody rolls over or sits up, "
                               "so the joined bodies keep the same arrangement at the join and at the end.")
-            if cls.H3 and on("sound"):
+            if cls.H3:
                 user_text += (" For the sound write the wet reality: a slick squelch and a soft suction at the contact on every stroke, wet skin sliding, her breath and whimpers, the bed taking the weight. "
                               "The contact sounds wet and close, skin on fluid skin, not cloth: squelch and suction carry the rhythm, the slaps stay soft and slick, the sheets stay quiet underneath, "
                               "and thump or thud is only for a body hitting the bed.")
-            if cls.H3 and on("take"):
+            if cls.H3:
                 user_text += " This clip is one continuous take: whatever is joined at the start stays joined to the end, and the join stays in frame."
         if pipe["family"] == "krea2" and _krea_pose_locked(prompt.get("text", "")):
             user_text += "\n\nThis edit keeps the photo's pose: write the subject in the exact pose, hand positions and framing of <Picture 1>, and invent no new pose."

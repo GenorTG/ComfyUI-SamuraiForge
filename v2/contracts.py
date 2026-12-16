@@ -54,7 +54,7 @@ NODE_DESCRIPTIONS = {
     "SAMURAI_V2_PERFORMANCE": "Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.",
     "SAMURAI_V2_PROMPT_INSPECT": "Prints the prompt text travelling on the pipe and reports its length and structure.",
     "SAMURAI_V2_PROMPT_LIBRARY": "Stores named prompts in a local library and returns the chosen one on the pipe.",
-    "SAMURAI_V2_RUN_INSPECT": "Collects per-node timings and tensor info from the last run and emits a text report.",
+    "SAMURAI_V2_RUN_INSPECT": "Reports the prompt, LoRAs and settings of the run, and keeps the whole workflow as a version for the sidebar.",
     "SAMURAI_V2_SAVE_METADATA": "Writes the run settings and prompt text to a JSON file next to the output.",
     "SAMURAI_V2_SHOW_TEXT": "Passes the pipe through and prints its text so you can read a prompt or report inside the graph.",
     "SAMURAI_V2_SINGLE_LORA": "Loads one LoRA with separate model and clip strengths, optional MLP-only and max-rank handling.",

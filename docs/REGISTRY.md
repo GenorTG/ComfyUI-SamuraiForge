@@ -26,8 +26,9 @@ Two different things produce a flag:
    - `python_network_operations` on any outbound HTTP call (the optional external writer). Tag:
      `any-network-requests`.
    - The same rule matching unrelated code that happens to contain words like `connect` — for
-     example a LiteGraph editor call in `tools/workflows.py`. False positives are normal.
-   - `python_environment_manipulation` on `os.getenv` / `os.environ` reads.
+     example an audio `.connect()` in `web/samuraiforge_h3_long.js`. False positives are normal.
+   - `python_environment_manipulation` on `os.getenv` / `os.environ` reads. `.comfyignore` keeps the
+     developer scripts in `tools/` out of the package for this reason.
    - `python_bytecode_manipulation` on `importlib.import_module(...)`, which is how the pack reaches
      ComfyUI's own model modules.
 2. **A human reviewer** (`policy-v0.10: ...`). These carry a message such as

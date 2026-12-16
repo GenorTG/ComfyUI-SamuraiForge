@@ -174,7 +174,7 @@ All nodes are under **Samurai Forge V2** in the node menu. Every input is descri
 - **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
   Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
 
-The pack also adds a sidebar with input and output browsers, the templates, saved prompts, a live view
+The pack also adds a sidebar with input and output browsers, the templates, versions of your workflow (one per finished run), a live view
 of the running sampler and a chat.
 
 ### Chat
@@ -205,7 +205,7 @@ Only the prompt writer, the edit LoRAs, the Director's swap LoRAs and the Steppe
 themselves, from Hugging Face, when a run needs them. Models, text encoders and VAEs you download yourself
 (many are behind a Civitai login).
 
-Your own data (works, Director scenes, chats, edit presets, writer presets, model profiles, API profiles, saved prompts, image descriptions) is stored in
+Your own data (works, versions, Director scenes, chats, edit presets, writer presets, model profiles, API profiles, saved prompts, image descriptions) is stored in
 `models/SamuraiForge/`. Outputs go to ComfyUI's output folder.
 
 ## Speed

@@ -16,7 +16,7 @@ function inline(text) {
   return holder;
 }
 
-function render(view, raw) {
+export function render(view, raw) {
   view.replaceChildren();
   const lines = String(raw).split("\n");
   let list = null, firstCode = null;

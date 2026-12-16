@@ -10,6 +10,8 @@ from comfy_api.latest import io, ui
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require
 from .prompting import validation_issues
+from . import versions
+from ..console import say
 
 Pipe = io.Custom(PIPE)
 SECRET = re.compile(r"key|token|secret|password|url|profile", re.I)
@@ -134,12 +136,20 @@ class PromptInspect(io.ComfyNode):
 class RunInspect(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("RUN", "INSPECT", "Run Inspect", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")])
+        return nodes_schema("RUN", "INSPECT", "Run Inspect", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")],
+                            hidden=[io.Hidden.extra_pnginfo])
 
     @classmethod
     def execute(cls, pipe=None):
         pipe = ensure_pipe(pipe)
         report = markdown(pipe, "Run report", settings=True)
+        workflow = (cls.hidden.extra_pnginfo or {}).get("workflow") if cls.hidden else None
+        if workflow:
+            try:
+                versions.record(pipe, report, workflow)
+            except OSError as error:
+                # the picture is made; a full disk must not turn the run into a failed one
+                say(f"this run could not be kept as a version: {error}", "warn")
         return io.NodeOutput(pipe, report, ui=ui.PreviewText(report))
 
 

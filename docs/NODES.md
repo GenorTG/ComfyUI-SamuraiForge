@@ -245,7 +245,7 @@ Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_app
 
 ### `SAMURAI_V2_RUN_INSPECT` — Samurai Forge V2 · Shared · Run Inspect
 
-Collects per-node timings and tensor info from the last run and emits a text report.
+Reports the prompt, LoRAs and settings of the run, and keeps the whole workflow as a version for the sidebar.
 
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`, `report`

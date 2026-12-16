@@ -10,6 +10,7 @@
 import base64
 import ctypes
 import glob
+import http.client
 import io
 import json
 import gc
@@ -20,6 +21,7 @@ import re
 import struct
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -2024,6 +2026,24 @@ class ApiUnreachable(ValueError):
     """The endpoint did not answer at all: refused, reset, timed out, dropped mid-answer."""
 
 
+def _https_address(url, timeout=10):
+    """The https address an http endpoint sends its callers to, when it is on the same host; asked without the key."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "http":
+        return ""
+    connection = http.client.HTTPConnection(parts.hostname, parts.port, timeout=timeout)
+    try:
+        connection.request("POST", parts.path, b"{}", {"Content-Type": "application/json"})
+        answer = connection.getresponse()
+        target = urllib.parse.urljoin(url, answer.getheader("Location") or "") if answer.status in (301, 302, 307, 308) else ""
+    except (OSError, http.client.HTTPException):
+        return ""
+    finally:
+        connection.close()
+    moved = urllib.parse.urlsplit(target)
+    return target if moved.scheme == "https" and moved.hostname == parts.hostname else ""
+
+
 def _api_post(url, kind, key, payload, timeout=300):
     require_secure_url(url, key)
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
@@ -2031,10 +2051,18 @@ def _api_post(url, kind, key, payload, timeout=300):
         with urllib.request.urlopen(request, timeout=timeout) as response:
             body = response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
+        # urllib follows a redirect for a GET only
+        target = _https_address(url) if exc.code in (301, 302, 307, 308) else ""
+        if target:
+            return _api_post(target, kind, key, payload, timeout)
         # the server answered, so the endpoint is alive: the request or the key is wrong
         detail = exc.read().decode("utf-8", "replace")[:1200]
         raise ValueError(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
+        # a server that redirects hangs up on a large request before its answer can be read
+        target = _https_address(url) if isinstance(exc.reason, ConnectionError) else ""
+        if target:
+            return _api_post(target, kind, key, payload, timeout)
         raise ApiUnreachable(f"[Samurai Forge] cannot reach the API endpoint: {exc.reason}") from exc
     except (ConnectionError, TimeoutError, OSError) as exc:
         raise ApiUnreachable(f"[Samurai Forge] the API endpoint dropped the connection: {exc}") from exc

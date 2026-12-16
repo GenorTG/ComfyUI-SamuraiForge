@@ -4,3 +4,5 @@ __pycache__/
 workflows/
 scripts/
 tests/
+tools/registry.py
+tools/workflows.py

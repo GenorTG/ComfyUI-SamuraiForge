@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { chatView, followChat } from "./samuraiforge_chat.js";
 import { profilesView } from "./samuraiforge_api_profiles.js";
+import { versionsView } from "./samuraiforge_versions.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
 
 const TAB_ID = "samuraiforge-browser";
@@ -218,14 +219,14 @@ export function createPanel() {
     }
     if (name === "templates") loadTemplates();
     if (name === "loras") views.loras?.load?.();
-    if (name === "saved") views.saved?.load?.();
+    if (name === "versions") views.versions?.load();
     if (name === "chat") views.chat?.load?.();
     if (name === "api") views.api?.load();
     if (name === "preview") views.preview?.paint?.();
     else load(name);
   };
   const tabButtons = {};
-  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["saved", "Saved"], ["chat", "Chat"], ["api", "API"]]) {
+  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["versions", "Versions"], ["chat", "Chat"], ["api", "API"]]) {
     const control = button(label, () => show(key));
     Object.assign(control.style, { borderBottomLeftRadius: "0", borderBottomRightRadius: "0", borderBottom: "none", padding: "6px 12px" });
     tabButtons[key] = control;
@@ -500,45 +501,6 @@ export function createPanel() {
     return view;
   }
 
-  function savedView() {
-    const view = el("div", { display: "flex", flexDirection: "column", gap: "10px" });
-    const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap" });
-    view.append(el("div", { opacity: ".65", textContent: "Saved prompts and plans, kept in models/SamuraiForge." }));
-    let kind = "prompts";
-    const tabs = el("div", { display: "flex", gap: "4px" });
-    const list = el("div", { display: "flex", flexDirection: "column", gap: "4px", maxHeight: "300px", overflowY: "auto" });
-    const loadList = async () => {
-      try {
-        const result = await get(`/samuraiforge/prompts/list?kind=${kind}`);
-        list.replaceChildren();
-        for (const file of result.files) {
-          const row = el("div", { display: "flex", gap: "4px", alignItems: "center" });
-          row.append(button("Copy", async () => {
-            try {
-              const item = await get(`/samuraiforge/prompts/get?kind=${kind}&name=${encodeURIComponent(file)}`);
-              await navigator.clipboard.writeText(JSON.stringify(item.data, null, 1));
-              status.textContent = `Copied ${file}.`;
-            } catch (error) { status.textContent = error.message; }
-          }), button("Delete", async () => {
-            try {
-              await post("/samuraiforge/prompts/delete", { kind, name: file });
-              status.textContent = `Deleted ${file}.`;
-              loadList();
-            } catch (error) { status.textContent = error.message; }
-          }), el("span", { textContent: file, fontSize: "11px" }));
-          list.append(row);
-        }
-        if (!result.files.length) list.append(el("span", { opacity: ".6", fontSize: "11px", textContent: "Nothing saved yet. Save prompts and plans from the Director node." }));
-      } catch (error) { status.textContent = error.message; }
-    };
-    for (const value of ["prompts", "plans"]) {
-      tabs.append(button(value === "prompts" ? "Prompts" : "Plans", () => { kind = value; loadList(); }));
-    }
-    view.append(tabs, list, status);
-    view.load = loadList;
-    return view;
-  }
-
   function previewView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
     const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap", textContent: livePreview.status });
@@ -769,7 +731,8 @@ export function createPanel() {
   views.preview = previewView();
   liveView = views.preview;
   views.templates = templateView();
-  views.saved = savedView();
+  views.versions = versionsView();
+  versions = views.versions;
   views.chat = chatView();
   views.api = profilesView();
   for (const view of [views.outputs, views.inputs]) {
@@ -777,7 +740,7 @@ export function createPanel() {
     body.append(view);
   }
   views.loras = lorasView();
-  body.append(views.preview, views.templates, views.loras, views.saved, views.chat, views.api);
+  body.append(views.preview, views.templates, views.loras, views.versions, views.chat, views.api);
 
   const loadTemplates = () => views.templates.load?.();
 
@@ -787,6 +750,7 @@ export function createPanel() {
 
 let panel = null;
 let liveView = null;
+let versions = null;
 // the sampler's preview frames reach every connected page, so a run queued from another
 // browser or a test script still shows in the Live tab while it happens
 const LIVE_ON = true;
@@ -920,5 +884,5 @@ app.registerExtension({
     registerLive();
     register();
   },
-  afterConfigureGraph() { followChat(); },
+  afterConfigureGraph() { followChat(); versions?.follow(); },
 });
