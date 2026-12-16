@@ -186,7 +186,9 @@ undone, and it runs the workflow only when you ask; the model then unloads to fr
 default because it follows the workflow best. **Retry** answers your last message again, after a failure or when you
 do not like the reply; what the old reply changed in the workflow is taken back first. With **Ask me first** on, it tells
 you its plan and asks what is unclear before it changes anything. It looks at the references before it writes and says what
-it sees in them; for videos the run report also lists what the Prompt Writer saw. Chats are stored encrypted in `models/SamuraiForge/chats`.
+it sees in them; for videos the run report also lists what the Prompt Writer saw. Each chat
+stands alone: the model gets its messages, the instructions and the open workflow, nothing of another chat. A scene, a saved
+work and every other workflow have their own. Chats are stored encrypted in `models/SamuraiForge/chats`.
 
 ## Where models go
 

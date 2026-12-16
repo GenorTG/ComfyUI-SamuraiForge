@@ -47,19 +47,25 @@ function paintText(host, text) {
   }
 }
 
+const FLOW = "flows/";
+// the chat of the last check of a scene, written anew with every run
+const CHECK = "check";
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-// the saved work or Director scene that is open now, "" when the workflow has none
+// what the chat is about: the saved work or Director scene that is open now, else the workflow itself
 function openWork() {
   const value = (type, name) => packNodes().find((node) => node.type === type)?.widgets?.find((entry) => entry.name === name)?.value;
   const settings = value("SAMURAI_V2_H3_DIRECTOR", "settings");
   if (settings !== undefined) {
     let name = "";
     try { name = JSON.parse(settings || "{}").scene?.name; } catch { /* settings that cannot be read name no scene */ }
-    return name ? `scenes/${name}` : "";
+    if (name) return `scenes/${name}`;
   }
   const name = value("SAMURAI_V2_PRESETS", "preset_name");
-  return name ? `works/${name}` : "";
+  if (settings === undefined && name) return `works/${name}`;
+  // one that was never saved has a name many others had before it, so its own id goes along
+  const flow = app.extensionManager?.workflow?.activeWorkflow;
+  return flow?.path ? `${FLOW}${flow.path.split("/").pop().replace(/\.json$/i, "")}${flow.isPersisted ? "" : `#${app.graph?.id || ""}`}` : "";
 }
 
 let current = null;
@@ -68,8 +74,6 @@ export const chatView = () => current ||= buildChat();
 export const checkRun = (detail, signal) => chatView().check(detail, signal);
 export const followChat = () => current?.follow();
 window.addEventListener("samuraiforge-work", ({ detail }) => {
-  // a copy of a work also copies its conversation, whether or not the sidebar was opened yet
-  if (detail.type === "copy" && detail.from) chatView();
   current?.changed(detail);
 });
 
@@ -77,8 +81,8 @@ function buildChat() {
   const view = element("div", "display:flex;flex-direction:column;gap:6px;flex:1;min-height:0");
   let chat = { id: newId(), title: "", work: "", messages: [] };
   // `followed` is the work the chat last went to; `line` keeps changes of work in order
-  let followed = null, line = Promise.resolve(), later = [], results = [];
-  let busy = null, attached = [], awaiting = false, landed = null, guide = {};
+  let checking = null, loaded = false, followed = null, line = Promise.resolve(), later = [], results = [];
+  let busy = null, attached = [], awaiting = null, landed = null, guide = {};
   // what the newest reply changed in the workflow
   let altered = null;
 
@@ -141,9 +145,11 @@ function buildChat() {
     return box;
   }
 
-  function add(message) {
+  /** Puts a message into a chat, which need not be the one on screen. */
+  function add(message, target = chat) {
+    target.messages.push(message);
+    if (target !== chat) return { paint() {} };
     const follow = atEnd();
-    chat.messages.push(message);
     const box = bubble(message);
     list.append(box);
     if (follow || message.role === "user") list.scrollTop = list.scrollHeight;
@@ -164,13 +170,13 @@ function buildChat() {
 
   async function fillChats() {
     const saved = await savedChats();
-    chats.replaceChildren(...(saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)]), ...saved.map((entry) => new Option((entry.work ? `${entry.work.slice(entry.work.indexOf("/") + 1)} · ` : "") + (entry.title || "Untitled"), entry.id)));
+    chats.replaceChildren(...(saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)]), ...saved.map((entry) => new Option((entry.work ? `${entry.work.slice(entry.work.indexOf("/") + 1).split("#")[0]} · ` : "") + (entry.title || "Untitled"), entry.id)));
     chats.value = chat.id;
   }
 
   async function save(target = chat) {
     if (!target.messages.length) return;
-    localStorage.setItem(OPEN_KEY, target.id);
+    if (target === chat) localStorage.setItem(OPEN_KEY, target.id);
     const response = await api.fetchApi("/samuraiforge/chat/chats", { method: "POST", body: JSON.stringify({ id: target.id, title: target.title, work: target.work, model: model.value, messages: target.messages.filter((message) => message.kind !== "nudge") }) });
     if (!response.ok) status.textContent = "This chat could not be saved.";
     await fillChats();
@@ -181,7 +187,6 @@ function buildChat() {
     if (!response.ok) return;
     const saved = await response.json();
     chat = { id, title: saved.title, work: saved.work || "", messages: saved.messages };
-    awaiting = false;
     altered = null;
     seen.clear();
     localStorage.setItem(OPEN_KEY, id);
@@ -191,7 +196,6 @@ function buildChat() {
 
   function begin() {
     chat = { id: newId(), title: "", work: "", messages: [] };
-    awaiting = false;
     altered = null;
     localStorage.removeItem(OPEN_KEY);
     seen.clear();
@@ -214,9 +218,9 @@ function buildChat() {
     followed = work;
     if (type === "new") return begin();
     if (type === "copy") {
-      // the first save takes the conversation along, a copy of a work gets a copy of it
-      if (chat.work !== from || !chat.messages.length) return;
-      if (from) chat = { ...chat, id: newId(), messages: [...chat.messages] };
+      // the first save takes the conversation along; a copy of a saved work starts with an empty one
+      if (from) return begin();
+      if (chat.work && !chat.work.startsWith(FLOW) || !chat.messages.length) return;
       chat.work = work;
       return save();
     }
@@ -224,6 +228,12 @@ function buildChat() {
     const own = work && (await savedChats()).find((entry) => entry.work === work);
     if (own) return open(own.id);
     if (chat.messages.length && (chat.work || type === "open")) return begin();
+  }
+  /** Goes to the chat of a workflow that was just loaded. */
+  function arrive() {
+    if (!loaded) return;
+    loaded = false;
+    changed({ type: "load" });
   }
   function changed(detail) {
     if (busy) { later.push(detail); return; }
@@ -237,20 +247,21 @@ function buildChat() {
   const sees = () => outside() || /vision/i.test(model.value);
 
   /** Shows the model the references it has not seen, so it writes from them and not from their names. */
-  async function lookFirst(why, tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
+  async function lookFirst(target, why, tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
     if (!sees()) return false;
-    status.textContent = "Looking at the references…";
-    const shots = await unseenReferences(keptPictures());
+    if (target === chat) status.textContent = "Looking at the references…";
+    const shots = await unseenReferences(keptPictures(), target.seen);
     if (!shots.length) return false;
     const names = shots.map((shot) => shot.label).join(", ");
-    add({ role: "user", kind: "action", text: `[${why} Attached in this order: ${names}.${tell}]`, shown: `✓ Looked at ${names}`, pictures: shots.map((shot) => shot.picture), videos: shots.map((shot) => shot.video) });
+    add({ role: "user", kind: "action", text: `[${why} Attached in this order: ${names}.${tell}]`, shown: `✓ Looked at ${names}`, pictures: shots.map((shot) => shot.picture), videos: shots.map((shot) => shot.video) }, target);
     return true;
   }
 
-  function wire(request, asked, mode) {
+  // the system prompt, the open workflow and the messages of this one chat: nothing else is sent
+  function wire(target, request, asked, mode) {
     // a video costs several pictures: the newest two go whole, older ones as their still
     let left = keptPictures(), whole = outside() ? 2 : 0;
-    const messages = [...chat.messages].reverse().map((message) => {
+    const messages = [...target.messages].reverse().map((message) => {
       const text = message.role === "assistant" ? split(message.text).answer : message.text;
       const seen = (message.pictures || []).slice(0, Math.max(0, left));
       left -= seen.length;
@@ -266,16 +277,16 @@ function buildChat() {
     return [{ role: "system", content: system }, ...messages];
   }
 
-  async function reply(signal, request, asked, mode) {
+  async function reply(target, signal, request, asked, mode) {
     const message = { role: "assistant", text: "" };
     await learnLoras();
-    const messages = wire(request, asked, mode), box = add(message);
+    const messages = wire(target, request, asked, mode), box = add(message, target);
     const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : work.box.checked ? 0.4 : 0.8, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
     if (!response.ok) throw new Error((await response.json()).error || "The chat did not answer.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let rest = "", ended = "", drawn = 0, doing = outside() ? "The model is thinking…" : "Loading the model…";
     const since = Date.now();
-    const tell = () => { const seconds = Math.round((Date.now() - since) / 1000); status.textContent = seconds > 2 ? `${doing} ${seconds} s` : doing; };
+    const tell = () => { if (target !== chat) return; const seconds = Math.round((Date.now() - since) / 1000); status.textContent = seconds > 2 ? `${doing} ${seconds} s` : doing; };
     tell();
     while (true) {
       const { value, done } = await reader.read();
@@ -299,18 +310,27 @@ function buildChat() {
       }
     }
     box.paint();
-    if (ended === "stopped") status.textContent = "Stopped: a run took the GPU.";
+    if (ended === "stopped" && target === chat) status.textContent = "Stopped: a run took the GPU.";
     return { message, ended };
   }
 
   async function ask(text, pictures = [], shown) {
+    arrive();
     await line;
     if (busy) return;
+    // the same workflow saved under another name keeps its chat
+    const now = openWork();
+    if (now !== followed && [now, followed].every((work) => work?.startsWith(FLOW))) {
+      if (chat.work === followed) chat.work = now;
+      followed = now;
+    }
+    // a word to the checker starts a chat of its own: the next check writes the old one anew
+    if (chat.id.startsWith(CHECK)) chat = { ...chat, id: newId(), messages: [...chat.messages] };
     const here = chat, controller = new AbortController(), changes = new Changes();
     if (!here.messages.length) list.replaceChildren();
     here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
-    add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}) });
+    add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}) }, here);
     busy = controller;
     altered = changes;
     offerRetry();
@@ -329,9 +349,9 @@ function buildChat() {
         status.textContent = "Waiting for the run to finish…";
         await new Promise((done, stop) => { landed = done; controller.signal.addEventListener("abort", () => stop(new DOMException("", "AbortError"))); });
       }
-      if (work.box.checked && WANTS_WORK.test(text)) await lookFirst("The references as they are now, for you to look at before you write.");
+      if (work.box.checked && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
       for (let step = 0; step < MAX_STEPS; step++) {
-        const { message, ended } = await reply(controller.signal, step && chat.messages[chat.messages.length - 1].kind !== "nudge" ? text : "", text, asking ? "ask" : "");
+        const { message, ended } = await reply(here, controller.signal, step && here.messages[here.messages.length - 1].kind !== "nudge" ? text : "", text, asking ? "ask" : "");
         if (asking && ended === "done") {
           const { answer } = split(message.text), planned = readActions(answer);
           // it went ahead all the same: nothing is done, and its plan becomes the question
@@ -347,12 +367,12 @@ function buildChat() {
         if (!actions.length && ended === "done" && work.box.checked && !nudged && (changes.before.size || WANTS_WORK.test(text))) {
           // a small model talks about a change, or forgets a part of it: ask once, out of sight
           nudged = true;
-          chat.messages.push({ role: "user", kind: "nudge", text: check(text, changes.before.size > 0), shown: "" });
+          here.messages.push({ role: "user", kind: "nudge", text: check(text, changes.before.size > 0), shown: "" });
           continue;
         }
         if (!actions.length) { note = ended === "stopped" ? status.textContent : ""; break; }
         // what was written without looking is written again, in one go, so prompt and descriptions fit the pictures
-        if (actions.some(writes) && await lookFirst("Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) { last = ""; continue; }
+        if (actions.some(writes) && await lookFirst(here, "Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) { last = ""; continue; }
         let queued = false, open = false;
         for (const action of actions) {
           status.textContent = `${action.tool || "action"}…`;
@@ -360,10 +380,10 @@ function buildChat() {
           const done = open && action.tool === "run_workflow" ? { text: "Not run yet: first correct what was not changed above, then run it.", quiet: true } : await perform(action, changes, text);
           open ||= Boolean(done.failed);
           queued ||= Boolean(done.ends);
-          add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""] } : {}) });
+          add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""] } : {}) }, here);
         }
         await save(here);
-        if (queued) { awaiting = true; note = "The run is queued; its result shows here."; break; }
+        if (queued) { awaiting = here; note = "The run is queued; its result shows here."; break; }
         if (step === MAX_STEPS - 1) note = "Stopped after many steps. Say “go on” to continue.";
       }
     } catch (error) {
@@ -382,13 +402,13 @@ function buildChat() {
     status.textContent = note;
     if (changes.before.size) {
       const row = element("div", "display:flex;gap:6px"), run = element("button", `${BOX};cursor:pointer;font-size:11px`, { type: "button", textContent: "Run workflow" });
-      run.addEventListener("click", () => { awaiting = true; status.textContent = "The run is queued; its result shows here."; app.queuePrompt(0, 1); });
+      run.addEventListener("click", () => { awaiting = here; status.textContent = "The run is queued; its result shows here."; app.queuePrompt(0, 1); });
       const undo = element("button", `${BOX};cursor:pointer;align-self:flex-start;font-size:11px`, { type: "button", textContent: "Undo these workflow changes" });
       undo.addEventListener("click", () => {
         changes.undo();
         row.remove();
-        add({ role: "user", kind: "action", text: "[The user took your last workflow changes back.]", shown: "Workflow changes undone." });
-        save();
+        add({ role: "user", kind: "action", text: "[The user took your last workflow changes back.]", shown: "Workflow changes undone." }, here);
+        save(here);
       });
       row.append(undo, ...(awaiting ? [] : [run]));
       list.append(row);
@@ -403,32 +423,27 @@ function buildChat() {
     for (const detail of later.splice(0)) changed(detail);
   }
 
+  /** A check talks in a chat of its own, one for each run: it reads no other conversation and adds to none. */
   async function checkFor(detail, signal) {
     const asIs = (said) => ({ verdict: "ok", detail, said: `Chat check: ${said}` });
     view.load();
     await line;
-    if (!outside()) { status.textContent = "The chat check needs an API model picked here."; return asIs("not done, it needs an API model picked in the chat."); }
-    while (busy && !signal.aborted) await new Promise((done) => { setTimeout(done, 300); });
-    if (signal.aborted) return asIs("the run ended.");
-    const here = chat, controller = new AbortController(), name = checkLabel(detail);
-    signal.addEventListener("abort", () => controller.abort());
-    if (!here.messages.length) list.replaceChildren();
-    here.title ||= "Chat check";
-    busy = controller;
-    offerRetry();
-    send.textContent = "Stop";
+    if (!outside()) return asIs("not done, it needs an API model picked in the chat.");
+    const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
+    const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
+      title: `Check${about ? ` of ${about}` : ""}`, work: "", messages: [], seen: new Set() };
     let outcome = null, note = "";
     try {
-      if (detail.stage === "edit") forgetRoles();
-      await lookFirst("The video's references, to check the plan and the prompts against.", "");
-      add({ role: "user", kind: "action", text: checkRequest(detail), shown: `⏸ The run waits: checking ${name}` });
+      if (detail.stage === "edit") forgetRoles(here.seen);
+      await lookFirst(here, "The video's references, to check the plan and the prompts against.", "");
+      add({ role: "user", kind: "action", text: checkRequest(detail), shown: `⏸ The run waits: checking ${name}` }, here);
       for (let attempt = 0; !outcome && attempt < 3; attempt++) {
-        const { message } = await reply(controller.signal, "", "", "review"), { answer } = split(message.text);
+        const { message } = await reply(here, signal, "", "", "review"), { answer } = split(message.text);
         try {
           outcome = { ...decide(detail, readActions(answer)), said: answer.replace(/```[\s\S]*$/, "").trim() };
         } catch (error) {
           note = error.message;
-          add({ role: "user", kind: "action", text: `[Your answer could not be used: ${error.message} Answer again, with one check action.]`, shown: "" });
+          add({ role: "user", kind: "action", text: `[Your answer could not be used: ${error.message} Answer again, with one check action.]`, shown: "" }, here);
         }
       }
     } catch (error) {
@@ -437,13 +452,10 @@ function buildChat() {
     here.messages = here.messages.filter((message) => message.role !== "assistant" || message.text);
     const done = { ok: "approved", fix: "corrected", rewrite: `sent back: ${outcome?.reason}` }[outcome?.verdict];
     here.messages.push({ role: "user", kind: "action", text: `[${name}: ${done || "used as it was, unchecked"}.]`, shown: done ? `✓ ${name[0].toUpperCase()}${name.slice(1)}: ${done}` : `✕ Not checked (${note}) The run goes on with ${name} as it is.` });
-    redraw();
-    busy = null;
-    offerRetry();
-    send.textContent = "Send";
-    status.textContent = awaiting ? "The run goes on; its result shows here." : "";
     await save(here);
-    settled();
+    // shown as it grows when it is the one on screen
+    if (chat.id === here.id && !busy) { chat = { ...here, messages: [...here.messages] }; redraw(); }
+    if (!busy) status.textContent = `${done ? "✓" : "✕"} ${name[0].toUpperCase()}${name.slice(1)}: ${done ? done.split(":")[0] : "not checked"}. More in the chat “${here.title}”.`;
     return outcome ? { ...outcome, said: `Chat check, ${done}${outcome.said ? `: ${outcome.said}` : "."}` } : asIs(`not done (${note})`);
   }
 
@@ -456,7 +468,7 @@ function buildChat() {
     seen.clear();
     altered?.undo();
     // a run the old answer queued goes on, but its result is not part of the new one
-    awaiting = false;
+    if (awaiting?.id === chat.id) awaiting = null;
     chat.messages = chat.messages.slice(0, index);
     redraw();
     await ask(text, pictures, shown);
@@ -523,10 +535,11 @@ function buildChat() {
   });
   remove.addEventListener("click", async () => {
     if (busy || (chat.messages.length && !confirm("Delete this chat?"))) return;
+    if (awaiting?.id === chat.id) awaiting = null;
     await api.fetchApi(`/samuraiforge/chat/chats?id=${encodeURIComponent(chat.id)}`, { method: "DELETE" });
     fresh.click();
   });
-  chats.addEventListener("change", () => { if (busy) chats.value = chat.id; else open(chats.value); });
+  chats.addEventListener("change", () => { const id = chats.value; if (busy) chats.value = chat.id; else line = line.then(() => open(id)).catch((error) => { status.textContent = error.message; }); });
   model.addEventListener("change", () => localStorage.setItem(MODEL_KEY, model.value));
 
   api.addEventListener("executed", (event) => {
@@ -536,21 +549,23 @@ function buildChat() {
   const finished = async (text, picture) => {
     if (!awaiting) return;
     if (busy && outside()) { results.push(() => finished(text, picture)); return; }
-    awaiting = false;
+    // the result belongs to the chat that asked for the run, whichever is open by now
+    const target = awaiting.id === chat.id ? chat : awaiting;
+    awaiting = null;
     let pictures = [];
     try { if (picture && result.url) pictures = [await shrunk(result.url)]; } catch { /* a video or a picture that is gone */ }
-    add({ role: "user", kind: "action", text: `[${text}]`, shown: text, ...(pictures.length ? { pictures } : {}) });
+    add({ role: "user", kind: "action", text: `[${text}]`, shown: text, ...(pictures.length ? { pictures } : {}) }, target);
     status.textContent = "";
-    save();
+    save(target);
     landed?.();
     landed = null;
   };
-  api.addEventListener("execution_start", () => { if (awaiting) result.url = ""; });
+  api.addEventListener("execution_start", () => { checking = null; if (awaiting) result.url = ""; });
   api.addEventListener("execution_success", () => finished("The run finished.", true));
   api.addEventListener("execution_error", (event) => finished(`The run failed: ${event.detail?.exception_message || "see the console"}`));
   api.addEventListener("execution_interrupted", () => finished("The run was stopped."));
 
-  async function start(work) {
+  async function start() {
     const response = await api.fetchApi("/samuraiforge/chat/models");
     if (!response.ok) { status.textContent = "Restart ComfyUI to use the chat."; return; }
     const { local, default: usual, api: profiles, guide: sections } = await response.json();
@@ -569,7 +584,7 @@ function buildChat() {
     const last = localStorage.getItem(OPEN_KEY);
     if (last) await open(last);
     followed = null;
-    await follow({ type: "load", work });
+    await follow({ type: "load" });
     redraw();
     await fillChats();
   }
@@ -577,12 +592,15 @@ function buildChat() {
   let started = false;
   view.load = () => { if (!started) { started = true; line = start(); } };
   view.changed = (detail) => {
-    // anything but a copy is found when the tab is first shown
-    if (!started && !(detail.type === "copy" && detail.from)) return;
-    if (!started) { started = true; line = start(detail.from); }
-    changed(detail);
+    // the chat of the open work is found when the tab is first shown
+    if (started) changed(detail);
   };
   view.check = checkFor;
-  view.follow = () => { if (started) changed({ type: "load" }); };
+  view.follow = () => {
+    if (!started) return;
+    // the page still names the workflow before this one while the new one loads
+    loaded = true;
+    setTimeout(arrive, 400);
+  };
   return view;
 }

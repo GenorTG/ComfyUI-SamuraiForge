@@ -272,22 +272,22 @@ export const result = { url: "" };
 export const seen = new Set();
 
 /** The switched-on pictures and videos among the references the model has not been shown yet, at most `limit` of them. */
-export async function unseenReferences(limit) {
+export async function unseenReferences(limit, known = seen) {
   const node = holders("items")[0], shots = [];
   for (const [index, item] of (node ? pictures(node) : []).entries()) {
     if (shots.length >= limit) break;
-    if (!item.file || item.enabled === false || (item.ref === false && !item.role) || !["image", "video"].includes(item.kind) || seen.has(item.file)) continue;
+    if (!item.file || item.enabled === false || (item.ref === false && !item.role) || !["image", "video"].includes(item.kind) || known.has(item.file)) continue;
     try {
       shots.push({ file: item.file, label: `reference ${index + 1}${item.role ? `, ${ROLES[item.role] || item.role}` : ""}${item.kind === "video" ? " (a video; where you get four frames instead, each has its time)" : ""}`, video: item.kind === "video" ? item.file : "", picture: item.kind === "video" ? (await stills(viewUrl(item.file))).picture : await shrunk(viewUrl(item.file)) });
     } catch { /* a file that is gone is reported by the run itself */ }
   }
-  for (const shot of shots) seen.add(shot.file);
+  for (const shot of shots) known.add(shot.file);
   return shots;
 }
 
 /** Lets the next look show the edited video and the new character again, however long ago that was. */
-export function forgetRoles() {
-  for (const node of holders("items").slice(0, 1)) for (const item of pictures(node)) if (["source", "identity"].includes(item.role)) seen.delete(item.file);
+export function forgetRoles(known) {
+  for (const node of holders("items").slice(0, 1)) for (const item of pictures(node)) if (["source", "identity"].includes(item.role)) known.delete(item.file);
 }
 
 /** An action that writes about what is in the picture, so it has to come after looking. */
