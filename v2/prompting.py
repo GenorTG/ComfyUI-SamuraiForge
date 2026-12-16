@@ -1554,20 +1554,34 @@ _LIKENESS = ("\n\n# Likeness\nLook closely at every picture a person is taken fr
              "Call a grown person a woman or a man. Write only what the picture clearly shows or the user says, and follow the request where it changes one of them.")
 
 
+def _lora_lines(active):
+    return "\n".join(f"- {Path(entry['name']).stem} (strength {entry['strength']:g}{', reversed: it does the opposite' if entry['strength'] < 0 else ''})"
+                     + (f": {entry['about']}" if entry["about"] else "") for entry in active[:12])
+
+
 def lora_note(pipe):
     """What the LoRAs of this run do to people, voices and things, so the prompt goes the same way instead of against them."""
     active = auto_lora_library.telling(pipe["artifacts"].get("active_loras") or [])
     if not active:
         return ""
     spoken = auto_lora_library.accent(active)
-    return ("# Add-ons switched on for this run\nThey change by themselves what the model makes. Work out from each name and note what it does:\n"
-            + "\n".join(f"- {Path(entry['name']).stem} (strength {entry['strength']:g}{', reversed: it does the opposite' if entry['strength'] < 0 else ''})"
-                        + (f": {entry['about']}" if entry["about"] else "") for entry in active[:12])
+    return ("# Add-ons switched on for this run\nThey change by themselves what the model makes. Work out from each name and note what it does:\n" + _lora_lines(active)
             + "\nWhere one changes a feature of a person, clothes, a voice, a movement or a thing that this request shows, describe that feature the way the add-on makes it, "
               "stronger above 1 and only slightly below 0.5. The request's own words win where they differ. One for a style, light or quality, or for something the request does not show, "
               "changes nothing in your text. Never write an add-on's name or strength, and add no new person, thing or event because of one."
             + (f"\nEvery spoken line is spoken in a {spoken} accent: say so in the words around the line, as in: she says in a {spoken} accent <d>[English] Good morning.</d> "
                "The accent is only how it sounds: the line itself stays word for word in the language and spelling the request gives it and is never translated." if spoken else ""))
+
+
+def lora_facts(pipe):
+    """The same for the chat that checks the text: what the user chose with the LoRAs, beside the words of the idea."""
+    active = auto_lora_library.telling(pipe["artifacts"].get("active_loras") or [])
+    if not active:
+        return ""
+    spoken = auto_lora_library.accent(active)
+    return ("The user switched these LoRAs on for this run. They are as much the user's wish as the idea is, and the Prompt Writer was told to write what they do into the text:\n" + _lora_lines(active)
+            + (f"\nSo every spoken line has to be said in a {spoken} accent. That stands together with any other trait of the voice the idea names (high, thin, hoarse, quiet): keep both, "
+               "and put the accent in where it is missing." if spoken else ""))
 
 
 def _with_accent(text, accent):

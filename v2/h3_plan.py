@@ -8,7 +8,7 @@ from server import PromptServer
 
 from . import h3_runs
 from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
-                        _services, _write, lora_note, negatives_rule, reviewed, writer_from_pipe)
+                        _services, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
 
 CAST = """You read a video prompt and list who is in it. For every person, animal or character that acts, write one line:
@@ -500,7 +500,7 @@ def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
         planned = write(pipe, auto, lengths, assets, seed, rejected, writer_model)
         if not asks and not checks:
             return planned
-        reply = h3_runs.ask(node_id, {"stage": "plan", "ask_user": asks, **planned, **({"check": {"idea": auto["script"], "rewrites": h3_runs.CHAT_REWRITES - sent_back}} if checks else {})},
+        reply = h3_runs.ask(node_id, {"stage": "plan", "ask_user": asks, **planned, **({"check": {"idea": auto["script"], "loras": lora_facts(pipe), "rewrites": h3_runs.CHAT_REWRITES - sent_back}} if checks else {})},
                             None if asks else {"action": "approve", "plan": planned})
         if reply["action"] == "approve":
             return reply["plan"]

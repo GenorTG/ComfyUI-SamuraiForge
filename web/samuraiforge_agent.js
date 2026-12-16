@@ -66,9 +66,9 @@ function lorasNow() {
     .map((node) => ({ name: widget(node, "lora_name").value, on: widget(node, "enabled")?.value !== false, strength: widget(node, "model_strength")?.value ?? 1, second: "" }));
   return [...listed, ...single];
 }
-/** The same as text, with what is known about each; only the ones that are on when `on` is given. */
-export function loraList(on = false) {
-  const rows = lorasNow().filter((row) => row.on || !on);
+/** The same as text, with what is known about each. */
+function loraList() {
+  const rows = lorasNow();
   return rows.length ? ["LoRAs, and what is known about each:", ...rows.map((row) => `- ${row.name} (${row.on ? `on, strength ${row.strength}` : "off"}${row.second ? `; second pass: ${row.second}` : ""})${loraNotes.get(row.name) ? ` ${loraNotes.get(row.name)}` : ""}`)].join("\n") : "";
 }
 /** Reads what is known about the workflow's LoRAs, once for each; without it the chat goes by their names. */

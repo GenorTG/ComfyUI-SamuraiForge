@@ -50,6 +50,19 @@ def write(name, mode, widgets):
     return scene
 
 
+def rename(name, to):
+    """Gives a saved scene another name, and its chats with it; a scene already saved under that name is never replaced."""
+    source, target = _file(name), _file(to)
+    scene = read(name)
+    if target.exists():
+        raise FileExistsError(f'"{to}" already exists. Pick another name.')
+    scene["name"] = str(to).strip()
+    target.write_text(hide(json.dumps(scene)), encoding="utf-8")
+    source.unlink()
+    unlink(f"scenes/{name}", f"scenes/{scene['name']}")
+    return {"name": scene["name"]}
+
+
 def write_work(name, kind, nodes, new=False):
     """Saves a work; a new one never takes the place of a work already saved under that name."""
     target = _file(name, "works")
@@ -77,6 +90,19 @@ async def scenes_save(request):
     body = await request.json()
     try:
         return web.json_response(write(body.get("name", ""), body.get("mode", ""), body.get("widgets") or {}))
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+
+
+@routes.post("/samuraiforge/scenes/rename")
+async def scenes_rename(request):
+    body = await request.json()
+    try:
+        return web.json_response(rename(body.get("name", ""), body.get("to", "")))
+    except FileExistsError as error:
+        return web.json_response({"error": str(error)}, status=409)
+    except FileNotFoundError as error:
+        return web.json_response({"error": str(error)}, status=404)
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
 

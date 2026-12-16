@@ -24,7 +24,7 @@ It cannot be sent back, so fix what matters yourself. Tell the user in one line 
 /** What the model reads: the idea, what was made of it, and which answers are open to it. */
 export function checkRequest(detail) {
   if (detail.stage === "edit") return editRequest(detail);
-  const { idea, seconds, carried, rewrites } = detail.check, lines = [`[The run is paused and waits for your check of ${label(detail)}.`, `The user's video idea: ${JSON.stringify(idea)}`];
+  const { idea, loras, seconds, carried, rewrites } = detail.check, lines = [`[The run is paused and waits for your check of ${label(detail)}.`, `The user's video idea: ${JSON.stringify(idea)}`, ...(loras ? [loras] : [])];
   if (detail.stage === "plan") {
     lines.push("The plan:", ...SHARED.filter((name) => detail[name]).map((name) => `${name}: ${detail[name]}`));
     for (const [name, words] of Object.entries(detail.references || {})) lines.push(`reference "${name}": ${words}`);

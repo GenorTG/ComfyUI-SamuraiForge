@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { Changes, forgetRoles, instructions, learnLoras, loraList, packNodes, perform, readActions, result, seen, shrunk, state, unseenReferences, writes } from "./samuraiforge_agent.js";
+import { Changes, forgetRoles, instructions, learnLoras, packNodes, perform, readActions, result, seen, shrunk, state, unseenReferences, writes } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
 import { upload } from "./samuraiforge_refs.js";
 import { CHANGED, openProfiles } from "./samuraiforge_api_profiles.js";
@@ -205,6 +205,11 @@ function buildChat() {
       if (chat.work === from) chat.work = "";
       return fillChats();
     }
+    if (type === "renamed") {
+      if (followed === from) followed = work;
+      if (chat.work === from) chat.work = work;
+      return fillChats();
+    }
     if (type === "load" && work === followed) return;
     followed = work;
     if (type === "new") return begin();
@@ -257,7 +262,7 @@ function buildChat() {
     const reminder = request && `\n\n[The user's request was: "${request}". If a part of it is not done yet, do the next part now. If all of it is done, say so shortly.]`;
     if (reminder && typeof last.content === "string") last.content += reminder;
     else if (reminder) last.content[0].text += reminder;
-    const system = mode === "review" ? [guide.persona, guide.review, loraList(true)].filter(Boolean).join("\n\n") : work.box.checked && packNodes().length ? `${guide.persona}\n\n${instructions(guide, asked, mode === "ask")}` : guide.persona;
+    const system = mode === "review" ? `${guide.persona}\n\n${guide.review}` : work.box.checked && packNodes().length ? `${guide.persona}\n\n${instructions(guide, asked, mode === "ask")}` : guide.persona;
     return [{ role: "system", content: system }, ...messages];
   }
 

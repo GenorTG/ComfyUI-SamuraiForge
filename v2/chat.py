@@ -455,13 +455,13 @@ def _listing():
     return sorted(chats, key=lambda chat: -chat["saved"])
 
 
-def unlink(work):
-    """The work or scene was deleted: its chats stay, but a new one under the same name does not get them."""
+def unlink(work, now=""):
+    """The work or scene was deleted, or is called `now`: its chats stay, but a new one under the old name does not get them."""
     for entry in _listing():
         if entry["work"] == work:
             target = _file(entry["id"])
             chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
-            target.write_text(api_profiles.hide(json.dumps({**chat, "work": ""})), encoding="utf-8")
+            target.write_text(api_profiles.hide(json.dumps({**chat, "work": now})), encoding="utf-8")
 
 
 @routes.get("/samuraiforge/chat/chats")

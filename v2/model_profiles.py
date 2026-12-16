@@ -1,7 +1,7 @@
 """Sampler settings per checkpoint: shipped profiles from the creators' recommendations, plus your own named profiles.
 
 presets/model_profiles.json is shipped. presets/model_profiles_user.json (gitignored) holds what you save from the
-model node. A checkpoint can keep several named profiles; the selected one wins over the shipped entry. Only sampler
+model node. A checkpoint can keep several named profiles; the selected one, yours or the shipped, is its default. Only sampler
 fields are stored, so applying a profile never touches prompts, LoRAs or anything else in the workflow.
 """
 import json
@@ -19,6 +19,8 @@ USER = data_store.path("model_profiles_user.json")
 LEGACY_USER = DIR / "model_profiles_user.json"
 FIELDS = ("steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler")
 H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
+# stands in "selected" when the shipped profile is the default although there are saved ones
+SHIPPED_PICK = "(shipped)"
 QUANT = re.compile(r"\b(int8|convrot8?|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
 
 
@@ -53,12 +55,12 @@ def profile(model):
     mine = _user(model)
     stored = _read_user().get(name) or {}
     chosen = stored.get("selected")
+    shipped = _read(SHIPPED).get(name)
     if chosen in mine:
         return {**mine[chosen], "user": True, "name": chosen}
-    if mine:
+    if mine and not (shipped and chosen == SHIPPED_PICK):
         first = next(iter(mine))
         return {**mine[first], "user": True, "name": first}
-    shipped = _read(SHIPPED).get(name)
     return {**shipped, "user": False, "name": "profile"} if shipped else None
 
 
@@ -84,6 +86,27 @@ def _write(model, name, settings):
     profiles[name] = settings
     entry["selected"] = name
     data_store.write_json(USER, stored)
+
+
+def set_default(model, name="", user=True):
+    """Makes a saved profile, or the shipped one, what the model gets when it is picked, in place of the one before."""
+    stored = _read_user()
+    if user and name not in _user(model):
+        raise ValueError(f'There is no saved profile "{name}" for this model.')
+    if key(model) in stored:
+        stored[key(model)]["selected"] = name if user else SHIPPED_PICK
+        data_store.write_json(USER, stored)
+
+
+@PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/default")
+async def default_profile(request):
+    body = await request.json()
+    model = body.get("model", "")
+    try:
+        set_default(model, str(body.get("name") or ""), bool(body.get("user", True)))
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    return web.json_response({**catalogue(model), "profile": profile(model)})
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/model-profile")

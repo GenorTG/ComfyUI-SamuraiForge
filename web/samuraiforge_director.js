@@ -479,19 +479,23 @@ function director(node) {
   })]);
   const modeBar = element("div", "display:flex;gap:3px;flex-wrap:wrap;margin-left:auto");
   modeBar.append(...modeButtons.map(([, control]) => control));
-  const copyRow = element("div", "display:none;gap:4px;align-items:center"), copyName = element("input", FIELD + ";width:200px", { placeholder: "Name of the copy" });
-  copyName.addEventListener("keydown", (event) => {
+  // one line for the new name of a copy and of the scene itself
+  const nameRow = element("div", "display:none;gap:4px;align-items:center"), newName = element("input", FIELD + ";width:200px");
+  let giveName = null;
+  newName.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    if (event.key === "Enter") duplicateScene();
-    if (event.key === "Escape") copyRow.style.display = "none";
+    if (event.key === "Enter") giveName?.();
+    if (event.key === "Escape") nameRow.style.display = "none";
   });
-  copyRow.append(copyName, button("Save copy", "", () => duplicateScene()), button("Cancel", "", () => { copyRow.style.display = "none"; }));
+  const nameDone = button("", "", () => giveName?.());
+  nameRow.append(newName, nameDone, button("Cancel", "", () => { nameRow.style.display = "none"; }));
   sceneBar.append(element("b", "font-size:13px", { textContent: "Scene" }), sceneSelect,
     button("New", "Start a new scene: settings stay, prompt, inputs and timeline start empty", () => { state.starting = true; refresh(); }),
     button("Save", "Save this scene now", () => saveScene()),
-    button("Duplicate", "Save a copy of this scene under another name and go on with the copy; this one stays as it is", () => askCopy()),
+    button("Duplicate", "Save a copy of this scene under another name and go on with the copy; this one stays as it is", () => askName("Name of the copy", `${scene().name} copy`, "Save copy", duplicateScene)),
+    button("Rename", "Give this scene another name; its work, chat and saved takes stay with it", () => askName("New name", scene().name, "Rename scene", renameScene)),
     button("Delete", "Delete this scene's saved file", () => deleteScene()),
-    copyRow, autosaveLabel, sceneStatus, modeBar);
+    nameRow, autosaveLabel, sceneStatus, modeBar);
   const widgetsNow = () => Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
   async function sceneList() {
     try {
@@ -507,23 +511,49 @@ function director(node) {
     if (!quiet) listScenes();
     return reply.ok;
   }
-  function askCopy() {
+  function askName(placeholder, suggested, label, done) {
     if (!scene().name) return say("Open or start a scene first.");
-    copyRow.style.display = "flex";
-    copyName.value = `${scene().name} copy`;
-    copyName.focus();
-    copyName.select();
+    nameRow.style.display = "flex";
+    newName.placeholder = placeholder;
+    newName.value = suggested;
+    nameDone.textContent = label;
+    giveName = done;
+    newName.focus();
+    newName.select();
+  }
+  /** The name typed in, as the server writes it into the file name, or nothing while it is empty or taken. */
+  async function freeName() {
+    const name = newName.value.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().slice(0, 80).trim();
+    const taken = name && (name === scene().name || (await sceneList()).some((entry) => entry.name === name));
+    if (taken) sceneStatus.textContent = `"${name}" already exists. Pick another name.`;
+    if (name && !taken) return name;
+    newName.focus();
+    return "";
   }
   async function duplicateScene() {
-    // the same reduction the server makes for the file name
-    const name = copyName.value.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().slice(0, 80).trim(), original = scene().name;
-    if (!name) return copyName.focus();
-    if (name === original || (await sceneList()).some((entry) => entry.name === name)) { sceneStatus.textContent = `"${name}" already exists. Pick another name.`; return copyName.focus(); }
+    const name = await freeName(), original = scene().name;
+    if (!name) return;
     if (scene().autosave !== false && !await saveScene(true)) return;
-    copyRow.style.display = "none";
+    nameRow.style.display = "none";
     // saved takes belong to the original's run
     set("run", "run_name", "");
     if (await startScene(name, mode() || "t2v", true)) sceneStatus.textContent = `Now on the copy. "${original}" stays as it was saved.`;
+  }
+  async function renameScene() {
+    const old = scene().name;
+    if (newName.value.trim() === old) { nameRow.style.display = "none"; return; }
+    const name = await freeName();
+    if (!name) return;
+    const reply = await api.fetchApi("/samuraiforge/scenes/rename", { method: "POST", body: JSON.stringify({ name: old, to: name }) });
+    // a scene whose file is gone has nothing to rename: it is saved under the new name below
+    if (!reply.ok && reply.status !== 404) { sceneStatus.textContent = (await reply.json().catch(() => ({}))).error || "Renaming the scene failed."; return; }
+    nameRow.style.display = "none";
+    set("scene", "name", name);
+    tellChat({ type: "renamed", from: `scenes/${old}` });
+    if ((scene().autosave !== false || !reply.ok) && !await saveScene(true)) return;
+    sceneStatus.textContent = `"${old}" is now "${name}".`;
+    refresh();
+    listScenes();
   }
   async function openScene(name) {
     const reply = await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`);

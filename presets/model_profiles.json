@@ -113,8 +113,7 @@
  },
  "sensenova realita v1 x triprism turbofusion realism pruned": {
   "label": "SenseNova Realita x TriPRISM TurboFusion",
-  "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second-pass values are the pack defaults, an assumption",
-  "assumed": true,
+  "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: euler + beta57 from sigma 0.4",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -124,9 +123,9 @@
    "shift_audio": 0.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "er_sde",
-   "refine_scheduler": "linear from start",
-   "start_sigma": 0.9035
+   "refine_sampler": "euler",
+   "refine_scheduler": "beta57",
+   "start_sigma": 0.4
   }
  },
  "10eros max 8stepturbo v1.0 hybrid activation learned hq": {

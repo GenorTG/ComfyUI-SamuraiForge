@@ -7,7 +7,7 @@ import time
 import uuid
 
 from . import h3_runs
-from .prompting import H3PromptWriter, _h3_sections, writer_from_pipe
+from .prompting import H3PromptWriter, _h3_sections, lora_facts, writer_from_pipe
 
 import psutil
 import torch
@@ -572,7 +572,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                         status(f"Part {index + 1}/{len(plan)}: waiting for {'the chat to check' if chat_check else 'you to approve'} the prompt")
                         rewrites = part.get("source", "raw") != "raw" and writer_model is not None
                         reply = ask_prompt(node_id, working, index, len(plan), part["text"], prompted, rewrites, review_prompts,
-                                           {"idea": chat_check, "seconds": round(working["settings"]["format"]["seconds"], 2), "carried": round(overlap / 24, 2), "rewrites": h3_runs.CHAT_REWRITES - sent_back if rewrites else 0} if chat_check else None)
+                                           {"idea": chat_check, "loras": lora_facts(working), "seconds": round(working["settings"]["format"]["seconds"], 2), "carried": round(overlap / 24, 2), "rewrites": h3_runs.CHAT_REWRITES - sent_back if rewrites else 0} if chat_check else None)
                         if reply["action"] == "rewrite":
                             sent_back += reply.get("by") == "chat"
                             writer_seed, change = random.getrandbits(32), h3_runs.criticism("prompt", prompted["artifacts"]["text"], reply.get("change", ""))

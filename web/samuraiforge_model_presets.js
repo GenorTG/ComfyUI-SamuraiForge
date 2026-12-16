@@ -118,13 +118,13 @@ function applySettings(node, name, preset) {
 }
 
 // Creator-recommended or saved sampler settings, as a preset the apply code already understands.
-function profileEntry(profile, current, type = SAMPLING) {
+function profileEntry(profile, current, type = SAMPLING, isDefault = false) {
   if (!profile) return null;
   // a saved profile arrives either as {settings: {...}} or with its sampler fields on the object itself
   const widgets = profile.settings || profile;
   const label = profile.label || profile.name || "profile";
-  const name = profile.user ? `yours: ${label}` : `profile: ${label}${profile.assumed ? " (assumed)" : ""}`;
-  return [name, { settings: { models: { model: current } }, source: profile.source, nodes: [{ type, widgets }] }];
+  const name = (profile.user ? `yours: ${label}` : `profile: ${label}${profile.assumed ? " (assumed)" : ""}`) + (isDefault ? " · default" : "");
+  return [name, { profile: { name: profile.name || "", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, nodes: [{ type, widgets }] }];
 }
 
 async function fetchProfile(node, current) {
@@ -137,12 +137,21 @@ async function fetchProfile(node, current) {
       const data = await response.json();
       profile = data.profile;
       controls.profiles = data.profiles || [];
+      controls.shipped = data.shipped;
     }
   } catch { /* no profile service: the saved-settings path still works */ }
   controls.fetching = null;
   controls.profileFor = current;
   controls.profile = profile;
   refresh(node);
+}
+
+// what can be done with the profile the menu shows
+const chosen = (controls) => controls.matches.find(([name]) => name === controls.pick.value)?.[1].profile;
+function showButtons(controls) {
+  const entry = chosen(controls);
+  controls.forget.hidden = !entry?.user;
+  controls.makeDefault.hidden = !entry || entry.isDefault;
 }
 
 function refresh(node) {
@@ -165,12 +174,13 @@ function refresh(node) {
   const store = entry?.value;
   const real = current && !current.startsWith("(") && !current.startsWith("<");
   if (real && controls.profileFor !== current && controls.fetching !== current) fetchProfile(node, current);
-  const profile = profileEntry(real && controls.profileFor === current ? controls.profile : null, current, controls.sampling);
+  const profile = profileEntry(real && controls.profileFor === current ? controls.profile : null, current, controls.sampling, true);
   const mine = real && controls.profileFor === current ? (controls.profiles || []).filter((entry) => entry.name !== controls.profile?.name).map((entry) => profileEntry({ ...entry, user: true }, current, controls.sampling)) : [];
-  const matches = [...mine, ...(profile ? [profile] : []), ...(store && real ? matchesFor(store, current) : [])];
+  const shipped = real && controls.profileFor === current && controls.shipped && controls.profile?.user ? [profileEntry(controls.shipped, current, controls.sampling)] : [];
+  // the default comes first: it is what the menu shows and what a newly picked model gets
+  const matches = [...(profile ? [profile] : []), ...mine, ...shipped, ...(store && real ? matchesFor(store, current) : [])];
   controls.matches = matches;
   controls.tools.hidden = !real;
-  controls.forget.hidden = !controls.profile?.user;
   // a model picked by hand takes its profile once it is known; loading a workflow never does
   if (controls.autoPending && controls.profileFor === current) {
     controls.autoPending = false;
@@ -183,6 +193,7 @@ function refresh(node) {
   if (changed) options.values = names;
   if (!names.includes(controls.pick.value)) controls.pick.value = names[0] || "";
   controls.use.hidden = matches.length === 0;
+  showButtons(controls);
   controls.showPick?.(real && names.length > 0);
   if (changed) node.setDirtyCanvas?.(true, true);
   // keep a fresh confirmation visible; otherwise say whether this checkpoint has a profile at all
@@ -190,7 +201,7 @@ function refresh(node) {
   if (controls.shownFor === current || !real || controls.profileFor !== current) return;
   controls.shownFor = current;
   controls.status.hidden = false;
-  controls.status.textContent = matches.length ? matches[0][0] : "no profile for this model: set Sampling Settings, then Save as profile";
+  controls.status.textContent = matches.length ? matches[0][0] : "no profile for this model: set Sampling Settings, then press Save as…";
 }
 
 // Widget callbacks refresh directly; a redraw also catches node adds/removes,
@@ -236,12 +247,13 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   style();
 
   const tools = element("span", { className: "pfmp-tools" });
-  const use = element("button", { type: "button", textContent: "Apply profile", title: "Write this model's sampler settings (profile or saved set) into this workflow" });
+  const use = element("button", { type: "button", textContent: "Apply", title: "Write this model's sampler settings (profile or saved set) into this workflow" });
   use.className = "pfmp-use";
   // a normal ComfyUI combo at the bottom of the node, not a select inside the picker row
   const pick = node.addWidget("combo", "profile", "", (value) => {
     const found = node.samuraiforgeModelPresets?.matches.find(([name]) => name === value);
     if (found) applySettings(node, ...found);
+    showButtons(node.samuraiforgeModelPresets);
   }, { values: [] });
   pick.serialize = false;
   if (!pick.pfSize) pick.pfSize = pick.computeSize;
@@ -261,12 +273,15 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   const autoBox = element("input", { type: "checkbox", checked: autoOn(node) });
   auto.className = "pfmp-use";
   auto.append(autoBox, " auto");
-  const save = element("button", { type: "button", textContent: "Save as profile", title: "Remember the current sampler settings (steps, CFG, sampler, scheduler) for this model" });
+  const save = element("button", { type: "button", textContent: "Save as…", title: "Remember the current sampler settings (steps, CFG, sampler, scheduler) for this model" });
   save.className = "pfmp-use";
-  const forget = element("button", { type: "button", textContent: "Delete profile", title: "Delete the selected saved profile" });
+  const makeDefault = element("button", { type: "button", textContent: "Set default", title: "Use the profile shown in the menu whenever this model is picked, in place of its default until now" });
+  makeDefault.className = "pfmp-use";
+  makeDefault.hidden = true;
+  const forget = element("button", { type: "button", textContent: "Delete", title: "Delete the selected saved profile" });
   forget.className = "pfmp-use";
   forget.hidden = true;
-  tools.append(use, auto, save, forget);
+  tools.append(use, auto, save, makeDefault, forget);
   const status = element("div", { className: "pfmp-status", hidden: true });
 
   // the row's own 48px leaves room for the confirmation line
@@ -274,7 +289,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   row.style.rowGap = "2px";
   row.append(tools, status);
 
-  node.samuraiforgeModelPresets = { field, sampling, tools, use, pick, forget, status, showPick, matches: [], profiles: [], signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
+  node.samuraiforgeModelPresets = { field, sampling, tools, use, pick, makeDefault, forget, status, showPick, matches: [], profiles: [], shipped: null, signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
 
   use.addEventListener("click", () => {
     const found = node.samuraiforgeModelPresets.matches.find(([name]) => name === pick.value) || node.samuraiforgeModelPresets.matches[0];
@@ -299,9 +314,20 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
     refresh(node);
     report(`saved "${name}" for ${baseOf(current)}`);
   });
+  makeDefault.addEventListener("click", async () => {
+    const current = widget(node, field)?.value || "", shown = pick.value, entry = chosen(controls());
+    if (!entry) return;
+    const response = await api.fetchApi("/samuraiforge/v2/model-profile/default", { method: "POST", body: JSON.stringify({ model: current, name: entry.name, user: entry.user }) });
+    if (!response.ok) return report("could not set the default profile");
+    // the menu goes back to its first entry, which is the new default
+    pick.value = "";
+    controls().profileFor = null;
+    refresh(node);
+    report(`"${shown.replace(/^(?:yours|profile): /, "")}" is now the default for ${baseOf(current)}`);
+  });
   forget.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
-    const name = controls().profile?.name || "";
+    const entry = chosen(controls()), name = entry?.user ? entry.name : "";
     if (!name) return report("select one of your saved profiles first");
     await api.fetchApi(`/samuraiforge/v2/model-profile?model=${encodeURIComponent(current)}&name=${encodeURIComponent(name)}`, { method: "DELETE" });
     controls().profileFor = null;
