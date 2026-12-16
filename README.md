@@ -159,7 +159,7 @@ writer a picture that nothing else in the workflow sees; **Clear** takes it away
   `llama-cpp-python`, safetensors through `transformers` (the quantization setting applies to those only).
   The model and its vision file download the first time they are used. **Add Hugging Face model…** adds any
   other repo. A GGUF that does not fit in VRAM stops with an error saying what to free or pick instead.
-- **API:** any OpenAI-compatible or Anthropic endpoint, set up as an API profile on the writer. Keys are
+- **API:** any OpenAI-compatible or Anthropic endpoint, set up once in the sidebar's **API** tab and picked by name in the writer, the Director and the chat. Keys are encrypted,
   kept in `models/SamuraiForge/` and only sent to the endpoint they were saved with. See [SECURITY.md](SECURITY.md).
 
 ## Nodes

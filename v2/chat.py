@@ -234,7 +234,7 @@ def _api_reply(job, profile):
         config = {name: choice.get(name, "") for name in API_FIELDS}
         model = config.get("api_model_custom") or config.get("api_model")
         if not model or model == "auto":
-            raise ValueError("This API profile has no model saved. Set one in the Prompt Writer's API settings.")
+            raise ValueError("This API profile has no model saved. Set one in the API tab.")
         kind = service._api_kind(config["api_url"], config["api_type"])
         messages = fitted(job.messages, 60000)
         payload = {"model": model, "max_tokens": int(job.options.get("max_tokens", 3072)), "stream": False}

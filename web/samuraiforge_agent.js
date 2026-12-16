@@ -42,6 +42,12 @@ const board = () => {
 };
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
 const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
+const clipCount = (seconds, slice) => Math.max(1, Math.ceil(seconds / slice - 0.01));
+function fullIdea(seconds, slice) {
+  const clips = clipCount(seconds, slice), span = seconds / clips;
+  const labels = Array.from({ length: clips }, (_, index) => `Clip ${index + 1} (${+(index * span).toFixed(1)}-${+((index + 1) * span).toFixed(1)} s):`);
+  return `A video idea you write for ${seconds} s is cut into ${clips} clips. Write it clip by clip, one paragraph of 50 to 90 words for each, starting with its label: ${labels.join(" ")} Each paragraph says what happens and how it moves on from the clip before, who (looks and clothes, in the same words every time), where, the light, the camera, and what is said (in quotes) and heard. Keep everything the user asked for; never shorten their idea.`;
+}
 
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
 export function snapshot() {
@@ -75,6 +81,7 @@ export function snapshot() {
       ...(["character", "head"].includes(brief.edit) ? ["In this edit the idea is only the new person, head to toe, as one comma list starting with the gender, for example: \"Female, slim build, oval face, freckles, long red wavy hair, olive bomber jacket, white t-shirt, dark jeans\". No scene, no action, no camera."]
         : brief.edit ? ["In this edit the idea is one sentence: what changes, then what is kept, for example: \"Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.\""] : []),
       brief.script ? "Asked to rewrite or improve it: write the new idea yourself right away and set it with set_video; do not ask what to change first." : "The idea is empty: ask what the video should be, or offer one.");
+    if (!brief.edit) lines.push(fullIdea(brief.seconds, brief.slice));
     if (brief.plan) lines.push(`Plan that holds for every clip: ${JSON.stringify(brief.plan)}`);
     brief.clips.forEach((clip, index) => lines.push(`Planned clip ${index + 1}, ${clip.seconds} s: ${clip.text || "(empty)"}`));
   }
@@ -425,9 +432,15 @@ const TOOLS = {
   },
   set_video: {
     use: '{"tool":"set_video","idea":"...","seconds":30}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), and its length in seconds; leave out what stays", needs: "H3_DIRECTOR",
-    run(changes, { idea, seconds, slice }) {
-      const target = director();
+    run(changes, { idea, seconds, slice }, request) {
+      const target = director(), now = target.brief();
       if (idea === undefined && seconds === undefined && slice === undefined) throw new Error("set_video needs an idea, seconds or slice.");
+      // a small model writes a few lines for a minute of video; it is sent back once, and the user's own words always go in
+      const length = Number(seconds ?? now.seconds), cut = Number(slice ?? now.slice), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
+      if (idea !== undefined && !now.edit && !changes.toldLength && words < clipCount(length, cut) * 35 && !String(request || "").includes(String(idea).trim())) {
+        changes.toldLength = true;
+        return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
+      }
       // the panel keeps its state in these two fields, so they are what one click takes back
       for (const name of ["settings", "parts_json"]) if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
       target.setIdea({ script: idea, seconds, slice });

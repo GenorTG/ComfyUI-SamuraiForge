@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { Changes, instructions, packNodes, perform, readActions, result, seen, shrunk, state } from "./samuraiforge_agent.js";
 import { upload } from "./samuraiforge_refs.js";
+import { CHANGED, openProfiles } from "./samuraiforge_api_profiles.js";
 
 // The sidebar's Chat tab: talk to the writer's models, and let them work on the open Samurai Forge workflow when the switch is on.
 const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", THINK_KEY = "samuraiforge.chat.think", OPEN_KEY = "samuraiforge.chat.open";
@@ -79,7 +80,10 @@ function buildChat() {
   const chats = element("select", `${BOX};flex:1;min-width:0`, { title: "Saved chats" });
   const fresh = element("button", `${BOX};cursor:pointer`, { type: "button", textContent: "New" });
   const remove = element("button", `${BOX};cursor:pointer`, { type: "button", textContent: "Delete", title: "Delete this chat" });
-  const model = element("select", `${BOX};width:100%`, { title: "The model you talk to: the Prompt Writer's list" });
+  const model = element("select", `${BOX};flex:1;min-width:0`, { title: "The model you talk to: the Prompt Writer's list and your API profiles" });
+  const profiles = element("button", `${BOX};cursor:pointer;white-space:nowrap`, { type: "button", textContent: "API…", title: "Add or pick a connection to an outside LLM" }), picks = element("div", "display:flex;gap:4px");
+  picks.append(model, profiles);
+  profiles.addEventListener("click", () => openProfiles((name) => { model.value = `api: ${name}`; localStorage.setItem(MODEL_KEY, model.value); }));
   const toggle = (label, title, key) => {
     const box = element("input", "", { type: "checkbox", checked: localStorage.getItem(key) === "1" });
     box.addEventListener("change", () => localStorage.setItem(key, box.checked ? "1" : "0"));
@@ -102,7 +106,7 @@ function buildChat() {
   switches.append(work.holder, think.holder);
   side.append(attach, send);
   bottom.append(input, side, picker);
-  view.append(top, model, switches, list, status, tray, bottom);
+  view.append(top, picks, switches, list, status, tray, bottom);
 
   // a picture grows its bubble by up to 220 px once it has loaded
   const atEnd = (slack = 60) => list.scrollHeight - list.scrollTop - list.clientHeight < slack;
@@ -420,10 +424,17 @@ function buildChat() {
     if (!response.ok) { status.textContent = "Restart ComfyUI to use the chat."; return; }
     const { local, default: usual, api: profiles, guide: sections } = await response.json();
     guide = sections;
-    model.replaceChildren(...local.map((option) => new Option(option.replace(/^\[gguf\]\s*/, ""), option)), ...profiles.map((name) => new Option(`API: ${name}`, `api: ${name}`)));
-    const wanted = localStorage.getItem(MODEL_KEY);
-    model.value = [...model.options].some((option) => option.value === wanted) ? wanted : usual;
-    if (!model.value) model.selectedIndex = 0;
+    const fill = (names, wanted) => {
+      model.replaceChildren(...local.map((option) => new Option(option.replace(/^\[gguf\]\s*/, ""), option)), ...names.map((name) => new Option(`API: ${name}`, `api: ${name}`)));
+      model.value = [...model.options].some((option) => option.value === wanted) ? wanted : usual;
+      if (!model.value) model.selectedIndex = 0;
+    };
+    fill(profiles, localStorage.getItem(MODEL_KEY));
+    window.addEventListener(CHANGED, ({ detail }) => {
+      const now = detail.renamed && model.value === `api: ${detail.renamed}` ? `api: ${detail.saved}` : model.value;
+      fill(Object.keys(detail.profiles), now);
+      localStorage.setItem(MODEL_KEY, model.value);
+    });
     const last = localStorage.getItem(OPEN_KEY);
     if (last) await open(last);
     followed = null;

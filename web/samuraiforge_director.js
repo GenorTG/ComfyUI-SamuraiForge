@@ -6,6 +6,7 @@ import { readParts } from "./samuraiforge_h3_long.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { tellChat } from "./samuraiforge_works.js";
+import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 import { writerPresetChooser } from "./samuraiforge_writer_presets.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
 
@@ -36,8 +37,7 @@ const SECTIONS = [
     fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p",
                    "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries",
                    "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
-  { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback"),
-    apiModels: true, apiProfiles: true },
+  { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_fallback"), apiProfiles: true },
   { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only")] },
 ];
 // video: the pass pair is chosen separately from the shape. The second pass is always twice the first, the step the latent
@@ -60,14 +60,14 @@ const LABELS = {
   "writer.writer_preset": "template", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
-  "writer.llm_backend": "use API writer (off = local model)",
+  "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",
   "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
 };
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
   "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
-  ...Object.fromEntries(["api_url", "api_key", "api_type", "api_model", "api_model_custom"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
+  ...Object.fromEntries(["api_profile", "api_model_custom", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
   "format.orientation": (get) => get("format", "aspect") !== "custom", // the pass list above sets the sizing and the areas
   "format.megapixels": () => false, "format.sizing": () => false,
   "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
@@ -502,6 +502,7 @@ function director(node) {
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
     past.length = future.length = 0;
     sceneStatus.textContent = `Opened ${data.name}.`;
+    moveConnection();
     refresh();
   }
   function startScene(name, chosen, keep) {
@@ -1058,71 +1059,26 @@ function director(node) {
   }
   const paint = () => { for (const painter of painters) painter(); };
 
-  // saved external endpoint profiles: the same store the writer node uses
-  const MASK = "*****";
-  let apiProfiles = {};
-  async function loadApiProfiles(notify) {
-    try {
-      const response = await api.fetchApi("/samuraiforge/v2/api-profiles");
-      apiProfiles = response.ok ? (await response.json()).profiles || {} : {};
-    } catch { apiProfiles = {}; }
-    extraOptions["writer.api_profile"] = ["", ...Object.keys(apiProfiles)];
+  // saved API profiles: the workflow only names one, its address and key stay on the server
+  async function listApiProfiles(data) {
+    try { extraOptions["writer.api_profile"] = ["", ...Object.keys((data || await fetchProfiles()).profiles)]; } catch { return; }
     paint();
-    notify?.("");
-    return apiProfiles;
   }
-  async function applyApiProfile(name) {
+  function applyApiProfile(name) {
     if (!name) return;
-    const profiles = Object.keys(apiProfiles).length ? apiProfiles : await loadApiProfiles();
-    const profile = profiles[name];
-    if (!profile) return;
-    set("writer", "llm_backend", true);
-    set("writer", "api_url", profile.url || "");
-    set("writer", "api_key", profile.key ? MASK : "");
-    set("writer", "api_type", profile.type || "auto");
-    set("writer", "api_sampling", profile.sampling || "node");
-    set("writer", "api_model_custom", profile.model || "");
+    for (const [field, value] of Object.entries({ llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "node" })) set("writer", field, value);
     paint();
   }
-  async function saveApiProfile(notify) {
-    const pick = String(get("writer", "api_profile") || "");
-    const name = window.prompt("Name for this connection", pick || (String(get("writer", "api_url") || "").replace(/^https?:\/\//, "").split("/")[0]));
-    if (!name?.trim()) return;
-    let key = String(get("writer", "api_key") || "");
-    if (pick && (!key || !key.replace(/\*/g, ""))) {
-      const profiles = Object.keys(apiProfiles).length ? apiProfiles : await loadApiProfiles();
-      key = profiles[pick]?.key || "";
-    }
-    const body = { name: name.trim(), url: String(get("writer", "api_url") || "").trim(), key,
-      type: String(get("writer", "api_type") || "auto"),
-      model: String(get("writer", "api_model_custom") || "").trim() || String(get("writer", "api_model") || ""),
-      sampling: String(get("writer", "api_sampling") || "node") };
-    const response = await api.fetchApi("/samuraiforge/v2/api-profiles", { method: "POST", body: JSON.stringify(body) });
-    const answer = await response.json().catch(() => ({}));
-    if (!response.ok) return notify?.(answer.error || "Could not save the profile.");
-    set("writer", "api_profile", answer.saved);
-    set("writer", "api_key", MASK);
-    await loadApiProfiles(notify);
-    notify?.(`Saved "${answer.saved}": key encrypted in the profile, mask in the workflow.`);
-  }
-  async function deleteApiProfile(notify) {
-    const name = String(get("writer", "api_profile") || "");
-    if (!name) return notify?.("Pick a saved profile first.");
-    const response = await api.fetchApi(`/samuraiforge/v2/api-profiles?name=${encodeURIComponent(name)}`, { method: "DELETE" });
-    if (!response.ok) return notify?.("Could not delete the profile.");
-    set("writer", "api_profile", "");
-    await loadApiProfiles(notify);
-    notify?.("Deleted.");
-  }
-  async function fillApiFromEnv(notify) {
-    const response = await api.fetchApi("/samuraiforge/v2/api-profiles/env");
-    const env = response.ok ? await response.json() : {};
-    if (!env.key) return notify?.(`No key found in ${env.file || "the env file"}.`);
-    if (env.url) set("writer", "api_url", env.url);
-    set("writer", "api_key", env.key);
-    set("writer", "llm_backend", true);
-    paint();
-    notify?.("Address and key filled from the env file; save it as a profile to keep them.");
+  // a workflow or scene from before profiles holds its own connection
+  async function moveConnection() {
+    const value = (name) => String(get("writer", name) || "").trim(), key = value("api_key").replace(/^\*+$/, ""), on = get("writer", "llm_backend");
+    if (!value("api_url") || (!key && (value("api_profile") || !on))) return;
+    const model = value("api_model_custom") || (value("api_model") === "auto" ? "" : value("api_model"));
+    try {
+      applyApiProfile(await adopt({ url: value("api_url"), key, type: value("api_type"), sampling: value("api_sampling"), model }));
+      set("writer", "llm_backend", on);
+      set("writer", "api_model_custom", model);
+    } catch (error) { say(error.message); }
   }
 
   const settingsPage = element("div", "display:flex;flex-direction:column;gap:8px");
@@ -1225,48 +1181,10 @@ function director(node) {
     }
     for (const [key, name] of part.fields) grid.append(...(control(key, name) || []));
     body.append(grid);
-    if (part.apiModels) {
-      const row = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px");
-      const load = button("Connect and load models", "Read the model list from the endpoint", async () => {
-        const url = String(get("writer", "api_url") || "").trim();
-        if (!url) { alert("Set the API endpoint URL first."); return; }
-        load.disabled = true;
-        load.textContent = "Loading models...";
-        try {
-          const response = await api.fetchApi("/samuraiforge/api/models", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url, key: get("writer", "api_key") || "", type: get("writer", "api_type") || "auto" }),
-          });
-          const answer = await response.json().catch(() => ({}));
-          if (!response.ok) throw new Error(answer.error || `the endpoint returned ${response.status}`);
-          const models = answer.models || [];
-          extraOptions["writer.api_model"] = models.length ? models : ["auto"];
-          if (!extraOptions["writer.api_model"].includes(get("writer", "api_model"))) set("writer", "api_model", extraOptions["writer.api_model"][0]);
-          say(models.length ? `Loaded ${models.length} models.` : "The endpoint listed no models.");
-          paint();
-        } catch (error) {
-          say(error.message || String(error));
-        } finally {
-          load.disabled = false;
-          load.textContent = "Connect and load models";
-        }
-      });
-      const message = element("div", "opacity:.65;font-size:11px");
-      const say = (text) => { message.textContent = text; };
-      row.append(load, message);
-      painters.push(() => { row.style.display = get("writer", "llm_backend") ? "flex" : "none"; });
-      body.append(row);
-    }
     if (part.apiProfiles) {
-      const row = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px");
-      const message = element("div", "opacity:.65;font-size:11px;flex:1 1 100%");
-      const notify = (text) => { message.textContent = text; };
-      row.append(button("Save API profile", "Save the address, key, kind, model and sampling under a name", () => saveApiProfile(notify)),
-        button("Delete API profile", "Remove the picked saved profile", () => deleteApiProfile(notify)),
-        button("API key from .env", "Fill the address and key from the pack's env file", () => fillApiFromEnv(notify)),
-        message);
-      painters.push(() => { row.style.display = get("writer", "llm_backend") ? "flex" : "none"; });
-      body.append(row);
+      const manage = button("API profiles…", "Add, change or pick a connection to an outside LLM", () => openProfiles(applyApiProfile));
+      manage.style.cssText += ";margin-top:6px;align-self:flex-start";
+      body.append(manage);
     }
     if (part.more) {
       const rest = element("div", GRID + ";margin-top:5px");
@@ -1288,7 +1206,12 @@ function director(node) {
     settingsPage.append(box);
   }
   afterSet["writer.api_profile"] = () => applyApiProfile(get("writer", "api_profile"));
-  void loadApiProfiles();
+  void listApiProfiles();
+  const profilesChanged = ({ detail }) => {
+    if (detail.renamed && get("writer", "api_profile") === detail.renamed) set("writer", "api_profile", detail.saved);
+    listApiProfiles(detail);
+  };
+  window.addEventListener(CHANGED, profilesChanged);
 
   settingsFull.append(element("div", "font:600 14px sans-serif", { textContent: "Director settings" }), settingsNav, settingsBody);
 
@@ -1626,6 +1549,7 @@ function director(node) {
       state.playhead = 0;
       // text from a plan that no longer stands is not kept in the workflow
       if (!planned()) for (const name of ["plan_story", "plan_about"]) if (auto()[name]) set("auto", name, "");
+      moveConnection();
       refresh();
     },
     prompts(list) { state.prompts = list; refresh(); },
@@ -1683,7 +1607,7 @@ function director(node) {
   const connected = node.onConnectionsChange;
   node.onConnectionsChange = function () { const result = connected?.apply(this, arguments); requestAnimationFrame(refresh); return result; };
   const removed = node.onRemoved;
-  node.onRemoved = function () { stop(); sized.disconnect(); overlay?.remove(); directors.delete(self); return removed?.apply(this, arguments); };
+  node.onRemoved = function () { stop(); window.removeEventListener(CHANGED, profilesChanged); sized.disconnect(); overlay?.remove(); directors.delete(self); return removed?.apply(this, arguments); };
   refresh();
   return self;
 }

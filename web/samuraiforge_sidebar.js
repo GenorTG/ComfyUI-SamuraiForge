@@ -1,6 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { chatView, followChat } from "./samuraiforge_chat.js";
+import { profilesView } from "./samuraiforge_api_profiles.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
 
 const TAB_ID = "samuraiforge-browser";
@@ -219,11 +220,12 @@ export function createPanel() {
     if (name === "loras") views.loras?.load?.();
     if (name === "saved") views.saved?.load?.();
     if (name === "chat") views.chat?.load?.();
+    if (name === "api") views.api?.load();
     if (name === "preview") views.preview?.paint?.();
     else load(name);
   };
   const tabButtons = {};
-  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["saved", "Saved"], ["chat", "Chat"]]) {
+  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["saved", "Saved"], ["chat", "Chat"], ["api", "API"]]) {
     const control = button(label, () => show(key));
     Object.assign(control.style, { borderBottomLeftRadius: "0", borderBottomRightRadius: "0", borderBottom: "none", padding: "6px 12px" });
     tabButtons[key] = control;
@@ -769,12 +771,13 @@ export function createPanel() {
   views.templates = templateView();
   views.saved = savedView();
   views.chat = chatView();
+  views.api = profilesView();
   for (const view of [views.outputs, views.inputs]) {
     view.status = el("div", { fontSize: "11px", color: "#c88" });
     body.append(view);
   }
   views.loras = lorasView();
-  body.append(views.preview, views.templates, views.loras, views.saved, views.chat);
+  body.append(views.preview, views.templates, views.loras, views.saved, views.chat, views.api);
 
   const loadTemplates = () => views.templates.load?.();
 

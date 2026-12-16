@@ -24,6 +24,7 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
+from .v2 import api_profiles as _api_profiles
 from .v2.net_guard import require_secure_url
 
 import psutil
@@ -2078,7 +2079,7 @@ try:
     async def _samuraiforge_api_models(request):
         data = await request.json()
         try:
-            models, kind = await asyncio.to_thread(_api_models, data.get("url", ""), data.get("key", ""), data.get("type", "auto"))
+            models, kind = await asyncio.to_thread(_api_models, data.get("url", ""), data.get("key", "") or _api_profiles.key_for_url(data.get("profile", ""), data.get("url", "")), data.get("type", "auto"))
         except Exception as exc:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"models": models, "kind": kind})

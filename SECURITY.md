@@ -12,6 +12,8 @@ Tailscale network. The pack is built so that the powerful parts stay on the mach
   makes the request.
 - A saved key is only sent to the address that was saved with it. If a request names a different
   endpoint, the key is withheld instead of being forwarded.
+- A key typed into a workflow by an older version is moved into a profile when the workflow is opened, and
+  again before a run is queued, so the history and the metadata of saved pictures do not hold it.
 - `GET /samuraiforge/v2/api-profiles/env`, which reads the plaintext key from `.env.katannaapi`, is
   restricted to a loopback caller.
 
@@ -19,7 +21,7 @@ Tailscale network. The pack is built so that the powerful parts stay on the mach
 
 The writer calls an HTTP endpoint only when the Prompt Writer's backend is set to `api`, and the sidebar
 chat only when an API profile is picked as its model. The address comes from the node or from the profile;
-the key comes from the node or the profile. There is no telemetry, no usage reporting and no update check.
+the key comes from the profile. There is no telemetry, no usage reporting and no update check.
 Models download from Hugging Face on first use.
 
 ## Chats

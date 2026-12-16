@@ -1,136 +1,81 @@
-// Saved external endpoint connections for the writer: address, key, kind, model and sampling mode under one pick.
+// The writer nodes pick a saved API profile; the address and key are set up in the profiles window and never sit in the workflow.
 import { app } from "../../scripts/app.js";
-import { api } from "../../scripts/api.js";
+import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 
-const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER"];
-const URL = "/samuraiforge/v2/api-profiles";
-const MASK = "*****";
-
+const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER", "SAMURAI_PromptEnhancer"];
+// the profile holds these; the widgets stay for workflows saved before profiles, whose values are stored by position
+const HELD = ["api_url", "api_key", "api_type", "api_model", "api_sampling"];
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
-const set = (node, name, value) => {
-  const target = widget(node, name);
-  if (!target || value === undefined || value === null) return;
-  const listed = target.options?.values;
-  if (Array.isArray(listed) && value !== "" && !listed.includes(value)) return;
-  target.value = value;
-  target.callback?.(value);
-};
+const typedKey = (node) => String(widget(node, "api_key")?.value || "").trim().replace(/^\*+$/, "");
+const say = (detail) => app.extensionManager?.toast?.add({ severity: "info", summary: "API profile", detail, life: 7000 });
 
-function say(summary, detail = "") {
-  const toast = app.extensionManager?.toast;
-  if (toast) toast.add({ severity: "info", summary, detail, life: 5000 });
-  else console.info(`[Samurai Forge] ${summary}: ${detail}`);
+function pick(node, name) {
+  const values = { llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "node" };
+  for (const [field, value] of Object.entries(values)) if (widget(node, field)) widget(node, field).value = value;
+  node.setDirtyCanvas?.(true, true);
 }
 
-async function fetchProfiles() {
+function fill(node, names) {
+  const target = widget(node, "api_profile");
+  if (!Array.isArray(target?.options?.values)) return;
+  // a name this server does not have stays visible instead of turning into another one
+  target.options.values = ["", ...(target.value && !names.includes(target.value) ? [target.value] : []), ...names];
+  node.setDirtyCanvas?.(true, true);
+}
+
+/** A workflow from before profiles holds its own connection: it moves into a profile. */
+async function moveConnection(node) {
+  const value = (name) => String(widget(node, name)?.value || "").trim();
+  const key = typedKey(node);
+  if (!value("api_url") || (!key && (value("api_profile") || !widget(node, "llm_backend")?.value))) return;
+  const model = value("api_model_custom") || (value("api_model") === "auto" ? "" : value("api_model")), on = widget(node, "llm_backend").value;
   try {
-    const response = await api.fetchApi(URL);
-    return response.ok ? await response.json() : { profiles: {}, env: {} };
-  } catch { return { profiles: {}, env: {} }; }
+    const name = await adopt({ url: value("api_url"), key, type: value("api_type"), sampling: value("api_sampling"), model });
+    pick(node, name);
+    widget(node, "llm_backend").value = on;
+    widget(node, "api_model_custom").value = model;
+    say(key ? `The API key in this workflow was moved into the encrypted profile "${name}". Save the workflow to remove it from the file too.` : `This workflow's API connection is now the profile "${name}".`);
+  } catch (error) { say(error.message); }
 }
 
 function attach(node) {
-  if (!widget(node, "api_url") || !widget(node, "api_profile") || node.samuraiforgeApiProfiles) return false;
+  if (!widget(node, "api_profile") || node.samuraiforgeApiProfiles) return;
   node.samuraiforgeApiProfiles = true;
-  const save = node.addWidget("button", "Save API profile", null, () => store(node));
-  const remove = node.addWidget("button", "Delete API profile", null, () => drop(node));
-  const fromEnv = node.addWidget("button", "API key from .env", null, () => envFill(node));
-  save.serialize = false;
-  remove.serialize = false;
-  fromEnv.serialize = false;
-
-  node.samuraiforgeApiFill = (data) => {
-    const pick = widget(node, "api_profile");
-    if (!pick) return;
-    const names = Object.keys(data.profiles || {});
-    const chosen = pick.value;
-    // keep a profile name saved in the workflow even before the list has loaded
-    const listed = chosen && !names.includes(chosen) ? ["", chosen, ...names] : ["", ...names];
-    pick.options.values = listed;
-    if (chosen) pick.value = chosen;
-  };
-  // the node's own change handler applies the pick, mask included
-  const pick = widget(node, "api_profile");
-  const callback = pick.callback;
-  pick.callback = function (value) {
+  for (const name of HELD) {
+    const item = widget(node, name);
+    if (!item) continue;
+    item.hidden = true;
+    item.computeSize = () => [0, -4];
+    if (item.inputEl) item.inputEl.style.display = "none";
+  }
+  const manage = node.addWidget("button", "API profiles…", null, () => openProfiles((name) => { pick(node, name); refresh(node); }));
+  manage.serialize = false;
+  const target = widget(node, "api_profile"), callback = target.callback;
+  target.callback = function (value) {
     const result = callback?.apply(this, arguments);
-    if (value) apply(node, value);
+    if (value) pick(node, value);
     return result;
   };
-  fetchProfiles().then((data) => node.samuraiforgeApiFill(data));
-  const size = node.computeSize?.();
-  if (size && (node.size?.[1] || 0) < size[1]) node.setSize?.([node.size[0], size[1]]);
-  node.setDirtyCanvas?.(true, true);
-  return true;
-}
-
-async function apply(node, name) {
-  const data = await fetchProfiles();
-  const profile = data.profiles?.[name];
-  if (!profile) return;
-  set(node, "llm_backend", true);
-  set(node, "api_url", profile.url || "");
-  set(node, "api_key", profile.has_key ? MASK : "");
-  set(node, "api_type", profile.type || "auto");
-  set(node, "api_sampling", profile.sampling || "node");
-  const custom = widget(node, "api_model_custom");
-  if (custom) { custom.value = profile.model || ""; custom.callback?.(custom.value); }
-  node.setDirtyCanvas?.(true, true);
-  say("API profile", `${name} applied; the key stays in the profile, the workflow only keeps the mask.`);
-}
-
-async function envFill(node) {
-  const response = await api.fetchApi(`${URL}/env`);
-  const env = response.ok ? await response.json() : {};
-  if (!env.key) return say("API profile", `No key found in ${env.file || "the env file"}.`);
-  if (env.url) set(node, "api_url", env.url);
-  set(node, "api_key", env.key);
-  set(node, "llm_backend", true);
-  node.setDirtyCanvas?.(true, true);
-  say("API profile", "Address and key filled from the env file; save it as a profile to keep them.");
-}
-
-// the key field holds the mask on a loaded profile: reuse the stored key instead of saving asterisks
-async function keyToSave(node) {
-  const typed = String(widget(node, "api_key")?.value || "");
-  const name = String(widget(node, "api_profile")?.value || "");
-  if (name && (!typed || !typed.replace(/\*/g, ""))) {
-    // the server keeps the key for this profile and fills it in when the name is sent back empty
-    return "";
-  }
-  return typed;
-}
-
-async function store(node) {
-  const name = window.prompt("Name for this connection", widget(node, "api_profile")?.value
-    || (widget(node, "api_url")?.value || "").replace(/^https?:\/\//, "").split("/")[0]);
-  if (!name?.trim()) return;
-  const body = {
-    name: name.trim(),
-    url: String(widget(node, "api_url")?.value || "").trim(),
-    key: await keyToSave(node),
-    type: String(widget(node, "api_type")?.value || "auto"),
-    model: String(widget(node, "api_model_custom")?.value || "").trim() || String(widget(node, "api_model")?.value || ""),
-    sampling: String(widget(node, "api_sampling")?.value || "node"),
+  // whatever happens before the move is done, a saved file never gets the key
+  const serialize = node.serialize;
+  node.serialize = function () {
+    const data = serialize.apply(this, arguments), key = typedKey(node);
+    if (!key) return data;
+    if (Array.isArray(data.widgets_values)) data.widgets_values = data.widgets_values.map((value) => (value === key ? "" : value));
+    if (data.widgets_values_named) data.widgets_values_named = { ...data.widgets_values_named, api_key: "" };
+    return data;
   };
-  const response = await api.fetchApi(URL, { method: "POST", body: JSON.stringify(body) });
-  const answer = await response.json().catch(() => ({}));
-  if (!response.ok) return say("API profile", answer.error || "Could not save the profile.");
-  node.samuraiforgeApiFill?.(answer);
-  const pick = widget(node, "api_profile");
-  if (pick) pick.value = answer.saved;
-  set(node, "api_key", MASK);
-  say("API profile", `Saved "${answer.saved}": key encrypted in the profile, mask in the workflow.`);
+  const configure = node.onConfigure;
+  node.onConfigure = function () {
+    const result = configure?.apply(this, arguments);
+    moveConnection(node).then(() => refresh(node));
+    return result;
+  };
+  node.setSize?.([node.size[0], node.computeSize()[1]]);
+  moveConnection(node).then(() => refresh(node));
 }
 
-async function drop(node) {
-  const name = widget(node, "api_profile")?.value;
-  if (!name) return say("API profile", "Pick a saved profile first.");
-  const response = await api.fetchApi(`${URL}?name=${encodeURIComponent(name)}`, { method: "DELETE" });
-  if (!response.ok) return say("API profile", "Could not delete the profile.");
-  node.samuraiforgeApiFill?.(await response.json());
-  say("API profile", "Deleted.");
-}
+const refresh = (node) => fetchProfiles().then((data) => fill(node, Object.keys(data.profiles))).catch(() => {});
 
 app.registerExtension({
   name: "Samurai Forge.WriterApiProfiles",
@@ -143,13 +88,15 @@ app.registerExtension({
       return result;
     };
   },
-  // nodes that were already on the canvas when the page loaded never ran onNodeCreated
   setup() {
-    const walk = () => {
-      for (const node of app.graph?._nodes || []) if (NODES.includes(node.type)) attach(node);
-    };
-    walk();
-    const timer = setInterval(walk, 2000);
-    setTimeout(() => clearInterval(timer), 30000);
+    for (const node of app.graph?._nodes || []) if (NODES.includes(node.type)) attach(node);
+    window.addEventListener(CHANGED, ({ detail }) => {
+      for (const node of app.graph?._nodes || []) {
+        if (!NODES.includes(node.type)) continue;
+        const target = widget(node, "api_profile");
+        if (detail.renamed && target.value === detail.renamed) target.value = detail.saved;
+        fill(node, Object.keys(detail.profiles));
+      }
+    });
   },
 });

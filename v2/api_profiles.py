@@ -1,16 +1,20 @@
 """Named external endpoint connections for the writer: address, key, kind, model and sampling mode.
 
 Profiles live in the Samurai Forge data folder under `models/`, so they travel between machines. The key is stored
-encrypted (Fernet) with a secret that sits beside the profiles; the plain key only ever reaches the local page that
-asks for it. `.env.katannaapi` in the pack can provide a key and endpoint for the "from .env" button.
+encrypted (Fernet) with a secret that sits beside the profiles and is never sent back to the page. A workflow only names
+its profile: a key typed into an older workflow is moved into a profile before a run, so no picture's metadata holds it.
+`.env.katannaapi` in the pack can provide a key and endpoint for the "from .env" button.
 """
+import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from aiohttp import web
 from server import PromptServer
 
 from .. import data_store
+from ..console import say
 
 try:
     from cryptography.fernet import Fernet
@@ -23,6 +27,7 @@ ENV_FILE = Path(__file__).resolve().parent.parent / ".env.katannaapi"
 TYPES = ("auto", "chat completions", "anthropic")
 SAMPLING = ("node", "provider")
 NONE = "— no profile —"
+MASK = "*****"
 ENV_NAMES = {"url": ("api_endpoint", "api_url", "endpoint", "base_url", "url"),
              "key": ("api_key", "key", "token", "api_token")}
 
@@ -119,16 +124,101 @@ def save(body):
     sampling = str(body.get("sampling") or "node").strip()
     profiles = _read()
     for entry in profiles.values():  # fold anything still plaintext
-        if isinstance(entry, dict) and entry.pop("key", ""):
-            entry["key_enc"] = hide(entry["key"])
-    key = str(body.get("key") or "").strip()
-    if not key:  # editing a profile without retyping the key keeps the stored one
-        key = show((profiles.get(name[:60]) or {}).get("key_enc", ""))
+        if isinstance(entry, dict) and (plain := entry.pop("key", "")):
+            entry["key_enc"] = hide(plain)
+    before = str(body.get("rename_from") or "").strip()
+    if name[:60] != before and name[:60] in profiles and "rename_from" in body:
+        raise ValueError(f'"{name[:60]}" already exists. Pick another name, or edit that one.')
+    old = profiles.get(before or name[:60]) or {}
+    key = str(body.get("key") or "").strip().strip("*")
+    if not key and old.get("key_enc"):  # editing a profile without retyping the key keeps the stored one
+        if not _same_address(old.get("url"), url):
+            raise ValueError("The address changed: enter the key again, so the stored one is not sent somewhere new.")
+        key = show(old["key_enc"])
+    if key and Fernet is None:
+        raise ValueError("The key cannot be encrypted: the cryptography package is missing.")
+    if before:
+        profiles.pop(before, None)
     profiles[name[:60]] = {"url": url, "key_enc": hide(key),
                            "type": kind if kind in TYPES else "auto", "model": str(body.get("model") or "").strip(),
                            "sampling": sampling if sampling in SAMPLING else "node"}
     _write(profiles)
     return name[:60]
+
+
+def _same_address(one, other):
+    return (one or "").strip().rstrip("/") == (other or "").strip().rstrip("/")
+
+
+def adopt(body):
+    """The profile for a connection typed into a workflow: the one that already holds it, or a new one named after its host."""
+    url, key = str(body.get("url") or "").strip(), str(body.get("key") or "").strip().strip("*")
+    profiles = _read()
+    for name in profiles:
+        entry = saved(name)
+        if _same_address(entry["url"], url) and (not key or entry["key"] == key):
+            return name
+    host = urlsplit(url if "//" in url else f"//{url}").hostname or "API"
+    name, number = host[:50], 2
+    while name in profiles:
+        name, number = f"{host[:50]} {number}", number + 1
+    return save({**body, "name": name, "key": key})
+
+
+def _typed(entry):
+    """Whether these writer settings hold a key of their own."""
+    return isinstance(entry, dict) and isinstance(entry.get("api_key"), str) and bool(entry["api_key"].strip().strip("*"))
+
+
+def _move_key(entry, found):
+    if not str(entry.get("api_url") or "").strip():
+        # a key without an address belongs to no endpoint; the picked profile brings its own
+        found.add(entry["api_key"])
+        entry["api_key"] = ""
+        return
+    entry["api_profile"] = adopt({"url": entry["api_url"], "key": entry["api_key"], "type": entry.get("api_type"), "sampling": entry.get("api_sampling"),
+                                  "model": entry.get("api_model_custom") or (entry.get("api_model") if entry.get("api_model") != "auto" else "")})
+    found.add(entry["api_key"])
+    entry["api_key"] = MASK
+
+
+def _without(value, keys):
+    if isinstance(value, str):
+        for key in keys:
+            # a short key could also be a word of the prompt
+            value = MASK if value == key else value.replace(key, MASK) if len(key) >= 12 else value
+        return value
+    if isinstance(value, list):
+        return [_without(entry, keys) for entry in value]
+    if isinstance(value, dict):
+        return {name: _without(entry, keys) for name, entry in value.items()}
+    return value
+
+
+def keep_keys_out(prompt):
+    """Before a run: typed keys go into profiles, so neither the history nor a saved picture's metadata holds one."""
+    found = set()
+    for node in (prompt.get("prompt") or {}).values():
+        inputs = node.get("inputs") if isinstance(node, dict) else None
+        if not isinstance(inputs, dict) or not str(node.get("class_type", "")).startswith("SAMURAI"):
+            continue
+        try:
+            if _typed(inputs):
+                _move_key(inputs, found)
+            if node["class_type"] == "SAMURAI_V2_H3_DIRECTOR" and isinstance(inputs.get("settings"), str):
+                settings = json.loads(inputs["settings"] or "{}")
+                if _typed(settings.get("writer")):
+                    _move_key(settings["writer"], found)
+                    inputs["settings"] = json.dumps(settings)
+        except ValueError as error:
+            say(f"API key not moved into a profile: {error}", "warn")
+    if found:
+        prompt["extra_data"] = _without(prompt.get("extra_data"), found)
+        say("moved an API key out of the workflow into an encrypted API profile.")
+    return prompt
+
+
+PromptServer.instance.add_on_prompt_handler(keep_keys_out)
 
 
 def only_name():
@@ -159,11 +249,7 @@ def saved(name):
 def key_for_url(name, url):
     """The profile's key only for the address it was saved for; another host never receives it."""
     entry = saved(name)
-    if not entry or not entry.get("key"):
-        return ""
-    wanted = (entry.get("url") or "").strip().rstrip("/")
-    given = (url or "").strip().rstrip("/")
-    return entry["key"] if wanted and wanted == given else ""
+    return entry["key"] if entry and entry["url"] and _same_address(entry["url"], url) else ""
 
 
 def is_loopback(request):
@@ -200,6 +286,15 @@ async def _env(request):
 async def _save(request):
     try:
         name = save(await request.json())
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    return web.json_response({**listing(), "saved": name})
+
+
+@routes.post("/samuraiforge/v2/api-profiles/adopt")
+async def _adopt(request):
+    try:
+        name = adopt(await request.json())
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response({**listing(), "saved": name})

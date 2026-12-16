@@ -602,16 +602,17 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, u
     # the workflow keeps a mask (or nothing) when a profile holds the key; a single saved
     # profile is used even when the pick was lost on load
     masked = not typed or not typed.strip("*")
+    picked = api_profiles.saved(api_profile) if api_profile and masked else {}
     if not api_profile and (masked or backend == "api"):
         api_profile = api_profiles.only_name()
-    profile = api_profiles.saved(api_profile) if api_profile else {}
+    profile = picked or (api_profiles.saved(api_profile) if api_profile else {})
+    # a picked profile is the connection, whatever an older copy of it in the workflow says
+    if profile and (picked or not (api_url or "").strip()):
+        api_url, api_type, api_sampling = profile["url"], profile["type"], profile["sampling"]
+    elif (api_type or "auto") == "auto" and profile.get("type"):
+        api_type = profile["type"]
     # the key only travels to the address it was saved for
     key = (api_profiles.key_for_url(api_profile, api_url) if masked and api_profile else "") or typed
-    # the profile carries the address, kind and model too: a workflow only names it
-    if not (api_url or "").strip():
-        api_url = profile.get("url", "")
-    if (api_type or "auto") == "auto" and profile.get("type"):
-        api_type = profile["type"]
     if not (api_model_custom or "").strip() and (api_model or "auto").strip() in ("", "auto"):
         api_model_custom = profile.get("model", "")
     return {"model": model or "", "quantization": quantization or "auto", "context_size": int(context_size or 0),
@@ -1731,14 +1732,14 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Boolean.Input("llm_backend", default=False, optional=True, display_name="api writer",
                                    tooltip="local runs the picked writer model. api sends the request to an external chat-completions or Anthropic endpoint and loads no local model."),
                     io.String.Input("api_url", default="", optional=True, tooltip="External endpoint base URL, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."),
-                    io.String.Input("api_key", default="", optional=True, tooltip="API key for the endpoint; empty is fine for local servers."),
+                    io.String.Input("api_key", default="", optional=True, tooltip="Not typed here: a key lives encrypted in an API profile, and the workflow only names the profile."),
                     io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
                     io.Combo.Input("api_model", options=["auto"], default="auto", optional=True, tooltip="Model loaded with the button on the node."),
-                    io.String.Input("api_model_custom", default="", optional=True, tooltip="A model name typed by hand; wins over the loaded list."),
+                    io.String.Input("api_model_custom", default="", optional=True, display_name="api model", tooltip="Another model than the profile's. Empty: the profile's own."),
                     io.Combo.Input("api_sampling", options=["node", "provider"], default="node", optional=True,
                                    tooltip="node sends this node's sampling. provider sends none and lets the API model use its own settings."),
                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
-                                   tooltip="A saved endpoint profile; its key is used while the key field holds only asterisks."),
+                                   tooltip="The saved connection to write with: address, key and model. Add one with the API profiles button, or in the sidebar's API tab."),
                     io.Boolean.Input("api_fallback", default=True, optional=True,
                                    tooltip="on: an endpoint that does not answer at all is replaced by the local model. off: fail. A reachable endpoint returning an error always fails."),
                     io.Boolean.Input("auto_loras", default=False, optional=True,
