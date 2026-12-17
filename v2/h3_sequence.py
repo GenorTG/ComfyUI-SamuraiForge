@@ -500,10 +500,11 @@ def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite, ask_
             notice = str(error)
 
 
-def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check=""):
+def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check="", joined=None):
     """Renders, reviews and joins the parts planned on the pipe, for the node `node_id`.
 
-    `chat_check` is the video idea the page's chat compares each prompt with; empty leaves the chat out."""
+    `chat_check` is the video idea the page's chat compares each prompt with; empty leaves the chat out.
+    `joined` is what the caller does to the finished video, so a change of only that does not count as asking for a new one."""
     pipe = ensure_pipe(pipe, family="minimax_h3")
     if not pipe["settings"].get("parts"):
         raise ValueError("Connect Parts before Sequence.")
@@ -537,6 +538,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     second_pass = pipe["settings"].get("upscale", {}).get("enabled", False)
     keep_first = second_pass and save_first_pass
     runs = h3_runs.folder(run_name)
+    seeds = [part.get("seed", (sampling["first"]["seed"] + (index if policy == "increment" else 0)) % 2**64) for index, part in enumerate(plan)]
+    if runs:
+        asked = h3_runs.whole(pipe, joined)
+        round_id = h3_runs.round_of(runs, asked, seeds)
     rendered, abandoned = 0, False
     # the joined video is written into one file the length of the whole plan: it does not grow in RAM with every part,
     # and the parts before are not copied again at each join
@@ -561,12 +566,12 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         previous = clips[-1] if clips else None
         cut = part.get("new_scene", False)
         working, overlap = part_pipe(pipe, index, previous)
-        seed = part.get("seed", (sampling["first"]["seed"] + (index if policy == "increment" else 0)) % 2**64)
+        seed = seeds[index]
         linked = previous is not None and not cut and continuity.get("mode", "continue") != "independent"
         key = None
         if runs:
             key = h3_runs.fingerprint(pipe, part, previous["artifacts"].get("take") if linked else None,
-                                      working["artifacts"].get("end_frame") is not None)
+                                      working["artifacts"].get("end_frame") is not None, round_id)
         saved = h3_runs.load(runs, index, key) if runs else None
         if saved is None and max_parts and rendered >= max_parts:
             break
@@ -710,8 +715,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     if len(clips) < len(plan):
         h3_runs.unfinished[run_name.strip()] = uuid.uuid4().hex
         report.append(f"Stopped after part {len(clips)} of {len(plan)}; queue again to go on.")
-    elif runs and not rendered:
-        report.append(f"Every part came from the saved takes of run '{run_name.strip()}'. For new ones change a part's seed or the run_name.")
+    elif runs:
+        h3_runs.finish(runs, round_id, asked, seeds)
+        if not rendered:
+            report.append(f"Every part came from the saved takes of run '{run_name.strip()}'. For new ones change the seed.")
     status(report[-1])
     assembled = evolve(assembled, section="sampling", settings=sampling)
     result = evolve(assembled, artifacts={"sequence_parts": clips, "sequence_next": len(clips), "sequence_report": report, "sequence_format": dict(fmt),
@@ -729,7 +736,7 @@ class H3Sequence(io.ComfyNode):
             Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True),
             io.String.Input("run_name", default="", optional=True,
                             tooltip="Name it to keep every part in ComfyUI's temp/samuraiforge_runs (cleared when ComfyUI starts). Queue again after a stop, crash or edit: unchanged parts are loaded, "
-                                    "the first changed part and those after it render. A new name starts over. A new Sampling Settings seed alone does not redo saved parts."),
+                                    "the first changed part and those after it render. A finished run queued again with a new seed and no other change makes a new video."),
             io.Boolean.Input("review", default=False, optional=True, label_on="ask after each part", label_off="run through",
                              tooltip="Wait after each part: approve it, change its prompt or seed and render it again, have it rewritten, or stop there. Needs the ComfyUI page.")],
             [Pipe.Output("pipe"), io.Image.Output("images"), io.Audio.Output("audio"), io.String.Output("report")],

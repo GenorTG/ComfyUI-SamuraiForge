@@ -62,9 +62,9 @@ def _feed(digest, value):
     digest.update(b"\0")
 
 
-def fingerprint(pipe, part, previous_take, end_anchor):
-    """Everything that shapes one part. The Sampling Settings and LoRA seeds are left out: they are
-    randomized between queues, and a saved take keeps the seed it was made with. A part's own seed counts."""
+def fingerprint(pipe, part, previous_take, end_anchor, round_id=""):
+    """Everything that shapes one part. The Sampling Settings and LoRA seeds are left out: they are randomized between
+    queues, and a stopped run goes on with the takes it has. A part's own seed counts, and so does the round (see `round_of`)."""
     settings = pipe["settings"]
     sampling = {stage: {key: value for key, value in values.items() if key != "seed"}
                 for stage, values in settings["sampling"].items()}
@@ -78,9 +78,34 @@ def fingerprint(pipe, part, previous_take, end_anchor):
     shared["prompt"] = {key: value for key, value in settings.get("prompt", {}).items() if key != "text"}
     shared["format"] = {key: value for key, value in settings["format"].items() if key not in ("frames", "seconds", "requested_seconds")}
     digest = hashlib.sha256()
-    _feed(digest, [shared, part, previous_take, end_anchor])
+    _feed(digest, [shared, part, previous_take, end_anchor, round_id])
     _feed(digest, {name: pipe["artifacts"].get(name) for name in MEDIA})
+    held = pipe["artifacts"].get("timeline_media") or {}
+    _feed(digest, [held.get(guide["media"]) for guide in part.get("guides", [])])
     return digest.hexdigest()
+
+
+def whole(pipe, joined):
+    """What a run was asked for, without its seeds: the parts, and everything that only changes how they are joined."""
+    plan = pipe["settings"]["parts"]["plan"]
+    digest = hashlib.sha256()
+    _feed(digest, [[fingerprint(pipe, part, None, False) for part in plan], pipe["settings"].get("continuity"), pipe["settings"].get("decode"), joined])
+    return digest.hexdigest()
+
+
+def round_of(path, asked, seeds):
+    """The round a run's takes belong to. A finished run asked for again with other seeds is a new video, so it starts a new round;
+    a stopped or an edited one keeps its round and the takes in it."""
+    file = path / "run.json"
+    state = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {"round": uuid.uuid4().hex}
+    if state.get("finished") == asked and state["seeds"] != seeds:
+        state = {"round": uuid.uuid4().hex}
+    _write_record(file, state)
+    return state["round"]
+
+
+def finish(path, round_id, asked, seeds):
+    _write_record(path / "run.json", {"round": round_id, "finished": asked, "seeds": seeds})
 
 
 def _files(path, index, key):
