@@ -4,7 +4,6 @@ import { parseLoras, serializeLoras } from "./samuraiforge_v2_presets.js";
 
 const NODE = "SAMURAI_V2_LORA_STACK";
 const PIPE = "SAMURAI_V2_PIPE";
-const MAX_ROWS = 200;
 
 const FAMILIES = { krea2: "Krea 2", moss_image: "MOSS Image", anima: "Anima", minimax_image: "MiniMax H3 Image", minimax_h3: "MiniMax H3" };
 
@@ -20,13 +19,8 @@ const CSS = `
 .pflora-list{flex:1 1 auto;min-height:40px;max-height:360px;overflow-y:auto;overflow-x:hidden;border:1px solid #33414c;border-radius:5px;background:#13191e}
 .pflora-stack>.pflora-list{flex:1 1 0;max-height:none}
 .pflora-searchbox{flex:0 0 auto;width:100%;box-sizing:border-box;background:#0b1014;color:#e7eef5;border:1px solid #46545f;border-radius:4px;padding:3px 6px}
-.pflora-scope[aria-pressed="true"]{border-color:#4a86b8;background:#2e5f86;color:#fff}
 .pflora-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px 5px;border-bottom:1px solid #26323b;background:#1b232a}
 .pflora-row.pflora-off .pflora-name{opacity:.5}
-.pflora-row.pflora-dragging{opacity:.55}
-.pflora-row.pflora-drop-before{box-shadow:inset 0 2px 0 #58a6ff}
-.pflora-row.pflora-drop-after{box-shadow:inset 0 -2px 0 #58a6ff}
-.pflora-handle{cursor:grab;color:#7d8b98;padding:0 2px;user-select:none}
 .pflora-name{flex:1 1 150px;min-width:110px;overflow-wrap:anywhere;cursor:pointer}
 .pflora-passes{flex:0 0 auto;cursor:pointer;padding:0 5px;border-radius:3px;border:1px solid #3b4a56;background:#0f1419;color:#9fb4c4;font-size:11px}
 .pflora-passes[aria-expanded="true"]{border-color:#4a86b8;background:#2e5f86;color:#fff}
@@ -39,16 +33,13 @@ const CSS = `
 .pflora-dice-on{opacity:1}
 .pflora-part{flex:0 0 auto;background:#0f1419;color:#e7eef5;border:1px solid #3b4a56;border-radius:3px}
 .pflora-info-btn{flex:0 0 auto;cursor:pointer;width:19px;height:19px;border-radius:50%;border:1px solid #4b5c69;background:#22303c;color:#bfe0f7;font-style:italic;font-weight:700;line-height:1}
-.pflora-remove{flex:0 0 auto;cursor:pointer;border:0;background:none;color:#e88;font-size:13px}
 .pflora-status{font-size:11px;opacity:.75;min-height:14px}
 .pflora-empty{padding:14px;opacity:.7;text-align:center}
-.pflora-pop{position:fixed;z-index:10002;display:flex;flex-direction:column;gap:6px;padding:10px;box-sizing:border-box;background:#11171c;border:1px solid #4a5b69;border-radius:8px;box-shadow:0 12px 34px #000b;color:#e7eef5;font:12px system-ui,sans-serif}
-.pflora-pop .pflora-search{flex:0 0 auto;background:#0b1014;color:#e7eef5;border:1px solid #46545f;border-radius:4px;padding:5px 7px}
-.pflora-pop .pflora-list{background:#0c1115}
-.pflora-pop-row{display:flex;gap:6px;align-items:center;padding:4px 5px;border-bottom:1px solid #212c34;background:#141b21;cursor:pointer}
-.pflora-pop-row:hover{background:#1d2833}
-.pflora-pop-row .pflora-name{font-weight:600}
+.pflora-group{display:flex;gap:6px;align-items:center;padding:4px 7px;background:#22303c;color:#cfe6fa;font-size:11px;font-weight:600;border-bottom:1px solid #26323b;position:sticky;top:0;z-index:1}
+.pflora-fold{cursor:pointer;user-select:none}
+.pflora-fold:hover{background:#2c3f4f}
 .pflora-tag{font-size:10px;padding:1px 5px;border-radius:8px;background:#2c3a45;color:#b9d3e4;white-space:nowrap}
+.pflora-hide{flex:0 0 auto;cursor:pointer;border:0;background:none;color:#9fb4c4;font-size:11px;padding:0 2px;text-decoration:underline}
 .pflora-overlay{position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:#000b}
 .pflora-info{width:880px;max-width:100%;max-height:min(760px,100%);display:flex;flex-direction:column;overflow:hidden;background:#141a20;border:1px solid #4a5b69;border-radius:10px;box-shadow:0 18px 50px #000b;color:#e7eef5;font:13px/1.45 system-ui,sans-serif}
 .pflora-info a{color:#8cc9fa}
@@ -160,7 +151,7 @@ function canonical(row) {
     rank: Math.max(0, Math.round(numeric(row.rank, 0))),
   };
 }
-const blankRow = (name) => ({ name, enabled: true, model_strength: 1, clip_strength: null, random: false, min: 0.6, max: 1, part: "all", layers: "all", rank: 0 });
+const blankRow = (name) => ({ name, enabled: false, model_strength: 1, clip_strength: null, random: false, min: 0.6, max: 1, part: "all", layers: "all", rank: 0 });
 
 function readState(node) {
   try {
@@ -188,15 +179,16 @@ async function pruneMissing(node) {
   try {
     const response = await api.fetchApi("/samuraiforge/v2/loras");
     if (!response.ok) return;
-    const present = new Set(((await response.json()).loras || []).map((entry) => String(entry.name || "").toLowerCase()));
+    const names = ((await response.json()).loras || []).map((entry) => String(entry.name || "")), present = new Set(names.map((name) => name.toLowerCase()));
     if (!present.size) return;
     const rows = readState(node);
     const base = (name) => String(name || "").split("/").pop().toLowerCase();
-    const alive = rows.filter((row) => present.has(String(row.name).toLowerCase())
-      || [...present].some((name) => base(name) === base(row.name)));
-    if (alive.length === rows.length) return;
-    console.info(`[Samurai Forge] dropped ${rows.length - alive.length} missing LoRA${rows.length - alive.length === 1 ? "" : "s"} from the stack:`,
-      rows.filter((row) => !alive.includes(row)).map((row) => row.name));
+    // a file moved to another folder keeps its settings under its new path
+    const where = new Map(names.map((name) => [base(name), name]));
+    const alive = rows.map((row) => (present.has(String(row.name).toLowerCase()) ? row : { ...row, name: where.get(base(row.name)) })).filter((row) => row.name);
+    if (alive.length === rows.length && alive.every((row, index) => row === rows[index])) return;
+    const gone = rows.filter((row) => !where.has(base(row.name))).map((row) => row.name);
+    if (gone.length) console.info(`[Samurai Forge] dropped ${gone.length} missing LoRA${gone.length === 1 ? "" : "s"} from the list:`, gone);
     edit(node, (list) => list.splice(0, list.length, ...alive), false);
   } catch { /* offline or the list is unavailable: keep the entries */ }
 }
@@ -229,10 +221,8 @@ function upstreamFamily(node) {
   return null;
 }
 
-let activePicker = null;
 let activeInfo = null;
 
-function closePicker() { activePicker?.remove(); activePicker = null; }
 function closeInfo() { activeInfo?.remove(); activeInfo = null; }
 
 /* ---------------------------------------------------------------- info window */
@@ -348,7 +338,6 @@ function infoContent(node, name, entry, info) {
 
 async function openInfo(node, name, entry) {
   closeInfo();
-  closePicker();
   const backdrop = el("div", { className: "pflora-overlay" });
   const card = el("div", { className: "pflora-info", role: "dialog", ariaLabel: "LoRA information" });
   const head = el("div", { className: "pflora-info-head" });
@@ -396,124 +385,6 @@ async function openInfo(node, name, entry) {
 }
 
 /* -------------------------------------------------------------- picker popup */
-
-function openPicker(node, anchor, entriesOf, reload) {
-  closePicker();
-  closeInfo();
-  const popup = el("div", {}, {});
-  popup.className = "pflora-pop";
-  const search = el("input", { type: "search", placeholder: "Search LoRAs…", value: "" }, {});
-  search.className = "pflora-search";
-  const list = el("div", {}, {});
-  list.className = "pflora-list";
-  const bar = el("div", {}, {});
-  bar.className = "pflora-bar";
-  const count = el("span", {}, { flex: "1", opacity: ".7" });
-  let scope = upstreamFamily(node) ? "family" : "all";
-  const scopeButton = (label, value, title) => {
-    const control = button(label, () => { scope = value; render(); }, title);
-    control.className = "pflora-btn pflora-scope";
-    return control;
-  };
-  const allView = scopeButton("View all", "all", "Show every LoRA on disk");
-  const familyView = scopeButton("View this family", "family", "Show only LoRAs for the connected model family");
-  bar.append(allView, familyView, count, button("Rescan", () => reload(true)));
-  popup.append(search, bar, list);
-  document.body.append(popup);
-  activePicker = popup;
-
-  const place = () => {
-    const rect = anchor.getBoundingClientRect();
-    const width = Math.min(430, innerWidth - 16);
-    const height = Math.min(440, innerHeight - 24);
-    popup.style.width = `${width}px`;
-    popup.style.height = `${height}px`;
-    popup.style.left = `${Math.min(Math.max(8, rect.left), innerWidth - width - 8)}px`;
-    const below = rect.bottom + 6;
-    popup.style.top = `${below + height > innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below}px`;
-  };
-  place();
-  addEventListener("resize", place);
-
-  const cleanup = () => {
-    removeEventListener("resize", place);
-    document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", escape, true);
-  };
-  const outside = (event) => {
-    if (!popup.isConnected) return cleanup();
-    if (popup.contains(event.target) || anchor.contains(event.target)) return;
-    cleanup();
-    closePicker();
-  };
-  const escape = (event) => {
-    if (event.key !== "Escape" || !popup.isConnected) return;
-    cleanup();
-    closePicker();
-  };
-  setTimeout(() => popup.isConnected && document.addEventListener("pointerdown", outside, true), 0);
-  document.addEventListener("keydown", escape, true);
-  search.focus();
-
-  const render = () => {
-    const query = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const rows = readState(node);
-    const known = new Set(rows.map((row) => row.name));
-    const family = upstreamFamily(node);
-    if (!family) scope = "all";
-    for (const [control, value] of [[allView, "all"], [familyView, "family"]]) {
-      control.setAttribute("aria-pressed", String(scope === value));
-      control.disabled = value === "family" && !family;
-    }
-    const entries = entriesOf();
-    const matches = entries.filter((entry) => {
-      if (scope === "family" && entry.family !== family) return false;
-      const haystack = `${entry.name} ${(entry.words || []).join(" ")}`.toLowerCase();
-      return query.every((word) => haystack.includes(word));
-    }).sort((a, b) => Number(b.family === family) - Number(a.family === family));
-    list.replaceChildren();
-    if (!matches.length) {
-      const empty = el("div", { textContent: "No LoRA matches." });
-      empty.className = "pflora-empty";
-      list.append(empty);
-    }
-    for (const entry of matches.slice(0, MAX_ROWS)) {
-      const row = el("div", {}, {});
-      row.className = "pflora-pop-row";
-      const tick = el("input", { type: "checkbox", checked: known.has(entry.name) }, {});
-      const name = el("span", { textContent: entry.name, title: entry.words?.length ? `Trigger: ${entry.words.join(", ")}` : entry.name }, {});
-      name.className = "pflora-name";
-      row.append(tick, name);
-      if (entry.family) {
-        const tag = el("span", { textContent: FAMILIES[entry.family] || entry.family }, {});
-        tag.className = "pflora-tag";
-        row.append(tag);
-      }
-      row.addEventListener("click", (event) => {
-        if (event.target.closest("input")) return;
-        const present = readState(node).some((item) => item.name === entry.name);
-        edit(node, (items) => {
-          if (present) items.splice(items.findIndex((item) => item.name === entry.name), 1);
-          else items.push(blankRow(entry.name));
-        });
-        render();
-      });
-      tick.addEventListener("change", () => {
-        edit(node, (items) => {
-          const at = items.findIndex((item) => item.name === entry.name);
-          if (tick.checked && at < 0) items.push(blankRow(entry.name));
-          if (!tick.checked && at >= 0) items.splice(at, 1);
-        });
-        render();
-      });
-      list.append(row);
-    }
-    count.textContent = `${matches.length} show · ${known.size} in stack${scope === "family" && family ? ` · ${FAMILIES[family] || family} only` : ""}`;
-  };
-  search.addEventListener("input", render);
-  popup.addEventListener("pflora-refresh", render);
-  render();
-}
 
 /* ------------------------------------------------------------------ node UI */
 
@@ -570,38 +441,29 @@ function buildUI(node) {
     node.properties = { ...node.properties, pfShowClip: !showClip() };
     render();
   }, "Show a separate strength for the text encoder (CLIP). Off: it follows the strength.");
-  const add = button("Add LoRA…", () => openPicker(node, add, () => entries, reload), "Open the LoRA picker");
   const refresh = button("Refresh", () => reload(true), "Rescan the loras folders");
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
-  const sort = button("Sort A–Z", () => {
-    edit(node, (rows) => rows.sort(byName));
-    status.textContent = "LoRAs sorted by name.";
-  }, "Sort the stack alphabetically by LoRA name");
-  // enabled LoRAs first (alphabetical inside each group), then the rest alphabetical
-  const sortEnabled = button("Enabled first", () => {
-    edit(node, (rows) => rows.sort((a, b) => Number(b.enabled !== false) - Number(a.enabled !== false) || byName(a, b)));
-    status.textContent = "Enabled LoRAs first, each group alphabetical.";
-  }, "Move the enabled LoRAs to the top, alphabetical, then the disabled ones alphabetical");
   const silence = () => {
     const silenced = node.properties?.pfSilenced === true;
     if (silenced) {
       const saved = node.properties.pfSilencedState || [];
-      edit(node, (rows) => rows.forEach((row, i) => { if (i in saved) row.enabled = saved[i]; }));
+      // before the list showed every LoRA this held a switch for each row
+      edit(node, (rows) => rows.forEach((row, i) => { if (saved.includes(row.name) || saved[i] === true) row.enabled = true; }));
       node.properties = { ...node.properties, pfSilenced: false };
       delete node.properties.pfSilencedState;
       status.textContent = "LoRAs restored.";
     } else {
       const rows = readState(node);
-      node.properties = { ...node.properties, pfSilenced: true, pfSilencedState: rows.map((row) => row.enabled !== false) };
+      node.properties = { ...node.properties, pfSilenced: true, pfSilencedState: rows.filter((row) => row.enabled !== false).map((row) => row.name) };
       edit(node, (all) => all.forEach((row) => { row.enabled = false; }));
       status.textContent = "All LoRAs silenced — none will be applied. Click again to restore.";
     }
-    silence.textContent = node.properties?.pfSilenced ? "Unsilence" : "Silence all";
+    silenceBtn.textContent = node.properties?.pfSilenced ? "Unsilence" : "Silence all";
   };
   const silenceBtn = button(node.properties?.pfSilenced ? "Unsilence" : "Silence all", silence,
     "Temporarily disable every LoRA without losing which ones were enabled; click again to restore");
-  bar.append(modeSelect, add, refresh, clipToggle, sort, sortEnabled, silenceBtn);
-  const search = el("input", { type: "search", placeholder: "Search the stack…" }, {});
+  bar.append(modeSelect, refresh, clipToggle, silenceBtn);
+  const search = el("input", { type: "search", placeholder: "Search the LoRAs: name or trigger word…" }, {});
   search.className = "pflora-searchbox";
   let query = "";
   search.addEventListener("input", () => { query = search.value; render(); });
@@ -662,8 +524,25 @@ function buildUI(node) {
     node.setSize?.([width, targetHeight]);
   };
 
-  let entries = [];
+  let listedFamily = null;
+  let entries = [], hidden = new Set();
+  // the folded groups at the end of the list that are open now
+  const unfolded = new Set();
+  // the workflow holds only the LoRAs that were touched; any other starts as a plain row the moment it is
+  const change = (name, action, redraw = true) => edit(node, (items) => {
+    let item = items.find((row) => row.name === name);
+    if (!item) items.push(item = normalize(blankRow(name)));
+    action(item);
+  }, redraw);
+  async function hide(name, on) {
+    const response = await api.fetchApi("/samuraiforge/v2/loras/hidden", { method: "POST", body: JSON.stringify({ name, hidden: on }) });
+    if (!response.ok) { status.textContent = "Restart ComfyUI to hide LoRAs."; return; }
+    hidden = new Set((await response.json()).hidden);
+    render();
+  }
 
+  // for the sidebar chat: what could be switched on as well, hidden ones left out
+  node.samuraiforgeLoras = () => entries.filter((entry) => !hidden.has(entry.name) && (!upstreamFamily(node) || entry.family === upstreamFamily(node))).map((entry) => entry.name);
   const refreshFamily = () => {
     const found = upstreamFamily(node);
     const manual = mode?.value !== "auto" ? mode?.value : "";
@@ -672,79 +551,46 @@ function buildUI(node) {
     else family.textContent = `Family: ${FAMILIES[found] || found}${manual ? ` · ${manual}` : ""}`;
   };
 
-  let dragFrom = -1;
-  let dragTo = -1;
-  const clearDrop = () => {
-    for (const row of list.children) row.classList.remove("pflora-drop-before", "pflora-drop-after", "pflora-dragging");
-  };
-
-  function row(item, index) {
+  function row(item, entry) {
     const line = el("div", {}, {});
     line.className = item.enabled === false && !item.refine?.enabled ? "pflora-row pflora-off" : "pflora-row";
-    const handle = el("span", { textContent: "⠿", title: "Drag to reorder", draggable: true }, {});
-    handle.className = "pflora-handle";
-    handle.addEventListener("dragstart", (event) => {
-      dragFrom = index;
-      line.classList.add("pflora-dragging");
-      event.dataTransfer.effectAllowed = "move";
-      event.dataTransfer.setData("text/plain", String(index));
-    });
-    handle.addEventListener("dragend", () => { dragFrom = -1; clearDrop(); });
-    line.addEventListener("dragover", (event) => {
-      if (dragFrom < 0 || dragFrom === index) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      const box = line.getBoundingClientRect();
-      const after = event.clientY > box.top + box.height / 2;
-      dragTo = index + (after ? 1 : 0);
-      if (dragFrom < dragTo) dragTo -= 1;
-      clearDrop();
-      line.classList.add(after ? "pflora-drop-after" : "pflora-drop-before");
-    });
-    line.addEventListener("drop", (event) => {
-      event.preventDefault();
-      const from = dragFrom;
-      const to = dragTo;
-      dragFrom = -1;
-      clearDrop();
-      if (from < 0 || to < 0 || from === to) return;
-      edit(node, (items) => { const [moved] = items.splice(from, 1); items.splice(to, 0, moved); });
-    });
-
+    const on = item.enabled !== false || Boolean(item.refine?.enabled);
     const pass = item.refine ? "First pass: " : "";
     const tick = el("input", { type: "checkbox", checked: item.enabled !== false, title: pass + (item.enabled === false ? "Disabled" : "Enabled") }, {});
-    tick.addEventListener("change", () => edit(node, (items) => { items[index].enabled = tick.checked; }));
+    tick.addEventListener("change", () => change(item.name, (row) => { row.enabled = tick.checked; }));
     const passes = el("button", { type: "button", textContent: item.refine ? "▾2" : "▸2",
       title: item.refine ? "Back to one setting for both passes" : "Give the second pass (Refine) its own switch and strength" }, {});
     passes.className = "pflora-passes";
     passes.setAttribute("aria-expanded", String(Boolean(item.refine)));
-    passes.addEventListener("click", () => edit(node, (items) => {
-      if (items[index].refine) delete items[index].refine;
-      else items[index].refine = { enabled: items[index].enabled !== false, model_strength: null };
+    passes.addEventListener("click", () => change(item.name, (row) => {
+      if (row.refine) delete row.refine;
+      else row.refine = { enabled: row.enabled !== false, model_strength: null };
     }));
     const dice = el("label", { title: "Random strength between min and max" }, {});
     dice.className = item.random ? "pflora-dice pflora-dice-on" : "pflora-dice";
     dice.setAttribute("aria-pressed", String(item.random));
     dice.addEventListener("click", (event) => {
       event.preventDefault();
-      edit(node, (items) => { items[index].random = !items[index].random; });
+      change(item.name, (row) => { row.random = !row.random; });
     });
     dice.append(el("input", { type: "checkbox", checked: item.random }), el("span", { textContent: "🎲" }));
-    const name = el("span", { textContent: item.name, title: item.name }, {});
+    const name = el("span", { textContent: item.name, title: entry?.words?.length ? `${item.name}\nTrigger: ${entry.words.join(", ")}` : item.name }, {});
     name.className = "pflora-name";
-    name.addEventListener("click", () => edit(node, (items) => { items[index].enabled = items[index].enabled === false; }));
-    line.append(handle, tick, passes, dice, name);
+    name.addEventListener("click", () => change(item.name, (row) => { row.enabled = row.enabled === false; }));
+    line.append(tick, ...(on ? [passes, dice] : []), name);
+    if (entry && entry.family && entry.family !== upstreamFamily(node)) line.append(el("span", { className: "pflora-tag", textContent: FAMILIES[entry.family] || entry.family }));
 
-    if (item.part && resolvedMode() !== "standard") {
+    if (on && item.part && resolvedMode() !== "standard") {
       const part = el("select", { title: "Target layers (audiovisual models)" }, {});
       part.className = "pflora-part";
       for (const value of ["all", "video", "audio"]) part.append(new Option(value, value));
       part.value = item.part;
-      part.addEventListener("change", () => edit(node, (items) => { items[index].part = part.value; }));
+      part.addEventListener("change", () => change(item.name, (row) => { row.part = part.value; }));
       line.append(part);
     }
 
-    if (item.random) {
+    // an off row has no number to catch the wheel while the list scrolls
+    if (on && item.random) {
       const values = { min: item.min, max: item.max };
       const range = el("input", { type: "text", readOnly: true, value: `${values.min} – ${values.max}`,
         title: "Strength is drawn from this range for every run; clip follows the model" }, {});
@@ -752,7 +598,7 @@ function buildUI(node) {
       const sync = () => { range.value = `${values.min} – ${values.max}`; };
       const set = (key) => (value) => {
         values[key] = bounded(value ?? (key === "min" ? 0.6 : 1));
-        edit(node, (items) => { items[index][key] = values[key]; }, false);
+        change(item.name, (row) => { row[key] = values[key]; }, false);
         sync();
       };
       const low = numberInput(values.min, set("min"), "min", STRENGTH);
@@ -764,19 +610,19 @@ function buildUI(node) {
         [values.min, values.max] = [values.max, values.min];
         low.value = values.min;
         high.value = values.max;
-        edit(node, (items) => { items[index].min = values.min; items[index].max = values.max; }, false);
+        change(item.name, (row) => { row.min = values.min; row.max = values.max; }, false);
         sync();
       };
       low.addEventListener("blur", order);
       high.addEventListener("blur", order);
       line.append(low, high, range);
-    } else {
+    } else if (on) {
       line.append(
         // no redraw of the list for a strength: the input under the mouse has to stay the same element while the wheel spins
-        numberInput(item.model_strength, (value) => edit(node, (items) => { items[index].model_strength = value ?? 1; }, false), "str", STRENGTH, "Strength of this LoRA"),
+        numberInput(item.model_strength, (value) => change(item.name, (row) => { row.model_strength = value ?? 1; }, false), "str", STRENGTH, "Strength of this LoRA"),
       );
       if (showClip()) {
-        line.append(numberInput(item.clip_strength, (value) => edit(node, (items) => { items[index].clip_strength = value; }, false), "clip", STRENGTH,
+        line.append(numberInput(item.clip_strength, (value) => change(item.name, (row) => { row.clip_strength = value; }, false), "clip", STRENGTH,
           "Separate strength for the text encoder (CLIP). Empty: it follows the strength."));
       }
     }
@@ -784,26 +630,27 @@ function buildUI(node) {
     layers.className = "pflora-part";
     layers.append(new Option("all layers", "all"), new Option("ff only", "mlp"));
     layers.value = item.layers;
-    layers.addEventListener("change", () => edit(node, (items) => { items[index].layers = layers.value; }));
-    const rank = numberInput(item.rank || "", (value) => edit(node, (items) => { items[index].rank = Math.max(0, Math.round(value ?? 0)); }), "rank", [0, 512]);
+    layers.addEventListener("change", () => change(item.name, (row) => { row.layers = layers.value; }));
+    const rank = numberInput(item.rank || "", (value) => change(item.name, (row) => { row.rank = Math.max(0, Math.round(value ?? 0)); }), "rank", [0, 512]);
     rank.title = "Cut every layer of this LoRA to this many strongest directions. Empty or 0 keeps the LoRA's own rank.";
-    line.append(layers, rank);
+    if (on) line.append(layers, rank);
     const info = el("button", { type: "button", textContent: "i", title: "LoRA information" }, {});
     info.className = "pflora-info-btn";
-    info.addEventListener("click", () => openInfo(node, item.name, entries.find((candidate) => candidate.name === item.name)));
+    info.addEventListener("click", () => openInfo(node, item.name, entry));
     line.append(info);
-    const remove = el("button", { type: "button", textContent: "×", title: "Remove from the stack" }, {});
-    remove.className = "pflora-remove";
-    remove.addEventListener("click", () => edit(node, (items) => { items.splice(index, 1); }));
-    line.append(remove);
+    const tucked = hidden.has(item.name);
+    const away = el("button", { type: "button", className: "pflora-hide", textContent: tucked ? "unhide" : "hide",
+      title: tucked ? "Put it back into the list" : "Move it to the folded Hidden group at the end of the list, in every workflow. One that is on stays on and in view." });
+    away.addEventListener("click", () => hide(item.name, !tucked));
+    line.append(away);
     if (item.refine) {
       const second = el("div", {}, {});
       second.className = "pflora-second";
-      const on = el("input", { type: "checkbox", checked: item.refine.enabled, title: "Use this LoRA in the second pass" }, {});
-      on.addEventListener("change", () => edit(node, (items) => { items[index].refine.enabled = on.checked; }));
-      const strength = numberInput(item.refine.model_strength, (value) => edit(node, (items) => { items[index].refine.model_strength = value; }, false), "same", STRENGTH,
+      const use = el("input", { type: "checkbox", checked: item.refine.enabled, title: "Use this LoRA in the second pass" }, {});
+      use.addEventListener("change", () => change(item.name, (row) => { row.refine.enabled = use.checked; }));
+      const strength = numberInput(item.refine.model_strength, (value) => change(item.name, (row) => { row.refine.model_strength = value; }, false), "same", STRENGTH,
         "Strength in the second pass. Empty: the same as the first pass.");
-      second.append(on, el("span", { textContent: "second pass" }), strength);
+      second.append(use, el("span", { textContent: "second pass" }), strength);
       line.append(second);
     }
     return line;
@@ -811,27 +658,36 @@ function buildUI(node) {
 
   function render() {
     const scroll = list.scrollTop;
-    const all = readState(node);
+    listedFamily = upstreamFamily(node);
+    const stored = readState(node), known = new Map(entries.map((entry) => [entry.name, entry])), family = upstreamFamily(node);
+    const all = [...stored, ...entries.filter((entry) => !stored.some((item) => item.name === entry.name)).map((entry) => normalize(blankRow(entry.name)))].sort(byName);
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const rows = all
-      .map((item, index) => [item, index])
-      .filter(([item]) => words.every((word) => item.name.toLowerCase().includes(word)));
-    list.replaceChildren();
-    if (!all.length) {
-      const empty = el("div", { textContent: "No LoRAs in the stack. Use Add LoRA… to pick one." });
-      empty.className = "pflora-empty";
-      list.append(empty);
-    } else if (!rows.length) {
-      const empty = el("div", { textContent: `No stack entry matches “${query}”.` });
-      empty.className = "pflora-empty";
-      list.append(empty);
+    const found = (item) => words.every((word) => `${item.name} ${(known.get(item.name)?.words || []).join(" ")}`.toLowerCase().includes(word));
+    const groups = { on: [], off: [], other: [], hidden: [] };
+    for (const item of all) {
+      const entry = known.get(item.name), active = item.enabled !== false || item.refine?.enabled;
+      groups[active ? "on" : hidden.has(item.name) ? "hidden" : !family || !entry || entry.family === family ? "off" : "other"].push(item);
     }
-    for (const [item, index] of rows) list.append(row(item, index));
+    const shown = Object.fromEntries(Object.entries(groups).map(([key, items]) => [key, items.filter(found)]));
+    list.replaceChildren();
+    const put = (key, title, folds, tip = "") => {
+      if (!shown[key].length) return;
+      // a search looks into the folded groups too
+      const open = !folds || unfolded.has(key) || words.length > 0;
+      const head = el("div", { className: folds ? "pflora-group pflora-fold" : "pflora-group", textContent: `${folds ? (open ? "▾ " : "▸ ") : ""}${title} (${shown[key].length})`, title: tip });
+      if (folds) head.addEventListener("click", () => { if (!unfolded.delete(key)) unfolded.add(key); render(); });
+      list.append(head);
+      if (open) for (const item of shown[key]) list.append(row(item, known.get(item.name)));
+    };
+    put("on", "On", false);
+    put("off", family ? `${FAMILIES[family] || family}, off` : "Off", false);
+    put("other", "Other and unknown models", true, "LoRAs made for another model, or whose file does not say for which");
+    put("hidden", "Hidden", true, "LoRAs you moved out of the way with hide");
+    if (!list.children.length) list.append(el("div", { className: "pflora-empty", textContent: query ? `No LoRA matches “${query}”.` : "No LoRAs in the loras folder." }));
     list.scrollTop = scroll;
     clipToggle.style.outline = showClip() ? "1px solid #6aa8d8" : "";
     clipToggle.setAttribute("aria-pressed", String(showClip()));
-    const on = all.filter((item) => item.enabled !== false).length;
-    status.textContent = `${on} enabled · ${all.length} in stack${query ? ` · ${rows.length} shown` : ""} · layer: ${resolvedMode()}`;
+    status.textContent = `${groups.on.length} on · ${groups.off.length} off${groups.hidden.length ? ` · ${groups.hidden.length} hidden` : ""}${query ? ` · ${Object.values(shown).flat().length} found` : ""} · layer: ${resolvedMode()}`;
     refreshFamily();
     fit(!sizedOnce);
   }
@@ -840,20 +696,18 @@ function buildUI(node) {
     try {
       const response = await api.fetchApi(rescan ? "/samuraiforge/v2/loras?refresh=1" : "/samuraiforge/v2/loras");
       if (!response.ok) throw new Error(`LoRA list unavailable (${response.status})`);
-      // the edit LoRAs belong to the edit modes, not to the general picker: the mode turns them on
-      entries = ((await response.json()).loras || []).filter((entry) => !/identity[ _-]?edit|general[ _-]?edit|moss_image_edit/i.test(entry.name || ""));
-      status.textContent = `${entries.length} LoRAs on disk`;
+      // the edit LoRAs belong to the edit modes, not to the list: the mode turns them on
+      const data = await response.json();
+      hidden = new Set(data.hidden);
+      entries = (data.loras || []).filter((entry) => !/identity[ _-]?edit|general[ _-]?edit|moss_image_edit/i.test(entry.name || ""));
       render();
-      if (activePicker && activePicker.isConnected) {
-        activePicker.dispatchEvent(new CustomEvent("pflora-refresh"));
-      }
     } catch (error) {
       status.textContent = error.message;
     }
   }
 
   node.samuraiforgeV2Refresh = render;
-  node.samuraiforgeFamilyLabel = refreshFamily;
+  node.samuraiforgeV2Family = render;
 
   if (mode) {
     const modeCallback = mode.callback;
@@ -873,8 +727,7 @@ function buildUI(node) {
   };
   const previousRemoved = node.onRemoved;
   node.onRemoved = function () {
-    closePicker();
-    closeInfo();
+      closeInfo();
     return previousRemoved?.apply(this, arguments);
   };
 
@@ -883,7 +736,11 @@ function buildUI(node) {
   node.onDrawForeground = function () {
     const result = previousDraw?.apply(this, arguments);
     const now = performance.now();
-    if (now - familyTick > 400) { familyTick = now; refreshFamily(); }
+    if (now - familyTick > 400) {
+      familyTick = now;
+      // another model brings another list
+      if (upstreamFamily(node) !== listedFamily) render();
+    }
     return result;
   };
 
@@ -933,7 +790,7 @@ app.registerExtension({
           const callback = family.callback;
           family.callback = function () {
             const value = callback?.apply(this, arguments);
-            node.graph?._nodes?.forEach((entry) => entry.samuraiforgeFamilyLabel?.());
+            node.graph?._nodes?.forEach((entry) => entry.samuraiforgeV2Family?.());
             return value;
           };
         }

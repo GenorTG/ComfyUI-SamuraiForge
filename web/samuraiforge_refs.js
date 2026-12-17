@@ -99,7 +99,7 @@ const FOCUS_NUMBERS = [["focus_padding", "Margin", 0.15, 0.05], ["focus_threshol
 const FOCUS_NAMES = ["focus", "focus_crop", "focus_background", ...FOCUS_NUMBERS.map(([name]) => name)];
 const CONTROL = "font:12px sans-serif;padding:4px 6px;border-radius:5px;border:1px solid #fff2;background:#0004;color:inherit;min-width:0";
 
-async function previewFocus(node, item) {
+export async function previewFocus(node, item) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10002;background:#000c;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;color:#eee;font:14px sans-serif;cursor:pointer";
   const status = element("div", { textContent: "Masking… the first time loads SAM3." });

@@ -33,8 +33,14 @@ def _load(pipe, item, sam3_checkpoint="auto", loaded=None):
     if kind not in KINDS or not file:
         raise ValueError("Every reference needs a kind and a file.")
     if kind == "image":
-        result = media.LoadImage.execute(pipe=pipe, filename=file, role="reference", enabled=True, sam3_checkpoint=sam3_checkpoint, loaded=loaded,
-                                         **{name: item[name] for name in focus.DEFAULTS if name in item}).args
+        options = {name: item[name] for name in focus.DEFAULTS if name in item}
+        try:
+            result = media.LoadImage.execute(pipe=pipe, filename=file, role="reference", enabled=True, sam3_checkpoint=sam3_checkpoint, loaded=loaded, **options).args
+        except ValueError as error:
+            if not options.get("focus"):
+                raise
+            say(f"reference {item.get('name') or file!r} is used whole: {error}", "warn")
+            result = media.LoadImage.execute(pipe=pipe, filename=file, role="reference", enabled=True).args
         return result[0], {"kind": "image", "data": result[1], "mask": result[2]}, None
     if kind == "video":
         result = media.LoadVideo.execute(pipe=pipe, filename=file, role="reference", enabled=True).args

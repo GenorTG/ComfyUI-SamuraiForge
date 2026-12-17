@@ -1,21 +1,22 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { Changes, forgetRoles, instructions, learnLoras, packNodes, perform, readActions, result, seen, shrunk, state, unseenReferences, writes } from "./samuraiforge_agent.js";
+import { Changes, forgetRoles, instructions, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, unseenReferences, usesReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
 import { upload } from "./samuraiforge_refs.js";
-import { CHANGED, openProfiles } from "./samuraiforge_api_profiles.js";
+import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_profiles.js";
 
 // The sidebar's Chat tab: talk to the writer's models, and let them work on the open Samurai Forge workflow when the switch is on.
 const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", THINK_KEY = "samuraiforge.chat.think", ASK_KEY = "samuraiforge.chat.ask", OPEN_KEY = "samuraiforge.chat.open";
 const BOX = "background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:6px;font:12px system-ui,sans-serif;padding:5px 7px;box-sizing:border-box";
 const MAX_STEPS = 14;
+const JUDGE = "Judge the newest result: what came out as asked, what did not, and the new wording or setting for it.";
 // a request that wants something done, not only said
 const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix)\b/i;
-const closing = `If everything is there, finish with a message to the user: what you changed, field by field, the idea or prompt you wrote in two or three sentences, what you took from each picture, and anything still open. Do not write an action block then.`;
+const closing = () => `If everything is there, finish with a message to the user: what you changed, field by field, the idea or prompt you wrote in two or three sentences, ${usesReferences() ? "what you took from each picture, " : ""}and anything still open. Do not write an action block then.`;
 const check = (request, changed) => `[Check before you finish. The user's request was: "${request}"
 The workflow now:
 ${state()}
-Compare them part by part. New clothes and the new scene belong in the prompt text; a description says who is in the photo; masks stay as they are. If something the user asked for is missing or does not fit, change it now with an action block. ${changed ? closing : "If nothing was to be changed, answer only: OK"}]`;
+Compare them part by part. New clothes and the new scene belong in the prompt text${usesReferences() ? "; a description says who is in the photo; masks stay as they are" : ""}. If something the user asked for is missing or does not fit, change it now with an action block. ${changed ? closing() : "If nothing was to be changed, answer only: OK"}]`;
 
 const element = (tag, css = "", props = {}) => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 
@@ -106,7 +107,8 @@ function buildChat() {
   const list = element("div", "flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;user-select:text");
   const status = element("div", "font-size:11px;color:#9fc7e4;min-height:14px;flex:1;min-width:0;overflow-wrap:anywhere"), foot = element("div", "display:flex;gap:6px;align-items:flex-start");
   const again = element("button", `${BOX};cursor:pointer;display:none;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "↻ Retry", title: "Answer your last message again, with the model and switches set now. The old answer goes, and what it changed in the workflow is taken back first." });
-  foot.append(status, again);
+  const judge = element("button", `${BOX};cursor:pointer;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "Check result", title: "Shows the model this workflow's newest finished picture or video, with the prompt it was made from and the references, and asks what came out well and what to change." });
+  foot.append(status, judge, again);
   const tray = element("div", "display:none;gap:4px;flex-wrap:wrap");
   const input = element("textarea", `${BOX};flex:1;min-width:0;resize:vertical;min-height:58px`, { placeholder: "Ask anything. Enter sends, Shift+Enter makes a new line.", rows: 3 });
   const picker = element("input", "display:none", { type: "file", accept: "image/*", multiple: true });
@@ -124,7 +126,7 @@ function buildChat() {
   const atEnd = (slack = 60) => list.scrollHeight - list.scrollTop - list.clientHeight < slack;
 
   const lastAsk = () => chat.messages.findLastIndex((message) => message.role === "user" && !message.kind);
-  const offerRetry = () => { again.style.display = !busy && lastAsk() >= 0 ? "" : "none"; };
+  const offerRetry = () => { judge.style.display = busy ? "none" : ""; again.style.display = !busy && lastAsk() >= 0 ? "" : "none"; };
 
   function bubble(message) {
     const mine = message.role === "user" && !message.kind;
@@ -137,7 +139,7 @@ function buildChat() {
       const { answer, thinking } = split(message.text);
       thoughts.style.display = thinking ? "" : "none";
       inner.textContent = thinking;
-      const spoken = message.role === "assistant" ? answer.replace(/```(?:action|json|tool)?[ \t]*\n\s*\{[\s\S]*$/, "").trim() : message.shown ?? message.text;
+      const spoken = message.role === "assistant" ? withoutCalls(answer.replace(/```(?:action|json|tool)?[ \t]*\n\s*\{[\s\S]*$/, "")) : message.shown ?? message.text;
       paintText(body, spoken);
       box.style.display = spoken || thinking || message.pictures?.length ? "" : "none";
     };
@@ -244,28 +246,43 @@ function buildChat() {
   const outside = () => model.value.startsWith("api: ");
   const keptPictures = () => outside() ? 8 : 3;
   // a local model without its vision file is tagged so in the list; an API model that cannot see gets a note from the server side
-  const sees = () => outside() || /vision/i.test(model.value);
+  let apis = {};
+  const eyes = () => outside() ? sight(apis[model.value.slice(5)]) : /vision/i.test(model.value) ? "pictures" : "text";
+  const sees = () => eyes() !== "text";
+  const EYES = { video: "You can look at pictures and watch videos, without their sound.", pictures: "You can look at pictures. A video comes to you as four of its frames.", text: "You cannot see pictures or videos; go by the descriptions and say so when asked to look." };
 
   /** Shows the model the references it has not seen, so it writes from them and not from their names. */
-  async function lookFirst(target, why, tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
+  async function lookFirst(target, why, limit = keptPictures(), tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
     if (!sees()) return false;
     if (target === chat) status.textContent = "Looking at the references…";
-    const shots = await unseenReferences(keptPictures(), target.seen);
+    const shots = await unseenReferences(limit, target.seen);
     if (!shots.length) return false;
     const names = shots.map((shot) => shot.label).join(", ");
     add({ role: "user", kind: "action", text: `[${why} Attached in this order: ${names}.${tell}]`, shown: `✓ Looked at ${names}`, pictures: shots.map((shot) => shot.picture), videos: shots.map((shot) => shot.video) }, target);
     return true;
   }
 
+  const rulesOf = (source) => JSON.stringify(promptKind(source));
+  /** Has the model read how a prompt for this workflow is written before it writes one. A local model has no room for a template it does not have to follow itself. */
+  async function rulesFirst(target, source) {
+    const kind = promptKind(source);
+    if (!["idea", "raw"].includes(kind.source) || target.rules === rulesOf(source) || (kind.source === "idea" && !outside())) return false;
+    add({ role: "user", kind: "action", text: `[Nothing was changed yet: read how the text is written here, then write all of these actions again by it.]\n\n${await promptRules(source)}`, shown: "✓ Read the prompt rules of this workflow" }, target);
+    target.rules = rulesOf(source);
+    return true;
+  }
+
   // the system prompt, the open workflow and the messages of this one chat: nothing else is sent
   function wire(target, request, asked, mode) {
     // a video costs several pictures: the newest two go whole, older ones as their still
-    let left = keptPictures(), whole = outside() ? 2 : 0;
+    let left = keptPictures(), whole = eyes() === "video" ? 2 : 0;
+    // the result being judged always goes whole
+    const judged = whole ? target.messages.findLast((message) => message.judged) : null;
     const messages = [...target.messages].reverse().map((message) => {
       const text = message.role === "assistant" ? split(message.text).answer : message.text;
       const seen = (message.pictures || []).slice(0, Math.max(0, left));
       left -= seen.length;
-      const content = seen.length ? [{ type: "text", text: text || "Look at this picture." }, ...seen.map((url, index) => (message.videos?.[index] && whole-- > 0 ? { type: "video", file: message.videos[index], still: url } : { type: "image_url", image_url: { url } }))] : text;
+      const content = seen.length ? [{ type: "text", text: text || "Look at this picture." }, ...seen.map((url, index) => (message.videos?.[index] && (message === judged || whole-- > 0) ? { type: "video", file: message.videos[index], still: url } : { type: "image_url", image_url: { url } }))] : text;
       return { role: message.role, content };
     }).reverse();
     // a small model forgets the rest of a longer request once results come in
@@ -273,7 +290,8 @@ function buildChat() {
     const reminder = request && `\n\n[The user's request was: "${request}". If a part of it is not done yet, do the next part now. If all of it is done, say so shortly.]`;
     if (reminder && typeof last.content === "string") last.content += reminder;
     else if (reminder) last.content[0].text += reminder;
-    const system = mode === "review" ? `${guide.persona}\n\n${guide.review}` : work.box.checked && packNodes().length ? `${guide.persona}\n\n${instructions(guide, asked, mode === "ask")}` : guide.persona;
+    const persona = `${guide.persona}\n- ${EYES[eyes()]}`;
+    const system = mode === "review" ? `${persona}\n\n${guide.review}` : work.box.checked && packNodes().length ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
     return [{ role: "system", content: system }, ...messages];
   }
 
@@ -314,7 +332,18 @@ function buildChat() {
     return { message, ended };
   }
 
-  async function ask(text, pictures = [], shown) {
+  function tellResult(action, done, here) {
+    add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.shown || done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""] } : {}) }, here);
+    return done;
+  }
+  async function act(action, here, changes, text) {
+    const done = await perform(action, changes, text);
+    if (action.tool === "prompt_rules" && !done.failed) here.rules = rulesOf();
+    return tellResult(action, done, here);
+  }
+
+  /** Answers a message. `judged` marks one that shows a finished result; what it was made from is not a request. */
+  async function ask(text, { pictures = [], videos, shown, judged } = {}) {
     arrive();
     await line;
     if (busy) return;
@@ -330,8 +359,9 @@ function buildChat() {
     if (!here.messages.length) list.replaceChildren();
     here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
-    add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}) }, here);
+    add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
     busy = controller;
+    if (judged) text = JUDGE;
     altered = changes;
     offerRetry();
     send.textContent = "Stop";
@@ -349,13 +379,21 @@ function buildChat() {
         status.textContent = "Waiting for the run to finish…";
         await new Promise((done, stop) => { landed = done; controller.signal.addEventListener("abort", () => stop(new DOMException("", "AbortError"))); });
       }
-      if (work.box.checked && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
+      if (judged && work.box.checked) {
+        // whatever was shown earlier in the talk may no longer be among the pictures that go along
+        seen.clear();
+        await lookFirst(here, "The references it was made from, to compare the result with.", keptPictures() - 1, "");
+      } else if (work.box.checked && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
       for (let step = 0; step < MAX_STEPS; step++) {
         const { message, ended } = await reply(here, controller.signal, step && here.messages[here.messages.length - 1].kind !== "nudge" ? text : "", text, asking ? "ask" : "");
         if (asking && ended === "done") {
           const { answer } = split(message.text), planned = readActions(answer);
+          if (planned.length && planned.every(onlyReads) && step < MAX_STEPS - 1) {
+            for (const action of planned) await act(action, here, changes, text);
+            continue;
+          }
           // it went ahead all the same: nothing is done, and its plan becomes the question
-          if (planned.length) message.text = `${answer.replace(/```[\s\S]*$/, "").trim()}\n\nShall I go ahead and change the workflow like this?`.trim();
+          if (planned.length) message.text = `${withoutCalls(answer.replace(/```[\s\S]*$/, ""))}\n\nShall I go ahead and change the workflow like this?`.trim();
           message.asks = /\?/.test(message.text);
           break;
         }
@@ -372,15 +410,15 @@ function buildChat() {
         }
         if (!actions.length) { note = ended === "stopped" ? status.textContent : ""; break; }
         // what was written without looking is written again, in one go, so prompt and descriptions fit the pictures
-        if (actions.some(writes) && await lookFirst(here, "Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) { last = ""; continue; }
+        const wording = actions.find(writesPrompt), read = wording && await rulesFirst(here, wording.values?.source);
+        if ((actions.some(writes) && await lookFirst(here, "Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) || read) { last = ""; continue; }
         let queued = false, open = false;
         for (const action of actions) {
           status.textContent = `${action.tool || "action"}…`;
           // a run waits for whatever was sent back for correction before it
-          const done = open && action.tool === "run_workflow" ? { text: "Not run yet: first correct what was not changed above, then run it.", quiet: true } : await perform(action, changes, text);
+          const done = open && action.tool === "run_workflow" ? tellResult(action, { text: "Not run yet: first correct what was not changed above, then run it.", quiet: true }, here) : await act(action, here, changes, text);
           open ||= Boolean(done.failed);
           queued ||= Boolean(done.ends);
-          add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""] } : {}) }, here);
         }
         await save(here);
         if (queued) { awaiting = here; note = "The run is queued; its result shows here."; break; }
@@ -435,7 +473,7 @@ function buildChat() {
     let outcome = null, note = "";
     try {
       if (detail.stage === "edit") forgetRoles(here.seen);
-      await lookFirst(here, "The video's references, to check the plan and the prompts against.", "");
+      await lookFirst(here, "The video's references, to check the plan and the prompts against.", keptPictures(), "");
       add({ role: "user", kind: "action", text: checkRequest(detail), shown: `⏸ The run waits: checking ${name}` }, here);
       for (let attempt = 0; !outcome && attempt < 3; attempt++) {
         const { message } = await reply(here, signal, "", "", "review"), { answer } = split(message.text);
@@ -463,7 +501,7 @@ function buildChat() {
     await line;
     const index = lastAsk();
     if (busy || index < 0) return;
-    const { text, pictures, shown } = chat.messages[index];
+    const { text, ...rest } = chat.messages[index];
     // the pictures it was shown go with the old answer
     seen.clear();
     altered?.undo();
@@ -471,7 +509,17 @@ function buildChat() {
     if (awaiting?.id === chat.id) awaiting = null;
     chat.messages = chat.messages.slice(0, index);
     redraw();
-    await ask(text, pictures, shown);
+    await ask(text, rest);
+  }
+
+  async function judgeResult() {
+    if (busy) return;
+    if (!sees()) { status.textContent = "This model cannot see. Pick one with vision, or an API profile that sees."; return; }
+    status.textContent = "Opening the newest result…";
+    try {
+      const { text, picture, video } = await lastResult();
+      await ask(`${JUDGE}\n\n${work.box.checked ? "" : `${guide.result}\n\n`}[${text}]`, { pictures: [picture], videos: [video || ""], shown: "Check the newest result", judged: true });
+    } catch (error) { status.textContent = error.message; }
   }
 
   function paintTray() {
@@ -508,11 +556,12 @@ function buildChat() {
       for (const name of names) seen.add(name);
       if (names.length) told = `${text}\n\n[Attached, in the input folder as: ${names.join(", ")}]`;
     }
-    await ask(told, pictures.map((entry) => entry.url), told === text ? undefined : text);
+    await ask(told, { pictures: pictures.map((entry) => entry.url), shown: told === text ? undefined : text });
   }
 
   send.addEventListener("click", submit);
   again.addEventListener("click", retry);
+  judge.addEventListener("click", judgeResult);
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
@@ -542,26 +591,28 @@ function buildChat() {
   chats.addEventListener("change", () => { const id = chats.value; if (busy) chats.value = chat.id; else line = line.then(() => open(id)).catch((error) => { status.textContent = error.message; }); });
   model.addEventListener("change", () => localStorage.setItem(MODEL_KEY, model.value));
 
+  // the file the current run has finished with so far
+  let made = null;
   api.addEventListener("executed", (event) => {
-    const picture = (event.detail?.output?.images || []).filter((entry) => entry.type === "output" && /\.(png|jpe?g|webp)$/i.test(entry.filename)).pop();
-    if (picture) result.url = api.apiURL(`/view?filename=${encodeURIComponent(picture.filename)}&subfolder=${encodeURIComponent(picture.subfolder || "")}&type=output`);
+    const { node, output } = event.detail || {};
+    made = finalOf({ [node]: output }, (id) => app.graph?.getNodeById(id)?.type || "") || made;
   });
-  const finished = async (text, picture) => {
+  const finished = async (text, file) => {
     if (!awaiting) return;
-    if (busy && outside()) { results.push(() => finished(text, picture)); return; }
+    if (busy && outside()) { results.push(() => finished(text, file)); return; }
     // the result belongs to the chat that asked for the run, whichever is open by now
     const target = awaiting.id === chat.id ? chat : awaiting;
     awaiting = null;
-    let pictures = [];
-    try { if (picture && result.url) pictures = [await shrunk(result.url)]; } catch { /* a video or a picture that is gone */ }
-    add({ role: "user", kind: "action", text: `[${text}]`, shown: text, ...(pictures.length ? { pictures } : {}) }, target);
+    let shot = null;
+    try { if (file) shot = await shotOf(file); } catch { /* a file that is gone */ }
+    add({ role: "user", kind: "action", text: `[${text}${shot ? ` Its result is attached: ${shot.words}.` : ""}]`, shown: text, ...(shot ? { pictures: [shot.picture], videos: [shot.video || ""] } : {}) }, target);
     status.textContent = "";
     save(target);
     landed?.();
     landed = null;
   };
-  api.addEventListener("execution_start", () => { checking = null; if (awaiting) result.url = ""; });
-  api.addEventListener("execution_success", () => finished("The run finished.", true));
+  api.addEventListener("execution_start", () => { checking = null; made = null; });
+  api.addEventListener("execution_success", () => finished("The run finished.", made));
   api.addEventListener("execution_error", (event) => finished(`The run failed: ${event.detail?.exception_message || "see the console"}`));
   api.addEventListener("execution_interrupted", () => finished("The run was stopped."));
 
@@ -570,15 +621,15 @@ function buildChat() {
     if (!response.ok) { status.textContent = "Restart ComfyUI to use the chat."; return; }
     const { local, default: usual, api: profiles, guide: sections } = await response.json();
     guide = sections;
-    const fill = (names, wanted) => {
-      model.replaceChildren(...local.map((option) => new Option(option.replace(/^\[gguf\]\s*/, ""), option)), ...names.map((name) => new Option(`API: ${name}`, `api: ${name}`)));
+    const fill = (entries, wanted) => {
+      model.replaceChildren(...local.map((option) => new Option(option.replace(/^\[gguf\]\s*/, ""), option)), ...Object.entries(apis = entries).map(([name, entry]) => new Option(`API: ${name} (sees ${sightWords(entry)})`, `api: ${name}`)));
       model.value = [...model.options].some((option) => option.value === wanted) ? wanted : usual;
       if (!model.value) model.selectedIndex = 0;
     };
     fill(profiles, localStorage.getItem(MODEL_KEY));
     window.addEventListener(CHANGED, ({ detail }) => {
       const now = detail.renamed && model.value === `api: ${detail.renamed}` ? `api: ${detail.saved}` : model.value;
-      fill(Object.keys(detail.profiles), now);
+      fill(detail.profiles, now);
       localStorage.setItem(MODEL_KEY, model.value);
     });
     const last = localStorage.getItem(OPEN_KEY);

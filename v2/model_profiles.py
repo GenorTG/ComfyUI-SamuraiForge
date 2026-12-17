@@ -50,18 +50,33 @@ def _user(model):
     return profiles
 
 
+def shipped_profiles(model):
+    """The shipped profiles of a checkpoint, its default first; "variants" are other ways to run it, such as without a second pass."""
+    entry = _read(SHIPPED).get(key(model))
+    if not entry:
+        return []
+    main = {name: value for name, value in entry.items() if name != "variants"}
+    return [{**main, "name": "profile", "user": False}, *({**main, **variant, "user": False} for variant in entry.get("variants", []))]
+
+
 def profile(model):
     name = key(model)
     mine = _user(model)
     stored = _read_user().get(name) or {}
     chosen = stored.get("selected")
-    shipped = _read(SHIPPED).get(name)
+    shipped = shipped_profiles(model)
     if chosen in mine:
         return {**mine[chosen], "user": True, "name": chosen}
-    if mine and not (shipped and chosen == SHIPPED_PICK):
+    picked = next((entry for entry in shipped if chosen == _pick(entry["name"])), None)
+    if mine and not picked:
         first = next(iter(mine))
         return {**mine[first], "user": True, "name": first}
-    return {**shipped, "user": False, "name": "profile"} if shipped else None
+    return picked or next(iter(shipped), None)
+
+
+def _pick(name):
+    """How "selected" names a shipped profile."""
+    return SHIPPED_PICK if name == "profile" else f"{SHIPPED_PICK} {name}"
 
 
 def catalogue(model):
@@ -71,7 +86,7 @@ def catalogue(model):
         "key": key(model),
         "selected": chosen if chosen in mine else next(iter(mine), ""),
         "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in mine.items()],
-        "shipped": _read(SHIPPED).get(key(model)),
+        "shipped": shipped_profiles(model),
     }
 
 
@@ -93,9 +108,8 @@ def set_default(model, name="", user=True):
     stored = _read_user()
     if user and name not in _user(model):
         raise ValueError(f'There is no saved profile "{name}" for this model.')
-    if key(model) in stored:
-        stored[key(model)]["selected"] = name if user else SHIPPED_PICK
-        data_store.write_json(USER, stored)
+    stored.setdefault(key(model), {})["selected"] = name if user else _pick(name or "profile")
+    data_store.write_json(USER, stored)
 
 
 @PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/default")

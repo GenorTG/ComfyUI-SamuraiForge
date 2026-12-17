@@ -236,6 +236,9 @@ function randomSeed(node, active, refresh) {
 // the VAE cell of each family: a latent cannot be finer
 const CELL = { krea2: 8, anima: 8, moss_image: 16, minimax_image: 16 };
 
+/** The size a Format node gives, in words, whatever its fields for the other ways of sizing hold. */
+export const pictureSize = (node, family) => imageSize(node, MODES.includes(value(node, "sizing")) ? value(node, "sizing") : "megapixels", Object.hasOwn(CELL, family) ? family : FAMILY_DEFAULT);
+
 function imageSize(node, mode, family) {
   if (linked(node, ["sizing", "preset", "aspect", "megapixels", "orientation", "width", "height", "divisible_by"])) return "Size comes from a connected input";
   const step = Math.max(Number(value(node, "divisible_by") ?? 32), CELL[family]);

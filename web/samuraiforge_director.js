@@ -1,7 +1,8 @@
 // The H3 Director: assets, a monitor, an inspector and a timeline for a long video, over the node's saved text widgets.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { focusControls, openLibrary, openMediaLibrary, upload, viewUrl } from "./samuraiforge_refs.js";
+import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
+import { openLibrary, openMediaLibrary, previewFocus, upload, viewUrl } from "./samuraiforge_refs.js";
 import { readParts } from "./samuraiforge_h3_long.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
@@ -44,8 +45,7 @@ const SECTIONS = [
 // upscale models are made for; "single pass" renders straight at its megapixels, "custom" takes both areas by hand
 const PASSPAIRS = [0.3, 0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5].map((first) => [`${first} -> ${first * 2} MP`, `${first} → ${first * 2} MP`]);
 const PASSES = [...PASSPAIRS, ["single pass only", "Single pass (no upscale)"], ["custom", "Custom: both by hand"]];
-const RATIOS = [["16:9", "landscape"], ["4:3", "landscape"], ["7:5", "landscape"], ["3:2", "landscape"],
-  ["1:1", "landscape"], ["16:9", "portrait"], ["4:3", "portrait"], ["7:5", "portrait"]];
+const RATIOS = ["16:9", "3:2", "7:5", "4:3", "1:1"];
 // numbers only some of which mean something, offered as a list
 const CHOICES = {
   "continuity.carried_frames": [1, 5, 22, 39, 56, 73, 90, 107, 124].map((count) => [count, count === 1 ? "1 (last frame only)" : `${count} (${(count / FPS).toFixed(1)} s)`]),
@@ -68,7 +68,7 @@ const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
   "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
   ...Object.fromEntries(["api_profile", "api_model_custom", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
-  "format.orientation": (get) => get("format", "aspect") !== "custom", // the pass list above sets the sizing and the areas
+  "format.orientation": (get) => get("format", "aspect") !== "custom" && (!RATIOS.includes(get("format", "aspect")) || !["landscape", "portrait"].includes(get("format", "orientation"))), // the pass list above sets the sizing and the areas
   "format.megapixels": () => false, "format.sizing": () => false,
   "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
   "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
@@ -91,6 +91,10 @@ const MODES = [
   ["edit", "Edit a video", "Change a video you have: swap its character or head, apply any change you describe, or restyle it. Each kind puts its own LoRA on."],
   ["ref2v", "References", "People, places, voices and clips as references: up to 9 pictures, 3 videos and 3 sounds."],
 ];
+// what a reference picture is cut to before the model sees it: a loose box around what SAM3 finds
+const CROPS = [["", "Whole picture", "The picture as it is"], ["person", "Whole person", "Cut to the person from head to toe, with a margin: the rest of the picture is left out"],
+  ["face, hair, neck", "Head and hair", "Cut to the head, hair and neck, with a margin"]];
+const cropOf = (item) => (item.focus && (item.focus_crop || (item.focus_background || "keep") !== "keep") ? item.focus : "");
 const SLOTS = {
   i2v: [["first", "image", "First frame"]], fl2v: [["first", "image", "First frame"], ["last", "image", "Last frame"]], l2v: [["last", "image", "Last frame"]],
   continue: [["continue", "video", "Video to continue"]], edit: [["source", "video", "Video to edit"], ["identity", "image", "Picture"]],
@@ -152,6 +156,49 @@ function director(node) {
     const settings = json("settings");
     settings[key] = { ...settings[key], [name]: value };
     put("settings", JSON.stringify(settings));
+  }
+
+  const onePass = () => get("format", "sizing") === "presets" && get("format", "preset") === "single pass only";
+  // the size the second pass ends at, in megapixels
+  function finalArea() {
+    const first = get("format", "megapixels"), pair = get("format", "sizing") === "presets" && PASSPAIRS.find(([name]) => name === get("format", "preset"));
+    if (pair) return parseFloat(pair[0].split("->")[1]);
+    const how = get("upscale", "mode"), share = get("upscale", "percent") / 100;
+    return how === "megapixels" ? get("upscale", "megapixels") : how === "percent simplified" ? first * share : how === "percent per side" ? first * share * share : first * 2;
+  }
+  /** Switches the second pass. One pass renders straight at the size the second one would have ended at; back on takes the pair that ends there. */
+  function secondPass(on) {
+    if (!on && !onePass()) {
+      const area = Math.round(finalArea() * 100) / 100;
+      set("format", "sizing", "presets");
+      set("format", "preset", "single pass only");
+      set("format", "megapixels", area);
+    } else if (on && onePass()) {
+      const area = get("format", "megapixels"), off = ([name]) => Math.abs(parseFloat(name.split("->")[1]) - area);
+      set("format", "preset", PASSPAIRS.reduce((best, pair) => (off(pair) < off(best) ? pair : best))[0]);
+      set("upscale", "mode", "format preset");
+    }
+    set("upscale", "enabled", on);
+  }
+
+  // the settings as the run will use them, for the chat: the shape and both sizes first, then each section's fields that count
+  function setup() {
+    const pair = get("format", "sizing") === "presets" && PASSPAIRS.find(([name]) => name === get("format", "preset")), first = pair ? parseFloat(pair[0]) : get("format", "megapixels");
+    const at = (area) => {
+      const values = ["width", "height", "aspect", "orientation", "divisible_by"].map((name) => ({ name, value: get("format", name) }));
+      return h3Size({ widgets: [...values, { name: "megapixels", value: area }], inputs: [] }).split("\n")[0].replace("Generates ", "");
+    };
+    const aspect = get("format", "aspect"), custom = aspect === "custom", two = get("upscale", "enabled") && !onePass();
+    const follows = mode() === "edit" ? "the video to edit" : ["i2v", "fl2v"].includes(mode()) && get("references", "frame_fit") === "match first frame" ? "the first frame" : "";
+    const shape = follows ? `the shape of ${follows}` : custom ? "a shape set by hand" : aspect === "1:1" ? "1:1 square" : `${aspect} ${get("format", "orientation")}`;
+    const size = (area) => follows ? `about ${+Number(area).toFixed(2)} MP` : at(area);
+    const lines = upstream("format") ? ["Size: set in the Format node."] : [`Size: ${shape}; ${two ? `first pass ${size(first)}, second pass ends at about ${+finalArea().toFixed(2)} MP, the size of the finished video` : `one pass at ${size(first)}, the size of the finished video`}; rendered at ${FPS} frames a second.`];
+    for (const part of SECTIONS) {
+      if (part.sizes || part.title === "Live preview") continue;
+      const shown = part.fields.filter(([key, name]) => !upstream(key) && !/_path$/.test(name) && (SHOWN[`${key}.${name}`]?.(get) ?? true) && !(name.startsWith("refine_") && !two) && !["", undefined, null].includes(get(key, name)));
+      if (shown.length) lines.push(`${part.title}: ${shown.map(([key, name]) => `${LABELS[`${key}.${name}`] || name}=${get(key, name)}`).join(", ")}`);
+    }
+    return lines;
   }
 
   // the settings view fills the node: no library, no monitor, no timeline while it is open
@@ -698,18 +745,45 @@ function director(node) {
       ? openLibrary("Click a picture, or paste one with Ctrl+V.", (name) => { close(); take(name); }, async ([file]) => { close(); take(await upload(file)); })
       : openMediaLibrary(kind, "Click a file to use it.", (name) => { close(); take(name); });
   }
+  function cropButtons(item) {
+    const holder = element("div", "display:flex;gap:4px;flex-wrap:wrap"), now = cropOf(item);
+    for (const [focus, label, title] of CROPS) {
+      holder.append(button(label, title, () => {
+        const assets = read().assets, at = assets.findIndex((entry) => entry.id === item.id);
+        assets[at] = Object.fromEntries(Object.entries(assets[at]).filter(([name]) => !name.startsWith("focus") && !name.startsWith("mask_")));
+        if (focus) Object.assign(assets[at], { focus, focus_crop: true });
+        commit({ assets });
+        refresh();
+      }, `${BUTTON};font-size:11px;padding:3px 7px${now === focus ? ";background:#24445a;border-color:#4a86b8" : ""}`));
+    }
+    if (now) holder.append(button("Show the crop", "What the model gets of this picture", () => previewFocus(node, { file: item.file, focus: now, focus_crop: item.focus_crop, focus_background: item.focus_background, focus_padding: item.focus_padding, focus_threshold: item.focus_threshold }), `${BUTTON};font-size:11px;padding:3px 7px`));
+    return holder;
+  }
   function slotCard([role, kind, label], model) {
     const item = model.assets.find((entry) => entry.role === role);
     const card = element("div", "display:flex;flex-direction:column;gap:4px;width:170px");
     const face = element("div", `height:100px;border-radius:8px;border:${item ? "1px solid #4a86b8" : "2px dashed #ffffff40"};display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;background:#0005;font:600 13px sans-serif`,
       { title: item ? "Click to change" : "Click to choose" });
-    if (item) face.append(element(kind === "image" ? "img" : "video", "width:100%;height:100%;object-fit:cover", { src: kind === "image" ? viewUrl(item.file) : `${viewUrl(item.file)}#t=0.1`, muted: true, preload: "metadata" }));
+    if (item) face.append(element(kind === "image" ? "img" : "video", "width:100%;height:100%;background:#000;object-fit:contain", { src: kind === "image" ? viewUrl(item.file) : `${viewUrl(item.file)}#t=0.1`, muted: true, preload: "metadata" }));
     else face.textContent = "+ Choose";
     face.addEventListener("click", () => pickRole(role, kind, label));
     const head = element("div", "display:flex;align-items:center;gap:6px");
     head.append(element("b", "font-size:12px;margin-right:auto", { textContent: label }));
     if (item) head.append(button("×", "Remove", () => { commit({ assets: read().assets.filter((entry) => entry.id !== item.id) }); refresh(); }, BUTTON + ";padding:0 7px"));
     card.append(head, face);
+    if (item && role === "identity") card.append(cropButtons(item));
+    if (item && role === "source") {
+      const whole = state.durations[item.file];
+      const trim = button("Trim…", "Pick the stretches to edit: the rest is left out of the finished video", () => openTrim(item, (keep) => {
+        const assets = read().assets, at = assets.findIndex((entry) => entry.id === item.id);
+        if (at < 0) return;
+        delete assets[at].keep;
+        if (keep) assets[at].keep = keep;
+        commit({ assets });
+        refresh();
+      }), `${BUTTON};font-size:11px;padding:3px 7px${item.keep ? ";background:#24445a;border-color:#4a86b8" : ""}`);
+      card.append(trim, note(item.keep ? `Edits ${keptWords(item.keep)} (${+keptSeconds(item.keep).toFixed(1)}${whole ? ` of ${whole.toFixed(1)}` : ""} s). The rest is cut away.` : "The whole video is edited."));
+    }
     return card;
   }
   function paintSlots(model) {
@@ -822,13 +896,13 @@ function director(node) {
         : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
     planningLine.style.display = editing ? "none" : "flex";
     length.disabled = mode() === "edit";
-    length.title = mode() === "edit" ? "An edited video is as long as the video it edits" : "How long the whole video is";
+    length.title = mode() === "edit" ? "An edited video is as long as what you keep of the video it edits" : "How long the whole video is";
     if (document.activeElement !== script) script.value = auto().script || "";
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== count) count.value = editing ? auto().edit_clips || "" : want.count;
     count.placeholder = editing ? "auto" : "";
     if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
-    cutInto.textContent = editing ? "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
+    cutInto.textContent = editing ? json("items", []).some((item) => item.role === "source" && item.keep) ? "of the trimmed video" : "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
     for (const holder of [...asks, chatCheck, skipSingle]) holder.paint();
     planMode.paint();
     planState.textContent = editing ? "Every part uses the same prompt, sent as written." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
@@ -881,12 +955,12 @@ function director(node) {
     const selected = state.selected?.type === "asset" && state.selected.id === item.id;
     const card = element("div", `display:flex;gap:7px;align-items:center;padding:4px;border-radius:6px;cursor:grab;border:2px solid ${selected ? "#ffd45e" : "#ffffff1c"};background:#0003`, { draggable: true });
     const thumb = element("div", "width:62px;height:46px;flex:none;border-radius:4px;overflow:hidden;background:#0d1013;display:flex;align-items:center;justify-content:center;font:20px sans-serif");
-    if (item.kind === "image") thumb.append(element("img", "width:100%;height:100%;object-fit:cover", { src: viewUrl(item.file), draggable: false }));
-    else if (item.kind === "video") thumb.append(element("video", "width:100%;height:100%;object-fit:cover", { src: `${viewUrl(item.file)}#t=0.1`, muted: true, preload: "metadata" }));
+    if (item.kind === "image") thumb.append(element("img", "width:100%;height:100%;object-fit:contain", { src: viewUrl(item.file), draggable: false }));
+    else if (item.kind === "video") thumb.append(element("video", "width:100%;height:100%;object-fit:contain", { src: `${viewUrl(item.file)}#t=0.1`, muted: true, preload: "metadata" }));
     else thumb.textContent = "♪";
     const words = element("div", "min-width:0;flex:1");
     const uses = model.clips.filter((clip) => clip.asset === item.id).length;
-    const tags = [item.ref !== false ? `<${KINDS[item.kind][0] === "Voice" ? "Audio" : KINDS[item.kind][0]} ${number}>` : "", uses ? `${uses} on timeline` : ""].filter(Boolean).join(" · ");
+    const tags = [item.ref !== false ? `<${KINDS[item.kind][0] === "Voice" ? "Audio" : KINDS[item.kind][0]} ${number}>` : "", item.kind === "image" && item.ref !== false && cropOf(item) ? `cut to: ${CROPS.find(([focus]) => focus === cropOf(item))?.[1].toLowerCase() || cropOf(item)}` : "", uses ? `${uses} on timeline` : ""].filter(Boolean).join(" · ");
     words.append(element("div", "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: item.name }),
       element("div", "opacity:.65;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: item.description || "no description" }),
       element("div", "color:#8fd0ff;font-size:10px", { textContent: tags || "not used" }));
@@ -1011,7 +1085,7 @@ function director(node) {
           liveClips.replaceChildren(...state.live.flatMap((url, index) => {
             if (!url) return [];
             const card = element("div", "display:flex;flex-direction:column;gap:3px;cursor:pointer");
-            card.append(element("video", "width:180px;height:110px;object-fit:cover;border:1px solid #4a86b8;border-radius:4px", { src: `${url}#t=0.1`, muted: true, preload: "metadata", playsInline: true }),
+            card.append(element("video", "background:#000;width:180px;height:110px;object-fit:contain;border:1px solid #4a86b8;border-radius:4px", { src: `${url}#t=0.1`, muted: true, preload: "metadata", playsInline: true }),
               element("span", "font:11px sans-serif;opacity:.8", { textContent: `Part ${index + 1}` }));
             card.addEventListener("click", () => {
               state.playhead = (show.spans[index]?.start || 0) / FPS;
@@ -1088,7 +1162,7 @@ function director(node) {
   // ---- inspector ----
   const painters = [];
   const extraOptions = {};
-  const afterSet = {};
+  const afterSet = { "upscale.enabled": () => secondPass(get("upscale", "enabled")) };
   function control(key, name) {
     const info = spec(key, name);
     if (!info) return null;
@@ -1166,12 +1240,10 @@ function director(node) {
     const grid = element("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px");
     const ratioList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
     const passList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
-    RATIOS.forEach(([aspect, orientation]) => {
-      const row = button(`${aspect} ${orientation === "portrait" ? "portrait" : "landscape"}`, "", () => {
-        set("format", "aspect", aspect); set("format", "orientation", orientation); refresh();
-      });
+    RATIOS.forEach((aspect) => {
+      const row = button(aspect === "1:1" ? "1:1 (square)" : aspect, "", () => { set("format", "aspect", aspect); refresh(); });
       painters.push(() => {
-        const picked = get("format", "aspect") === aspect && get("format", "orientation") === orientation;
+        const picked = get("format", "aspect") === aspect;
         row.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${picked ? "#24445a" : "transparent"}`;
       });
       ratioList.append(row);
@@ -1184,11 +1256,12 @@ function director(node) {
           set("format", "sizing", "megapixels");
           set("upscale", "mode", "megapixels");
           set("upscale", "enabled", true);
-        } else {
+        } else if (name === "single pass only") secondPass(false);
+        else {
           set("format", "sizing", "presets");
           set("format", "preset", name);
-          set("upscale", "enabled", name !== "single pass only");
-          if (name !== "single pass only") set("upscale", "mode", "format preset");
+          set("upscale", "enabled", true);
+          set("upscale", "mode", "format preset");
         }
         refresh();
       });
@@ -1212,7 +1285,20 @@ function director(node) {
       if (document.activeElement !== first) first.value = get("format", "megapixels");
       if (document.activeElement !== second) second.value = get("upscale", "megapixels");
     });
-    grid.append(row("shape", ratioList), row("first → second pass", passList), firstRow, secondRow);
+    const layouts = element("div", "display:flex;gap:4px");
+    for (const [orientation, label] of [["landscape", "Landscape"], ["portrait", "Portrait"]]) {
+      const pick = button(label, "", () => { set("format", "orientation", orientation); refresh(); });
+      painters.push(() => {
+        const square = get("format", "aspect") === "1:1";
+        pick.disabled = square;
+        pick.title = square ? "A square has no layout" : "";
+        pick.style.cssText = `${BUTTON};flex:1${square ? ";opacity:.4" : get("format", "orientation") === orientation ? ON : ""}`;
+      });
+      layouts.append(pick);
+    }
+    const shape = element("div", "display:flex;flex-direction:column;gap:8px;min-width:0");
+    shape.append(row("aspect ratio", ratioList), row("layout", layouts));
+    grid.append(shape, row("first → second pass", passList), firstRow, secondRow);
     return grid;
   }
   const groups = [...new Set(SECTIONS.map((part) => part.group))];
@@ -1421,7 +1507,7 @@ function director(node) {
       tick("Reference for the whole video", item.ref !== false, (value) => update({ ref: value })),
       tick("Enabled", item.enabled !== false, (value) => update({ enabled: value })),
       button("Put on the timeline at the playhead", "", () => actions.place(item.id, state.playhead))];
-    if (item.kind === "image") page.push(focusControls(node, item, index, () => refresh()));
+    if (item.kind === "image" && item.ref !== false) page.push(heading("What the model sees of it"), cropButtons(item));
     page.push(element("div", "font:10px monospace;opacity:.5;word-break:break-all", { textContent: item.file }), button("Delete asset", "Removes it and its clips", remove));
     return page;
   }
@@ -1533,8 +1619,8 @@ function director(node) {
   }
   function refresh() {
     const source = mode() === "edit" && json("items", []).find((item) => item.role === "source" && item.enabled !== false);
-    const seconds = source && state.durations[source.file];
-    if (seconds && Math.abs(Number(auto().seconds) - seconds) > 0.01) set("auto", "seconds", Math.round(seconds * 100) / 100);
+    const seconds = source && (source.keep ? keptSeconds(source.keep) : state.durations[source.file]);
+    if (seconds && !(Math.abs(Number(auto().seconds) - seconds) <= 0.01)) set("auto", "seconds", Math.round(seconds * 100) / 100);
     const model = read();
     state.playhead = Math.min(state.playhead, model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS);
     for (const item of model.assets) measure(item, state.durations, lengthKnown);
@@ -1576,6 +1662,11 @@ function director(node) {
       name, type: spec("sampling", name)?.options ? "combo" : "number", options: { values: spec("sampling", name)?.options },
       get value() { return get("sampling", name); }, set value(next) { set("sampling", name, next); }, callback: () => refresh(),
     })),
+    // a profile made for one pass, or for two, switches the second one
+    secondPass(on) {
+      secondPass(on);
+      refresh();
+    },
   };
 
   for (const name of STORED) {
@@ -1629,7 +1720,7 @@ function director(node) {
     prompts(list) { state.prompts = list; refresh(); },
     // what the sidebar chat reads and writes: the idea box and the lengths under it
     brief() {
-      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), planned: planned(), plan: auto().plan_story || "",
+      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), planned: planned(), plan: auto().plan_story || "", template: get("writer", "writer_preset") || "auto", setup: setup(),
         clips: planned() ? json("parts_json", []).map((part) => ({ seconds: part.seconds, text: part.text || "" })) : [] };
     },
     removeAsset(id) {

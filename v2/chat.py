@@ -26,7 +26,7 @@ from .. import data_store
 from ..console import say
 from . import api_profiles
 from .browser import _resolve
-from .prompting import API_FIELDS, _services, _writer_choice
+from .prompting import API_FIELDS, _services, _writer_choice, template_for, template_rules
 from .writer_presets import DIR
 
 GUIDE = DIR / "chat_guide.md"
@@ -243,21 +243,31 @@ def _without_pictures(messages):
 
 
 @functools.lru_cache(maxsize=4)
-def _small_video(path, _changed):
-    """A video of the input folder as a short data URL: 12 pictures a second, 480 pixels, its first minute, no sound."""
+def _small_video(path, _changed, keep=()):
+    """A video of the input folder as a short data URL: 12 pictures a second, 480 pixels, its first minute, no sound.
+    With `keep` only those (start, end) seconds of it, behind one another."""
     buffer = streams.BytesIO()
     with av.open(str(path)) as source, av.open(buffer, "w", format="mp4") as target:
         video = source.streams.video[0]
         scale = min(1, 480 / max(video.width, video.height))
         out = target.add_stream("libx264", rate=12, options={"crf": "28", "preset": "veryfast"})
         out.width, out.height, out.pix_fmt = round(video.width * scale / 2) * 2, round(video.height * scale / 2) * 2, "yuv420p"
-        first, written = None, 0
+        first, written = float((video.start_time or 0) * video.time_base), 0
+        if keep:
+            source.seek(round(keep[0][0] / video.time_base) + (video.start_time or 0), stream=video)
         for frame in source.decode(video):
-            first = frame.time if first is None else first
-            if frame.time - first > 60:
+            time = frame.time - first
+            if keep:
+                if time >= keep[-1][1]:
+                    break
+                inside = next((index for index, (start, end) in enumerate(keep) if start <= time < end), None)
+                if inside is None:
+                    continue
+                time += sum(end - start for start, end in keep[:inside]) - keep[inside][0]
+            if time > 60:
                 break
             # a source slower than 12 a second repeats a picture, so the clip keeps its length
-            while written / 12 <= frame.time - first + 1e-3:
+            while written / 12 <= time + 1e-3:
                 picture = frame.reformat(width=out.width, height=out.height, format="yuv420p")
                 picture.pts, picture.time_base = written, fractions.Fraction(1, 12)
                 target.mux(out.encode(picture))
@@ -276,8 +286,12 @@ def _with_media(messages, video):
         if part["type"] != "video":
             return part
         if video:
-            path = _resolve("input", part["file"])[1]
-            return {"type": "video_url", "video_url": {"url": _small_video(path, path.stat().st_mtime_ns)}}
+            # "clip.mp4#t=3-8,12-15": the stretches of it an edit keeps
+            file, _, keep = part["file"].partition("#t=")
+            # a finished video is named "folder/clip.mp4 [output]"
+            path = _resolve("output" if file.endswith(" [output]") else "input", file.removesuffix(" [output]"))[1]
+            keep = tuple(tuple(map(float, stretch.split("-"))) for stretch in keep.split(",")) if keep else ()
+            return {"type": "video_url", "video_url": {"url": _small_video(path, path.stat().st_mtime_ns, keep)}}
         return {"type": "image_url", "image_url": {"url": part["still"]}}
     return [message if isinstance(message["content"], str) else {**message, "content": [ready(part) for part in message["content"]]} for message in messages]
 
@@ -328,7 +342,10 @@ def _api_reply(job, profile):
         kind = service._api_kind(config["api_url"], config["api_type"])
         talk, server = fitted(job.messages, 60000), (config["api_url"], model)
         refused = lambda error, words: not isinstance(error, (service.ApiBusy, service.ApiUnreachable)) and re.search(words, str(error), re.I)
-        native = kind != "anthropic" and server not in NO_VIDEO
+        sees = api_profiles.saved(profile).get("sees")
+        if sees == "text":
+            talk = _without_pictures(talk)
+        native = kind != "anthropic" and sees != "pictures" and server not in NO_VIDEO
         try:
             try:
                 text = _api_text(service, job, config, kind, model, _with_media(talk, native))
@@ -386,7 +403,21 @@ routes = PromptServer.instance.routes
 @routes.get("/samuraiforge/chat/models")
 async def chat_models(request):
     local = [option for option in _services().MODEL_OPTIONS if option.startswith("[gguf]")]
-    return web.json_response({"local": local, "default": next((option for option in local if DEFAULT_MODEL in option), _services()._DEFAULT_MODEL), "guide": guide(), "api": list(api_profiles.listing().get("profiles") or [])})
+    return web.json_response({"local": local, "default": next((option for option in local if DEFAULT_MODEL in option), _services()._DEFAULT_MODEL), "guide": guide(), "api": api_profiles.listing()["profiles"]})
+
+
+H3_MODES = {"t2v": "t2va", "i2v": "i2va", "l2v": "l2va", "fl2v": "fl2va", "ref2v": "ref2va", "continue": "ref2va"}
+
+
+@routes.post("/samuraiforge/chat/prompt-rules")
+async def prompt_rules(request):
+    """The Prompt Writer's template for the open workflow, chosen the way a run chooses it."""
+    body = await request.json()
+    family, edit = str(body.get("family") or ""), str(body.get("edit_mode") or "off")
+    template = template_for(family, edit, int(body.get("pictures") or 0), mode=H3_MODES.get(body.get("mode"), "t2va") if family == "minimax_h3" else "", picked=str(body.get("picked") or ""))
+    if template not in _services().SAMURAI_PRESETS:
+        return web.json_response({"error": f"There is no writer template called {template}."}, status=404)
+    return web.json_response({"template": template, "rules": template_rules(template, edit)})
 
 
 @routes.post("/samuraiforge/chat/turn")

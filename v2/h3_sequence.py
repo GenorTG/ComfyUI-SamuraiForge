@@ -397,7 +397,18 @@ def written(working, part, brief, writer_model, seed):
                   "writer": writer_pipe["artifacts"]["writer"]})
 
 
-def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
+def save_first_pass(working, node_id, index):
+    """Saves a part's first pass as a video before the second pass starts, so there is something to show if that one fails."""
+    from . import h3
+    first = h3.decode(working, **working["settings"].get("decode", {}))["artifacts"]
+    saved = video_save.SAMURAI_SaveVideo().save(first["images"], 24, f"video/SamuraiForge_first_pass_part{index + 1}", "h264 (cpu x264)", "fast",
+        "quality", 20, 40, "8", True, False, False, audio=first["audio"], audio_bitrate_kbps=192)["ui"]["images"][0]
+    say(f"Part {index + 1}: first pass saved as {saved['filename']}.", "done")
+    if node_id is not None and PromptServer.instance.client_id is not None:
+        PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": saved}, PromptServer.instance.client_id)
+
+
+def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0):
     """Encodes and samples one part: its latents by name."""
     from . import h3
     sampling = pipe["settings"]["sampling"]
@@ -429,6 +440,7 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label=""):
     if pipe["settings"].get("upscale", {}).get("enabled", False):
         if keep_first_pass:
             tensors["first_video"], tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
+        save_first_pass(working, node_id, index)
         working = h3.H3LatentUpscale.execute(working).args[0]
         t2 = time.perf_counter()
         working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
@@ -585,7 +597,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
                                       artifacts={"text": edited[0], "writer": edited[1]})
-                sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}")
+                sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index)
                 record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
                           "writer": prompted["artifacts"]["writer"], "approved": not review,
                           "width": sampled["settings"]["format"]["width"], "height": sampled["settings"]["format"]["height"]}

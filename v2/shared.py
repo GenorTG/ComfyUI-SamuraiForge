@@ -15,6 +15,7 @@ from server import PromptServer
 from .. import lora_loader
 from . import action_store, auto_loras
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require, take
+from .. import data_store
 from ..console import say
 
 Pipe = io.Custom(PIPE)
@@ -98,7 +99,23 @@ def expand_tokens(prefix, pipe):
 async def lora_library(request):
     if request.query.get("refresh") == "1":
         lora_loader._index.clear()
-    return web.json_response(lora_loader.library())
+    return web.json_response({**lora_loader.library(), "hidden": _hidden_loras()})
+
+
+def _hidden_loras():
+    """The LoRAs kept in the folded group at the end of the LoRA Stack's list, in every workflow."""
+    return data_store.read_json(data_store.path("hidden_loras.json"), default=[])
+
+
+@PromptServer.instance.routes.post("/samuraiforge/v2/loras/hidden")
+async def hide_lora(request):
+    body = await request.json()
+    name, hidden = str(body.get("name") or ""), set(_hidden_loras())
+    if not name:
+        return web.json_response({"error": "Name a LoRA."}, status=400)
+    hidden = hidden | {name} if body.get("hidden") else hidden - {name}
+    data_store.write_json(data_store.path("hidden_loras.json"), sorted(hidden))
+    return web.json_response({"hidden": sorted(hidden)})
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/preview_decoders")

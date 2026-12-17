@@ -7,8 +7,9 @@ import json
 
 import comfy.audio
 import folder_paths
+import torch
 from aiohttp import web
-from comfy_api.latest import io
+from comfy_api.latest import InputImpl, io
 from server import PromptServer
 
 from .contracts import schema, PIPE, ensure_pipe, evolve
@@ -19,7 +20,7 @@ from .performance import H3Speedup, Performance, PreviewSettings
 from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
 from .refs import ReferenceManager, parse, _load
 from . import edit_loras, focus, h3_plan, h3_runs, media
-from .. import lora_loader
+from .. import frame_buffer, lora_loader
 from ..console import say
 
 Pipe = io.Custom(PIPE)
@@ -159,6 +160,61 @@ def edit_lengths(frames, slice_seconds, carried):
     return lengths
 
 
+def load_stretches(item):
+    """(video at 24 fps, sound) of every stretch the user keeps of a video to edit. Only those are read, so a long file costs no memory."""
+    pieces = []
+    for start, end in item["keep"]:
+        # a little more than the stretch: H3 renders only some lengths, so its last part runs on and is cut again at the end
+        piece = InputImpl.VideoFromFile(str(media.input_path(item["file"])), start_time=start, duration=end - start + 1).get_components()
+        pieces.append((video_at_24(piece.images, float(piece.frame_rate)), piece.audio))
+    return pieces
+
+
+def rendered_frames(seconds):
+    """The frames H3 has to render for a stretch: the next length on its 17k + 5 grid."""
+    wanted = max(5, round(seconds * 24))
+    return wanted + (5 - wanted) % 17
+
+
+def stretch_lengths(frames, auto, carried):
+    """The part lengths of every stretch of an edited video, `frames` long each. Each stretch is a scene of its own, so it has at least one part."""
+    seconds = edit_share(sum(frames), int(auto["edit_clips"]), carried) if auto.get("edit_clips") else float(auto.get("slice", 8))
+    lengths = [edit_lengths(count, seconds, carried) for count in frames]
+    # the stretches' own ends cut off more parts than the count asked for: longer parts, as far as H3 goes
+    while auto.get("edit_clips") and len(frames) > 1 and seconds < 14 and sum(map(len, lengths)) > max(int(auto["edit_clips"]), len(frames)):
+        seconds = min(14, seconds + 17 / 24)
+        lengths = [edit_lengths(count, seconds, carried) for count in frames]
+    return lengths
+
+
+def joined(pieces, lengths):
+    """The stretches behind one another, each as long as its parts, so every part finds its own frames and sound."""
+    counts = [sum(part) for part in lengths]
+    # at the end of the file the last picture stands still; those frames are cut again
+    video = torch.cat([torch.cat([frames[:count], frames[-1:].expand(max(0, count - frames.shape[0]), -1, -1, -1)]) for (frames, _), count in zip(pieces, counts)])
+    sounds = [sound for _, sound in pieces]
+    if any(sound is None for sound in sounds):
+        return video, None
+    rate = sounds[0]["sample_rate"]
+    waves = [torch.nn.functional.pad(wave, (0, max(0, size - wave.shape[-1])))[..., :size]
+             for wave, size in ((sound["waveform"], round(count / 24 * rate)) for sound, count in zip(sounds, counts))]
+    return video, dict(sounds[0], waveform=torch.cat(waves, -1))
+
+
+def cut_to(pipe, keep, lengths):
+    """The finished video without what was rendered past the end of each stretch."""
+    images, audio = pipe["artifacts"]["images"], pipe["artifacts"]["audio"]
+    rate, spans, begin = audio["sample_rate"], [], 0
+    for (start, end), parts in zip(keep, lengths):
+        spans.append((begin, min(images.shape[0], begin + round((end - start) * 24))))
+        begin += sum(parts)
+    # a run that stopped early has not reached every stretch
+    spans = [(low, high) for low, high in spans if low < high]
+    waves = [audio["waveform"][..., round(low / 24 * rate):round(high / 24 * rate)] for low, high in spans]
+    return evolve(pipe, artifacts={"images": torch.cat([images[low:high] for low, high in spans], out=frame_buffer.empty(
+        (sum(high - low for low, high in spans), *images.shape[1:]), images.dtype, images.device)), "audio": dict(audio, waveform=torch.cat(waves, -1))})
+
+
 def capped(items):
     """The references the model can take at once, in their order: more than that would fail in the encoder."""
     counts, kept = {}, []
@@ -191,6 +247,9 @@ def timeline_clips(clips, assets):
 def load_asset(item, sam3_checkpoint, loaded, cache):
     """(picture, video at 24 fps or sound; the video's soundtrack) of an asset, loaded once."""
     if item["id"] not in cache:
+        # a picture that is a frame of the video stays whole: only references are cut to their subject
+        if item.get("role") != "identity":
+            item = {name: value for name, value in item.items() if not name.startswith("focus")}
         entry = _load(ensure_pipe(None), item, sam3_checkpoint, loaded)[1]
         if entry["kind"] == "video":
             cache[item["id"]] = (video_at_24(entry["data"], entry["fps"]), entry["audio"])
@@ -221,7 +280,7 @@ def pin_clips(pipe, clips, lead, load, extra):
         if clip.get("use") == "continue":
             continue
         note = item.get("description", "").strip()
-        stamp = [item["file"], media.changed(item["file"]), {name: item[name] for name in focus.DEFAULTS if name in item}]
+        stamp = [item["file"], media.changed(item["file"]), {name: item[name] for name in (*focus.DEFAULTS, "keep") if name in item}]
         begin = max(0, min(total - 1, round(clip["start"] * 24)))
         end = total if track == "picture" else min(total, begin + max(1, round(clip["length"] * 24)))
         for index, (start, frames, _) in enumerate(spans):
@@ -381,6 +440,12 @@ class H3Director(io.ComfyNode):
             # the standard VFX Edit LoRA was trained without a picture; for a restyle the picture is the style
             referenced = [dict(character, ref=True)] if character is not None and kind != "vfx" else []
             # the source runs the whole length as a guide from frame 0, its sound with it
+            auto, carried = saved.get("auto", {}), saved.get("continuity", {}).get("carried_frames", 22)
+            pieces = load_stretches(edit_source) if edit_source.get("keep") else [load(edit_source)]
+            parts_of = stretch_lengths([rendered_frames(end - start) for start, end in edit_source["keep"]] if edit_source.get("keep") else [pieces[0][0].shape[0]], auto, carried)
+            if edit_source.get("keep"):
+                cache[edit_source["id"]] = joined(pieces, parts_of)
+            del pieces
             frames = load(edit_source)[0].shape[0]
             clips = [({"id": "edit-source", "asset": edit_source["id"], "track": "video", "start": 0, "length": frames / 24, "trim": 0, "use": "guide", "sound": True}, edit_source)]
         if mode == "continue" and source_video is None and role("continue"):
@@ -450,10 +515,8 @@ class H3Director(io.ComfyNode):
             else:
                 text = f"{EDIT_TRIGGERS[kind]} {chat_checked(node_id, auto, kind, script, script)}"
             pipe = with_swap_lora(pipe, kind, seed)
-            carried, length = saved.get("continuity", {}).get("carried_frames", 22), load(edit_source)[0].shape[0]
-            part_seconds = edit_share(length, int(auto["edit_clips"]), carried) if auto.get("edit_clips") else float(auto.get("slice", 8))
-            parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": (frames - .5) / 24}
-                                     for frames in edit_lengths(length, part_seconds, carried)])
+            parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": (frames - .5) / 24, **({"new_scene": True} if stretch and not index else {})}
+                                     for stretch, lengths in enumerate(parts_of) for index, frames in enumerate(lengths)])
             story = ""
         # one prompt for the whole video, planned into clips by the writer; the review step can still change each clip
         automatic = edit_source is None
@@ -508,8 +571,14 @@ class H3Director(io.ComfyNode):
                                                      run["review"], automatic and auto.get("ask_prompts", False), progress_text=False,
                                                      chat_check=auto["script"].strip() if automatic and auto.get("chat_check") else "").args
         audio = lay_over(audio, clips, load, replayed)
+        result = evolve(result, artifacts={"audio": audio})
+        if edit_source is not None and edit_source.get("keep"):
+            result = cut_to(result, edit_source["keep"], parts_of)
+            if result["artifacts"].get("sequence_first_pass"):
+                result = evolve(result, artifacts={"sequence_first_pass": cut_to(result["artifacts"]["sequence_first_pass"], edit_source["keep"], parts_of)})
+            images, audio = result["artifacts"]["images"], result["artifacts"]["audio"]
         prompts = [part["artifacts"]["text"] for part in result["artifacts"]["sequence_parts"]]
-        return io.NodeOutput(evolve(result, artifacts={"audio": audio}), images, audio, report, ui={"samuraiforge_prompts": prompts})
+        return io.NodeOutput(result, images, audio, report, ui={"samuraiforge_prompts": prompts})
 
 
 NODES = [H3Director]

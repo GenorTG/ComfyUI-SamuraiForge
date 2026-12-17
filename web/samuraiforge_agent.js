@@ -1,6 +1,8 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { viewUrl } from "./samuraiforge_refs.js";
+import { h3Size, pictureSize } from "./samuraiforge_format_v2.js";
+import { keptSeconds, keptWords } from "./samuraiforge_trim.js";
 import { applyEditPreset, ROUTE as EDIT_PRESETS } from "./samuraiforge_krea_presets.js";
 
 // What the chat may do to the open workflow. Only Samurai Forge nodes are listed or changed.
@@ -29,8 +31,9 @@ function find(label) {
   return hit.node;
 }
 
+// data kept in a text field is not for the chat; "[unet] name.safetensors" is a model, not a list
 const editable = (entry) => entry.name && !SKIP.test(entry.name) && entry.type !== "button" && entry.serialize !== false && entry.options?.serialize !== false
-  && ["string", "number", "boolean"].includes(typeof entry.value) && !/^\s*[[{]"?/.test(String(entry.value));
+  && ["string", "number", "boolean"].includes(typeof entry.value) && !/^\s*(\{|\[\s*[\]{["\d])/.test(String(entry.value));
 
 // how many pictures each edit job uses; the others take every picture. Same numbers as EDIT_REFS in v2/contracts.py
 const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
@@ -42,6 +45,81 @@ const board = () => {
 };
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
 const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
+const off = (node) => node.mode === 2 || node.mode === 4;
+const WRITER_PICTURE = `${PREFIX}PROMPT_WRITER_REFERENCE`;
+// what a Director mode works from; "t2v" reads no reference
+const VIDEO_MODES = { t2v: "text to video: the video is made from the words alone", i2v: "image to video: it starts on the first frame", fl2v: "first and last frame: it starts on one picture and ends on the other",
+  l2v: "last frame: it ends on the last frame", continue: "it goes on from the end of a video", edit: "it edits a video", ref2v: "references: people, places, voices and clips to use in it" };
+
+/** Whether the open workflow works from references at all: a text workflow has none, and none are missing. */
+export function usesReferences() {
+  const node = holders("items")[0];
+  return Boolean(node) && !off(node) && (!node.samuraiforgeDirector || node.samuraiforgeDirector.brief().mode !== "t2v");
+}
+const family = () => {
+  const model = holders("family")[0] || packNodes().find((node) => /_MODEL$/.test(node.type));
+  return widget(model, "family")?.value || (model?.type.includes("H3") || director() ? "minimax_h3" : "");
+};
+/** The picture only the Prompt Writer looks at, if there is one. */
+function writerPicture() {
+  const node = packNodes().find((entry) => entry.type === WRITER_PICTURE && !off(entry) && widget(entry, "enabled")?.value !== false);
+  const file = widget(node, "image")?.value, linked = node?.inputs?.find((entry) => entry.name === "image_in")?.link != null;
+  return linked || (file && file !== "(none)") ? { file: linked ? "" : file, words: widget(node, "instructions")?.value || "" } : null;
+}
+/** How the words of the open workflow are used: "idea" goes to the Prompt Writer, "raw" to the model as it is. */
+export function promptKind(source) {
+  const value = (name) => widget(holders(name)[0], name)?.value, brief = director()?.brief();
+  if (brief) return { source: brief.edit ? "edit" : "idea", family: "minimax_h3", mode: brief.mode, edit_mode: "off", pictures: 0, picked: brief.template };
+  return { source: source || packNodes().map((node) => /_PROMPT$/.test(node.type) && widget(node, "source")?.value).find(Boolean) || "", family: family(), mode: "t2v",
+    edit_mode: value("edit_model") ? value("edit_mode") : "off", pictures: taken().length, picked: value("writer_preset") || "auto" };
+}
+const USED = {
+  idea: "an idea for the Prompt Writer: another model reads it and writes the finished prompt from it",
+  raw: "the finished prompt (source raw): it reaches the picture or video model word for word, no writer touches it",
+  advanced: "built in the node's Idea Advanced menu, which you cannot open; the text field is not used (source advanced)",
+  edit: "the edit itself: it reaches the edit LoRA as it is written, no writer touches it",
+};
+/** The rules the words of the open workflow follow, for the model to read before it writes them. */
+export async function promptRules(source) {
+  const kind = promptKind(source);
+  if (!["idea", "raw"].includes(kind.source)) return `The text here is ${USED[kind.source] || "not set by a Prompt node"}. There is no template for it; go by the instructions you have.`;
+  const response = await api.fetchApi("/samuraiforge/chat/prompt-rules", { method: "POST", body: JSON.stringify(kind) }), data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "The prompt rules could not be read. Restart ComfyUI.");
+  return `The text here is ${USED[kind.source]}.
+${kind.source === "idea" ? "Below are the rules that writer works by. Do not write in their format: no labels, sections, tags or timestamps of theirs. Use them to know what it needs decided, so your idea settles those things in plain sentences and asks for nothing the model cannot show." : "Below are the rules a prompt for this model follows. Write the text exactly in that form and language, complete."}
+They are written to the Prompt Writer; what they say about replying is about the prompt, not about your answer to the user.
+
+<rules template="${data.template}">
+${data.rules}
+</rules>`;
+}
+
+/** What a picture run will make: model, job, shape, size, sampling and passes, read off the nodes. Their fields are listed too, but many of those do not count with the others as they are. */
+function setupOf() {
+  const node = (name) => packNodes().find((entry) => entry.type === PREFIX + name), value = (from, name) => widget(from, name)?.value;
+  const model = holders("family")[0] || packNodes().find((entry) => /_MODEL$/.test(entry.type)), format = packNodes().find((entry) => /_FORMAT$/.test(entry.type));
+  const lines = [], file = ["model", "model_name", "unet_name"].map((name) => value(model, name)).find((name) => typeof name === "string");
+  if (model) lines.push(`Model: ${file || "see the model node"} (${family()})${value(model, "edit_model") ? `, edit job ${value(model, "edit_mode")}` : ""}`);
+  if (format) {
+    const size = /H3_FORMAT$/.test(format.type) || family() === "minimax_h3" ? h3Size(format) : pictureSize(format, family()), sizing = value(format, "sizing");
+    const shape = sizing === "presets" || sizing === "generic" ? `preset "${value(format, "preset")}"` : sizing === "custom" || value(format, "aspect") === "custom" ? "by hand" : /^\d+:\d+$/.test(value(format, "aspect")) && value(format, "aspect") !== "1:1" ? `${value(format, "aspect")} ${value(format, "orientation")}, ${value(format, "megapixels")} MP` : `${value(format, "aspect")}, ${value(format, "megapixels")} MP`;
+    lines.push(`Shape and size: ${shape}. ${size.replace(/\n/g, ". ")}.${value(format, "batch_size") > 1 ? ` ${value(format, "batch_size")} pictures a run.` : ""}`);
+  }
+  const sampling = node("IMAGE_SAMPLING_SETTINGS"), upscale = node("IMAGE_LATENT_UPSCALE");
+  if (promptKind().source) lines.push(`Prompt: the text is ${USED[promptKind().source] || promptKind().source}.`);
+  if (sampling) {
+    const grow = { "percent simplified": `${value(upscale, "percent")} % of the area`, "percent per side": `${value(upscale, "percent")} % of each side`, megapixels: `${value(upscale, "megapixels")} MP` }[value(upscale, "mode")];
+    lines.push(`Sampling: ${value(sampling, "steps")} steps, cfg ${value(sampling, "cfg")}, ${value(sampling, "sampler_name")} / ${value(sampling, "scheduler")}. ${value(sampling, "second_stage") ? `Second stage on${grow && !off(upscale) ? `: enlarged to ${grow}, then refined` : ""}.` : "One pass: the second stage is off."}`);
+  }
+  return lines;
+}
+/** What kind of workflow is open, in one line. */
+function kindOf() {
+  const brief = director()?.brief();
+  if (brief) return `This is the Samurai Forge video workflow (MiniMax H3 Director). ${VIDEO_MODES[brief.mode] ? `Mode: ${VIDEO_MODES[brief.mode]}.` : "No mode is picked in it yet."}${brief.mode === "t2v" ? " It has no references and needs none." : ""}`;
+  const thing = family() === "minimax_h3" ? "video" : "picture", model = family() ? ` (${family()})` : "";
+  return usesReferences() ? `This is a Samurai Forge ${thing} workflow that works from references${model}.` : `This is a Samurai Forge text-to-${thing} workflow${model}: the ${thing} is made from the words alone. It has no references and needs none.`;
+}
 const clipCount = (seconds, slice) => Math.max(1, Math.ceil(seconds / slice - 0.01));
 const share = (seconds, clips) => `${seconds} s in ${clips} clip${clips > 1 ? "s" : ""} of ${+(seconds / clips).toFixed(2)} s`;
 // a short video gets a full paragraph per clip; a long one has to fit the model's answer
@@ -66,6 +144,8 @@ function lorasNow() {
     .map((node) => ({ name: widget(node, "lora_name").value, on: widget(node, "enabled")?.value !== false, strength: widget(node, "model_strength")?.value ?? 1, second: "" }));
   return [...listed, ...single];
 }
+/** The other LoRAs that fit the model, by name; set_lora takes them too. */
+const lorasOff = () => { const named = new Set(lorasNow().map((row) => row.name)); return holders("loras").flatMap((node) => node.samuraiforgeLoras?.() || []).filter((name) => !named.has(name)); };
 /** The same as text, with what is known about each. */
 function loraList() {
   const rows = lorasNow();
@@ -83,24 +163,25 @@ export async function learnLoras() {
 
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
 export function snapshot() {
-  const lines = [];
+  const lines = [kindOf(), ...[...setupOf(), ...(director()?.brief().setup || [])].map((line) => `- ${line}`), "", "Fields of the nodes:"];
   for (const { node, label } of labels()) {
     // its fields are the mask's fine print; the pictures themselves are listed below
-    if (/IMAGE_REFERENCES$/.test(node.type)) continue;
+    if (/IMAGE_REFERENCES$/.test(node.type) || (node.type === WRITER_PICTURE && !writerPicture())) continue;
     const fields = (node.widgets || []).filter(editable).map((entry) => `${entry.name}=${JSON.stringify(String(entry.value).length > LONG ? `${String(entry.value).slice(0, LONG)}…` : entry.value)}`);
     if (fields.length) lines.push(`${label}${node.mode === 4 || node.mode === 2 ? " (switched off)" : ""}: ${fields.join(", ")}`);
   }
-  for (const node of holders("items").slice(0, 1)) {
+  for (const node of usesReferences() ? holders("items").slice(0, 1) : []) {
     const items = pictures(node);
     lines.push("", "References (each has its own description and mask; change them with set_reference, by number):");
     items.forEach((item, index) => lines.push(`${index + 1}. ${item.kind} file=${JSON.stringify(item.file)} name=${JSON.stringify(item.name || "")} description=${JSON.stringify(item.description || "")}`
-      + (item.kind === "image" && !node.samuraiforgeDirector ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.role ? ` (${ROLES[item.role] || item.role})` : item.ref === false ? " (only on the timeline)" : "")
+      + (item.kind === "image" ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.role ? ` (${ROLES[item.role] || item.role})` : item.ref === false ? " (only on the timeline)" : "")
       + (item.enabled === false ? " (off)" : "")));
-    if (!items.length) lines.push("(none)");
+    if (!items.length) lines.push("(none yet, and this workflow works from them)");
     const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = JOB_PICTURES[job], active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
     if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
   }
-  if (lorasNow().length || holders("loras").length) lines.push("", loraList() || "LoRAs: none");
+  if (writerPicture()) lines.push("", `A picture for the Prompt Writer alone is set (node prompt_writer_reference). The writer takes from it what its instructions say; the image or video model never gets it, so it is not a reference.${writerPicture().file ? ' look_at "writer" shows it.' : " It comes from another node, so you cannot look at it."}`);
+  if (lorasNow().length || holders("loras").length) lines.push("", loraList() || "LoRAs: none is on", ...(lorasOff().length ? [`Also installed for this model and off, by name (set_lora switches one on): ${lorasOff().slice(0, 120).join(", ")}`] : []));
   const brief = director()?.brief();
   if (brief) {
     lines.push("", brief.edit ? `Director: edits the video in the slot "the video to edit", with the ${brief.edit} edit LoRA. The result is as long as that video; seconds do not apply.`
@@ -118,7 +199,7 @@ export function snapshot() {
 
 /** The numbers of the references the job takes: the first ones that are switched on. */
 function taken() {
-  const items = holders("items").length ? pictures(holders("items")[0]) : [];
+  const items = usesReferences() ? pictures(holders("items")[0]) : [];
   const on = items.filter((item) => item.kind === "image" && item.enabled !== false).map((item) => items.indexOf(item) + 1);
   return on.slice(0, JOB_PICTURES[widget(holders("edit_mode")[0], "edit_mode")?.value] ?? on.length);
 }
@@ -131,11 +212,12 @@ export function state() {
   const format = packNodes().find((node) => /_FORMAT$/.test(node.type));
   if (format) lines.push(`shape: ${widget(format, "aspect")?.value}, ${widget(format, "orientation")?.value}`);
   if (holders("edit_mode").length && value("edit_model") !== false) lines.push(`edit_mode: ${value("edit_mode")}${taken().length ? ` (takes reference ${taken().join(" and ")})` : ""}`);
-  for (const node of holders("items").slice(0, 1)) pictures(node).forEach((item, index) => lines.push(`reference ${index + 1}: ${item.description ? `description ${JSON.stringify(item.description)}` : "NO description yet"}${item.kind === "image" && !node.samuraiforgeDirector ? `, mask ${maskOf(node, item)}` : ""}${item.enabled === false ? ", off" : ""}`));
+  for (const node of usesReferences() ? holders("items").slice(0, 1) : []) pictures(node).forEach((item, index) => lines.push(`reference ${index + 1}: ${item.description ? `description ${JSON.stringify(item.description)}` : "NO description yet"}${item.kind === "image" ? `, mask ${maskOf(node, item)}` : ""}${item.enabled === false ? ", off" : ""}`));
   return lines.join("\n");
 }
 
 function maskOf(node, item) {
+  if (node.samuraiforgeDirector && !item.focus_crop) return "whole picture";
   if (widget(node, "mask_mode")?.value === "no mask" || item.mask_mode === "no mask" || !item.focus) return "whole picture";
   return Object.keys(MASKS).find((name) => MASKS[name] === item.focus) || item.focus;
 }
@@ -228,7 +310,7 @@ function fillReference(changes, node, item, values) {
   if (values.mask === undefined || item.kind !== "image") return;
   const asked = String(values.mask).trim().toLowerCase();
   const words = ["", "none", "no mask", "whole", "full"].includes(asked) ? "" : /^(the )?(whole|full|entire)[ -](person|body)$|^(body|man|woman)$/.test(asked) ? "person" : MASKS[asked] ?? String(values.mask).trim();
-  Object.assign(item, { focus: words, focus_own: Boolean(words) && !Object.values(MASKS).includes(words), focus_crop: false, focus_background: "keep", mask_mode: words ? "mask only" : "no mask" });
+  Object.assign(item, { focus: words, focus_own: Boolean(words) && !Object.values(MASKS).includes(words), focus_background: "keep", ...(node.samuraiforgeDirector ? { focus_crop: Boolean(words) } : { focus_crop: false, mask_mode: words ? "mask only" : "no mask" }) });
   if (words && widget(node, "mask_mode")?.value === "no mask") changes.set(node, "mask_mode", "mask only");
 }
 
@@ -249,12 +331,17 @@ async function shrunk(url, side = 896) {
 }
 
 // a video is shown as four frames spread over it, each with its time
-async function stills(url, side = 896) {
+async function stills(url, keep = null, side = 896) {
   const video = Object.assign(document.createElement("video"), { crossOrigin: "anonymous", muted: true, preload: "auto", src: url });
   await new Promise((done, failed) => { video.onloadeddata = done; video.onerror = () => failed(new Error("That video could not be opened.")); });
   const scale = Math.min(1, side / 2 / Math.max(video.videoWidth, video.videoHeight)), w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);
   const canvas = Object.assign(document.createElement("canvas"), { width: w * 2, height: h * 2 }), g = canvas.getContext("2d");
-  const times = [0.05, 0.35, 0.65, 0.95].map((at) => at * video.duration);
+  const spans = keep || [[0, video.duration]], total = keptSeconds(spans);
+  const times = [0.05, 0.35, 0.65, 0.95].map((at) => {
+    let left = at * total;
+    for (const [start, end] of spans) { if (left <= end - start) return start + left; left -= end - start; }
+    return spans.at(-1)[1];
+  });
   for (const [index, time] of times.entries()) {
     await new Promise((done) => { video.onseeked = done; video.currentTime = time; });
     g.drawImage(video, (index % 2) * w, Math.floor(index / 2) * h, w, h);
@@ -265,21 +352,59 @@ async function stills(url, side = 896) {
   return { picture: canvas.toDataURL("image/jpeg", 0.88), seconds: video.duration };
 }
 
+// a video to edit that is trimmed is another video for who looks at it
+const shownAs = (item) => (item.keep ? `${item.file}#t=${item.keep.map((stretch) => stretch.join("-")).join(",")}` : item.file);
+
 export { shrunk };
-export const result = { url: "" };
+
+// the files a run leaves that can be looked at
+const VIDEO = /\.(mp4|webm|mov|mkv)$/i, SHOWN = /\.(mp4|webm|mov|mkv|png|jpe?g|webp)$/i;
+/** The finished picture or video among a run's outputs; a preview-only save counts, the first pass does not. */
+export function finalOf(outputs, typeOf) {
+  return Object.entries(outputs || {}).filter(([id]) => !/FIRST_PASS/.test(typeOf(id)))
+    .flatMap(([id, output]) => (output?.images || []).filter((entry) => SHOWN.test(entry.filename || "") && (entry.type === "output" || /^SAMURAI_V2_(IMAGE_SAVE|H3_PREVIEW_SAVE)$/.test(typeOf(id))))).pop();
+}
+/** A finished file for the model: the picture, or the video with four frames of it. */
+export async function shotOf(entry) {
+  const url = api.apiURL(`/view?filename=${encodeURIComponent(entry.filename)}&subfolder=${encodeURIComponent(entry.subfolder || "")}&type=${entry.type}`);
+  if (!VIDEO.test(entry.filename)) return { picture: await shrunk(url), words: "a picture" };
+  const { picture, seconds } = await stills(url);
+  // the server reads videos from the input and output folders; a preview-only one goes as its frames
+  return { picture, video: entry.type === "output" ? `${entry.subfolder ? `${entry.subfolder}/` : ""}${entry.filename} [output]` : "", words: `a video of ${seconds.toFixed(1)} s, without its sound; where you get four frames instead, they run left to right and top to bottom, each with its time` };
+}
+/** The newest result of the open workflow, with the words it was made from. */
+export async function lastResult() {
+  const runs = Object.values(await (await api.fetchApi("/history?max_items=30")).json()).sort((a, b) => b.prompt[0] - a.prompt[0]);
+  for (const { prompt, outputs } of runs) {
+    if (prompt[3]?.extra_pnginfo?.workflow?.id !== app.graph?.id) continue;
+    const typeOf = (id) => prompt[2][id]?.class_type || "", entry = finalOf(outputs, typeOf);
+    if (!entry) continue;
+    const nodes = Object.entries(prompt[2]).filter(([, node]) => node.class_type.startsWith(PREFIX));
+    const asked = nodes.map(([, { inputs }]) => (typeof inputs.settings === "string" ? json(inputs.settings, {}).auto?.script : typeof inputs.text === "string" ? inputs.text : "")).filter(Boolean);
+    const sent = nodes.flatMap(([id, node]) => outputs[id]?.samuraiforge_prompts || (/PROMPT_INSPECT$/.test(node.class_type) ? (outputs[id]?.text || []).map((report) => report.split("\n## LoRAs")[0]) : []));
+    const shot = await shotOf(entry);
+    return { ...shot, text: `The newest result of this workflow is attached: ${shot.words}.${asked.length ? `\nThe request it was made from: ${JSON.stringify(asked.join("\n"))}` : ""}${sent.length ? `\nThe finished prompt the model got: ${JSON.stringify(sent.join("\n\n").slice(0, 9000))}` : ""}` };
+  }
+  throw new Error("This workflow has no finished result since ComfyUI was started. Run it first.");
+}
 
 // pictures the model was shown: a small model describes one from its file name otherwise
 export const seen = new Set();
 
 /** The switched-on pictures and videos among the references the model has not been shown yet, at most `limit` of them. */
 export async function unseenReferences(limit, known = seen) {
-  const node = holders("items")[0], shots = [];
+  const node = usesReferences() ? holders("items")[0] : null, shots = [], extra = writerPicture();
   for (const [index, item] of (node ? pictures(node) : []).entries()) {
     if (shots.length >= limit) break;
-    if (!item.file || item.enabled === false || (item.ref === false && !item.role) || !["image", "video"].includes(item.kind) || known.has(item.file)) continue;
+    if (!item.file || item.enabled === false || (item.ref === false && !item.role) || !["image", "video"].includes(item.kind) || known.has(shownAs(item))) continue;
     try {
-      shots.push({ file: item.file, label: `reference ${index + 1}${item.role ? `, ${ROLES[item.role] || item.role}` : ""}${item.kind === "video" ? " (a video; where you get four frames instead, each has its time)" : ""}`, video: item.kind === "video" ? item.file : "", picture: item.kind === "video" ? (await stills(viewUrl(item.file))).picture : await shrunk(viewUrl(item.file)) });
+      shots.push({ file: shownAs(item), label: `reference ${index + 1}${item.role ? `, ${ROLES[item.role] || item.role}` : ""}${item.kind === "video" ? ` (a video${item.keep ? `, trimmed: only ${keptWords(item.keep)} of the file is edited and the rest is cut away` : ""}; where you get four frames instead, each has its time)` : ""}`, video: item.kind === "video" ? shownAs(item) : "", picture: item.kind === "video" ? (await stills(viewUrl(item.file), item.keep)).picture : await shrunk(viewUrl(item.file)) });
     } catch { /* a file that is gone is reported by the run itself */ }
+  }
+  if (extra?.file && shots.length < limit && !known.has(extra.file)) {
+    try {
+      shots.push({ file: extra.file, label: `the picture for the Prompt Writer alone${extra.words ? ` (what to take from it: ${JSON.stringify(extra.words)})` : ""}`, video: "", picture: await shrunk(viewUrl(extra.file)) });
+    } catch { /* gone, as above */ }
   }
   for (const shot of shots) known.add(shot.file);
   return shots;
@@ -287,10 +412,13 @@ export async function unseenReferences(limit, known = seen) {
 
 /** Lets the next look show the edited video and the new character again, however long ago that was. */
 export function forgetRoles(known) {
-  for (const node of holders("items").slice(0, 1)) for (const item of pictures(node)) if (["source", "identity"].includes(item.role)) known.delete(item.file);
+  for (const node of holders("items").slice(0, 1)) for (const item of pictures(node)) if (["source", "identity"].includes(item.role)) known.delete(shownAs(item));
 }
 
 /** An action that writes about what is in the picture, so it has to come after looking. */
+/** An action that writes the words the picture or video is made from; only a reading one is allowed before the user agreed. */
+export const writesPrompt = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined);
+export const onlyReads = (action) => ["prompt_rules", "look_at", "find_files", "field_options"].includes(action.tool);
 export const writes = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined) || (action.tool === "set_reference" && action.description !== undefined);
 function mustHaveSeen(values) {
   const file = values.file;
@@ -360,7 +488,7 @@ const TOOLS = {
     },
   },
   field_options: {
-    use: '{"tool":"field_options","node":"image_format","field":"aspect"}', about: "what a field accepts and what it does",
+    use: '{"tool":"field_options","node":"image_format","field":"aspect"}', about: "what a field with fixed choices accepts; not needed for a text field, nor for one you leave as it is",
     run(changes, { node: label, field }) {
       const target = widget(find(label), field);
       if (!target || !editable(target)) throw new Error(`${label} has no field ${field}.`);
@@ -374,7 +502,7 @@ const TOOLS = {
     about: 'change a reference: file, name, description (who or what the photo itself shows, never the new clothes), enabled, mask ("whole picture", "face and hair", "face", "person", or words for what to keep)',
     async run(changes, values, request) {
       const node = board(), items = pictures(node), index = reference(values.number, items);
-      const kept = values.mask !== undefined && items[index].focus && request !== undefined && !ASKS_FOR_MASK.test(request);
+      const kept = values.mask !== undefined && (items[index].focus || node.samuraiforgeDirector) && request !== undefined && !ASKS_FOR_MASK.test(request);
       if (kept) values = { ...values, mask: undefined };
       if (values.file) await checkFile(values.file);
       const file = values.file || items[index].file;
@@ -421,6 +549,10 @@ const TOOLS = {
       return { text: `Removed reference ${number}.` };
     },
   },
+  prompt_rules: {
+    use: '{"tool":"prompt_rules"}', about: "read how a prompt for the open model and job is built, and whether you write the idea or the finished prompt. Read it once before you write, improve or judge one",
+    async run() { return { text: await promptRules(), shown: "Read the prompt rules of this workflow." }; },
+  },
   find_files: {
     use: '{"tool":"find_files","search":"beach"}', about: "search the input folder by name, tag and description; an empty search lists the newest",
     async run(changes, { search = "", kind = "all" }) {
@@ -432,13 +564,17 @@ const TOOLS = {
     },
   },
   look_at: {
-    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, or "result" for the last finished picture. A video comes whole, or as four frames with their times',
+    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, "result" for the newest finished picture or video, or "writer" for the picture only the Prompt Writer gets. A video comes whole, or as four frames with their times',
     async run(changes, { picture }) {
       if (String(picture) === "result") {
-        if (!result.url) throw new Error("No picture has finished yet.");
-        return { text: "The last result is attached.", picture: await shrunk(result.url) };
+        const { text, picture: still, video } = await lastResult();
+        return { text, picture: still, video };
       }
       let file = picture;
+      if (String(picture) === "writer") {
+        file = writerPicture()?.file;
+        if (!file) throw new Error("No picture is set for the Prompt Writer.");
+      }
       if (/^\d+$/.test(String(picture))) {
         const items = pictures(board()), item = items[reference(picture, items)];
         if (item.kind === "audio") throw new Error(`Reference ${picture} is a sound; it cannot be looked at. Its description: ${JSON.stringify(item.description || "")}.`);
@@ -455,12 +591,15 @@ const TOOLS = {
     },
   },
   set_lora: {
-    use: '{"tool":"set_lora","name":"part of its name","enabled":true,"strength":0.8}', about: "switch a LoRA of the list on or off, or change its strength",
+    use: '{"tool":"set_lora","name":"part of its name","enabled":true,"strength":0.8}', about: "switch an installed LoRA on or off, or change its strength",
     run(changes, { name, enabled, strength }) {
       const node = holders("loras")[0];
       if (!node) throw new Error("This workflow has no LoRA list.");
       const state = json(widget(node, "loras").value || "{}", {}), rows = Array.isArray(state) ? state : state.items || [];
-      const row = rows.find((entry) => entry.name.toLowerCase().includes(String(name || "").toLowerCase()));
+      const fits = (text) => text.toLowerCase().includes(String(name || "").toLowerCase());
+      let row = rows.find((entry) => fits(entry.name));
+      const fresh = row ? "" : lorasOff().find(fits);
+      if (name && fresh) rows.push(row = { name: fresh, enabled: true, model_strength: 1 });
       if (!name || !row) throw new Error(`No LoRA in the list matches "${name}".`);
       if (enabled !== undefined) row.enabled = Boolean(enabled);
       if (Number.isFinite(Number(strength)) && strength !== undefined) row.model_strength = Number(strength);
@@ -509,14 +648,12 @@ const TOOLS = {
   },
 };
 
-const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (!tool.needs || packNodes().some((node) => node.type === PREFIX + tool.needs)));
+const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (!/_reference$/.test(name) || usesReferences()) && (!tool.needs || packNodes().some((node) => node.type === PREFIX + tool.needs)));
 
 /** What the model is told: the guide's part on the nodes, the sections for the open kind of workflow, the actions, and the workflow itself. */
 export function instructions(guide, request, askFirst) {
-  const model = holders("family")[0] || packNodes().find((node) => /_MODEL$/.test(node.type));
-  const family = widget(model, "family")?.value || (model?.type.includes("H3") ? "minimax_h3" : "");
-  const edits = widget(model, "edit_model")?.value === true || packNodes().some((node) => /_REFERENCES$|KREA_EDIT_PREPARE$/.test(node.type));
-  const sections = ["work", family, ...(edits && family !== "minimax_h3" ? ["edit", `${family} edit`] : [])].map((name) => guide[name]).filter(Boolean);
+  const model = family(), edits = model !== "minimax_h3" && (widget(holders("edit_model")[0], "edit_model")?.value === true || usesReferences());
+  const sections = ["work", "prompt", model, model === "minimax_h3" && director() ? `minimax_h3 ${director().brief().mode}` : "", ...(edits ? ["edit", `${model} edit`] : []), "result"].map((name) => guide[name]).filter(Boolean);
   return `${sections.join("\n\n")}
 
 # Actions
@@ -531,14 +668,26 @@ ${asksForRun(request) ? "" : "Nothing is running. The user starts the run with t
 ${snapshot()}${askFirst ? `
 
 # Ask first
-The user wants to be asked before you change anything, so write no action block in this answer. When the message asks for something to be made or changed: say in two to four lines what you would set and write, then ask up to three short questions about what is unclear or could go two ways, each with your own suggestion, so that "yes" is enough of an answer. When nothing is unclear, ask only whether to go ahead. When the message is just a question or talk, answer it.` : ""}`;
+The user wants to be asked before you change anything, so the only actions you may write in this answer are the ones that read: prompt_rules, look_at, find_files, field_options. When the message asks for something to be made or changed: say in two to four lines what you would set and write, then ask up to three short questions about what is unclear or could go two ways, each with your own suggestion, so that "yes" is enough of an answer. When nothing is unclear, ask only whether to go ahead. When the message is just a question or talk, answer it.` : ""}`;
+}
+
+// some models fall back to the call format they were trained on: <tool_call><function=look_at><parameter=picture>1</parameter></function></tool_call>, or JSON inside the same tag
+const OWN_CALL = /<tool_call>([\s\S]*?)(?:<\/tool_call>|$)|<function=[\w-]+>[\s\S]*?(?:<\/function>|$)/g;
+export const withoutCalls = (text) => text.replace(OWN_CALL, "").trim();
+function ownCalls(text) {
+  return [...text.matchAll(OWN_CALL)].flatMap(([whole, inner]) => {
+    const written = json((inner || "").trim(), null);
+    if (written?.name) return [{ tool: written.name, ...(typeof written.arguments === "string" ? json(written.arguments, {}) : written.arguments) }];
+    return [...whole.matchAll(/<function=([\w-]+)>([\s\S]*?)(?:<\/function>|$)/g)].map(([, tool, body]) => ({ tool,
+      ...Object.fromEntries([...body.matchAll(/<parameter=([\w-]+)>\n?([\s\S]*?)\n?<\/parameter>/g)].map(([, name, value]) => [name, json(value.trim(), value.trim())])) }));
+  });
 }
 
 /** The actions of a reply, in order: [{ tool, ... }], or [{ error }] when the JSON cannot be read. */
 export function readActions(text) {
   // a small model often leaves the fence out and writes the action as a bare line
   const block = /```(?:action|json|tool)?[ \t]*\n\s*(\{[\s\S]*?\})\s*(?:```|$)/.exec(text) || /^\s*(\{\s*"tool"\s*:[\s\S]*\})\s*$/m.exec(text);
-  if (!block || !/"tool"\s*:/.test(block[1])) return [];
+  if (!block || !/"tool"\s*:/.test(block[1])) return ownCalls(text);
   // raw line breaks inside a string are the usual slip
   const repaired = block[1].replace(/"(?:[^"\\]|\\[\s\S])*"/g, (part) => part.replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
   // several objects one after another, with or without a comma between them

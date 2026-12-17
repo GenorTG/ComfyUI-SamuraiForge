@@ -186,7 +186,12 @@ undone, and it runs the workflow only when you ask; the model then unloads to fr
 default because it follows the workflow best. **Retry** answers your last message again, after a failure or when you
 do not like the reply; what the old reply changed in the workflow is taken back first. With **Ask me first** on, it tells
 you its plan and asks what is unclear before it changes anything. It looks at the references before it writes and says what
-it sees in them; for videos the run report also lists what the Prompt Writer saw. Each chat
+it sees in them; for videos the run report also lists what the Prompt Writer saw. It knows which kind of workflow is open,
+its model, mode, shape, sizes, sampling and passes, and speaks of references only where the workflow works from them.
+Ask it for help with the prompt and it reads the Prompt Writer's rules for the open model and job first. With source **idea** it
+works out an idea for the writer to expand; with **raw** it writes the finished prompt in the model's own form.
+**Check result** shows it the workflow's newest finished picture or video with the prompt it was made from, and it says what to
+fix. An API profile says what its model can see (pictures and videos unless you change it); other models get four frames of a video. Each chat
 stands alone: the model gets its messages, the instructions and the open workflow, nothing of another chat. A scene, a saved
 work and every other workflow have their own. Chats are stored encrypted in `models/SamuraiForge/chats`.
 

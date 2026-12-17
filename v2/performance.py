@@ -18,7 +18,8 @@ Pipe = io.Custom(PIPE)
 
 
 def chunk_feed_forward(model, chunks, threshold=4096):
-    """A copy of the MiniMax H3 model whose feed-forward layers run over the packed tokens in `chunks` pieces (exact: rows are independent)."""
+    """A copy of the MiniMax H3 model whose feed-forward layers run over the packed tokens in `chunks` pieces (exact: rows are independent).
+    The result is written over the input, which the block makes for this call alone."""
     patched = model.clone()
     blocks = getattr(patched.get_model_object("diffusion_model"), "blocks", None)
     if not blocks or not hasattr(blocks[0], "mlp") or not hasattr(blocks[0].mlp, "fc1"):
@@ -28,12 +29,9 @@ def chunk_feed_forward(model, chunks, threshold=4096):
         def forward(x):
             if x.shape[0] <= threshold:
                 return comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(x), "swiglu")
-            out = torch.empty_like(x)
-            offset = 0
             for part in torch.chunk(x, chunks, dim=0):
-                out[offset:offset + part.shape[0]] = comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(part), "swiglu")
-                offset += part.shape[0]
-            return out
+                part.copy_(comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(part), "swiglu"))
+            return x
         return forward
 
     for index, block in enumerate(blocks):
@@ -41,10 +39,10 @@ def chunk_feed_forward(model, chunks, threshold=4096):
     return patched
 
 
-def chunk_attention(model, rows=8192, threshold=32768):
-    """A copy of the MiniMax H3 model whose dense attention builds only keys and values for all tokens: each slice of queries is projected
-    again, attended and projected out on its own (exact: every query row is independent). Costs one more qkv projection per block, saves the
-    full query and output tensors. The sparse attention path projects in slices already and does not use this."""
+def chunk_attention(model, groups, rows=8192, threshold=32768):
+    """A copy of the MiniMax H3 model whose dense attention runs over its heads in `groups` pieces (exact: heads are independent). Only one
+    piece's queries, keys and values exist at a time, and the result is written over the input, which the block makes for this call alone.
+    Every further piece costs one more qkv projection. The sparse attention path projects in slices already and does not use this."""
     patched = model.clone()
     blocks = getattr(patched.get_model_object("diffusion_model"), "blocks", None)
     if not blocks or not hasattr(blocks[0], "attn"):
@@ -62,29 +60,27 @@ def chunk_attention(model, rows=8192, threshold=32768):
             qw = comfy.model_management.cast_to(attn.q_norm.weight, device=x.device)
             kw = comfy.model_management.cast_to(attn.k_norm.weight, device=x.device)
             rot = rope_freqs.shape[-3] * 2
-
-            def project(start):
-                part = x[start:start + rows]
-                q, k, v = attn.qkv_proj(part).split(inner, dim=-1)
-                q, k = q.view(1, part.shape[0], attn.heads, attn.head_dim), k.view(1, part.shape[0], attn.heads, attn.head_dim)
-                ck.rms_rope_split_half_(q, k, rope_freqs[:, start:start + rows], qw, kw, epsilon=attn.q_norm.eps, rot_dim=rot)
-                return q[0], k[0], v.view(part.shape[0], attn.heads, attn.head_dim)
-
-            keys = torch.empty(count, attn.heads, attn.head_dim, dtype=x.dtype, device=x.device)
-            values = torch.empty_like(keys)
+            result = torch.empty(count, attn.heads, attn.head_dim, dtype=x.dtype, device=x.device)
+            size = -(-attn.heads // groups)
+            for first in range(0, attn.heads, size):
+                heads = min(size, attn.heads - first)
+                held = [torch.empty(1, heads, count, attn.head_dim, dtype=x.dtype, device=x.device) for _ in range(3)]
+                for start in range(0, count, rows):
+                    projected = [part.view(1, -1, attn.heads, attn.head_dim) for part in attn.qkv_proj(x[start:start + rows]).split(inner, dim=-1)]
+                    ck.rms_rope_split_half_(projected[0], projected[1], rope_freqs[:, start:start + rows], qw, kw, epsilon=attn.q_norm.eps, rot_dim=rot)
+                    for whole, part in zip(held, projected):
+                        whole[:, :, start:start + rows] = part[:, :, first:first + heads].transpose(1, 2)
+                    del projected, part
+                del whole
+                # the containers hold the only references, so the attention can free each tensor as soon as it has read it
+                queries, keys, values = (h3.AttentionTensorContainer(held.pop(0)) for _ in range(3))
+                out = h3.optimized_attention(queries, keys, values, heads, preferred_attention=attn.comfy_attention, mask=None, skip_reshape=True,
+                                             transformer_options=transformer_options)
+                result[:, first:first + heads] = out.view(count, heads, attn.head_dim)
+                del out
             for start in range(0, count, rows):
-                _, k, v = project(start)
-                keys[start:start + k.shape[0]] = k
-                values[start:start + k.shape[0]] = v
-            result = torch.empty(count, x.shape[1], dtype=x.dtype, device=x.device)
-            for start in range(0, count, rows):
-                q, _, _ = project(start)
-                # a container is read once, so each slice of queries gets its own over the same keys and values
-                out = h3.optimized_attention(h3.AttentionTensorContainer(q.transpose(0, 1).unsqueeze(0)), h3.AttentionTensorContainer(keys.transpose(0, 1).unsqueeze(0)),
-                                             h3.AttentionTensorContainer(values.transpose(0, 1).unsqueeze(0)), attn.heads,
-                                             preferred_attention=attn.comfy_attention, mask=None, skip_reshape=True, transformer_options=transformer_options)
-                result[start:start + q.shape[0]] = attn.out_proj(out.squeeze(0))
-            return result
+                x[start:start + rows] = attn.out_proj(result[start:start + rows].flatten(1))
+            return x
         return forward
 
     for index, block in enumerate(blocks):

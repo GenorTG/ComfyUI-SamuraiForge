@@ -7,6 +7,7 @@ const PRESET_NODE = "SAMURAI_V2_PRESETS";
 const SAMPLING = "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS";
 const H3_NODE = "SAMURAI_V2_H3_MODEL";
 const H3_SAMPLING = "SAMURAI_V2_H3_SAMPLING_SETTINGS";
+const H3_UPSCALE = "SAMURAI_V2_H3_UPSCALE_SETTINGS";
 const TAG = /\[[a-z]+\]\s+/gi;
 
 // A model only brings its sampling values: size, format, upscalers and prompts stay the user's.
@@ -102,6 +103,12 @@ function applySettings(node, name, preset) {
         written++;
       }
     }
+    const second = preset.secondPass, sampling = preset.nodes[0];
+    if (second !== undefined) {
+      const target = targetOf(nodes, sampling), upscale = targetOf(nodes, { type: H3_UPSCALE }), enabled = upscale && widget(upscale, "enabled");
+      if (target?.secondPass) target.secondPass(second);
+      else if (enabled && !connected(upscale, "enabled")) { enabled.value = second; enabled.callback?.(second); }
+    }
   } finally { graph?.afterChange?.(); }
 
   node.setDirtyCanvas?.(true, true);
@@ -124,7 +131,7 @@ function profileEntry(profile, current, type = SAMPLING, isDefault = false) {
   const widgets = profile.settings || profile;
   const label = profile.label || profile.name || "profile";
   const name = (profile.user ? `yours: ${label}` : `profile: ${label}${profile.assumed ? " (assumed)" : ""}`) + (isDefault ? " · default" : "");
-  return [name, { profile: { name: profile.name || "", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, nodes: [{ type, widgets }] }];
+  return [name, { profile: { name: profile.name || "", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: profile.second_pass, nodes: [{ type, widgets }] }];
 }
 
 async function fetchProfile(node, current) {
@@ -176,7 +183,7 @@ function refresh(node) {
   if (real && controls.profileFor !== current && controls.fetching !== current) fetchProfile(node, current);
   const profile = profileEntry(real && controls.profileFor === current ? controls.profile : null, current, controls.sampling, true);
   const mine = real && controls.profileFor === current ? (controls.profiles || []).filter((entry) => entry.name !== controls.profile?.name).map((entry) => profileEntry({ ...entry, user: true }, current, controls.sampling)) : [];
-  const shipped = real && controls.profileFor === current && controls.shipped && controls.profile?.user ? [profileEntry(controls.shipped, current, controls.sampling)] : [];
+  const shipped = real && controls.profileFor === current ? (controls.shipped || []).filter((entry) => controls.profile?.user || entry.name !== controls.profile?.name).map((entry) => profileEntry(entry, current, controls.sampling)) : [];
   // the default comes first: it is what the menu shows and what a newly picked model gets
   const matches = [...(profile ? [profile] : []), ...mine, ...shipped, ...(store && real ? matchesFor(store, current) : [])];
   controls.matches = matches;

@@ -1431,6 +1431,24 @@ _EDIT_PRESET = {
 }
 
 
+def template_for(family, edit, pictures=0, video=False, mode="", picked=""):
+    """The writer template a run uses: the edit job's own, else the one picked on the writer, else the family's. `mode` is an H3 mode such as "i2va"."""
+    service = _services()
+    if (job := _EDIT_PRESET.get((family, edit))) in service.SAMURAI_PRESETS:
+        return job
+    if picked and picked != "auto":
+        return picked
+    if mode:
+        return H3_PRESETS[mode]
+    return KREA_TWO_PEOPLE if family == "krea2" and pictures == 2 else service._family_preset(family, bool(pictures), video)
+
+
+def template_rules(preset, edit="off"):
+    """A template as the sidebar chat reads it: the form and the habits of the prompt, without what only explicit requests use."""
+    text = _CAPABLE.sub("", _EXPLICIT_SECTIONS.sub("", _services().SAMURAI_PRESETS[preset]["text"]))
+    return "\n\n".join(filter(None, (text.strip(), f"# This edit\n{_EDIT_JOB[edit]}" if edit in _EDIT_JOB else "")))
+
+
 # what each edit mode asks of the writer; the reference descriptions say what to take from each picture
 _EDIT_JOB = {
     "in-place": "Picture 1 is the picture being edited. Change only what the request names and keep the pose, hands, framing, "
@@ -1569,7 +1587,7 @@ def lora_note(pipe):
             + "\nWhere one changes a feature of a person, clothes, a voice, a movement or a thing that this request shows, describe that feature the way the add-on makes it, "
               "stronger above 1 and only slightly below 0.5. The request's own words win where they differ. One for a style, light or quality, or for something the request does not show, "
               "changes nothing in your text. Never write an add-on's name or strength, and add no new person, thing or event because of one."
-            + (f"\nEvery spoken line is spoken in a {spoken} accent: say so in the words around the line, as in: she says in a {spoken} accent <d>[English] Good morning.</d> "
+            + (f"\nEvery spoken line is spoken in {_an(spoken)} accent: say so in the words around the line, as in: she says in {_an(spoken)} accent <d>[English] Good morning.</d> "
                "The accent is only how it sounds: the line itself stays word for word in the language and spelling the request gives it and is never translated." if spoken else ""))
 
 
@@ -1580,15 +1598,19 @@ def lora_facts(pipe):
         return ""
     spoken = auto_lora_library.accent(active)
     return ("The user switched these LoRAs on for this run. They are as much the user's wish as the idea is, and the Prompt Writer was told to write what they do into the text:\n" + _lora_lines(active)
-            + (f"\nSo every spoken line has to be said in a {spoken} accent. That stands together with any other trait of the voice the idea names (high, thin, hoarse, quiet): keep both, "
+            + (f"\nSo every spoken line has to be said in {_an(spoken)} accent. That stands together with any other trait of the voice the idea names (high, thin, hoarse, quiet): keep both, "
                "and put the accent in where it is missing." if spoken else ""))
+
+
+def _an(accent):
+    return f"{'an' if accent[0] in 'AEIO' else 'a'} {accent}"
 
 
 def _with_accent(text, accent):
     """The accent of a switched-on LoRA in front of every spoken line the writer left it out of."""
     def said(match):
         before = match.string[:match.start()].rstrip()
-        return match.group(0) if re.search(r"(?i)\baccent", before[-90:]) else f" in a {accent} accent <d>"
+        return match.group(0) if re.search(r"(?i)\baccent", before[-90:]) else f" in {_an(accent)} accent <d>"
     return re.sub(r"[\s:,]*<d>", said, text) if accent else text
 
 
@@ -1873,12 +1895,9 @@ class ImagePromptWriter(io.ComfyNode):
         images, video, mode, context, picture_count = _writer_context(pipe, cls.H3)
         service = _services()
         override = bool(writer_preset) and writer_preset != "auto"
-        preset = writer_preset if override else (H3_PRESETS[mode] if cls.H3 else
-                  KREA_TWO_PEOPLE if pipe["family"] == "krea2" and len(pipe["artifacts"].get("krea_references") or ()) == 2 else
-                  service._family_preset(pipe["family"], bool(picture_count), video is not None))
-        edit_template = _EDIT_PRESET.get((pipe["family"], context.get("edit_mode", "off")))
-        if edit_template in service.SAMURAI_PRESETS:
-            preset = edit_template
+        # both photos of a Krea pair may reach the writer as one
+        pictures = 2 if len(pipe["artifacts"].get("krea_references") or ()) == 2 else min(picture_count, 1)
+        preset = template_for(pipe["family"], context.get("edit_mode", "off"), pictures, video is not None, mode if cls.H3 else "", writer_preset)
         if preset not in service.SAMURAI_PRESETS:
             raise ValueError(f"Writer template is unavailable: {preset}")
         # a picked template from another family still writes; the report says why it may read wrong

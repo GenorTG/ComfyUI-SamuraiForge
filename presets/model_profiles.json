@@ -278,5 +278,45 @@
    "refine_denoise": 0.25
   },
   "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
+ },
+ "10eros max raw v1.0 ref2va": {
+  "label": "Eros Max raw, with second pass",
+  "source": "no numbers for the raw file on the maker's page, so ComfyUI's official MiniMax H3 workflow without Turbo: res_multistep + simple, 20 steps, CFG 1 (H3 is CFG-distilled), shift 12/3; the second pass has the Turbo profile's 3 of 8 steps scaled to 20",
+  "assumed": true,
+  "second_pass": true,
+  "settings": {
+   "steps": 20,
+   "cfg": 1.0,
+   "sampler_name": "res_multistep",
+   "scheduler": "simple",
+   "shift_video": 12.0,
+   "shift_audio": 3.0,
+   "refine_steps": 8,
+   "refine_cfg": 1.0,
+   "refine_sampler": "res_multistep",
+   "refine_scheduler": "simple",
+   "start_sigma": 0.9035
+  },
+  "variants": [
+   {
+    "name": "single pass",
+    "label": "Eros Max raw, single pass",
+    "second_pass": false,
+    "settings": {
+     "steps": 25,
+     "cfg": 1.0,
+     "sampler_name": "res_multistep",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 8,
+     "refine_cfg": 1.0,
+     "refine_sampler": "res_multistep",
+     "refine_scheduler": "simple",
+     "start_sigma": 0.9035
+    },
+    "source": "as with the second pass, but 25 steps, which ComfyUI's H3 guide advises for better motion; no second pass"
+   }
+  ]
  }
 }

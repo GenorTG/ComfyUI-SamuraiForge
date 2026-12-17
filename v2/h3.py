@@ -18,6 +18,7 @@ import comfy.audio
 import comfy.utils
 import comfy.samplers
 import comfy.model_management
+import comfy.model_prefetch
 from comfy_api.latest import io, ui, InputImpl
 from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio
@@ -376,38 +377,44 @@ def refresh_keyframes(pipe, positive, latent):
 
 
 # bytes of activations per packed token in one block, in the order they are alive together, at 2 bytes each
-OVERHEAD, FIXED_VRAM = 1.2, 3.5 * 2**30
+# FIXED_VRAM is what the desktop, other programs, CUDA and the streamed weights take
+OVERHEAD, FIXED_VRAM = 1.2, 4.5 * 2**30
 
 
 def packed_tokens(latent, positive):
-    """Rows the transformer sees: every 2x2 patch of every latent frame, the audio steps and the text rows."""
+    """Rows the transformer sees: every 2x2 patch of every latent frame, two rows per audio step, the text, and the guides and references
+    packed beside them. The video an edit works from is a guide as large as the result, so it doubles the count."""
     tensors = getattr(latent["samples"], "tensors", [latent["samples"]])
-    video = tensors[0]
-    rows = video.shape[0] * video.shape[2] * (video.shape[3] // 2) * (video.shape[4] // 2)
-    rows += sum(tensor.shape[-1] for tensor in tensors[1:])
-    return rows + max((entry[0].shape[1] for entry in positive), default=0)
+    patches = lambda tensor: tensor.shape[2] * ((tensor.shape[3] + 1) // 2) * ((tensor.shape[4] + 1) // 2)  # noqa: E731
+    rows = patches(tensors[0]) + sum(tensor.shape[-1] * 2 for tensor in tensors[1:])
+
+    def beside(entry):
+        held = [*(entry[1].get("minimax_keyframes") or []), *(entry[1].get("minimax_refs") or [])]
+        return (entry[0].shape[1] + sum(patches(item["latent"]) for item in held if item.get("latent") is not None)
+                + sum(item["audio_latent"].shape[-1] * 2 for item in held if item.get("audio_latent") is not None))
+    return rows + max((beside(entry) for entry in positive), default=0)
 
 
-def block_bytes(model, chunks, split):
-    """Peak activation bytes per token of one block. Dense attention holds the stream, its norm, qkv and the output; split attention holds
-    keys and values and the result. The feed-forward holds the stream and norm plus its widest tensors one chunk at a time."""
+def block_bytes(model, chunks, groups):
+    """Peak activation bytes per token of one block. Dense attention holds the stream, its norm, qkv and the output. In groups of heads it holds
+    the stream, the norm, the output, and the queries, keys and values of one group, twice while they are turned into int8. The feed-forward
+    holds the stream and norm plus its widest tensors one chunk at a time."""
     block = model.get_model_object("diffusion_model").blocks[0]
     hidden, inner, ffn = block.attn.out_proj.out_features, block.attn.out_proj.in_features, block.mlp.fc2.in_features
-    attention = 2 * (3 * hidden + 2 * inner) if split else 2 * (2 * hidden + 4 * inner)
+    attention = 2 * (2 * hidden + 4 * inner) if groups == 1 else 2 * (2 * hidden + inner) + 9 * inner / groups
     return max(attention, 2 * (2 * hidden) + 2 * (3 * ffn + hidden) / chunks)
 
 
 def fit_memory(model, tokens, chunks):
-    """(feed-forward chunks, split attention, estimated bytes, budget) for this card: more feed-forward chunks first, split attention when
-    they stop helping and the estimate is still over."""
+    """(feed-forward chunks, attention head groups, estimated bytes, budget) for this card: the fewest pieces that fit, as more are slower."""
     budget = comfy.model_management.get_total_memory(comfy.model_management.get_torch_device()) * 0.96 - FIXED_VRAM
-    for split in (False, True):
+    for groups in (1, 2, 4, 8):
         count = max(chunks, 1)
-        while count < 32 and tokens * block_bytes(model, count, split) * OVERHEAD > budget and block_bytes(model, count, split) > block_bytes(model, count * 2, split):
+        while count < 32 and tokens * block_bytes(model, count, groups) * OVERHEAD > budget and block_bytes(model, count, groups) > block_bytes(model, count * 2, groups):
             count *= 2
-        if tokens * block_bytes(model, count, split) * OVERHEAD <= budget:
+        if tokens * block_bytes(model, count, groups) * OVERHEAD <= budget:
             break
-    return count, split, tokens * block_bytes(model, count, split) * OVERHEAD, budget
+    return count, groups, tokens * block_bytes(model, count, groups) * OVERHEAD, budget
 
 
 def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10, decoder="", frames=4, override_default_preview=True):
@@ -523,13 +530,27 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
 
     # split the feed-forward and attention when the card is small
     tokens = packed_tokens(latent, positive)
-    chunks, split, estimate, budget = fit_memory(model, tokens, pipe["settings"].get("performance", {}).get("ffn_chunks", 1))
-    say(f"sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{', split attention' if split else ''}.")
-    if chunks > 1:
-        model = chunk_feed_forward(model, chunks)
-    if split:
-        model = chunk_attention(model)
-    output = run(model)
+    chunks, groups, estimate, budget = fit_memory(model, tokens, pipe["settings"].get("performance", {}).get("ffn_chunks", 1))
+    say(f"sampling {tokens} tokens: about {estimate / 2**30:.1f} of {budget / 2**30:.1f} GiB for activations at {chunks} feed-forward chunks{f', attention in {groups} groups' if groups > 1 else ''}.")
+
+    def pieces(chunks, groups):
+        patched = chunk_feed_forward(model, chunks) if chunks > 1 else model
+        return chunk_attention(patched, groups) if groups > 1 else patched
+
+    output = None
+    try:
+        output = run(pieces(chunks, groups))
+    except Exception as exc:
+        if groups == 8:
+            raise
+        comfy.model_management.raise_non_oom(exc)
+    if output is None:
+        # outside the except block, so the traceback no longer holds the failed run's tensors
+        say("out of memory while sampling; starting this pass again in the smallest pieces, which is slower but gives the same picture.", "warn")
+        comfy.model_prefetch.cleanup_prefetch_queues()
+        free_vram()
+        timings.clear()
+        output = run(pieces(32, 8))
     if timings:
         say(f"sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
               f"first {timings[0]:.2f}s, avg {sum(timings) / len(timings):.2f}s, max {max(timings):.2f}s")

@@ -222,7 +222,11 @@ def metadata_words(file):
 
 # what only makes a picture faster or cleaner says nothing about what is in it
 _TECHNICAL = re.compile(r"(?i)(?:turbo|lightning|lcm|hyper|dmd|distill|detail|sharp|quality|upscal|enhanc|realis|refine)")
-_ACCENT = re.compile(r"(?i)\b(?!(?:an?|the|this|with|strong|heavy|thick|light|slight|native|voice|speech|any|no|of|and|for)\b)([a-z]{4,}) accents?\b")
+_ACCENT = re.compile(r"(?i)\b(?!(?:an?|the|this|with|strong|heavy|thick|light|slight|native|voice|speech|any|no|of|and|for|fe?male|wom[ae]n|minimax|lora|video|audio|model|various|multiple|different|several)\b)([a-z]{4,})(?: fe?male)? accents?\b")
+# accents whose file is named otherwise than the words they were trained on
+_ACCENT_WORDS = {"Northern Ireland": "Northern Irish", "Quebecois French": "Quebecois"}
+# "Female-Accents-New Jersey-v2-e20": what follows the word, up to the version
+_ACCENT_AFTER = re.compile(r"(?i)\baccents? ((?:(?!(?:lora|minimax|voice|audio|version|for|video|model|fe?male)\b)[a-z]{3,}(?: |$)){1,3})")
 
 
 def about(file):
@@ -249,9 +253,10 @@ def accent(active):
         if entry["strength"] <= 0:
             continue
         name = re.sub(r"(?<=[a-z])(?=[A-Z])|[_\-.]+", " ", Path(entry["name"]).stem)
-        found = _ACCENT.search(name) or _ACCENT.search(entry["about"]) or re.search(r"(?i)\baccent (?!lora|minimax|voice|audio|version)([a-z]{4,})", name)
+        found = _ACCENT.search(name) or _ACCENT_AFTER.search(name) or _ACCENT.search(entry["about"])
         if found:
-            return found.group(1).capitalize()
+            spoken = found.group(1).strip().title()
+            return _ACCENT_WORDS.get(spoken, spoken)
     return ""
 
 

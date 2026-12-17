@@ -25,6 +25,12 @@ const changed = (data) => { window.dispatchEvent(new CustomEvent(CHANGED, { deta
 /** Puts a connection that was typed into a workflow into a profile and returns the profile's name. */
 export const adopt = async (connection) => changed(await request("/adopt", { method: "POST", body: JSON.stringify(connection) })).saved;
 
+// what a profile's model can look at
+const SEES = [["video", "pictures and videos"], ["pictures", "pictures only"], ["text", "text only"]];
+/** "video", "pictures" or "text"; Anthropic's models take no video. */
+export const sight = (entry) => (entry?.sees === "video" && (entry.type === "anthropic" || /anthropic\.com/.test(entry.url)) ? "pictures" : entry?.sees || "video");
+export const sightWords = (entry) => SEES.find(([key]) => key === sight(entry))[1];
+
 const host = (url) => String(url || "").replace(/^https?:\/\//, "").split("/")[0];
 
 /** The list with its form. With `onPick` each profile can also be chosen. */
@@ -46,6 +52,7 @@ export function profilesView(onPick) {
   const key = input({ type: "password", autocomplete: "new-password" }), model = input({ placeholder: "Type it, or load the list" });
   const type = choice([["auto", "detect from the address"], ["chat completions", "OpenAI-compatible (chat completions)"], ["anthropic", "Anthropic (messages)"]]);
   const sampling = choice([["node", "send the node's temperature and so on"], ["provider", "leave it to the model"]]);
+  const sees = choice(SEES);
   const models = element("datalist", "", { id: `samuraiforge-api-models-${Math.random().toString(36).slice(2)}` });
   model.setAttribute("list", models.id);
   const guarded = (action) => async () => { try { await action(); } catch (error) { status.textContent = error.message; } };
@@ -73,7 +80,7 @@ export function profilesView(onPick) {
   const foot = element("div", "display:flex;gap:6px;justify-content:flex-end");
   const save = element("button", BUTTON + ";background:#2d6da3", { type: "submit", textContent: "Save" });
   foot.append(button("Cancel", "", () => close()), save);
-  form.append(row("Name", name), row("Address", url), row("API key", key, fromEnv), row("Model", model, load), models, row("Kind", type), row("Sampling", sampling), foot);
+  form.append(row("Name", name), row("Address", url), row("API key", key, fromEnv), row("Model", model, load), models, row("Kind", type), row("Sampling", sampling), row("The model can see", sees), foot);
 
   function close() {
     editing = null;
@@ -91,6 +98,7 @@ export function profilesView(onPick) {
     model.value = entry.model && entry.model !== "auto" ? entry.model : "";
     type.value = entry.type || "auto";
     sampling.value = entry.sampling || "node";
+    sees.value = entry.sees || "video";
     models.replaceChildren();
     fromEnv.style.display = data.env?.has_key ? "" : "none";
     form.style.display = "flex";
@@ -101,7 +109,7 @@ export function profilesView(onPick) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     guarded(async () => {
-      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sampling: sampling.value }) });
+      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sampling: sampling.value, sees: sees.value }) });
       const fresh = !editing, renamed = editing;
       close();
       status.textContent = `Saved ${answer.saved}.`;
@@ -117,7 +125,7 @@ export function profilesView(onPick) {
       const line = element("div", `display:flex;gap:6px;align-items:center;padding:7px 9px;border-radius:7px;border:1px solid #ffffff1f;background:#ffffff08${onPick ? ";cursor:pointer" : ""}`, { title: onPick ? "Use this profile" : "" });
       const words = element("div", "flex:1;min-width:0");
       words.append(element("div", "font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: profile }),
-        element("div", "opacity:.65;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: [host(entry.url), entry.model && entry.model !== "auto" ? entry.model : "no model set", entry.has_key ? "key stored" : "no key"].join(" · ") }));
+        element("div", "opacity:.65;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: [host(entry.url), entry.model && entry.model !== "auto" ? entry.model : "no model set", `sees ${sightWords(entry)}`, entry.has_key ? "key stored" : "no key"].join(" · ") }));
       const quiet = (action) => (event) => { event.stopPropagation(); action(); };
       line.append(words, button("Edit", "", quiet(() => edit(profile, entry))), button("×", "Delete this profile and its key", quiet(guarded(async () => {
         if (!confirm(`Delete the API profile "${profile}" and its stored key?`)) return;
