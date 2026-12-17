@@ -467,9 +467,10 @@ class H3Director(io.ComfyNode):
         references["mode"] = "ref2v" if referenced else "t2v"
         pipe = H3References.execute(pipe, **references).args[0]
         fmt = pipe["settings"]["format"]
-        # an edited video keeps the source's shape
-        if (edit_source is not None or not referenced and opening is not None and references["frame_fit"] == "match first frame") and not fmt.get("closest"):
-            pipe = _frame_format(pipe, opening)
+        # an edited video keeps the source's shape; a given frame sets it unless a ratio was picked over it
+        fitted = last_frame if mode == "l2v" else opening
+        if (edit_source is not None or not referenced and fitted is not None and references["frame_fit"] == "match first frame") and not fmt.get("closest"):
+            pipe = _frame_format(pipe, fitted)
 
         lead, lead_sound = source_video, source_audio
         for clip, item in clips:

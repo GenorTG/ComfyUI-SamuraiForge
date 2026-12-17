@@ -1,6 +1,6 @@
 """Named pieces of work to come back to: the Director's scenes, and the works of every other workflow.
 
-A scene is the Director's stored widgets (prompt, assets, timeline, settings) with its mode. A work is the widgets of every
+A scene is the Director's stored widgets (prompt, assets, timeline, settings) with its mode and the video model its sampling settings are for. A work is the widgets of every
 pack node before the Workflow Presets node, with the kind of workflow it belongs to. Files live in `models/SamuraiForge/scenes`
 and `models/SamuraiForge/works`, encrypted with the key the API profiles use, so a text editor shows nothing legible.
 """
@@ -15,7 +15,7 @@ from .. import data_store
 from .api_profiles import hide, show
 from .chat import unlink
 
-FIELDS = ("parts_json", "story", "settings", "notes", "items", "seed")
+FIELDS = ("parts_json", "story", "settings", "notes", "items", "seed", "model")
 
 
 def _file(name, folder="scenes"):

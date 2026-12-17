@@ -63,14 +63,18 @@ const LABELS = {
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",
   "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
 };
+// the picture or video a mode takes its shape from: an edit always does, a given frame unless a ratio was picked over it
+const FRAME_SHAPE = { i2v: "the first frame", fl2v: "the first frame", l2v: "the last frame" };
+const shapeSource = (get) => (get("scene", "mode") === "edit" ? "the video to edit" : (get("references", "frame_fit") === "match first frame" && FRAME_SHAPE[get("scene", "mode")]) || "");
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
   "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
   ...Object.fromEntries(["api_profile", "api_model_custom", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
-  "format.orientation": (get) => get("format", "aspect") !== "custom" && (!RATIOS.includes(get("format", "aspect")) || !["landscape", "portrait"].includes(get("format", "orientation"))), // the pass list above sets the sizing and the areas
+  "format.aspect": (get) => !shapeSource(get),
+  "format.orientation": (get) => !shapeSource(get) && get("format", "aspect") !== "custom" && (!RATIOS.includes(get("format", "aspect")) || !["landscape", "portrait"].includes(get("format", "orientation"))), // the pass list above sets the sizing and the areas
   "format.megapixels": () => false, "format.sizing": () => false,
-  "format.width": (get) => get("format", "aspect") === "custom", "format.height": (get) => get("format", "aspect") === "custom",
+  "format.width": (get) => !shapeSource(get) && get("format", "aspect") === "custom", "format.height": (get) => !shapeSource(get) && get("format", "aspect") === "custom",
   "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
   "upscale.percent": (get) => get("upscale", "enabled") && get("upscale", "mode") !== "megapixels",
   "upscale.megapixels": (get) => get("upscale", "enabled") && get("upscale", "mode") === "megapixels",
@@ -158,6 +162,8 @@ function director(node) {
     put("settings", JSON.stringify(settings));
   }
 
+  const shapeFrom = () => shapeSource(get);
+
   const onePass = () => get("format", "sizing") === "presets" && get("format", "preset") === "single pass only";
   // the size the second pass ends at, in megapixels
   function finalArea() {
@@ -189,7 +195,7 @@ function director(node) {
       return h3Size({ widgets: [...values, { name: "megapixels", value: area }], inputs: [] }).split("\n")[0].replace("Generates ", "");
     };
     const aspect = get("format", "aspect"), custom = aspect === "custom", two = get("upscale", "enabled") && !onePass();
-    const follows = mode() === "edit" ? "the video to edit" : ["i2v", "fl2v"].includes(mode()) && get("references", "frame_fit") === "match first frame" ? "the first frame" : "";
+    const follows = shapeFrom();
     const shape = follows ? `the shape of ${follows}` : custom ? "a shape set by hand" : aspect === "1:1" ? "1:1 square" : `${aspect} ${get("format", "orientation")}`;
     const size = (area) => follows ? `about ${+Number(area).toFixed(2)} MP` : at(area);
     const lines = upstream("format") ? ["Size: set in the Format node."] : [`Size: ${shape}; ${two ? `first pass ${size(first)}, second pass ends at about ${+finalArea().toFixed(2)} MP, the size of the finished video` : `one pass at ${size(first)}, the size of the finished video`}; rendered at ${FPS} frames a second.`];
@@ -543,7 +549,15 @@ function director(node) {
     button("Rename", "Give this scene another name; its work, chat and saved takes stay with it", () => askName("New name", scene().name, "Rename scene", renameScene)),
     button("Delete", "Delete this scene's saved file", () => deleteScene()),
     nameRow, autosaveLabel, sceneStatus, modeBar);
-  const widgetsNow = () => Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
+  const modelWidget = () => widget(upstreamNodes(node).find((entry) => entry.comfyClass === "SAMURAI_V2_H3_MODEL") || {}, "model_name");
+  const widgetsNow = () => ({ ...Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value])), model: modelWidget()?.value });
+  /** Picks the model a scene was saved with. The value is set without the picker's callback, which would put the model's profile over the scene's own sampling. */
+  function pickModel(name) {
+    const picker = modelWidget();
+    if (!name || !picker || (picker.value !== name && !picker.options.values.includes(name))) return false;
+    picker.value = name;
+    return true;
+  }
   async function sceneList() {
     try {
       const reply = await api.fetchApi("/samuraiforge/scenes");
@@ -607,12 +621,15 @@ function director(node) {
     const data = await reply.json().catch(() => ({}));
     if (!reply.ok) return say(data.error || "The scene could not be read.");
     if (scene().name && scene().autosave !== false) await saveScene(true);
-    for (const [name, value] of Object.entries(data.widgets || {})) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
+    const { model, ...saved } = data.widgets || {}, sampling = section("sampling"), picked = pickModel(model);
+    for (const [name, value] of Object.entries(saved)) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
+    // sampling settings belong to a model: without the scene's own model, those of the model in use stay
+    if (!picked) put("settings", JSON.stringify({ ...json("settings"), sampling }));
     set("scene", "name", data.name);
     tellChat({ type: "open" });
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
     past.length = future.length = 0;
-    sceneStatus.textContent = `Opened ${data.name}.`;
+    sceneStatus.textContent = `Opened ${data.name}.${picked ? "" : model ? ` Its model ${model.split("/").pop()} is not here: the model and sampling in use stay.` : " It was saved without its model: the model and sampling in use stay."}`;
     moveConnection();
     refresh();
   }
@@ -679,7 +696,7 @@ function director(node) {
     gateCancel.style.display = scene().name ? "" : "none";
   }
   gate.append(element("div", "font:600 20px sans-serif", { textContent: "Start a scene" }),
-    element("div", "opacity:.7;text-align:center;max-width:640px;line-height:1.5", { textContent: "A scene holds one video you are working on: its prompt, pictures, videos, sounds, timeline and settings. Name it and pick what it makes; you can change the mode later." }),
+    element("div", "opacity:.7;text-align:center;max-width:640px;line-height:1.5", { textContent: "A scene holds one video you are working on: its prompt, pictures, videos, sounds, timeline, settings and video model. Name it and pick what it makes; you can change the mode later." }),
     gateName, gateCards, element("div", "display:flex;gap:8px"), gateNote, gateSaved);
   gate.children[4].append(gateCreate, gateKeep, gateCancel);
   gate.insertBefore(element("div", "font:600 12px sans-serif;opacity:.8;margin-top:10px", { textContent: "Or open a saved scene" }), gateSaved);
@@ -1240,10 +1257,19 @@ function director(node) {
     const grid = element("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px");
     const ratioList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
     const passList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
+    const match = button("Match input", "The video takes the shape of the picture, so nothing is cut off. Pick a ratio instead and the picture is cropped to it", () => { set("references", "frame_fit", "match first frame"); refresh(); });
+    painters.push(() => {
+      match.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${shapeFrom() ? "#24445a" : "transparent"};display:${FRAME_SHAPE[mode()] ? "" : "none"}`;
+    });
+    ratioList.append(match);
     RATIOS.forEach((aspect) => {
-      const row = button(aspect === "1:1" ? "1:1 (square)" : aspect, "", () => { set("format", "aspect", aspect); refresh(); });
+      const row = button(aspect === "1:1" ? "1:1 (square)" : aspect, "", () => {
+        set("format", "aspect", aspect);
+        if (FRAME_SHAPE[mode()]) set("references", "frame_fit", "crop to workflow aspect");
+        refresh();
+      });
       painters.push(() => {
-        const picked = get("format", "aspect") === aspect;
+        const picked = !shapeFrom() && get("format", "aspect") === aspect;
         row.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${picked ? "#24445a" : "transparent"}`;
       });
       ratioList.append(row);
@@ -1289,15 +1315,22 @@ function director(node) {
     for (const [orientation, label] of [["landscape", "Landscape"], ["portrait", "Portrait"]]) {
       const pick = button(label, "", () => { set("format", "orientation", orientation); refresh(); });
       painters.push(() => {
-        const square = get("format", "aspect") === "1:1";
+        const follows = shapeFrom(), square = Boolean(follows) || get("format", "aspect") === "1:1";
         pick.disabled = square;
-        pick.title = square ? "A square has no layout" : "";
+        pick.title = follows ? `The shape comes from ${follows}` : square ? "A square has no layout" : "";
         pick.style.cssText = `${BUTTON};flex:1${square ? ";opacity:.4" : get("format", "orientation") === orientation ? ON : ""}`;
       });
       layouts.append(pick);
     }
     const shape = element("div", "display:flex;flex-direction:column;gap:8px;min-width:0");
-    shape.append(row("aspect ratio", ratioList), row("layout", layouts));
+    const ratioRow = row("aspect ratio", ratioList), layoutRow = row("layout", layouts);
+    const fixed = element("div", "opacity:.75;line-height:1.5", { textContent: "Aspect ratio: follows the video to edit, so nothing of it is cut off. The megapixels still set its size." });
+    painters.push(() => {
+      const edit = mode() === "edit";
+      ratioRow.style.display = layoutRow.style.display = edit ? "none" : "";
+      fixed.style.display = edit ? "" : "none";
+    });
+    shape.append(ratioRow, layoutRow, fixed);
     grid.append(shape, row("first → second pass", passList), firstRow, secondRow);
     return grid;
   }
@@ -1606,7 +1639,7 @@ function director(node) {
 
   function describe(model) {
     const values = ["width", "height", "aspect", "megapixels", "orientation", "divisible_by"].map((name) => ({ name, value: get("format", name) }));
-    const size = h3Size(upstream("format") || { widgets: values, inputs: [] }).split("\n")[0];
+    const size = shapeFrom() ? `shape of ${shapeFrom()}` : h3Size(upstream("format") || { widgets: values, inputs: [] }).split("\n")[0];
     const total = model.spans.reduce((sum, span) => sum + span.frames, 0) / FPS;
     const referenced = model.assets.some((item) => item.ref !== false && item.enabled !== false);
     summary.textContent = `${model.parts.length} part${model.parts.length === 1 ? "" : "s"} · ${total.toFixed(1)} s · ${referenced ? "reference model" : "video model"} · ${size}${(upstream("upscale")?.widgets.find((entry) => entry.name === "enabled")?.value ?? get("upscale", "enabled")) ? " + second pass" : ""}`;
