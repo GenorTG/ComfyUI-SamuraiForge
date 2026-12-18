@@ -4,6 +4,7 @@ import { api } from "../../scripts/api.js";
 import { createLibrary, thumb, nsfwShown, setNsfwShown, BLUR } from "./samuraiforge_library.js";
 import { PREFIX, ensureRole, upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { worksUI } from "./samuraiforge_works.js";
+import { upload } from "./samuraiforge_refs.js";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 function element(tag, props = {}) {
@@ -279,11 +280,8 @@ function imagePickerUI(node) {
   }
   showNsfw.onchange = () => { setNsfwShown(showNsfw.checked); refresh(); };
   async function uploadImage(file) {
-    const body = new FormData(); body.append("image", file); body.append("type", "input");
-    const response = await api.fetchApi("/upload/image", { method: "POST", body });
-    if (!response.ok) throw new Error(`Upload failed (${response.status})`);
-    const saved = await response.json();
-    change(node, () => { filename.value = `${saved.subfolder ? saved.subfolder + "/" : ""}${saved.name}`; filename.callback?.(filename.value); });
+    const name = await upload(file);
+    change(node, () => { filename.value = name; filename.callback?.(filename.value); });
     status.textContent = ""; refresh();
   }
   function openPicker() {
@@ -316,11 +314,8 @@ function imagePickerUI(node) {
 }
 
 async function uploadInto(node, filename, file) {
-  const body = new FormData(); body.append("image", file); body.append("type", "input");
-  const response = await api.fetchApi("/upload/image", { method: "POST", body });
-  if (!response.ok) throw new Error(`Upload failed (${response.status})`);
-  const saved = await response.json();
-  change(node, () => { filename.value = `${saved.subfolder ? saved.subfolder + "/" : ""}${saved.name}`; filename.callback?.(filename.value); });
+  const name = await upload(file);
+  change(node, () => { filename.value = name; filename.callback?.(filename.value); });
   return filename.value;
 }
 

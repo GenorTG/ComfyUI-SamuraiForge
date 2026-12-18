@@ -30,14 +30,56 @@ function write(node, items) {
   window.dispatchEvent(new CustomEvent("samuraiforge:references", { detail: { node } }));
 }
 
-export async function upload(file) {
+const megabytes = (bytes) => `${(bytes / 2 ** 20).toFixed(bytes < 10 * 2 ** 20 ? 1 : 0)} MB`;
+
+// a card at the bottom right with every file on its way up; fetch has no upload progress, XMLHttpRequest has
+let uploads = null;
+function uploadCard(file) {
+  if (!uploads?.isConnected) {
+    uploads = document.createElement("div");
+    uploads.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:10050;width:300px;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--comfy-menu-bg,#222);border:1px solid #555;border-radius:8px;box-shadow:0 4px 16px #0008;font-size:12px;color:#ddd";
+    document.body.append(uploads);
+  }
+  const row = document.createElement("div");
+  const label = document.createElement("div");
+  label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+  const track = document.createElement("div");
+  track.style.cssText = "height:6px;margin-top:4px;background:#333;border-radius:3px;overflow:hidden";
+  const bar = document.createElement("div");
+  bar.style.cssText = "height:100%;width:0;background:#4caf7d";
+  track.append(bar);
+  row.append(label, track);
+  uploads.append(row);
+  const show = (text, share) => { label.textContent = text; bar.style.width = `${Math.round(share * 100)}%`; };
+  show(`Uploading ${file.name}: 0% of ${megabytes(file.size)}`, 0);
+  return {
+    progress: (sent, total) => show(sent < total ? `Uploading ${file.name}: ${Math.round(sent / total * 100)}% of ${megabytes(total)}` : `Saving ${file.name}…`, sent / total),
+    done: (error) => {
+      if (error) { show(`Upload of ${file.name} failed: ${error}`, 1); bar.style.background = "#c0504d"; }
+      setTimeout(() => { row.remove(); if (!uploads.childElementCount) uploads.remove(); }, error ? 6000 : 600);
+    },
+  };
+}
+
+export function upload(file) {
   const body = new FormData();
   body.append("image", file, file.name);
   body.append("type", "input");
-  const response = await api.fetchApi("/upload/image", { method: "POST", body });
-  if (!response.ok) throw new Error(await response.text());
-  const data = await response.json();
-  return data.subfolder ? `${data.subfolder}/${data.name}` : data.name;
+  const card = uploadCard(file);
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", api.apiURL("/upload/image"));
+    if (api.user) request.setRequestHeader("Comfy-User", api.user);
+    request.upload.onprogress = (event) => event.lengthComputable && card.progress(event.loaded, event.total);
+    request.onload = () => {
+      if (request.status !== 200) { card.done(request.statusText || request.status); return reject(new Error(request.responseText || `Upload failed (${request.status})`)); }
+      card.done();
+      const data = JSON.parse(request.responseText);
+      resolve(data.subfolder ? `${data.subfolder}/${data.name}` : data.name);
+    };
+    request.onerror = () => { card.done("connection lost"); reject(new Error("Upload failed: connection lost")); };
+    request.send(body);
+  });
 }
 
 export function viewUrl(file) {
