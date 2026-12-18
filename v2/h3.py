@@ -20,6 +20,8 @@ import comfy.samplers
 import comfy.model_management
 import comfy.model_prefetch
 from comfy_api.latest import io, ui, InputImpl
+from comfy_execution.utils import get_executing_context
+from server import PromptServer
 from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio, nodes_upscale_model
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
@@ -1027,6 +1029,20 @@ VISUALLY_LOSSLESS = "visually lossless (auto)"
 DOWNSCALE_METHODS = ["auto", "area", "bicubic", "bilinear", "lanczos", "nearest-exact", "upscale model"]
 
 
+def downscale_models():
+    """Upscale models, the fast video ones (models/upscale_models/fast for video) first."""
+    names = folder_paths.get_filename_list("upscale_models")
+    return sorted(names, key=lambda name: not name.replace("\\", "/").startswith("fast for video/")) or ["(no models found)"]
+
+
+def status(text):
+    """A step of a long node: in the console and as the line under the running node."""
+    say(text)
+    context = get_executing_context()
+    if context:
+        PromptServer.instance.send_progress_text(text, context.node_id)
+
+
 def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
     """A smaller copy of a clip. Half per side averages each 2x2 block, which undoes the 2x VAE decode exactly: the noise
     averages out and the detail stays, so it looks sharper than a clip rendered at that size. Auto takes area for half per
@@ -1041,13 +1057,20 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
     out = torch.empty((count, *size, images.shape[3]), dtype=images.dtype, device=images.device)
     blur = torch.tensor([1.0, 2.0, 1.0], device=device)
     blur = (blur[:, None] * blur[None, :] / 16).expand(images.shape[3], 1, 3, 3)
-    # a model works on frames many times larger: a few at a time
+    # a model works on frames many times larger: a few at a time, in half precision when it allows (about 2.7x faster
+    # than the core node's float32, no visible change), in 1024 tiles (1.5x faster than 512 for small video models, under
+    # 4 GB with four 4x frames)
     step = 4 if method == "upscale model" else 16
+    if method == "upscale model":
+        dtype = torch.float16 if upscaler.supports_half and comfy.model_management.should_use_fp16(device) else torch.float32
+        upscaler.model.to(dtype)
+        comfy.model_management.load_models_gpu([upscaler.patcher], memory_required=4 * 2**30, force_full_load=True)
+    bar = comfy.utils.ProgressBar(count)
     for start in range(0, count, step):
-        chunk = images[start:start + step]
+        chunk = images[start:start + step].to(device).movedim(-1, 1)
         if method == "upscale model":
-            chunk = nodes_upscale_model.ImageUpscaleWithModel.execute(upscaler, chunk).args[0]
-        chunk = chunk.to(device).movedim(-1, 1)
+            chunk = comfy.utils.tiled_scale(chunk, lambda tile: upscaler(tile.to(dtype)).float(), tile_x=1024, tile_y=1024, overlap=32,
+                                            upscale_amount=upscaler.scale, output_device=device)
         if method == "lanczos":
             chunk = comfy.utils.common_upscale(chunk, size[1], size[0], "lanczos", "disabled")
         elif method in ("bicubic", "bilinear"):
@@ -1058,6 +1081,7 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
             soft = F.conv2d(F.pad(chunk, (1, 1, 1, 1), mode="replicate"), blur.to(chunk.dtype), groups=chunk.shape[1])
             chunk = torch.lerp(soft, chunk, 1 + sharpen)
         out[start:start + step] = chunk.clamp_(0, 1).movedim(1, -1).to(out.device, out.dtype)
+        bar.update(len(chunk))
     return out
 
 
@@ -1103,8 +1127,9 @@ class H3PreviewSave(io.ComfyNode):
             io.Combo.Input("downscale_method", options=DOWNSCALE_METHODS, default="auto", optional=True, display_name="downscale method",
                            tooltip="How the copy is made smaller. Auto: area for half per side, bicubic for megapixels. Area averages pixels; nearest-exact keeps them hard. "
                                    "Upscale model draws the frames larger with the model below first, then averages them down: slower, often more detail."),
-            io.Combo.Input("downscale_model", options=folder_paths.get_filename_list("upscale_models") or ["(no models found)"], optional=True, display_name="downscale model",
-                           tooltip="The upscale model the upscale model method uses.")],
+            io.Combo.Input("downscale_model", options=downscale_models(), default=downscale_models()[0], optional=True, display_name="downscale model",
+                           tooltip="The upscale model the upscale model method uses. The ones in \"fast for video/\" are small models that do a "
+                                   "10 second 1080p clip in about 20 seconds; the others can take minutes.")],
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
@@ -1145,12 +1170,14 @@ class H3PreviewSave(io.ComfyNode):
         full, _, _, _, _ = folder_paths.get_save_image_path(filename_prefix, root, images.shape[2], images.shape[1])
         if os.path.commonpath((os.path.realpath(full), os.path.realpath(root))) != os.path.realpath(root):
             raise ValueError("Video filename prefix must stay within the output directory.")
+        frames, size = int(images.shape[0]), f"{int(images.shape[2])}x{int(images.shape[1])}"
+        status(f"{'Saving' if save else 'Previewing'} {filename_prefix}: {frames} frames {size}, {codec} {speed} q{quality}")
         encode_begin = time.perf_counter()
         saved = video_save.SAMURAI_SaveVideo().save(images, fps, filename_prefix, codec, speed,
             rate_control, quality, bitrate_mbit, bit_depth, save, pingpong, save_metadata, audio=audio,
             audio_bitrate_kbps=audio_bitrate_kbps, show_preview=show_preview, loop_preview=loop_preview,
             autoplay_preview=autoplay_preview, film_grain=film_grain)
-        say(f"save: {codec} {speed} q{quality} {int(images.shape[2])}x{int(images.shape[1])} in {time.perf_counter() - encode_begin:.1f}s")
+        status(f"{'Saved' if save else 'Previewed'} {filename_prefix}: {frames} frames {size} in {time.perf_counter() - encode_begin:.1f}s")
         item = saved["ui"]["images"][0]
         path = os.path.join(root, item["subfolder"], item["filename"])
         video = InputImpl.VideoFromFile(path)
@@ -1159,8 +1186,13 @@ class H3PreviewSave(io.ComfyNode):
         # a downscaled copy is the run's one result: the full video stays on disk, unshown
         if downscaled_copy != "off":
             upscaler = nodes_upscale_model.UpscaleModelLoader.execute(downscale_model).args[0] if downscale_method == "upscale model" else None
+            target = "half per side" if downscaled_copy == "half per side" else f"{downscaled_megapixels} MP"
+            status(f"Downscaling {frames} frames to {target} with {downscale_method}" + (f" ({downscale_model})" if upscaler else "") + (f", sharpen {downscaled_sharpen}" if downscaled_sharpen > 0 else ""))
             small = shrunk(images, downscaled_copy, downscaled_megapixels, downscaled_sharpen, downscale_method, upscaler)
             kept = save and save_downscaled
+            small_size = f"{int(small.shape[2])}x{int(small.shape[1])}"
+            status(f"{'Saving' if kept else 'Previewing'} the downscaled copy {filename_prefix}_downscaled: {small_size}")
+            encode_begin = time.perf_counter()
             copy = video_save.SAMURAI_SaveVideo().save(small, fps, filename_prefix + "_downscaled", codec, speed,
                 rate_control, quality, bitrate_mbit, bit_depth, kept, pingpong, save_metadata, audio=audio,
                 audio_bitrate_kbps=audio_bitrate_kbps, film_grain=film_grain)
@@ -1169,6 +1201,7 @@ class H3PreviewSave(io.ComfyNode):
             video = InputImpl.VideoFromFile(os.path.join(small_root, item["subfolder"], item["filename"]))
             views = {"final": dict(item, kind="video")}
             shown_type = io.FolderType.output if kept else io.FolderType.temp
+            status(f"{'Saved' if kept else 'Previewed'} the downscaled copy {small_size} in {time.perf_counter() - encode_begin:.1f}s; it is the shown result")
             del small
         result = evolve(pipe, section="output", settings={"save": save, "codec": codec, "speed": speed,
             "rate_control": rate_control, "quality": quality, "bitrate_mbit": bitrate_mbit, "bit_depth": bit_depth,
@@ -1202,6 +1235,7 @@ class H3FirstPassPreview(io.ComfyNode):
         elif pipe["artifacts"].get("latent") is None:
             return io.NodeOutput(pipe)
         else:
+            status(f"Decoding the first pass with {decode_with}")
             preview = decode(pipe, **{**pipe["settings"].get("decode", {}), "decode_with": decode_with},
                              keep_models=pipe["settings"].get("speedup", {}).get("keep_models_for_first_pass", False))
         # the first pass runs at the model's own frame rate; interpolation behind this node raised the pipe's timing
