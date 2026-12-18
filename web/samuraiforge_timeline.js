@@ -140,34 +140,14 @@ export function timeline(actions) {
       element("span", "background:#0006;border-radius:3px;padding:1px 5px;font-weight:400;font-size:10px", { textContent: partMode(model, index) }));
     if (part.source && part.source !== "raw") title.append(element("span", "background:#7a4fb0;border-radius:3px;padding:1px 5px;font-size:10px", { textContent: "writer" }));
     const text = element("div", "padding:2px 14px 4px 8px;font:12px/1.35 sans-serif;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;white-space:pre-wrap",
-      { textContent: part.text || (model.pending ? "Written from your video prompt when it is planned." : "Click and describe what happens in this part.") });
+      { textContent: part.text || "Planned from your video prompt when the video runs." });
     if (!part.text) text.style.opacity = ".55";
-    const edge = grip("right");
-    edge.title = "Drag to change how long this part is";
-    box.append(title, text, edge);
+    box.append(title, text);
     if (index && part.new_scene) {
       box.style.borderLeft = "4px solid #ff9f43";
       box.title = "Cuts to a new scene";
     }
-    edge.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-      const before = Number(part.seconds ?? model.fallback);
-      let value = before;
-      drag(event, (delta) => {
-        value = Math.min(30, Math.max(1, Math.round((before + delta) * 2) / 2));
-        box.style.width = `${value * pps}px`;
-        title.children[1].textContent = `${value} s`;
-      }, (moved) => { if (moved) actions.resizePart(index, value); });
-    });
-    box.addEventListener("pointerdown", (event) => {
-      drag(event, (delta) => { box.style.transform = `translateX(${delta * pps}px)`; box.style.zIndex = 5; box.style.opacity = ".85"; },
-        (moved, next) => {
-          if (!moved) return actions.select({ type: "part", index });
-          const frame = secondsAt(next) * FPS;
-          actions.movePart(index, partAt(model.spans, Math.max(0, frame)));
-        });
-    });
-    box.addEventListener("dblclick", () => actions.write(index));
+    box.addEventListener("pointerdown", () => actions.select({ type: "part", index }));
     lane.append(box);
   }
 
@@ -249,7 +229,7 @@ export function timeline(actions) {
     const words = [part.sound, part.music && `music: ${part.music}`].filter(Boolean).join(" · ");
     box.append(element("div", "padding:7px 8px;font:11px sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: words || "as the whole video" }));
     if (!words) box.style.opacity = ".5";
-    box.addEventListener("pointerdown", () => actions.write(index, "sound"));
+    box.addEventListener("pointerdown", () => actions.select({ type: "part", index }));
     lane.append(box);
   }
 
@@ -302,10 +282,7 @@ export function timeline(actions) {
       return cell;
     }));
     canvas.style.width = `${x(total()) + 60}px`;
-    const more = element("button", `position:absolute;left:${x(total()) + 8}px;top:30px;width:40px;height:96px;cursor:pointer;font:20px sans-serif;color:#cfe;background:#ffffff10;border:1px dashed #fff4;border-radius:6px`,
-      { type: "button", textContent: "+", title: "Add a part" });
-    more.addEventListener("click", () => actions.addPart());
-    canvas.replaceChildren(ruler(), ...TRACKS.map(lane), more, head);
+    canvas.replaceChildren(ruler(), ...TRACKS.map(lane), head);
     scroll.scrollLeft = keep;
     cursor(model.playhead);
   }

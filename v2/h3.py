@@ -239,7 +239,12 @@ def check_syntax(text, mode):
 def repaired(text, pipe, mode):
     """The prompt with the sections and sound lines H3 needs filled in."""
     from .prompting import _h3_repair_audio, _h3_repair_sections
-    return _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+    text = _h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode)
+    # H3 reads only , . ? ! inside a spoken line: dashes, ellipses and colons become pauses it knows
+    def marks(match):
+        said = re.sub(r"\s*(?:\.{2,}|[\u2026\u2014\u2013;:])\s*", ", ", match.group(1))
+        return "<d>" + re.sub(r",\s*$", ".", said.strip()) + "</d>"
+    return re.sub(r"<d>(.*?)</d>", marks, text, flags=re.S)
 
 
 def carried_count(pipe, available):
@@ -647,13 +652,15 @@ class H3UpscaleSettings(io.ComfyNode):
             io.Combo.Input("mode", options=["megapixels", "percent simplified", "percent per side", "format preset"], default="megapixels",
                            tooltip="Megapixels sets the second pass area (0.5 to 1.0). Percent simplified scales the pixel area, so 200 doubles it. Percent per side scales width and height, so 200 makes four times the pixels. The aspect never changes."),
             io.Float.Input("percent", default=200.0, min=100.0, max=800.0, step=5.0),
-            io.Float.Input("megapixels", default=1.0, min=0.05, max=64.0, step=0.05)])
+            io.Float.Input("megapixels", default=1.0, min=0.05, max=64.0, step=0.05),
+            io.Combo.Input("audio_from", options=["first pass", "second pass"], default="first pass", optional=True,
+                           tooltip="Which pass the Director's soundtrack comes from. The second pass rebuilds the sound in its few refine steps, which flattens voices; the first pass keeps the sound of its full sampling.")])
 
     @classmethod
-    def execute(cls, pipe=None, upscale_model="", enabled=False, mode="percent", percent=200.0, megapixels=1.0):
+    def execute(cls, pipe=None, upscale_model="", enabled=False, mode="percent", percent=200.0, megapixels=1.0, audio_from="first pass"):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         return io.NodeOutput(evolve(pipe, section="upscale", settings={"model": upscale_model, "enabled": enabled,
-            "mode": mode, "percent": percent, "megapixels": megapixels}, invalidate=OUTPUTS))
+            "mode": mode, "percent": percent, "megapixels": megapixels, "audio_from": audio_from}, invalidate=OUTPUTS))
 
 
 class H3LatentUpscale(io.ComfyNode):

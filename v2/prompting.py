@@ -1115,6 +1115,12 @@ def _shot_budget(seconds):
     return 1 if seconds <= 5.5 else 2 if seconds <= 9.5 else 3 if seconds <= 13.5 else 5
 
 
+# H3 gives each speaker ID its own voice; a line without one gets the model's one default voice for that sex
+_H3_SPEAKERS = ("Write every spoken line as H3 needs it: the first time a person speaks, their voice in a few words (age, pitch, timbre, pace, accent), "
+                "then their ID and how this line is delivered, then the words: \"the woman in her fifties with a low, clipped alto voice (S1) says sharply: <d>[English] ...</d>\". "
+                "Later lines of the same person keep their ID: \"(S1) cuts in:\". Two people of the same sex get clearly different voices.")
+
+
 def _clip_length_line(seconds):
     """A small writer overlooks a length stated only in the system prompt, so the request ends with it."""
     shots = _shot_budget(seconds)
@@ -1155,6 +1161,9 @@ def _h3_issues(text, mode, context):
     for label, count in (("Picture", context["picture_count"]), ("Video", context["video_count"]), ("Audio", len(context["audio"]))):
         if any(int(number) < 1 or int(number) > count for number in re.findall(rf"<{label}\s+(\d+)>", text)):
             issues.append(f"unknown {label} reference label")
+    description = re.split(r"(?m)^overall_soundscape:", text)[0]
+    if any(not re.search(r"\(S\d", before) for before in re.findall(r"([^<]{0,240})<d>", description)):
+        issues.append("a spoken line has no speaker ID: put (S1), (S2) right before each <d>, with the speaker's voice described the first time they speak")
     seconds = float(context.get("duration") or 5)
     if _late_shots(text, seconds):
         issues.append(f"a shot or action is timed after the {seconds:.2f} second clip has ended")
@@ -1264,8 +1273,8 @@ def _positive(line):
 
 _GARMENT = re.compile(r"(?i)\b(?:bras?|bralettes?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?|shorts|jeans|pants|trousers|t-shirts?|shirts?|tank tops?|crop tops?|camisoles?|rompers?|bodysuits?|leotards?|sweaters?|hoodies?|jackets?|coats?|dress|skirts?|robe)\b")
 _NEGATED = re.compile(r"(?i)\b(?:no|without|not wearing|free of|bare of)\b")
-# sources a writer invents for room tone; the video model then draws them into the room
-_AMBIENT_SOURCE = re.compile(r"(?i)\b(?:fans?|fridge|refrigerator|air[- ]condition\w*|traffic|rain|thunder|birds?|clock|radio|television|tv|sirens?|crickets|city|street|wind)\b")
+# devices a writer invents for room tone; the video model then draws them into the room. Weather, nature and the street stay: they are heard, not shown
+_AMBIENT_SOURCE = re.compile(r"(?i)\b(?:fans?|fridge|refrigerator|air[- ]condition\w*|clock|radio|television|tv)\b")
 
 
 def _drop_unrequested_garments(text, request):
@@ -2027,6 +2036,8 @@ class ImagePromptWriter(io.ComfyNode):
         if cls.H3:
             if not length_words and not preset.endswith("(legacy)"):
                 user_text += "\n\n" + _H3_DEPTH
+            if prompt.get("speech") or re.search(r'["\u201c][^"\u201d\n]{2,}["\u201d]', requested):
+                user_text += "\n\n" + _H3_SPEAKERS
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
             # as with the clip length, a small writer follows what the request ends with
@@ -2123,7 +2134,7 @@ class ImagePromptWriter(io.ComfyNode):
                             say(f" H3 writer: {len(notes)} point{'s' if len(notes) != 1 else ''} looked at again.")
                     if sound_sections:
                         # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
-                        sound_user = ("Name the sound for this clip. Every sound comes from a person, an action or a thing the clip already shows; add no other source such as a fan, fridge, traffic or rain." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
+                        sound_user = ("Name the sound for this clip, in layers: the ambience that fits the place (weather, nature, the street or the building around it), the sounds of each action, then breathing and other sounds of the people. Add no device the clip does not show, such as a fan, fridge, TV or radio. Talking and spoken words stay out of it: they are in the shots." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
                                       + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text + sound_brief)
                         # the picture call may have written a soundscape of its own: only its description counts as shown
                         shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
@@ -2137,7 +2148,7 @@ class ImagePromptWriter(io.ComfyNode):
                             if "overall_soundscape" in audio_text and not _sound_echoes(audio_text, prompt):
                                 break
                             sound_user += ("\n\nNothing in the clip makes these sounds, leave them out: " + ", ".join(invented) + "." if invented else
-                                           "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, voices, foley, effects. Use the direction as a guide and never repeat it word for word.")
+                                           "\n\nWrite overall_soundscape as your own description of what is heard in this clip: room tone, foley, effects, breathing. Use the direction as a guide and never repeat it word for word.")
                         if "overall_soundscape" in audio_text:
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()

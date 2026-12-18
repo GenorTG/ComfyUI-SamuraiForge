@@ -25,10 +25,10 @@ Sharing out the lines:
 
 Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, no actions, no poses, nothing that is put on, taken off, picked up or changed during the video.
 ABOUT: two or three sentences on what happens over the whole video, from beginning to end
-CHARACTERS: one line per person as "name: female or male, then age, face, hair, body and clothes as the prompt gives them". The name is how every clip will call them: the prompt's own name or a short one such as "the grey-haired baker". The list of who is in the prompt gives the names and the words that have to be there; add only what it leaves open and nothing that goes against it, and leave out what is not known. For a person shown in reference material, use the reference's name and write only what the prompt itself says about them, such as their clothes; their looks are added from the picture
+CHARACTERS: one line per person as "name: female or male, then age, face, hair, body and clothes as the prompt gives them, then their voice". The voice is pitch, timbre, pace and accent, such as "a low, husky voice, slow and teasing"; the prompt's own words when it gives one, else one that fits the person, and two people of the same sex never get the same voice. The name is how every clip will call them: the prompt's own name or a short one such as "the grey-haired baker". The list of who is in the prompt gives the names and the words that have to be there; add only what it leaves open and nothing that goes against it, and leave out what is not known. For a person shown in reference material, use the reference's name and write only what the prompt itself says about them, such as their clothes; their looks are added from the picture
 PLACE: the place, its fixed objects and where they stand. The background of a person's reference picture is only a backdrop, never the place. With no place in the prompt, choose one that fits what happens
 LOOK: the light, colours and visual style
-SOUNDSCAPE: the background sound that runs under the whole video, only from things the prompt or PLACE already has
+SOUNDSCAPE: the background sound that runs under the whole video: the ambience that fits PLACE (weather, nature, the street or the building around it) and the sounds of what goes on, with no device PLACE does not have
 MUSIC: the score, or N/A when the prompt asks for none
 REFERENCES: one line per reference as "name: what it shows, to keep the same", or N/A without references
 THROUGHOUT: the numbers of the lines that hold for the whole video, or none
@@ -57,7 +57,7 @@ end: the last instant as a still picture: who is where, in what pose, holding wh
 
 SHEET = """You check a fact sheet that someone else made from a user's video prompt. You did not write it. The sheet says who the people are and what they look like and wear, what the place is, and how the picture looks (light, colours, film look). Every clip of the video is drawn from it, so a wrong look there is wrong everywhere.
 
-The sheet never holds actions, events, spoken words, sounds, camera moves or things that only turn up later. They are left out on purpose and written elsewhere: their absence is no fault, and one that is in the sheet is a fault to take out.
+The sheet never holds actions, events, spoken words, sounds, camera moves or things that only turn up later; a person's voice (pitch, timbre, pace, accent) is part of who they are and does belong under CHARACTERS. They are left out on purpose and written elsewhere: their absence is no fault, and one that is in the sheet is a fault to take out.
 
 Work through it in writing: list every descriptive fact of the prompt (hair, glasses, clothes, colours, age, body, place, weather, time of day, light, film look) and whose it is, one per line, and after each write "there", "missing" or "different: " with what the sheet has. Looks the prompt leaves open are filled in by the sheet, which is welcome as long as they contradict nothing.
 
@@ -487,8 +487,25 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     return planned
 
 
+# the last plans by what they were made from: a run with the same seed and the same words keeps its plan, approved or corrected
+_made = {}
+
+
 def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
-    """The plan of the whole video, approved on the page when it is asked to be."""
+    """The plan of the whole video, made from the seed and approved on the page when it is asked to be."""
+    settings = pipe.get("settings", {})
+    made_from = h3_runs.digest([seed, {name: auto.get(name) for name in ("script", "seconds", "slice", "ask_plan", "chat_check")}, assets,
+                                {name: settings.get(name) for name in ("parts", "prompt", "loras", "references", "writer_llm", "writer_options")},
+                                pipe["artifacts"].get("reference_images"), pipe["artifacts"].get("active_loras")])
+    if made_from not in _made:
+        approved = _planned(node_id, pipe, auto, assets, seed, writer_model, progress_text)
+        while len(_made) >= 16:
+            del _made[next(iter(_made))]
+        _made[made_from] = approved
+    return _made[made_from]
+
+
+def _planned(node_id, pipe, auto, assets, seed, writer_model, progress_text):
     lengths = clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
     open_page = node_id is not None and h3_runs.watched()
     asks, checks = auto.get("ask_plan", False) and open_page, auto.get("chat_check", False) and open_page

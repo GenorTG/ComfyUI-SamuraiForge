@@ -438,8 +438,10 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0
     tensors = {}
     t_refine = 0.0
     if pipe["settings"].get("upscale", {}).get("enabled", False):
+        # the first pass's sound is always kept: the refine pass rebuilds it in a few steps, and the soundtrack comes from it by default
+        first_video, tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
         if keep_first_pass:
-            tensors["first_video"], tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
+            tensors["first_video"] = first_video
         save_first_pass(working, node_id, index)
         working = h3.H3LatentUpscale.execute(working).args[0]
         t2 = time.perf_counter()
@@ -615,7 +617,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 record, tensors = saved
                 seed, fresh = record["seed"], False
             t_dec = time.perf_counter()
-            decoded = h3.decode(restore(working, record, tensors), **pipe["settings"].get("decode", {}))
+            decoded = h3.decode(restore(working, record, tensors), **{"audio_from": pipe["settings"].get("upscale", {}).get("audio_from", "first pass"), **pipe["settings"].get("decode", {})})
             say(f"Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s")
             # Only decoded clips are retained for resume and continuity: a retained model patcher's refcount would pin
             # staged weights in VRAM, and two decoded clips on the card OOM a 16 GB GPU

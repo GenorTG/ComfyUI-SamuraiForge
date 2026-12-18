@@ -663,11 +663,13 @@ function buildUI(node) {
     const all = [...stored, ...entries.filter((entry) => !stored.some((item) => item.name === entry.name)).map((entry) => normalize(blankRow(entry.name)))].sort(byName);
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found = (item) => words.every((word) => `${item.name} ${(known.get(item.name)?.words || []).join(" ")}`.toLowerCase().includes(word));
-    const groups = { on: [], off: [], other: [], hidden: [] };
+    const groups = { on: [], off: [], hidden: [] };
+    const others = (made) => { groups[`other:${made || ""}`] ||= []; return `other:${made || ""}`; }, titleOf = (made) => FAMILIES[made] || made;
     for (const item of all) {
       const entry = known.get(item.name), active = item.enabled !== false || item.refine?.enabled;
-      groups[active ? "on" : hidden.has(item.name) ? "hidden" : !family || !entry || entry.family === family ? "off" : "other"].push(item);
+      groups[active ? "on" : hidden.has(item.name) ? "hidden" : !family || !entry || entry.family === family ? "off" : others(entry.family)].push(item);
     }
+    const otherKeys = Object.keys(groups).filter((key) => key.startsWith("other:")).sort((a, b) => (a === "other:") - (b === "other:") || titleOf(a.slice(6)).localeCompare(titleOf(b.slice(6))));
     const shown = Object.fromEntries(Object.entries(groups).map(([key, items]) => [key, items.filter(found)]));
     list.replaceChildren();
     const put = (key, title, folds, tip = "") => {
@@ -681,7 +683,8 @@ function buildUI(node) {
     };
     put("on", "On", false);
     put("off", family ? `${FAMILIES[family] || family}, off` : "Off", false);
-    put("other", "Other and unknown models", true, "LoRAs made for another model, or whose file does not say for which");
+    // one folded group for each other model
+    for (const key of otherKeys) put(key, key === "other:" ? "Unknown model" : titleOf(key.slice(6)), true, key === "other:" ? "LoRAs whose file does not say which model they are for" : "LoRAs made for another model than the connected one");
     put("hidden", "Hidden", true, "LoRAs you moved out of the way with hide");
     if (!list.children.length) list.append(el("div", { className: "pflora-empty", textContent: query ? `No LoRA matches “${query}”.` : "No LoRAs in the loras folder." }));
     list.scrollTop = scroll;
@@ -699,6 +702,7 @@ function buildUI(node) {
       // the edit LoRAs belong to the edit modes, not to the list: the mode turns them on
       const data = await response.json();
       hidden = new Set(data.hidden);
+      for (const { key, label } of data.families || []) FAMILIES[key] ||= label;
       entries = (data.loras || []).filter((entry) => !/identity[ _-]?edit|general[ _-]?edit|moss_image_edit/i.test(entry.name || ""));
       render();
     } catch (error) {

@@ -338,23 +338,19 @@ def lay_over(audio, clips, load, lead):
 
 
 def fill_blanks(pipe, referenced, planned):
-    """The plan's sound, music and reference descriptions where the user left them empty: (pipe, what was filled, for the page to keep)."""
+    """The pipe with the plan's sound, music and reference descriptions where the user left them empty."""
     prompt = dict(pipe["settings"]["prompt"])
-    filled = {"notes": {}, "assets": {}}
     for name in ("soundscape", "music"):
         if prompt.get(name, "") in ("", "N/A") and planned.get(name, "") not in ("", "N/A"):
-            prompt[name] = filled["notes"][name] = planned[name]
+            prompt[name] = planned[name]
     pipe = evolve(pipe, section="prompt", settings=prompt)
     found = planned.get("references", {})
-    for item in referenced:
-        if not item.get("description", "").strip() and found.get(item["name"].lower()):
-            filled["assets"][item["id"]] = found[item["name"].lower()]
-    if filled["assets"]:
-        names = {item["name"]: filled["assets"][item["id"]] for item in referenced if item["id"] in filled["assets"]}
+    names = {item["name"]: found[item["name"].lower()] for item in referenced if not item.get("description", "").strip() and found.get(item["name"].lower())}
+    if names:
         references = pipe["settings"]["references"]
         described = [dict(entry, description=names.get(entry["name"], entry["description"])) for entry in references["descriptions"]]
         pipe = evolve(pipe, section="references", settings=dict(references, descriptions=described))
-    return pipe, filled
+    return pipe
 
 
 class H3Director(io.ComfyNode):
@@ -366,7 +362,7 @@ class H3Director(io.ComfyNode):
                       inputs=[Pipe.Input("pipe", optional=True),
                               io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True,
                                            tooltip="The first part's seed; later parts count up from it unless a part has its own."),
-                              io.String.Input("parts_json", default='[{"text":"", "seconds":5}]', multiline=True),
+                              io.String.Input("parts_json", default='[{"text":"", "seconds":5}]', multiline=True, tooltip="Not read any more: every run plans its own clips. Kept so that saved workflows load."),
                               io.String.Input("story", default="", multiline=True, tooltip="What holds for every part: who is who, the look, the place."),
                               io.String.Input("settings", default="{}", multiline=True, tooltip="The timeline's clips and every setting the node's panel shows, as JSON."),
                               io.String.Input("notes", default="{}", multiline=True, tooltip="Negative prompt, soundscape and music, as JSON."),
@@ -526,25 +522,17 @@ class H3Director(io.ComfyNode):
             if not script:
                 raise ValueError("Write the video prompt in the Director first.")
             run["review"] = saved.get("run", {}).get("review", False)
-            plan_story = auto.get("plan_story", "")
-            # plan_mode: "each run" (default) re-plans every run, "lock" reuses the plan on the timeline,
-            # "keep" re-plans now and leaves the new plan for the next runs. Only "lock" keeps the old plan.
-            plan_mode = auto.get("plan_mode", "each run")
-            reuse = plan_mode == "lock" and auto.get("planned") is True
-            if not reuse:
-                about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
-                about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
-                typed = evolve(pipe, section="parts", settings={"story": story.strip()})
-                # one clip is the whole idea: nothing to share out, so its prompt is written straight from the user's words
-                alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-                planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", True) else
-                           h3_plan.plan(node_id, typed, auto, about, seed, writer_model))
-                plan_story, auto = h3_plan.story_of(planned), dict(auto, plan_about=planned.get("about", ""))
-                parts_json = json.dumps(planned["parts"])
-                pipe, filled = fill_blanks(pipe, referenced, planned)
-                if node_id is not None:
-                    PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story,
-                                                    "plan_about": auto["plan_about"], "filled": filled}, PromptServer.instance.client_id)
+            about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
+            about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
+            typed = evolve(pipe, section="parts", settings={"story": story.strip()})
+            # one clip is the whole idea: nothing to share out, so its prompt is written straight from the user's words
+            alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
+            planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", True) else
+                       h3_plan.plan(node_id, typed, auto, about, seed, writer_model))
+            plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
+            pipe = fill_blanks(pipe, referenced, planned)
+            if node_id is not None:
+                PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story}, PromptServer.instance.client_id)
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:

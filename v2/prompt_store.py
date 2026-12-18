@@ -1,4 +1,4 @@
-"""Local-only store for saved prompts and plans.
+"""Local-only store for saved prompts.
 
 Nothing here is tracked by git. The browser sends the text; the server only
 stores and lists files by name, never interpreting their contents.
@@ -13,13 +13,13 @@ from .. import data_store
 
 USER = data_store.ROOT
 ROOT = USER / "saved_prompts"
-KINDS = ("prompts", "plans")
+KINDS = ("prompts",)
 NAME = re.compile(r"^[\w .()-]+\.json$")
 
 
 def _folder(kind):
     if kind not in KINDS:
-        raise ValueError("kind must be prompts or plans")
+        raise ValueError("kind must be prompts")
     path = ROOT / kind
     path.mkdir(parents=True, exist_ok=True)
     return path

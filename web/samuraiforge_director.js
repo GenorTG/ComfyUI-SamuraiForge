@@ -3,7 +3,6 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
 import { openLibrary, openMediaLibrary, previewFocus, upload, viewUrl } from "./samuraiforge_refs.js";
-import { readParts } from "./samuraiforge_h3_long.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { tellChat } from "./samuraiforge_works.js";
@@ -30,7 +29,7 @@ const SECTIONS = [
   { group: "Size and sampling", title: "Size and length", sizes: true,
     fields: [...fields("format", "sizing", "aspect", "megapixels", "orientation", "width", "height", "divisible_by")] },
   { group: "Size and sampling", title: "Sampling", fields: fields("sampling", ...SAMPLING) },
-  { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model") },
+  { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model", "audio_from") },
   { group: "Size and sampling", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
   { group: "Size and sampling", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
   { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
@@ -56,7 +55,7 @@ const OWN_DEFAULTS = { "continuity.memory_frames": 3 };
 const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
-  "upscale.megapixels": "second pass MP", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.source": "parts are", "notes.negative_goes_to": "negative goes to",
+  "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.source": "parts are", "notes.negative_goes_to": "negative goes to",
   "writer.writer_preset": "template", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
@@ -75,7 +74,7 @@ const SHOWN = {
   "format.orientation": (get) => !shapeSource(get) && get("format", "aspect") !== "custom" && (!RATIOS.includes(get("format", "aspect")) || !["landscape", "portrait"].includes(get("format", "orientation"))), // the pass list above sets the sizing and the areas
   "format.megapixels": () => false, "format.sizing": () => false,
   "format.width": (get) => !shapeSource(get) && get("format", "aspect") === "custom", "format.height": (get) => !shapeSource(get) && get("format", "aspect") === "custom",
-  "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
+  "upscale.upscale_model": (get) => get("upscale", "enabled"), "upscale.audio_from": (get) => get("upscale", "enabled"), "upscale.mode": (get) => get("upscale", "enabled"),
   "upscale.percent": (get) => get("upscale", "enabled") && get("upscale", "mode") !== "megapixels",
   "upscale.megapixels": (get) => get("upscale", "enabled") && get("upscale", "mode") === "megapixels",
   ...Object.fromEntries(["carried_frames", "memory_frames", "transition", "overlap_frames", "match_levels", "anchor_color"].map((name) => [`continuity.${name}`, (get) => get("continuity", "mode") !== "independent"])),
@@ -211,7 +210,7 @@ function director(node) {
   const settingsFull = element("div", "display:none;flex:1;min-height:0;overflow:auto;padding:12px;gap:10px;flex-direction:column");
   const settingsNav = element("div", "display:flex;gap:4px;flex-wrap:wrap;flex:none");
   const settingsBody = element("div", "display:flex;flex-direction:column;gap:8px");
-  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan", clip: null };
+  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan", clip: null, plan: null };
   const auto = () => section("auto");
   const scene = () => section("scene");
   const mode = () => scene().mode || "";
@@ -230,19 +229,14 @@ function director(node) {
     set("auto", "seconds", total);
     set("auto", "slice", Math.round((total / clips) * 10000) / 10000);
   };
-  const planned = () => auto().planned === true;
   const equalClips = ({ seconds, count }) => Array.from({ length: count }, () => ({ text: "", seconds: Math.round((seconds / count) * 100) / 100, source: "idea" }));
   const past = [], future = [];
   let typing = "";
 
   // ---- the saved timeline ----
   function read() {
-    let parts;
-    try { parts = readParts(text("parts_json")); } catch { parts = [{ text: "", seconds: 5 }]; }
-    if (!parts.length) parts = [{ text: "", seconds: 5 }];
-    // until the video is planned the timeline shows how it will be cut; an edited video is always cut that way
-    const pending = !automatic() || !planned();
-    if (pending) parts = equalClips(wanted());
+    // every run plans anew from its seed: the timeline shows how the video is cut, with the words of the last run's plan while they still belong to the prompt
+    const cuts = equalClips(wanted()), parts = automatic() && state.plan?.parts.length === cuts.length ? state.plan.parts : cuts;
     const assets = json("items", []);
     if (assets.some((item) => !item.id)) {
       for (const item of assets) item.id ||= newId();
@@ -253,10 +247,10 @@ function director(node) {
     const leading = clips.find((clip) => clip.use === "continue");
     const fallback = Number(get("format", "seconds")) || 5;
     const lead = leading ? Math.round(leading.length * FPS) : 0;
-    return { parts, assets, clips, continuity, lead, fallback, pending, spans: layout(parts, continuity, lead, fallback),
+    return { parts, assets, clips, continuity, lead, fallback, spans: layout(parts, continuity, lead, fallback),
       selected: state.selected, playhead: state.playhead, zoom: state.zoom, durations: state.durations };
   }
-  const snapshot = () => ({ parts_json: text("parts_json"), story: text("story"), items: text("items"), clips: section("timeline").clips || [] });
+  const snapshot = () => ({ story: text("story"), items: text("items"), clips: section("timeline").clips || [] });
   // `key` joins a run of keystrokes into one step back
   function remember(key = "") {
     if (key && key === typing) return;
@@ -266,7 +260,7 @@ function director(node) {
     future.length = 0;
   }
   function restore(saved) {
-    for (const name of ["parts_json", "story", "items"]) put(name, saved[name]);
+    for (const name of ["story", "items"]) put(name, saved[name]);
     set("timeline", "clips", saved.clips);
   }
   function step(from, to) {
@@ -276,29 +270,10 @@ function director(node) {
     typing = "";
     refresh();
   }
-  function commit({ parts, assets, clips }, key = "") {
+  function commit({ assets, clips }, key = "") {
     remember(key);
-    if (parts) put("parts_json", JSON.stringify(parts));
     if (assets) put("items", JSON.stringify(assets));
     if (clips) set("timeline", "clips", clips);
-  }
-  // changes to the parts carry the clips pinned inside each part along with it
-  function reshape(change) {
-    const model = read();
-    const held = model.clips.map((clip) => {
-      const index = partAt(model.spans, Math.round(clip.start * FPS));
-      return { clip, part: model.parts[index], offset: clip.start - model.spans[index].start / FPS };
-    });
-    const parts = change(model.parts.slice());
-    const spans = layout(parts, model.continuity, model.lead, model.fallback);
-    const clips = held.flatMap(({ clip, part, offset }) => {
-      if (clip.use === "continue") return [clip];
-      const index = parts.indexOf(part);
-      if (index < 0) return [];
-      return [{ ...clip, start: spans[index].start / FPS + Math.min(offset, (spans[index].frames - 1) / FPS) }];
-    });
-    commit({ parts, clips });
-    refresh();
   }
 
   // ---- actions ----
@@ -354,26 +329,6 @@ function director(node) {
   const actions = {
     select, pick,
     seek: (seconds) => { stop(); seek(seconds); },
-    write(index, field = "text") {
-      select({ type: "part", index });
-      inspector.querySelector(`[data-field="${field}"]`)?.focus();
-    },
-    addPart() {
-      const model = read();
-      if (model.pending) return say("The parts appear once the video is planned. For more video, raise its length.");
-      commit({ parts: [...model.parts, { text: "", seconds: model.parts.at(-1)?.seconds ?? model.fallback }] });
-      select({ type: "part", index: model.parts.length });
-    },
-    resizePart(index, seconds) {
-      if (read().pending) return refresh();
-      state.selected = { type: "part", index };
-      reshape((parts) => { parts[index].seconds = seconds; return parts; });
-    },
-    movePart(from, to) {
-      if (read().pending) return refresh();
-      state.selected = { type: "part", index: to };
-      reshape((parts) => { parts.splice(to, 0, ...parts.splice(from, 1)); return parts; });
-    },
     changeClip(id, changes) {
       commit({ clips: read().clips.map((clip) => (clip.id === id ? { ...clip, ...changes } : clip)) });
       select({ type: "clip", id });
@@ -389,95 +344,65 @@ function director(node) {
   };
   function remove() {
     const model = read(), selected = state.selected;
-    if (!selected || selected.type === "part" && model.pending) return;
-    if (selected.type === "part" && model.parts.length > 1) {
-      state.selected = { type: "part", index: Math.max(0, selected.index - 1) };
-      return reshape((parts) => parts.filter((_, index) => index !== selected.index));
-    }
+    if (!selected || selected.type === "part") return;
     if (selected.type === "clip") commit({ clips: model.clips.filter((clip) => clip.id !== selected.id) });
     if (selected.type === "asset") commit({ assets: model.assets.filter((item) => item.id !== selected.id), clips: model.clips.filter((clip) => clip.asset !== selected.id) });
-    if (selected.type !== "part") select(null);
+    select(null);
   }
   function duplicate() {
     const model = read(), selected = state.selected;
-    if (selected?.type === "part" && model.pending) return say("The parts appear once the video is planned.");
-    if (selected?.type === "part") {
-      state.selected = { type: "part", index: selected.index + 1 };
-      reshape((parts) => { const copy = { ...parts[selected.index] }; delete copy.seed; parts.splice(selected.index + 1, 0, copy); return parts; });
-    } else if (selected?.type === "clip") {
+    if (selected?.type === "clip") {
       const clip = model.clips.find((entry) => entry.id === selected.id);
       const copy = { ...clip, id: newId(), start: state.playhead, use: clip.use === "continue" ? "guide" : clip.use };
       commit({ clips: [...model.clips, copy] });
       select({ type: "clip", id: copy.id });
     }
   }
-  function split() {
-    const model = read(), index = partAt(model.spans, Math.round(state.playhead * FPS)), span = model.spans[index];
-    if (model.pending) return say("The parts appear once the video is planned.");
-    const first = Math.round((state.playhead - span.start / FPS) * 2) / 2;
-    const whole = Number(model.parts[index].seconds ?? model.fallback);
-    if (first < 1 || whole - first < 1) return say("Put the playhead at least a second inside a part to split it.");
-    const parts = model.parts.slice();
-    const second = { ...parts[index], seconds: whole - first };
-    delete second.new_scene;
-    delete second.seed;
-    parts.splice(index, 1, { ...parts[index], seconds: first }, second);
-    commit({ parts });
-    select({ type: "part", index: index + 1 });
-  }
 
   // ---- layout of the panel ----
   const frame = element("div", "position:relative;width:100%;height:100%;min-width:0;overflow:hidden;contain:layout paint");
   const root = element("div", "position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;color:var(--input-text,#ddd);font:12px sans-serif");
   frame.append(root);
-  // saved prompts and plans: the local store shared with the other ComfyUI instance
-  const storeSave = async (kind) => {
+  // saved prompts: the local store shared with the other ComfyUI instance
+  const storeSave = async () => {
     const stamp = new Date(), two = (value) => String(value).padStart(2, "0");
-    const name = `${kind === "plans" ? "plan" : "prompt"} ${stamp.getFullYear()}-${two(stamp.getMonth() + 1)}-${two(stamp.getDate())} ${two(stamp.getHours())}${two(stamp.getMinutes())}${two(stamp.getSeconds())}.json`;
-    const data = kind === "plans"
-      ? { parts: json("parts_json", []), plan_story: auto().plan_story || "", plan_about: auto().plan_about || "" }
-      : { script: auto().script || "", notes: section("notes") };
+    const name = `prompt ${stamp.getFullYear()}-${two(stamp.getMonth() + 1)}-${two(stamp.getDate())} ${two(stamp.getHours())}${two(stamp.getMinutes())}${two(stamp.getSeconds())}.json`;
+    const data = { script: auto().script || "", notes: section("notes") };
     try {
-      await (await fetch(api.apiURL("/samuraiforge/prompts/save"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, name, data }) })).json();
+      await (await fetch(api.apiURL("/samuraiforge/prompts/save"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "prompts", name, data }) })).json();
       storeStatus.textContent = `Saved ${name}.`;
     } catch { storeStatus.textContent = "Saving failed."; }
   };
-  const storeLoad = async (kind, name) => {
+  const storeLoad = async (name) => {
     if (!name) return;
     try {
-      const response = await api.fetchApi(`/samuraiforge/prompts/get?kind=${kind}&name=${encodeURIComponent(name)}`);
+      const response = await api.fetchApi(`/samuraiforge/prompts/get?name=${encodeURIComponent(name)}`);
       const item = await response.json();
       if (!response.ok) throw new Error(item.error || response.status);
-      if (kind === "plans") {
-        put("parts_json", JSON.stringify(item.data.parts || []));
-        set("auto", "plan_story", item.data.plan_story || "");
-        set("auto", "plan_about", item.data.plan_about || "");
-      } else {
-        set("auto", "script", item.data.script || "");
-        for (const [key, next] of Object.entries(item.data.notes || {})) set("notes", key, next);
-      }
+      state.plan = null;
+      set("auto", "script", item.data.script || "");
+      for (const [key, next] of Object.entries(item.data.notes || {})) set("notes", key, next);
       storeStatus.textContent = `Loaded ${name}.`;
       refresh();
     } catch (error) { storeStatus.textContent = String(error.message || error); }
   };
   const storeStatus = element("span", "opacity:.7;font-size:11px");
   const storeRow = element("div", "display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex:none");
-  const storeMenu = (kind) => {
+  const storeMenu = () => {
     const select = element("select", FIELD + ";max-width:220px", {});
-    select.append(new Option(kind === "plans" ? "load a saved plan…" : "load a saved prompt…", ""));
+    select.append(new Option("load a saved prompt…", ""));
     select.addEventListener("focus", async () => {
       const current = select.value;
-      const response = await api.fetchApi(`/samuraiforge/prompts/list?kind=${kind}`);
+      const response = await api.fetchApi(`/samuraiforge/prompts/list`);
       const files = response.ok ? (await response.json()).files : [];
-      select.replaceChildren(new Option(kind === "plans" ? "load a saved plan…" : "load a saved prompt…", ""), ...files.map((file) => new Option(file, file)));
+      select.replaceChildren(new Option("load a saved prompt…", ""), ...files.map((file) => new Option(file, file)));
       if (files.includes(current)) select.value = current;
     });
-    select.addEventListener("change", () => { storeLoad(kind, select.value); select.value = ""; });
+    select.addEventListener("change", () => { storeLoad(select.value); select.value = ""; });
     return select;
   };
-  storeRow.append(button("Save prompt", "Store the video prompt and its sound directions in the local store", () => storeSave("prompts")),
-    button("Save plan", "Store the parts on the timeline and the plan story", () => storeSave("plans")),
-    storeMenu("prompts"), storeMenu("plans"), storeStatus);
+  storeRow.append(button("Save prompt", "Store the video prompt and its sound directions in the local store", storeSave),
+    storeMenu(), storeStatus);
   // holds the keyboard for the timeline: ComfyUI leaves keys alone while a text field has focus, so Ctrl+Z does not undo the graph too
   const keys = element("textarea", "position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none", { readOnly: true, tabIndex: -1 });
   root.append(keys);
@@ -512,7 +437,7 @@ function director(node) {
     refresh();
     keys.focus({ preventScroll: true });
   });
-  const autoTab = button("Write", "The video prompt: the writer plans it into parts, and you can change each part on the timeline", () => { state.view = "plan"; state.centre = "write"; refresh(); });
+  const autoTab = button("Write", "The video prompt: every run plans it into clips from its seed", () => { state.view = "plan"; state.centre = "write"; refresh(); });
   const previewModeTab = button("Run preview", "The plan, and each part as soon as it is made. The sampling itself shows in the Preview node.", () => { stop(); state.centre = "watch"; state.view = "live"; refresh(); });
   const settingsModeTab = button("Settings", "Size, sampling, second pass, joining parts, the prompt writer and the run", () => { stop(); state.view = "plan"; state.centre = "settings"; refresh(); });
   toolbar.append(autoTab, previewModeTab, settingsModeTab, message, summary, full);
@@ -526,7 +451,7 @@ function director(node) {
   autosave.addEventListener("change", () => set("scene", "autosave", autosave.checked));
   const modeButtons = MODES.map(([key, label, tip]) => [key, button(label, tip, () => {
     if (key === mode()) return;
-    unplan();
+    state.plan = null;
     set("scene", "mode", key);
     refresh();
   })]);
@@ -545,7 +470,7 @@ function director(node) {
   sceneBar.append(element("b", "font-size:13px", { textContent: "Scene" }), sceneSelect,
     button("New", "Start a new scene: settings stay, prompt, inputs and timeline start empty", () => { state.starting = true; refresh(); }),
     button("Save", "Save this scene now", () => saveScene()),
-    button("Duplicate", "Save a copy of this scene under another name and go on with the copy; this one stays as it is", () => askName("Name of the copy", `${scene().name} copy`, "Save copy", duplicateScene)),
+    button("Save as", "Save what is on the node now as a new scene and go on with that one; this scene stays as it was last saved", () => askName("Name of the new scene", `${scene().name} copy`, "Save as new", saveSceneAs)),
     button("Rename", "Give this scene another name; its work, chat and saved takes stay with it", () => askName("New name", scene().name, "Rename scene", renameScene)),
     button("Delete", "Delete this scene's saved file", () => deleteScene()),
     nameRow, autosaveLabel, sceneStatus, modeBar);
@@ -591,14 +516,13 @@ function director(node) {
     newName.focus();
     return "";
   }
-  async function duplicateScene() {
+  async function saveSceneAs() {
     const name = await freeName(), original = scene().name;
     if (!name) return;
-    if (scene().autosave !== false && !await saveScene(true)) return;
     nameRow.style.display = "none";
     // saved takes belong to the original's run
     set("run", "run_name", "");
-    if (await startScene(name, mode() || "t2v", true)) sceneStatus.textContent = `Now on the copy. "${original}" stays as it was saved.`;
+    if (await startScene(name, mode() || "t2v", true)) sceneStatus.textContent = `Saved as "${name}". "${original}" stays as it was last saved.`;
   }
   async function renameScene() {
     const old = scene().name;
@@ -625,9 +549,10 @@ function director(node) {
     for (const [name, value] of Object.entries(saved)) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
     // sampling settings belong to a model: without the scene's own model, those of the model in use stay
     if (!picked) put("settings", JSON.stringify({ ...json("settings"), sampling }));
+    dropSavedPlan();
     set("scene", "name", data.name);
     tellChat({ type: "open" });
-    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
+    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [], plan: null });
     past.length = future.length = 0;
     sceneStatus.textContent = `Opened ${data.name}.${picked ? "" : model ? ` Its model ${model.split("/").pop()} is not here: the model and sampling in use stay.` : " It was saved without its model: the model and sampling in use stay."}`;
     moveConnection();
@@ -644,13 +569,12 @@ function director(node) {
       for (const key of ["auto", "timeline"]) delete settings[key];
       settings.scene = { name, mode: chosen, autosave: settings.scene?.autosave ?? true };
       put("settings", JSON.stringify(settings));
-      put("parts_json", JSON.stringify([{ text: "", seconds: 5 }]));
       put("story", "");
       put("items", "[]");
       put("notes", "{}");
       past.length = future.length = 0;
     }
-    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [] });
+    Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [], plan: null });
     refresh();
     const saved = saveScene();
     tellChat(keep ? { type: "copy", from } : { type: "new" });
@@ -692,7 +616,7 @@ function director(node) {
       return card;
     }));
     gateSaved.replaceChildren(...scenes.map((entry) => button(`${entry.name} · ${modeName(entry.mode)}`, "Open this scene", () => openScene(entry.name))));
-    gateKeep.style.display = json("parts_json", []).some((part) => part.text) || auto().script || json("items", []).length ? "" : "none";
+    gateKeep.style.display = auto().script || json("items", []).length ? "" : "none";
     gateCancel.style.display = scene().name ? "" : "none";
   }
   gate.append(element("div", "font:600 20px sans-serif", { textContent: "Start a scene" }),
@@ -723,9 +647,7 @@ function director(node) {
 
   // timeline management sits directly above the timeline it controls
   const timelineBar = element("div", "display:flex;gap:6px;align-items:center;flex:none;flex-wrap:wrap;padding:4px 2px");
-  timelineBar.append(button("+ Part", "Add a part at the end", () => actions.addPart()),
-    button("Split", "Split the part under the playhead (S)", split),
-    button("Duplicate", "Duplicate the selected part or clip (Ctrl+D)", duplicate),
+  timelineBar.append(button("Duplicate", "Duplicate the selected picture, video or sound (Ctrl+D)", duplicate),
     button("Delete", "Delete what is selected (Del)", remove),
     button("Undo", "Ctrl+Z", () => step(past, future)),
     button("Redo", "Ctrl+Y", () => step(future, past)),
@@ -824,25 +746,19 @@ function director(node) {
     set("run", "run_name", `video ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`);
     runName.value = get("run", "run_name");
   };
-  // a plan belongs to the prompt and lengths it was written from: changing them drops it, so nothing written from an old prompt stays in the workflow
-  const unplan = () => {
-    if (!planned()) return;
-    put("parts_json", JSON.stringify(equalClips(wanted())));
-    // what the plan filled in goes with it, unless it was changed since
-    const filled = auto().filled || {};
-    for (const [name, words] of Object.entries(filled.notes || {})) if (get("notes", name) === words) set("notes", name, name === "music" ? "N/A" : "");
-    const assets = json("items", []);
-    for (const item of assets) if (filled.assets?.[item.id] === item.description) item.description = "";
-    put("items", JSON.stringify(assets));
-    set("auto", "filled", null);
-    set("auto", "plan_story", "");
-    set("auto", "plan_about", "");
-    set("auto", "planned", false);
-  };
-  script.addEventListener("input", () => { unplan(); set("auto", "script", script.value); runDefault(); redrawTimeline(); paintWriting(); });
+  // workflows and scenes from before 4.1.26 hold a plan, and the sound and descriptions it filled in: those belong to one run, so they go
+  function dropSavedPlan() {
+    const { planned, plan_story, plan_about, plan_mode, filled, ...kept } = auto();
+    if ([planned, plan_story, plan_about, plan_mode, filled].every((value) => value === undefined)) return;
+    for (const [name, words] of Object.entries(filled?.notes || {})) if (get("notes", name) === words) set("notes", name, name === "music" ? "N/A" : "");
+    if (Object.keys(filled?.assets || {}).length) put("items", JSON.stringify(json("items", []).map((item) => (filled.assets[item.id] === item.description ? { ...item, description: "" } : item))));
+    put("parts_json", JSON.stringify([{ text: "", seconds: 5 }]));
+    put("settings", JSON.stringify({ ...json("settings"), auto: kept }));
+  }
+  script.addEventListener("input", () => { state.plan = null; set("auto", "script", script.value); runDefault(); redrawTimeline(); paintWriting(); });
   const amount = (min, max, title, write) => {
     const input = element("input", FIELD + ";width:84px", { type: "number", min, max, step: 1, title });
-    input.addEventListener("change", () => { unplan(); write(Number(input.value)); refresh(); });
+    input.addEventListener("change", () => { state.plan = null; write(Number(input.value)); refresh(); });
     return input;
   };
   const length = amount(4, 600, "How long the whole video is", (value) => setLengths(value || 60, wanted().count));
@@ -875,18 +791,7 @@ function director(node) {
   skipSingle.title = "With one clip there is nothing to share out: its prompt is written straight from your words, without a plan first";
   const chatCheck = ask("Chat check (API)", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
   chatCheck.title = "The API model picked in the sidebar's chat reads the plan and each clip's prompt before they are used, compares them with your idea and your talk, and approves, corrects or sends them back. For an edit it watches the video and checks your words, or the description of the new person. With a question ticked on the left you decide after it.";
-  const planMode = element("select", FIELD + ";flex:0 0 auto", {});
-  for (const [value, label] of [["each run", "Plan again every run"], ["keep", "Plan once, keep for next runs"], ["lock", "Lock the plan on the timeline"]]) {
-    planMode.append(new Option(label, value));
-  }
-  planMode.paint = () => { planMode.value = auto().plan_mode || "each run"; };
-  planMode.addEventListener("change", () => set("auto", "plan_mode", planMode.value));
   const planState = element("span", "opacity:.75");
-  const replan = button("Plan again", "Throw the clips away and split the prompt anew on the next run", () => { unplan(); refresh(); });
-  const holds = element("textarea", FIELD + ";height:92px;resize:vertical;flex:none", { placeholder: "Written with the plan: the people, the place and the look. It is added to every clip, so keep camera views out of it." });
-  holds.addEventListener("input", () => set("auto", "plan_story", holds.value));
-  const holdsBox = element("div", "display:flex;flex-direction:column;gap:4px;flex:none");
-  holdsBox.append(element("span", "opacity:.85", { textContent: "Added to every clip (from the plan, yours to edit)" }), holds);
   const go = button("▶ Generate video", "Queue the workflow", () => {
     const missing = (SLOTS[mode()] || []).find(([role]) => !read().assets.some((item) => item.role === role && item.enabled !== false));
     if (missing) return say(`Choose the ${missing[2].toLowerCase()} first.`);
@@ -896,13 +801,12 @@ function director(node) {
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 18px");
   const line = (...items) => { const result = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none"); result.append(...items); return result; };
   const scriptTitle = element("b", "font-size:14px;margin-right:auto");
-  const planningLine = line(element("span", "opacity:.85", { textContent: "Planning:" }), planMode);
   writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
-    modeHint, slots, script, holdsBox,
+    modeHint, slots, script,
     line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, skipSingle),
-    planningLine, storeRow, line(go, replan, planState));
+    storeRow, line(go, planState));
   function paintWriting(model = read()) {
-    const want = wanted(), done = planned(), editing = mode() === "edit";
+    const want = wanted(), editing = mode() === "edit";
     paintSlots(model);
     const swap = editing && ["character", "head"].includes(editKind());
     scriptTitle.textContent = swap ? "The new character, head to toe" : editing ? "The edit, sent as written" : "The video, in your words";
@@ -911,7 +815,6 @@ function director(node) {
       : editing ? { vfx: "e.g. Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.",
         style: "e.g. Transform this video into a watercolour painting with soft washes and visible paper texture." }[editKind()]
         : "Describe the whole video: everything that happens, in order. Who is in it, where, what they do and say, how the camera moves, what is heard. The writer splits it into clips.";
-    planningLine.style.display = editing ? "none" : "flex";
     length.disabled = mode() === "edit";
     length.title = mode() === "edit" ? "An edited video is as long as what you keep of the video it edits" : "How long the whole video is";
     if (document.activeElement !== script) script.value = auto().script || "";
@@ -921,11 +824,7 @@ function director(node) {
     if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
     cutInto.textContent = editing ? json("items", []).some((item) => item.role === "source" && item.keep) ? "of the trimmed video" : "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
     for (const holder of [...asks, chatCheck, skipSingle]) holder.paint();
-    planMode.paint();
-    planState.textContent = editing ? "Every part uses the same prompt, sent as written." : done ? "Planned: the clips are on the timeline and can be changed there." : "Not planned yet: the next run splits the prompt into clips.";
-    replan.style.display = done && !editing ? "" : "none";
-    holdsBox.style.display = done && !editing ? "flex" : "none";
-    if (document.activeElement !== holds) holds.value = auto().plan_story || "";
+    planState.textContent = editing ? "Every part uses the same prompt, sent as written." : "Each run plans the clips from its seed; the same seed with the same prompt keeps its plan.";
   }
   const track = timeline(actions);
 
@@ -938,7 +837,7 @@ function director(node) {
       runName.value = `video ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
       set("run", "run_name", runName.value);
     }),
-    element("span", "opacity:.55;margin-left:auto", { textContent: "Space play · S split · Del delete · Ctrl+Z undo · drag edges to trim · Alt drags without snapping" }));
+    element("span", "opacity:.55;margin-left:auto", { textContent: "Space play · Del delete · Ctrl+Z undo · drag edges to trim · Alt drags without snapping" }));
   root.append(sceneBar, gate, toolbar, upper, timelineBar, track.root, settingsFull, footer);
 
   // inside the node Ctrl+S saves the workflow; without this the browser offers to save the page
@@ -956,7 +855,6 @@ function director(node) {
     const key = event.key.toLowerCase(), command = event.ctrlKey || event.metaKey;
     if (key === " ") toggle();
     else if (key === "delete" || key === "backspace") remove();
-    else if (key === "s" && !command) split();
     else if (command && key === "d") duplicate();
     else if (command && key === "z") step(event.shiftKey ? future : past, event.shiftKey ? past : future);
     else if (command && key === "y") step(future, past);
@@ -1090,7 +988,7 @@ function director(node) {
       still.style.display = "none";
       caption.style.display = "none";
       if (state.previewPane === "plan") {
-        const holds = auto().plan_story || "No plan yet.";
+        const holds = state.plan?.plan_story || (state.plan ? "One clip, written straight from your words." : "No plan yet: it is made when the video runs.");
         const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
@@ -1443,45 +1341,15 @@ function director(node) {
 
   function partPage(model, index) {
     const part = model.parts[index], span = model.spans[index];
-    if (model.pending) return [heading(`Clip ${index + 1} of ${model.parts.length}`), note(automatic() ? "Its text is written when the video is planned: queue the run, then change it here if you like." : "Every clip of an edited video uses the swap LoRA's prompt.")];
-    const update = (changes, key = "") => {
-      const parts = read().parts;
-      for (const [name, value] of Object.entries(changes)) {
-        if (value === "" || value === null || value === false || value === undefined) delete parts[index][name];
-        else parts[index][name] = value;
-      }
-      if (!("text" in parts[index])) parts[index].text = "";
-      commit({ parts }, key);
-    };
-    const writer = (part.source || get("notes", "source")) !== "raw";
-    const page = [heading(`Part ${index + 1} of ${model.parts.length}`),
+    const page = [heading(`Clip ${index + 1} of ${model.parts.length}`),
       note(`${clock(span.start / FPS)} to ${clock((span.start + span.frames) / FPS)} · ${partMode(model, index)}${span.overlap ? ` · replays ${(span.overlap / FPS).toFixed(1)} s of what came before` : ""}`),
-      area(part.text, writer ? "Say what happens in this part; the writer words the prompt." : "What happens in this part, as the model reads it.", 150,
-        (value) => update({ text: value }, `text${index}`), "text"),
-      row("text is", choice(part.source || "", [["", "as the whole video"], ["raw", "the prompt itself"], ["idea", "an idea for the writer"], ["action", "an action for the writer"]], (value) => update({ source: value }))),
-      row("length (s)", number(part.seconds ?? model.fallback, 0.5, (value) => reshape((parts) => { parts[index].seconds = value || 5; return parts; })))];
-    if (index) page.push(tick("Cut to a new scene here", Boolean(part.new_scene), (value) => reshape((parts) => { if (value) parts[index].new_scene = true; else delete parts[index].new_scene; return parts; })));
-    if (writer) page.push(row("camera", element("input", FIELD, { value: part.camera || "", placeholder: "e.g. slow push in", oninput: (event) => update({ camera: event.target.value }, `camera${index}`) })));
-    page.push(heading("Sound of this part"),
-      area(part.sound, "Empty: the whole video's soundscape.", 52, (value) => update({ sound: value }, `sound${index}`), "sound"),
-      area(part.music, "Music. Empty: carries on.", 34, (value) => update({ music: value }, `music${index}`)));
-    const references = model.assets.filter((item) => item.ref !== false && item.enabled !== false);
-    if (references.length) {
-      page.push(heading("References in this part"));
-      const all = references.map((item) => item.name);
-      for (const item of references) {
-        page.push(tick(item.name, (part.refs || all).includes(item.name), (value) => {
-          const names = all.filter((name) => (name === item.name ? value : (part.refs || all).includes(name)));
-          update({ refs: names.length === all.length ? null : names });
-        }));
-      }
-    }
+      note(automatic() ? "Each run plans the clips anew from its seed. To change what happens here, change the video prompt, or tick a question to correct the plan or a prompt while it runs." : "Every clip of an edited video uses the same prompt.")];
+    if (part.text) page.push(heading("Planned in the last run"), note(part.text));
     const used = state.prompts[index];
     if (used) {
       const box = element("details", "");
       box.append(element("summary", "cursor:pointer", { textContent: "Prompt used in the last run" }),
-        element("textarea", FIELD + ";height:180px;margin:6px 0", { value: used, readOnly: true }),
-        button("Edit it as this part's prompt", "Copies it into the part as the prompt itself", () => { update({ text: used, source: "raw" }); refresh(); }));
+        element("textarea", FIELD + ";height:180px;margin:6px 0", { value: used, readOnly: true }));
       page.push(box);
     }
     return page;
@@ -1595,13 +1463,9 @@ function director(node) {
   };
 
   const infoPage = () => {
-    const out = [heading("Plan"), note((typeof auto().plan_story === 'string' ? auto().plan_story : '') || 'No plan yet.'),
-      heading("Settings"), note(JSON.stringify({ seed: text('seed'), auto: { seconds: auto().seconds, clips: wanted().count, plan_mode: auto().plan_mode || 'each run' }, run: section('run') }, null, 1))];
-    const parts = json('parts_json', []);
-    if (Array.isArray(parts)) {
-      out.push(heading('Written prompts'));
-      parts.forEach((part, index) => out.push(note(`Part ${index + 1}: ${part.text || '(empty)'}`)));
-    }
+    const out = [heading("Plan of the last run"), note(state.plan?.plan_story || "None."),
+      heading("Settings"), note(JSON.stringify({ seed: text('seed'), auto: { seconds: auto().seconds, clips: wanted().count }, run: section('run') }, null, 1))];
+    (state.plan?.parts || []).forEach((part, index) => out.push(note(`Clip ${index + 1}: ${part.text || "(empty)"}`)));
     return out;
   };
 
@@ -1745,16 +1609,15 @@ function director(node) {
       listedFor = null;
       state.selected = { type: "part", index: 0 };
       state.playhead = 0;
-      // text from a plan that no longer stands is not kept in the workflow
-      if (!planned()) for (const name of ["plan_story", "plan_about"]) if (auto()[name]) set("auto", name, "");
+      state.plan = null;
+      dropSavedPlan();
       moveConnection();
       refresh();
     },
     prompts(list) { state.prompts = list; refresh(); },
     // what the sidebar chat reads and writes: the idea box and the lengths under it
     brief() {
-      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), planned: planned(), plan: auto().plan_story || "", template: get("writer", "writer_preset") || "auto", setup: setup(),
-        clips: planned() ? json("parts_json", []).map((part) => ({ seconds: part.seconds, text: part.text || "" })) : [] };
+      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), template: get("writer", "writer_preset") || "auto", setup: setup() };
     },
     removeAsset(id) {
       const model = read();
@@ -1762,7 +1625,7 @@ function director(node) {
       refresh();
     },
     setIdea({ script: idea, seconds, count: clips }) {
-      unplan();
+      state.plan = null;
       if (idea !== undefined) set("auto", "script", String(idea));
       // a new length alone keeps the clips about as long as they are
       const now = wanted(), total = Number(seconds) || now.seconds;
@@ -1787,17 +1650,9 @@ function director(node) {
       refresh();
     },
     started() { self.clearLive(); },
-    // the plan as it was accepted, to keep and edit
+    // the plan this run uses, shown until the next one; nothing of it is saved
     planned(detail) {
-      put("parts_json", JSON.stringify(detail.parts));
-      set("auto", "plan_story", detail.plan_story);
-      set("auto", "plan_about", detail.plan_about);
-      set("auto", "filled", detail.filled);
-      for (const [name, words] of Object.entries(detail.filled?.notes || {})) set("notes", name, words);
-      const assets = json("items", []);
-      for (const item of assets) item.description = detail.filled?.assets?.[item.id] ?? item.description;
-      put("items", JSON.stringify(assets));
-      set("auto", "planned", true);
+      state.plan = detail;
       state.selected = { type: "part", index: 0 };
       refresh();
     },

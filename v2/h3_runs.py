@@ -62,13 +62,23 @@ def _feed(digest, value):
     digest.update(b"\0")
 
 
+def digest(*values):
+    """A short name for these values: the same for the same ones."""
+    result = hashlib.sha256()
+    for value in values:
+        _feed(result, value)
+    return result.hexdigest()
+
+
 def fingerprint(pipe, part, previous_take, end_anchor, round_id=""):
     """Everything that shapes one part. The Sampling Settings and LoRA seeds are left out: they are randomized between
     queues, and a stopped run goes on with the takes it has. A part's own seed counts, and so does the round (see `round_of`)."""
     settings = pipe["settings"]
     sampling = {stage: {key: value for key, value in values.items() if key != "seed"}
                 for stage, values in settings["sampling"].items()}
-    shared = {name: settings.get(name) for name in ("models", "single_loras", "references", "upscale")}
+    shared = {name: settings.get(name) for name in ("models", "single_loras", "references")}
+    # which pass the soundtrack comes from is read at decode, from the take's saved latents
+    shared["upscale"] = {key: value for key, value in settings.get("upscale", {}).items() if key != "audio_from"}
     # how parts are joined can change without rendering them again
     shared["continuity"] = {key: value for key, value in settings.get("continuity", {}).items()
                             if key in ("mode", "carried_frames", "anchor_color", "memory_frames")}
@@ -77,20 +87,16 @@ def fingerprint(pipe, part, previous_take, end_anchor, round_id=""):
     shared["loras"] = {key: value for key, value in settings.get("loras", {}).items() if key != "seed"}
     shared["prompt"] = {key: value for key, value in settings.get("prompt", {}).items() if key != "text"}
     shared["format"] = {key: value for key, value in settings["format"].items() if key not in ("frames", "seconds", "requested_seconds")}
-    digest = hashlib.sha256()
-    _feed(digest, [shared, part, previous_take, end_anchor, round_id])
-    _feed(digest, {name: pipe["artifacts"].get(name) for name in MEDIA})
     held = pipe["artifacts"].get("timeline_media") or {}
-    _feed(digest, [held.get(guide["media"]) for guide in part.get("guides", [])])
-    return digest.hexdigest()
+    return digest([shared, part, previous_take, end_anchor, round_id], {name: pipe["artifacts"].get(name) for name in MEDIA},
+                  [held.get(guide["media"]) for guide in part.get("guides", [])])
 
 
 def whole(pipe, joined):
     """What a run was asked for, without its seeds: the parts, and everything that only changes how they are joined."""
     plan = pipe["settings"]["parts"]["plan"]
-    digest = hashlib.sha256()
-    _feed(digest, [[fingerprint(pipe, part, None, False) for part in plan], pipe["settings"].get("continuity"), pipe["settings"].get("decode"), joined])
-    return digest.hexdigest()
+    return digest([[fingerprint(pipe, part, None, False) for part in plan], pipe["settings"].get("continuity"), pipe["settings"].get("decode"),
+                   pipe["settings"].get("upscale", {}).get("audio_from"), joined])
 
 
 def round_of(path, asked, seeds):

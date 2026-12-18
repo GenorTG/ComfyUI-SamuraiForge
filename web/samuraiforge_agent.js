@@ -191,8 +191,6 @@ export function snapshot() {
         : brief.edit ? ["In this edit the idea is one sentence: what changes, then what is kept, for example: \"Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.\""] : []),
       brief.script ? "Asked to rewrite or improve it: write the new idea yourself right away and set it with set_video; do not ask what to change first." : "The idea is empty: ask what the video should be, or offer one.");
     if (!brief.edit) lines.push(fullIdea(brief.seconds, brief.count));
-    if (brief.plan) lines.push(`Plan that holds for every clip: ${JSON.stringify(brief.plan)}`);
-    brief.clips.forEach((clip, index) => lines.push(`Planned clip ${index + 1}, ${clip.seconds} s: ${clip.text || "(empty)"}`));
   }
   return lines.join("\n");
 }
@@ -630,8 +628,8 @@ const TOOLS = {
         changes.toldLength = true;
         return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
       }
-      // the panel keeps its state in these two fields, so they are what one click takes back
-      for (const name of ["settings", "parts_json"]) if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
+      // the panel keeps its state in this field, so it is what one click takes back
+      if (!changes.before.has(`${target.node.id}:settings`)) changes.before.set(`${target.node.id}:settings`, { node: target.node, name: "settings", value: widget(target.node, "settings").value });
       target.setIdea({ script: idea, seconds, count: clips });
       const brief = target.brief();
       return { text: `The video idea is set${idea !== undefined ? ` (${String(idea).split(/\s+/).length} words)` : ""}; ${share(brief.seconds, brief.count)}.` };

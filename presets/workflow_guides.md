@@ -114,7 +114,7 @@ The nodes always run in this order: **Model** > **LoRA Stack** > **References** 
 
 - **Scenes**: the top bar saves everything (prompt, media, timeline, settings) by name. **Save on every run** keeps it current.
 - **Edit a video**: pick the video and the new character's picture, then whole character or head only. The swap LoRA downloads by itself if it is missing.
-- **Timeline**: after planning, click a part to edit its text, drag its edge for length, **S** splits at the playhead.
+- **Timeline**: shows how the video is cut and the plan of the last run. Every run plans anew from its seed; the same seed keeps its plan. Pictures, videos and sounds can be pinned to a moment.
 - **Settings** tab: size, sampling, second pass, speed and the prompt writer.
 
 === h3
