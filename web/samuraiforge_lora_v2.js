@@ -443,25 +443,22 @@ function buildUI(node) {
   }, "Show a separate strength for the text encoder (CLIP). Off: it follows the strength.");
   const refresh = button("Refresh", () => reload(true), "Rescan the loras folders");
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
-  const silence = () => {
-    const silenced = node.properties?.pfSilenced === true;
-    if (silenced) {
-      const saved = node.properties.pfSilencedState || [];
-      // before the list showed every LoRA this held a switch for each row
-      edit(node, (rows) => rows.forEach((row, i) => { if (saved.includes(row.name) || saved[i] === true) row.enabled = true; }));
-      node.properties = { ...node.properties, pfSilenced: false };
-      delete node.properties.pfSilencedState;
-      status.textContent = "LoRAs restored.";
-    } else {
-      const rows = readState(node);
-      node.properties = { ...node.properties, pfSilenced: true, pfSilencedState: rows.filter((row) => row.enabled !== false).map((row) => row.name) };
-      edit(node, (all) => all.forEach((row) => { row.enabled = false; }));
-      status.textContent = "All LoRAs silenced — none will be applied. Click again to restore.";
-    }
-    silenceBtn.textContent = node.properties?.pfSilenced ? "Unsilence" : "Silence all";
+  // Silence all is a switch on the list: every row keeps its tick and strength and stays editable, the stack applies none
+  const silenced = () => { try { return JSON.parse(widget(node, "loras")?.value || "{}").silenced === true; } catch { return false; } };
+  const setSilenced = (on) => {
+    const state = widget(node, "loras");
+    let data = {};
+    try { data = JSON.parse(state.value || "{}"); } catch { /* an unreadable list starts over */ }
+    data = Array.isArray(data) ? { filter: "all", items: data } : data;
+    if (on) data.silenced = true; else delete data.silenced;
+    node.graph?.beforeChange();
+    try { state.value = JSON.stringify(data); } finally { node.graph?.afterChange(); }
+    state.callback?.(state.value);
+    node.setDirtyCanvas?.(true, true);
   };
-  const silenceBtn = button(node.properties?.pfSilenced ? "Unsilence" : "Silence all", silence,
-    "Temporarily disable every LoRA without losing which ones were enabled; click again to restore");
+  const silence = () => { setSilenced(!silenced()); render(); };
+  const silenceBtn = button(silenced() ? "Unsilence" : "Silence all", silence,
+    "Apply no LoRA from this list without changing it: ticks and strengths stay as they are and can still be changed. Click again to apply them.");
   bar.append(modeSelect, refresh, clipToggle, silenceBtn);
   const search = el("input", { type: "search", placeholder: "Search the LoRAs: name or trigger word…" }, {});
   search.className = "pflora-searchbox";
@@ -690,7 +687,8 @@ function buildUI(node) {
     list.scrollTop = scroll;
     clipToggle.style.outline = showClip() ? "1px solid #6aa8d8" : "";
     clipToggle.setAttribute("aria-pressed", String(showClip()));
-    status.textContent = `${groups.on.length} on · ${groups.off.length} off${groups.hidden.length ? ` · ${groups.hidden.length} hidden` : ""}${query ? ` · ${Object.values(shown).flat().length} found` : ""} · layer: ${resolvedMode()}`;
+    silenceBtn.textContent = silenced() ? "Unsilence" : "Silence all";
+    status.textContent = `${silenced() ? "Silenced: none applied · " : ""}${groups.on.length} on · ${groups.off.length} off${groups.hidden.length ? ` · ${groups.hidden.length} hidden` : ""}${query ? ` · ${Object.values(shown).flat().length} found` : ""} · layer: ${resolvedMode()}`;
     refreshFamily();
     fit(!sizedOnce);
   }

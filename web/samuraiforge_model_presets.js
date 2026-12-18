@@ -158,7 +158,10 @@ const chosen = (controls) => controls.matches.find(([name]) => name === controls
 function showButtons(controls) {
   const entry = chosen(controls);
   controls.forget.hidden = !entry?.user;
-  controls.makeDefault.hidden = !entry || entry.isDefault;
+  // always in view, so it is found: greyed while the menu shows the default already
+  controls.makeDefault.hidden = !entry;
+  controls.makeDefault.disabled = Boolean(entry?.isDefault);
+  controls.makeDefault.textContent = entry?.isDefault ? "Default ✓" : "Set default";
 }
 
 function refresh(node) {
@@ -282,7 +285,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   auto.append(autoBox, " auto");
   const save = element("button", { type: "button", textContent: "Save as…", title: "Remember the current sampler settings (steps, CFG, sampler, scheduler) for this model" });
   save.className = "pfmp-use";
-  const makeDefault = element("button", { type: "button", textContent: "Set default", title: "Use the profile shown in the menu whenever this model is picked, in place of its default until now" });
+  const makeDefault = element("button", { type: "button", textContent: "Set default", title: "Use the profile shown in the menu whenever this model is picked, in place of its default until now. The old default stays in the menu under its name. Pick another profile in the menu to make it the default." });
   makeDefault.className = "pfmp-use";
   makeDefault.hidden = true;
   const forget = element("button", { type: "button", textContent: "Delete", title: "Delete the selected saved profile" });

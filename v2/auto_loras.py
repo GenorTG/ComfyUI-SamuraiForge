@@ -270,7 +270,8 @@ def trigger_words(entry):
     source = entry.get("triggers_source") or TRIGGER_SOURCES[0]
     words = []
     if source in (TRIGGER_SOURCES[0], TRIGGER_SOURCES[1]):
-        words += [word for word in re.split(r"[,\s]+", entry.get("triggers", "")) if word and word.lower() not in STOPWORDS]
+        # a phrase stays whole: "doggy style" split into words would match every request that says "style"
+        words += [word for word in re.split(r"\s*,\s*", entry.get("triggers", "").strip()) if word and word.lower() not in STOPWORDS]
     if source in (TRIGGER_SOURCES[1], TRIGGER_SOURCES[2]):
         words += metadata_words(entry.get("file", ""))
     return list(dict.fromkeys(words))
@@ -424,7 +425,7 @@ def shortlist(family, text, limit=6):
     if not listed:
         return [], {}
     lower = (text or "").lower()
-    hits = [entry for entry in listed if any(word and word.lower() in lower for word in trigger_words(entry))]
+    hits = [entry for entry in listed if any(re.search(rf"(?<!\w){re.escape(word.lower())}(?!\w)", lower) for word in trigger_words(entry))]
     ranked = rank(family, text or "", limit=limit)
     scores = {entry["file"]: score for entry, score in ranked}
     chosen = list({entry["file"]: entry for entry in [*hits, *(entry for entry, _ in ranked)]}.values())

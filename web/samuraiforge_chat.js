@@ -83,7 +83,7 @@ function buildChat() {
   let chat = { id: newId(), title: "", work: "", messages: [] };
   // `followed` is the work the chat last went to; `line` keeps changes of work in order
   let checking = null, loaded = false, followed = null, line = Promise.resolve(), later = [], results = [];
-  let busy = null, attached = [], awaiting = null, landed = null, guide = {};
+  let busy = null, attached = [], judging = false, awaiting = null, landed = null, guide = {};
   // what the newest reply changed in the workflow
   let altered = null;
 
@@ -107,7 +107,7 @@ function buildChat() {
   const list = element("div", "flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;user-select:text");
   const status = element("div", "font-size:11px;color:#9fc7e4;min-height:14px;flex:1;min-width:0;overflow-wrap:anywhere"), foot = element("div", "display:flex;gap:6px;align-items:flex-start");
   const again = element("button", `${BOX};cursor:pointer;display:none;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "↻ Retry", title: "Answer your last message again, with the model and switches set now. The old answer goes, and what it changed in the workflow is taken back first." });
-  const judge = element("button", `${BOX};cursor:pointer;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "Check result", title: "Shows the model this workflow's newest finished picture or video, with the prompt it was made from and the references, and asks what came out well and what to change." });
+  const judge = element("button", `${BOX};cursor:pointer;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "Check result", title: "On: your next message takes this workflow's newest finished picture or video along, with the prompt it was made from and the references, and asks what came out well and what to change. Write what you want looked at, or send it empty." });
   foot.append(status, judge, again);
   const tray = element("div", "display:none;gap:4px;flex-wrap:wrap");
   const input = element("textarea", `${BOX};flex:1;min-width:0;resize:vertical;min-height:58px`, { placeholder: "Ask anything. Enter sends, Shift+Enter makes a new line.", rows: 3 });
@@ -512,14 +512,17 @@ function buildChat() {
     await ask(text, rest);
   }
 
-  async function judgeResult() {
-    if (busy) return;
-    if (!sees()) { status.textContent = "This model cannot see. Pick one with vision, or an API profile that sees."; return; }
-    status.textContent = "Opening the newest result…";
-    try {
-      const { text, picture, video } = await lastResult();
-      await ask(`${JUDGE}\n\n${work.box.checked ? "" : `${guide.result}\n\n`}[${text}]`, { pictures: [picture], videos: [video || ""], shown: "Check the newest result", judged: true });
-    } catch (error) { status.textContent = error.message; }
+  function judgeWith(on) {
+    judging = on;
+    judge.style.background = on ? "#2f5d86" : "";
+    judge.textContent = on ? "✓ Check result" : "Check result";
+  }
+
+  function toggleJudge() {
+    if (!judging && !sees()) { status.textContent = "This model cannot see. Pick one with vision, or an API profile that sees."; return; }
+    judgeWith(!judging);
+    status.textContent = judging ? "The newest result goes with your next message: write what to look at, or send it as it is." : "";
+    input.focus();
   }
 
   function paintTray() {
@@ -544,7 +547,13 @@ function buildChat() {
   async function submit() {
     if (busy) { busy.abort(); return; }
     const text = input.value.trim(), pictures = attached;
-    if (!text && !pictures.length) return;
+    if (!text && !pictures.length && !judging) return;
+    let result = null;
+    if (judging) {
+      status.textContent = "Opening the newest result…";
+      try { result = await lastResult(); } catch (error) { status.textContent = error.message; return; }
+      judgeWith(false);
+    }
     input.value = "";
     attached = [];
     paintTray();
@@ -556,12 +565,19 @@ function buildChat() {
       for (const name of names) seen.add(name);
       if (names.length) told = `${text}\n\n[Attached, in the input folder as: ${names.join(", ")}]`;
     }
+    if (result) {
+      // what the user says about the result leads; the usual check follows it
+      told = `${text ? `${told}\n\nWith that first: ` : ""}${JUDGE}\n\n${work.box.checked ? "" : `${guide.result}\n\n`}[${result.text}]`;
+      await ask(told, { pictures: [result.picture, ...pictures.map((entry) => entry.url)], videos: [result.video || "", ...pictures.map(() => "")],
+                        shown: text ? `Check the newest result: ${text}` : "Check the newest result", judged: true });
+      return;
+    }
     await ask(told, { pictures: pictures.map((entry) => entry.url), shown: told === text ? undefined : text });
   }
 
   send.addEventListener("click", submit);
   again.addEventListener("click", retry);
-  judge.addEventListener("click", judgeResult);
+  judge.addEventListener("click", toggleJudge);
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;

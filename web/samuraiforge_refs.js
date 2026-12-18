@@ -269,6 +269,14 @@ function card(node, item, index, redraw) {
   box.addEventListener("dragstart", (event) => { if (box.draggable) event.dataTransfer.setData(CARD, String(index)); });
   box.addEventListener("dragend", () => { box.draggable = false; });
   box.addEventListener("pointerup", () => { box.draggable = false; });
+  // a click on the picture or the card's empty space selects it: a pasted file then takes its place
+  box.addEventListener("click", (event) => {
+    if (event.target.closest("input, select, summary, label, button, video, audio, [data-text], details")) return;
+    node.samuraiforgeRefSelected = node.samuraiforgeRefSelected === index ? null : index;
+    redraw();
+  });
+  const selected = node.samuraiforgeRefSelected === index;
+  if (selected) box.style.outline = "2px solid #6aa8d8";
   box.addEventListener("dragover", (event) => { if (event.dataTransfer.types.includes(CARD)) event.preventDefault(); });
   box.addEventListener("drop", (event) => {
     const data = event.dataTransfer.getData(CARD);
@@ -279,6 +287,7 @@ function card(node, item, index, redraw) {
     const items = read(node);
     const [moved] = items.splice(from, 1);
     items.splice(from < index ? index - 1 : index, 0, moved);
+    node.samuraiforgeRefSelected = null;
     write(node, items);
     redraw();
   });
@@ -297,6 +306,7 @@ function card(node, item, index, redraw) {
       const items = read(node);
       if (index === 0) return;
       [items[index - 1], items[index]] = [items[index], items[index - 1]];
+      node.samuraiforgeRefSelected = null;
       write(node, items);
       redraw();
     }),
@@ -304,6 +314,7 @@ function card(node, item, index, redraw) {
       const items = read(node);
       if (index >= items.length - 1) return;
       [items[index + 1], items[index]] = [items[index], items[index + 1]];
+      node.samuraiforgeRefSelected = null;
       write(node, items);
       redraw();
     }),
@@ -311,6 +322,7 @@ function card(node, item, index, redraw) {
     iconButton("✕", "Remove", () => {
       const items = read(node);
       items.splice(index, 1);
+      node.samuraiforgeRefSelected = null;
       write(node, items);
       redraw();
     }, true),
@@ -337,7 +349,9 @@ function card(node, item, index, redraw) {
   const swap = iconButton("⇄", "Replace this file; name and description stay", () => replace(node, index, item.kind, redraw));
   swap.style.cssText += ";position:absolute;top:5px;right:5px;background:#000a;z-index:2";
   preview.append(swap);
-  box.append(preview, tools, name, description, ...(item.kind === "image" ? [focusControls(node, item, index, redraw)] : []), file);
+  const chosen = element("div", { textContent: "Selected: Ctrl+V puts a new file here, everything else stays. Click again to deselect." });
+  chosen.style.cssText = "font:11px sans-serif;color:#9fc7e4";
+  box.append(preview, tools, ...(selected ? [chosen] : []), name, description, ...(item.kind === "image" ? [focusControls(node, item, index, redraw)] : []), file);
   return box;
 }
 
@@ -549,7 +563,20 @@ export function referenceBoard(node, options = {}) {
     event.preventDefault();
     await addFiles(node, event.dataTransfer.files, redraw, kinds);
   });
-  pasteNode(node, root, kinds, (files) => addFiles(node, files, redraw, kinds));
+  pasteNode(node, root, kinds, async (files) => {
+    const items = read(node), index = node.samuraiforgeRefSelected, held = items[index];
+    const kindOf = (file) => (file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image");
+    // with a card selected one pasted file of its kind replaces its file; name, description and focus settings stay
+    if (held && files.length === 1 && kindOf(files[0]) === held.kind) {
+      const path = await upload(files[0]);
+      const fresh = read(node);
+      fresh[index].file = path;
+      write(node, fresh);
+      redraw();
+      return;
+    }
+    await addFiles(node, files, redraw, kinds);
+  });
 
   const redraw = () => {
     list.replaceChildren();

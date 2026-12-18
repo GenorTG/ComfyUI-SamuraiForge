@@ -151,9 +151,9 @@ _LORA_META_KEYS = ("ss_base_model_version", "modelspec.architecture", "base_mode
 def family_of_lora(relative_path, full_path):
     """Family of a LoRA file, or None. Sidecar and training metadata beat key shapes, which beat the name."""
     family = _lora_family(relative_path, full_path)
-    # LoRAs for the image model are often published under plain "MiniMax H3"; their own name is then the better word. "image to video" is not that name
+    # LoRAs for the image model are often published under plain "MiniMax H3"; their own name or folder is then the better word. "image to video" is not that name
     if family is BY_KEY["minimax_h3"]:
-        name = re.sub(r"(?i)(?:image|img)[\W_]*(?:to|2)[\W_]*(?:video|vid|v)", "", Path(relative_path).stem)
+        name = re.sub(r"(?i)(?:image|img)[\W_]*(?:to|2)[\W_]*(?:video|vid|v)", "", str(Path(relative_path).with_suffix("")))
         if family_from_text(name) is BY_KEY["minimax_image"]:
             return BY_KEY["minimax_image"]
     return family

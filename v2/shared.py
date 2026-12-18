@@ -178,6 +178,9 @@ class LoraStack(io.ComfyNode):
             item["model"] = item.pop("model_strength", item.get("model", 1.0))
             item["clip"] = item.pop("clip_strength", item.get("clip"))
             items.append(item)
+        # Silence all keeps every row as set and applies none; an edit mode below still switches on the LoRA it needs
+        if state.get("silenced"):
+            items = [{**item, "on": False} for item in items]
         state = {**state, "items": items}
         # the edit mode on the model decides which edit LoRA runs: one per job, the other one off
         mode = edit_mode(pipe)
