@@ -52,6 +52,34 @@
       ]
     },
     {
+      "key": "gguf_gemma4_12b_qat_uncensored",
+      "label": "Gemma 4 12B QAT Uncensored {quant} [12B, vision]",
+      "repo_id": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",
+      "params_b": 12,
+      "base_dir": "LLM/GGUF",
+      "mmproj_file": "mmproj-Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-BF16.gguf",
+      "quant_files": {
+        "q4": "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced-Q4_K_M.gguf"
+      },
+      "avail_match": [
+        "Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced"
+      ]
+    },
+    {
+      "key": "gguf_qwen35_9b_abliterated",
+      "label": "Qwen3.5-9B Abliterated {quant} [9B, vision]",
+      "repo_id": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+      "params_b": 9,
+      "base_dir": "LLM/GGUF",
+      "mmproj_file": "Huihui-Qwen3.5-9B-abliterated.mmproj-f16.gguf",
+      "quant_files": {
+        "q6": "Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf"
+      },
+      "avail_match": [
+        "Huihui-Qwen3.5-9B-abliterated"
+      ]
+    },
+    {
       "key": "gguf_qwen38_4b_distill_heretic",
       "label": "Qwen3.8-4B Distill Heretic {quant} [4B, vision]",
       "repo_id": "mradermacher/Qwen3.8-4B-Distill-heretic-GGUF",

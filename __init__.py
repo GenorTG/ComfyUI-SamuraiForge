@@ -1442,6 +1442,13 @@ def _find_gguf(entry, download=True):
     return Path(hf_hub_download(repo_id=entry["repo_id"], filename=filename, local_dir=_model_dir(entry)))
 
 
+def _paired_mmproj(directory, gguf_path):
+    """The mmproj in a folder that shares the longest name start with the model, so models side by side each get their own."""
+    model = gguf_path.name.lower()
+    shared = lambda candidate: len(os.path.commonprefix([model, candidate.name.lower().removeprefix("mmproj-")]))
+    return max(sorted(directory.glob("*mmproj*.gguf")), key=shared, default=None)
+
+
 def _find_mmproj(gguf_path, entry):
     names = []
     if (entry or {}).get("mmproj_file"):
@@ -1456,7 +1463,7 @@ def _find_mmproj(gguf_path, entry):
             candidate = directory / name
             if candidate.is_file():
                 return candidate
-        for candidate in sorted(directory.glob("*mmproj*.gguf")):
+        if (candidate := _paired_mmproj(directory, gguf_path)) is not None:
             return candidate
     return None
 
@@ -1467,8 +1474,7 @@ def _local_mmproj(gguf_path, entry):
         candidate = gguf_path.parent / name
         if candidate.is_file():
             return candidate
-    matches = sorted(gguf_path.parent.glob("*mmproj*.gguf"))
-    return matches[0] if matches else None
+    return _paired_mmproj(gguf_path.parent, gguf_path)
 
 
 def _resolve_mmproj(gguf_path, entry, override=""):

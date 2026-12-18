@@ -1384,7 +1384,9 @@ _H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several 
 
 # the same for the long image templates; an edit template's own shape also loses to the general "write the whole prompt" line
 _CLOSING = {
-    "Krea 2 Edit": "In the Subject part, the sentence right after the clone line says what the person does and what each hand holds, with the request's own object words and its \"both hands\", left or right, before any clothing detail.",
+    "Krea 2 Edit": "Reply as the edit instruction: the first sentence is the requested change as a command with a plain verb (remove, take off, change, replace, put on, add, turn), "
+                   "then the finished look of what changed with the change said once more, and the last sentence is \"Keep ... exactly as in the photo.\" "
+                   "Nothing comes before the change: no description of the person first.",
     "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
                       "Quoted lettering is copied inside double quotes. Every held or counted object is written with its count and what is on it. A poster or other designed piece is written in paragraphs too, one per block from top to bottom.",
     "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\" When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Change only the picture into a travel poster\".",
@@ -2041,12 +2043,14 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += "\n\n" + _clip_length_line(float(context.get("duration") or 5))
         elif not length_words:
             # as with the clip length, a small writer follows what the request ends with
-            if preset != "MOSS Image Edit":
+            # an edit instruction describes only the change; asking for every surface buries it
+            if preset not in ("MOSS Image Edit", "Krea 2 Edit"):
                 user_text += "\n\n" + (_ALL_TAGS if pipe["family"] == "anima" else _ALL_FACTS)
             if preset in _CLOSING:
                 user_text += "\n\n" + _CLOSING[preset]
-        if pipe["family"] == "krea2" and context.get("edit_mode") not in (None, "", "off"):
-            # the last thing a small writer reads is what it obeys: the identity lines and where the scene comes from
+        if pipe["family"] == "krea2" and context.get("edit_mode") in ("person into scene", "two people", "two references"):
+            # the last thing a small writer reads is what it obeys: the identity lines and where the scene comes from.
+            # A picture edited in place keeps its clothes and starts with the change instead
             user_text += ("\n\n# Before anything else\nStart the reply with one identity sentence per photo. " + _WHO.get(context.get("edit_mode"), "") + "Each names hair, eyes, "
                           "face shape and at most three lasting marks. Nothing comes before them. The clothes, pose, place and light of "
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
