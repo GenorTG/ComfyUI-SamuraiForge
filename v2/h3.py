@@ -1183,7 +1183,7 @@ class H3PreviewSave(io.ComfyNode):
         video = InputImpl.VideoFromFile(path)
         views = {"final": dict(item, kind="video")}
         shown_type = io.FolderType.output if save else io.FolderType.temp
-        # a downscaled copy is the run's one result: the full video stays on disk, unshown
+        # a downscaled copy is the run's result and the Preview node opens on it; the full video stays a view to compare
         if downscaled_copy != "off":
             upscaler = nodes_upscale_model.UpscaleModelLoader.execute(downscale_model).args[0] if downscale_method == "upscale model" else None
             target = "half per side" if downscaled_copy == "half per side" else f"{downscaled_megapixels} MP"
@@ -1199,7 +1199,7 @@ class H3PreviewSave(io.ComfyNode):
             item = copy["ui"]["images"][0]
             small_root = folder_paths.get_output_directory() if kept else folder_paths.get_temp_directory()
             video = InputImpl.VideoFromFile(os.path.join(small_root, item["subfolder"], item["filename"]))
-            views = {"final": dict(item, kind="video")}
+            views = {"final": dict(item, kind="video"), "full size": views["final"]}
             shown_type = io.FolderType.output if kept else io.FolderType.temp
             status(f"{'Saved' if kept else 'Previewed'} the downscaled copy {small_size} in {time.perf_counter() - encode_begin:.1f}s; it is the shown result")
             del small

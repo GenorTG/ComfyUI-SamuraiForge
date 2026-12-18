@@ -1,7 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
-// The Preview node: one viewer for the passes of a run. Each saved pass (first pass, final, downscaled) is a button;
+// The Preview node: one viewer for the passes of a run. Each saved pass (first pass, final, full size when the final is downscaled) is a button;
 // a second one can be laid over it and the mouse wipes between the two, videos playing in step.
 // It also shows the sampling live, only for runs this page queued.
 const PREVIEW = "SAMURAI_V2_PREVIEW";

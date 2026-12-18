@@ -302,7 +302,7 @@ class Preview(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("PREVIEW", "", "Preview", output=True, inputs=[Pipe.Input("pipe", optional=True)],
                             description="The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final, "
-                                        "downscaled) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.")
+                                        "full size when the final is downscaled) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.")
 
     @classmethod
     def execute(cls, pipe=None):
