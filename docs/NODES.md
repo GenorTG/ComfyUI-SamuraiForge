@@ -142,7 +142,7 @@ Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode 
 Encodes and saves the video, with codec, quality, grain, ping-pong and preview controls.
 
 **Required:** `save`, `filename_prefix`, `encoder_preset`, `codec`, `speed`, `rate_control`, `quality`, `bitrate_mbit`, `bit_depth`, `audio_bitrate_kbps`, `film_grain`, `pingpong`, `save_metadata`, `show_preview`, `loop_preview`, `autoplay_preview`  
-**Optional:** `pipe`, `images`, `audio`, `playback`, `audio_preset`, `downscaled_copy`, `downscaled_megapixels`, `downscaled_sharpen`, `save_downscaled`  
+**Optional:** `pipe`, `images`, `audio`, `playback`, `audio_preset`, `downscaled_copy`, `downscaled_megapixels`, `downscaled_sharpen`, `save_downscaled`, `downscale_method`, `downscale_model`  
 **Outputs:** `pipe`, `video`
 
 ### `SAMURAI_V2_H3_SAMPLING_SETTINGS` — Samurai Forge V2 · MiniMax H3 · Sampling Settings
@@ -230,7 +230,7 @@ Capture and restore upstream pipe-node settings before queueing. Execution passe
 
 ### `SAMURAI_V2_PREVIEW` — Samurai Forge V2 · Shared · Preview
 
-The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final, downscaled) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.
+The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.
 
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`

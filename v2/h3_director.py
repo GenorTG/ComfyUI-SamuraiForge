@@ -479,7 +479,7 @@ class H3Director(io.ComfyNode):
             pipe = evolve(pipe, artifacts={"lead_video": lead, "lead_audio": lead_sound})
 
         negative, target = notes.get("negative", ""), notes.get("negative_goes_to", NEGATIVE_TARGETS[0])
-        pipe = _store_prompt(pipe, notes.get("source", "raw"), "", "" if target == "writer only" else negative,
+        pipe = _store_prompt(pipe, "idea", "", "" if target == "writer only" else negative,
                              "" if target == "encoder only" else negative, soundscape=notes.get("soundscape", ""), music=notes.get("music", "N/A"))
         writer = settings_for(H3PromptWriter, saved.get("writer", {}))
         pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(

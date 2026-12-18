@@ -1311,6 +1311,19 @@ def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None):
     return (weights + kv_bytes) * fraction + extra + _VRAM_SPARE
 
 
+def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None):
+    """The most layers of a GGUF that fit the free VRAM, the rest running on the CPU; 0 when not even the vision file and one layer fit."""
+    profile = _gguf_kv_profile(path)
+    try:
+        free = torch.cuda.mem_get_info()[0]
+    except Exception:
+        return 0
+    if profile is None:
+        return 0
+    n_layers = profile[0]
+    return next((layers for layers in range(n_layers, 0, -1) if _gguf_memory_estimate(path, n_ctx, layers, mmproj_path) <= free), 0)
+
+
 def _gpu_budget_bytes():
     try:
         total = torch.cuda.get_device_properties(0).total_memory
@@ -1394,11 +1407,17 @@ def _gguf_vision_handler(name):
         return "Qwen25VLChatHandler"
     if "qwen3.5" in low or "qwen3.6" in low or "qwen35" in low:
         return "Qwen35ChatHandler"
+    # Mistral's vision models render their own chat template
+    if "ministral" in low or "mistral" in low or "pixtral" in low:
+        return "GenericMTMDChatHandler"
     return "Qwen3VLChatHandler"
 
 
 def _vision_options(handler_name):
-    """llama.cpp asks for at least 1024 tokens per picture with the Qwen-VL family, and warns on every load without them."""
+    """llama.cpp asks for at least 1024 tokens per picture with the Qwen-VL family, and warns on every load without them.
+    The generic handler takes the model's own chat template when given none."""
+    if handler_name == "GenericMTMDChatHandler":
+        return {"chat_format": None}
     return {"image_min_tokens": 1024} if handler_name.startswith("Qwen") else {}
 
 
@@ -1656,7 +1675,7 @@ def _test_gguf(option):
             handler_name = _gguf_vision_handler(f"{path.name} {(entry or {}).get('name', '')}")
             handler_cls = getattr(llama_chat_format, handler_name, None)
             if handler_cls is not None:
-                handler = handler_cls(clip_model_path=str(mmproj), verbose=False, **_vision_options(handler_name))
+                handler = handler_cls(mmproj_path=str(mmproj), verbose=False, **_vision_options(handler_name))
         except Exception:
             handler = None
     from llama_cpp import Llama
@@ -2696,7 +2715,7 @@ class SAMURAI_PromptEnhancer:
             if handler_cls is None:
                 raise ValueError(f"[Samurai Forge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
-            llama_kwargs["chat_handler"] = handler_cls(clip_model_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)
+            llama_kwargs["chat_handler"] = handler_cls(mmproj_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)
         else:
             if "tokenizer.chat_template" not in metadata:
                 chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
@@ -2715,7 +2734,12 @@ class SAMURAI_PromptEnhancer:
                 except Exception:
                     free_bytes = 0
                 if free_bytes < required:
-                    _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
+                    # a writer a little too big keeps its last layers in system RAM: slower, same text
+                    layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj) if llama_kwargs["n_gpu_layers"] < 0 else 0
+                    if not layers:
+                        _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
+                    llama_kwargs["n_gpu_layers"] = layers
+                    say(f"{gguf_path.name} needs about {required / 2**30:.1f} GB and {free_bytes / 2**30:.1f} GB is free: {layers} of its layers run on the GPU, the rest on the CPU.", "warn")
 
         say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
         loading = time.time()

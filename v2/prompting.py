@@ -1386,7 +1386,7 @@ _H3_DEPTH = ("Write the description of [Shot 1] as separate paragraphs, several 
 _CLOSING = {
     "Krea 2 Edit": "Reply as the edit instruction: the first sentence is the requested change as a command with a plain verb (remove, take off, change, replace, put on, add, turn), "
                    "then the finished look of what changed with the change said once more, and the last sentence is \"Keep ... exactly as in the photo.\" "
-                   "Nothing comes before the change: no description of the person first.",
+                   "Nothing comes before the change: no description of the person first. A removal that names no garment takes every garment off, each one named as gone.",
     "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
                       "Quoted lettering is copied inside double quotes. Every held or counted object is written with its count and what is on it. A poster or other designed piece is written in paragraphs too, one per block from top to bottom.",
     "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\" When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Change only the picture into a travel poster\".",

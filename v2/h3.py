@@ -383,7 +383,8 @@ def refresh_keyframes(pipe, positive, latent):
 
 # bytes of activations per packed token in one block, in the order they are alive together, at 2 bytes each
 # FIXED_VRAM is what the desktop, other programs, CUDA and the streamed weights take
-OVERHEAD, FIXED_VRAM = 1.2, 4.5 * 2**30
+# FILL leaves room for the preview decoder and what the card holds besides: a pass estimated past it is split further before it starts
+OVERHEAD, FIXED_VRAM, FILL = 1.2, 4.5 * 2**30, 0.9
 
 
 def packed_tokens(latent, positive):
@@ -410,14 +411,15 @@ def block_bytes(model, chunks, groups):
     return max(attention, 2 * (2 * hidden) + 2 * (3 * ffn + hidden) / chunks)
 
 
-def fit_memory(model, tokens, chunks):
-    """(feed-forward chunks, attention head groups, estimated bytes, budget) for this card: the fewest pieces that fit, as more are slower."""
+def fit_memory(model, tokens, chunks, fill=FILL):
+    """(feed-forward chunks, attention head groups, estimated bytes, budget) for this card: the fewest pieces that fit within `fill` of the budget, as more are slower."""
     budget = comfy.model_management.get_total_memory(comfy.model_management.get_torch_device()) * 0.96 - FIXED_VRAM
+    limit = budget * fill
     for groups in (1, 2, 4, 8):
         count = max(chunks, 1)
-        while count < 32 and tokens * block_bytes(model, count, groups) * OVERHEAD > budget and block_bytes(model, count, groups) > block_bytes(model, count * 2, groups):
+        while count < 32 and tokens * block_bytes(model, count, groups) * OVERHEAD > limit and block_bytes(model, count, groups) > block_bytes(model, count * 2, groups):
             count *= 2
-        if tokens * block_bytes(model, count, groups) * OVERHEAD <= budget:
+        if tokens * block_bytes(model, count, groups) * OVERHEAD <= limit:
             break
     return count, groups, tokens * block_bytes(model, count, groups) * OVERHEAD, budget
 
@@ -542,20 +544,24 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
         patched = chunk_feed_forward(model, chunks) if chunks > 1 else model
         return chunk_attention(patched, groups) if groups > 1 else patched
 
+    # an out-of-memory pass starts again one step smaller, then in the smallest pieces; every split gives the same picture
+    tries = [(chunks, groups), fit_memory(model, tokens, chunks, fill=0.6)[:2], (32, 8)]
+    tries = [split for index, split in enumerate(tries) if split not in tries[:index]]
     output = None
-    try:
-        output = run(pieces(chunks, groups))
-    except Exception as exc:
-        if groups == 8:
-            raise
-        comfy.model_management.raise_non_oom(exc)
-    if output is None:
-        # outside the except block, so the traceback no longer holds the failed run's tensors
-        say("out of memory while sampling; starting this pass again in the smallest pieces, which is slower but gives the same picture.", "warn")
-        comfy.model_prefetch.cleanup_prefetch_queues()
-        free_vram()
-        timings.clear()
-        output = run(pieces(32, 8))
+    for index, (chunks, groups) in enumerate(tries):
+        if index:
+            # outside the except block, so the traceback no longer holds the failed run's tensors
+            say(f"out of memory while sampling; starting this pass again at {chunks} feed-forward chunks, attention in {groups} groups: slower, same picture.", "warn")
+            comfy.model_prefetch.cleanup_prefetch_queues()
+            free_vram()
+            timings.clear()
+        try:
+            output = run(pieces(chunks, groups))
+            break
+        except Exception as exc:
+            if index == len(tries) - 1:
+                raise
+            comfy.model_management.raise_non_oom(exc)
     if timings:
         say(f"sampling timing: {len(timings)} steps, total {sum(timings):.1f}s, "
               f"first {timings[0]:.2f}s, avg {sum(timings) / len(timings):.2f}s, max {max(timings):.2f}s")

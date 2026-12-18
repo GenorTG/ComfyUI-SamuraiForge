@@ -1000,7 +1000,6 @@ def merge_director(catalogue, data):
     prompt = values.get("H3_PROMPT", {})
     source = prompt.get("source", "raw")
     notes = {name: prompt[name] for name in ("negative", "soundscape", "music", "negative_goes_to") if name in prompt}
-    notes["source"] = {"advanced": "idea"}.get(source, source)
     parts_json = values["H3_PARTS"]["parts_json"]
     parts = json.loads(parts_json)
     empty = [part for part in parts if not str(part.get("text") or "").strip()]

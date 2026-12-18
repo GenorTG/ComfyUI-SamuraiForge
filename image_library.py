@@ -106,7 +106,7 @@ def _package():
     return importlib.import_module(__package__)
 
 
-VISION_FAMILIES = ("vl", "qwen3.5", "qwen3.6", "qwen35", "gemma-3", "gemma3", "gemma-4", "gemma4", "llava", "minicpm")
+VISION_FAMILIES = ("vl", "qwen3.5", "qwen3.6", "qwen35", "gemma-3", "gemma3", "gemma-4", "gemma4", "llava", "minicpm", "ministral", "pixtral")
 
 
 def _is_vision(path, mmproj):
@@ -145,7 +145,7 @@ class Tagger:
         layers = -1
         if package._gguf_memory_estimate(path, 4096, layers, mmproj) > _free_bytes():
             layers = package._gguf_layers_that_fit(path, 4096, mmproj)
-        handler_instance = handler(clip_model_path=str(mmproj), verbose=False, **package._vision_options(handler_name))
+        handler_instance = handler(mmproj_path=str(mmproj), verbose=False, **package._vision_options(handler_name))
         for gpu_layers, kv_on_gpu in ((layers, layers != 0), (0, False)):
             try:
                 self.llm = Llama(model_path=str(path), chat_handler=handler_instance, n_ctx=4096, n_gpu_layers=gpu_layers, offload_kqv=kv_on_gpu, verbose=False)

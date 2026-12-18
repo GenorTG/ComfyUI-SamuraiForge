@@ -66,17 +66,17 @@
       ]
     },
     {
-      "key": "gguf_qwen35_9b_abliterated",
-      "label": "Qwen3.5-9B Abliterated {quant} [9B, vision]",
-      "repo_id": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
-      "params_b": 9,
+      "key": "gguf_ministral3_14b_abliterated",
+      "label": "Ministral 3 14B Abliterated {quant} [14B, vision]",
+      "repo_id": "mradermacher/Ministral-3-14B-Instruct-2512-BF16-abliterated-GGUF",
+      "params_b": 14,
       "base_dir": "LLM/GGUF",
-      "mmproj_file": "Huihui-Qwen3.5-9B-abliterated.mmproj-f16.gguf",
+      "mmproj_file": "Ministral-3-14B-Instruct-2512-BF16-mmproj.gguf",
       "quant_files": {
-        "q6": "Huihui-Qwen3.5-9B-abliterated.Q6_K.gguf"
+        "q4": "Ministral-3-14B-Instruct-2512-BF16-abliterated.Q4_K_M.gguf"
       },
       "avail_match": [
-        "Huihui-Qwen3.5-9B-abliterated"
+        "Ministral-3-14B-Instruct-2512-BF16-abliterated"
       ]
     },
     {

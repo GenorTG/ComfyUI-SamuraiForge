@@ -55,7 +55,7 @@ const OWN_DEFAULTS = { "continuity.memory_frames": 3 };
 const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
-  "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.source": "parts are", "notes.negative_goes_to": "negative goes to",
+  "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
   "writer.writer_preset": "template", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
@@ -122,7 +122,6 @@ function button(label, title, action, style = BUTTON) {
 
 // type, choices and default of a setting, read from the node that owns it
 function spec(section, name) {
-  if (section === "notes" && name === "source") return { options: ["raw", "idea", "action"], value: "raw", tip: "What a part's text is unless the part says otherwise." };
   const input = definitions[section];
   const entry = input?.required?.[name] ?? input?.optional?.[name];
   if (!entry) return null;
@@ -1417,7 +1416,6 @@ function director(node) {
     const notes = (name, placeholder, height) => area(get("notes", name) === "N/A" ? "" : get("notes", name), placeholder, height, (value) => set("notes", name, value || (name === "music" ? "N/A" : "")));
     return [heading("Story: holds for every part"),
       area(text("story"), "Who is who, the look, the place. Call references by their names.", 130, (value) => { remember("story"); put("story", value); }),
-      row("parts are", control("notes", "source")?.[1] || ""),
       heading("Soundscape"), notes("soundscape", "The sounds of the place, under every part.", 52),
       heading("Music"), notes("music", "Empty: no score.", 40),
       heading("Negative prompt"), notes("negative", "", 52),
