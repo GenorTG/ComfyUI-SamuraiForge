@@ -180,7 +180,8 @@ of the running sampler and a chat.
 ### Chat
 
 The **Chat** tab talks to any model from the writer's list or to an API profile, with pictures if the model can see.
-With **Work on my workflow** on, it can also fill in the Samurai Forge nodes of the open workflow: prompts, size,
+Each chat has a task: **Just talk**, **Work on my workflow** or **Organize LoRAs**.
+With **Work on my workflow**, it can also fill in the Samurai Forge nodes of the open workflow: prompts, size,
 references with their descriptions and masks, edit presets, LoRAs and the Director's parts. Every change can be
 undone, and it runs the workflow only when you ask; the model then unloads to free the GPU. Gemma 4 E4B Q8 is the
 default because it follows the workflow best. **Retry** answers your last message again, after a failure or when you
@@ -192,8 +193,19 @@ Ask it for help with the prompt and it reads the Prompt Writer's rules for the o
 works out an idea for the writer to expand; with **raw** it writes the finished prompt in the model's own form.
 **Check result** is a switch: the next message you send also shows it the workflow's newest finished picture or video with the prompt it
 was made from, and it says what to fix, with your own words taken into account. An API profile says what its model can see (pictures and videos unless you change it); other models get four frames of a video. Each chat
-stands alone: the model gets its messages, the instructions and the open workflow, nothing of another chat. A scene, a saved
-work and every other workflow have their own. Chats are stored encrypted in `models/SamuraiForge/chats`.
+stands alone: the model gets its messages, the instructions and the open workflow, nothing of another chat. The chat never
+switches by itself when you open another workflow; a line under the model says which workflow it is about, with **Open its chat**
+when the open one has its own. A chat remembers which reference pictures its model has seen, so an unchanged reference is not
+looked at again. Chats are stored encrypted in `models/SamuraiForge/chats`.
+
+**Organize LoRAs:** **Find unsorted LoRAs** lists every LoRA that is not under `<model>/<category>/` or has no auto-LoRA notes
+(new downloads, for example). The chat's model sorts each from its metadata and Civitai info: category folder, a clear name,
+what it does, when it fits, triggers, strength and whether the writer may add it by itself. Then it compares the plan with your
+other LoRAs of the same model (by meaning, and exact copies by file hash) and asks you about overlaps: keep both and how they
+differ, offer only one to the writer, or remove one. Change rows by hand or by answering. **Move and save notes** moves and
+renames through the LoRA Manager, saves the notes, rewrites the paths in your workflows, scenes and works (backups in
+`models/SamuraiForge/backups/lora-tidy`), and moves removed LoRAs to `lora_backup_removed` beside ComfyUI. Nothing moves
+while a run is queued. The LoRAs the pack loads by name are never touched.
 
 ## Where models go
 

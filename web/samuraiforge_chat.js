@@ -4,11 +4,17 @@ import { Changes, forgetRoles, instructions, finalOf, lastResult, learnLoras, on
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
 import { upload } from "./samuraiforge_refs.js";
 import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_profiles.js";
+import { applyPlan, loraInstructions, overlaps, planCard, planProblem, scanLoras, setRow, sortOne } from "./samuraiforge_lora_task.js";
 
-// The sidebar's Chat tab: talk to the writer's models, and let them work on the open Samurai Forge workflow when the switch is on.
-const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", THINK_KEY = "samuraiforge.chat.think", ASK_KEY = "samuraiforge.chat.ask", OPEN_KEY = "samuraiforge.chat.open";
+// The sidebar's Chat tab: talk to the writer's models, let them work on the open Samurai Forge workflow, or sort the LoRA folders.
+const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", TASK_KEY = "samuraiforge.chat.task", THINK_KEY = "samuraiforge.chat.think", ASK_KEY = "samuraiforge.chat.ask", OPEN_KEY = "samuraiforge.chat.open";
 const BOX = "background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:6px;font:12px system-ui,sans-serif;padding:5px 7px;box-sizing:border-box";
 const MAX_STEPS = 14;
+// what a chat is for; each chat keeps its own
+const TASKS = [["talk", "Just talk", "Ideas and rewording; the model sees nothing of your workflows."],
+  ["workflow", "Work on my workflow", "The model sees the Samurai Forge nodes of the open workflow, prompts and reference descriptions included, and may change them and run it when you ask."],
+  ["loras", "Organize LoRAs", "Finds LoRAs that are not sorted into their model's folders or have no notes, has the model sort and describe each from its metadata, and moves them once you agree."]];
+const workName = (work) => (work ? work.slice(work.indexOf("/") + 1).split("#")[0] : "");
 const JUDGE = "Judge the newest result: what came out as asked, what did not, and the new wording or setting for it.";
 // a request that wants something done, not only said
 const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix)\b/i;
@@ -80,19 +86,21 @@ window.addEventListener("samuraiforge-work", ({ detail }) => {
 
 function buildChat() {
   const view = element("div", "display:flex;flex-direction:column;gap:6px;flex:1;min-height:0");
-  let chat = { id: newId(), title: "", work: "", messages: [] };
-  // `followed` is the work the chat last went to; `line` keeps changes of work in order
-  let checking = null, loaded = false, followed = null, line = Promise.resolve(), later = [], results = [];
+  const usualTask = () => localStorage.getItem(TASK_KEY) || (localStorage.getItem(WORK_KEY) === "1" ? "workflow" : "talk");
+  let chat = { id: newId(), title: "", work: "", task: usualTask(), messages: [] };
+  // `line` keeps changes of work in order; `scan` is the last look at the LoRA folders
+  let checking = null, line = Promise.resolve(), later = [], results = [], scan = null;
   let busy = null, attached = [], judging = false, awaiting = null, landed = null, guide = {};
   // what the newest reply changed in the workflow
   let altered = null;
 
-  const chats = element("select", `${BOX};flex:1;min-width:0`, { title: "Saved chats" });
-  const fresh = element("button", `${BOX};cursor:pointer`, { type: "button", textContent: "New" });
-  const remove = element("button", `${BOX};cursor:pointer`, { type: "button", textContent: "Delete", title: "Delete this chat" });
+  const small = (text, title, css = "") => element("button", `${BOX};cursor:pointer;white-space:nowrap;${css}`, { type: "button", textContent: text, title });
+  const chats = element("select", `${BOX};flex:1;min-width:0`, { title: "Saved chats: the ones about the open workflow come first" });
+  const fresh = small("+ New", "Start a new chat"), remove = small("Delete", "Delete this chat");
+  const task = element("select", `${BOX};flex:0 1 auto;min-width:0`, { title: "What this chat is for" });
+  task.append(...TASKS.map(([key, label, about]) => Object.assign(new Option(label, key), { title: about })));
   const model = element("select", `${BOX};flex:1;min-width:0`, { title: "The model you talk to: the Prompt Writer's list and your API profiles" });
-  const profiles = element("button", `${BOX};cursor:pointer;white-space:nowrap`, { type: "button", textContent: "API…", title: "Add or pick a connection to an outside LLM" }), picks = element("div", "display:flex;gap:4px");
-  picks.append(model, profiles);
+  const profiles = small("API…", "Add or pick a connection to an outside LLM");
   profiles.addEventListener("click", () => openProfiles((name) => { model.value = `api: ${name}`; localStorage.setItem(MODEL_KEY, model.value); }));
   const toggle = (label, title, key) => {
     const box = element("input", "", { type: "checkbox", checked: localStorage.getItem(key) === "1" });
@@ -101,32 +109,36 @@ function buildChat() {
     holder.append(box, label);
     return { box, holder };
   };
-  const work = toggle("Work on my workflow", "The model sees the Samurai Forge nodes of the open workflow, prompts and reference descriptions included, and may change them and run it when you ask.", WORK_KEY);
   const askFirst = toggle("Ask me first", "Before it changes the workflow, the chat says what it would do and asks what is unclear. Answer, or just say yes, and it does it.", ASK_KEY);
   const think = toggle("Think first", "Slower, better for planning.", THINK_KEY);
+  // what the chat is about, and the task's own buttons
+  const context = element("div", "display:none;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;padding:5px 7px;border-radius:6px;background:#ffffff08;border:1px solid #2f3a44");
   const list = element("div", "flex:1;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;user-select:text");
+  const planBox = element("div", "display:none;flex-direction:column;gap:5px;max-height:45%;overflow-y:auto;padding:6px;border-radius:6px;background:#0003;border:1px solid #2f3a44");
   const status = element("div", "font-size:11px;color:#9fc7e4;min-height:14px;flex:1;min-width:0;overflow-wrap:anywhere"), foot = element("div", "display:flex;gap:6px;align-items:flex-start");
-  const again = element("button", `${BOX};cursor:pointer;display:none;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "↻ Retry", title: "Answer your last message again, with the model and switches set now. The old answer goes, and what it changed in the workflow is taken back first." });
-  const judge = element("button", `${BOX};cursor:pointer;font-size:11px;padding:3px 8px;white-space:nowrap`, { type: "button", textContent: "Check result", title: "On: your next message takes this workflow's newest finished picture or video along, with the prompt it was made from and the references, and asks what came out well and what to change. Write what you want looked at, or send it empty." });
+  const again = small("↻ Retry", "Answer your last message again, with the model and switches set now. The old answer goes, and what it changed in the workflow is taken back first.", "display:none;font-size:11px;padding:3px 8px");
+  const judge = small("Check result", "On: your next message takes this workflow's newest finished picture or video along, with the prompt it was made from and the references, and asks what came out well and what to change. Write what you want looked at, or send it empty.", "font-size:11px;padding:3px 8px");
   foot.append(status, judge, again);
   const tray = element("div", "display:none;gap:4px;flex-wrap:wrap");
   const input = element("textarea", `${BOX};flex:1;min-width:0;resize:vertical;min-height:58px`, { placeholder: "Ask anything. Enter sends, Shift+Enter makes a new line.", rows: 3 });
   const picker = element("input", "display:none", { type: "file", accept: "image/*", multiple: true });
-  const attach = element("button", `${BOX};cursor:pointer`, { type: "button", textContent: "Picture", title: "Attach a picture. You can also paste or drop one." });
-  const send = element("button", `${BOX};cursor:pointer;background:#2d6da3;color:#fff`, { type: "button", textContent: "Send" });
+  const attach = small("Picture", "Attach a picture. You can also paste or drop one.");
+  const send = small("Send", "", "background:#2d6da3;color:#fff;border-color:#4a8cc4");
 
-  const top = element("div", "display:flex;gap:4px"), switches = element("div", "display:flex;gap:14px;flex-wrap:wrap;font-size:12px"), bottom = element("div", "display:flex;gap:4px"), side = element("div", "display:flex;flex-direction:column;gap:4px");
+  const row = (css = "") => element("div", `display:flex;gap:4px;align-items:center;${css}`);
+  const top = row(), setup = row(), switches = row("gap:14px;flex-wrap:wrap;font-size:12px;padding:0 2px"), bottom = row("align-items:stretch"), side = element("div", "display:flex;flex-direction:column;gap:4px");
   top.append(chats, fresh, remove);
-  switches.append(work.holder, askFirst.holder, think.holder);
+  setup.append(task, model, profiles);
+  switches.append(askFirst.holder, think.holder);
   side.append(attach, send);
   bottom.append(input, side, picker);
-  view.append(top, picks, switches, list, foot, tray, bottom);
+  view.append(top, setup, switches, context, list, planBox, foot, tray, bottom);
 
   // a picture grows its bubble by up to 220 px once it has loaded
   const atEnd = (slack = 60) => list.scrollHeight - list.scrollTop - list.clientHeight < slack;
 
   const lastAsk = () => chat.messages.findLastIndex((message) => message.role === "user" && !message.kind);
-  const offerRetry = () => { judge.style.display = busy ? "none" : ""; again.style.display = !busy && lastAsk() >= 0 ? "" : "none"; };
+  const offerRetry = () => { judge.style.display = busy || chat.task === "loras" ? "none" : ""; again.style.display = !busy && chat.task !== "loras" && lastAsk() >= 0 ? "" : "none"; };
 
   function bubble(message) {
     const mine = message.role === "user" && !message.kind;
@@ -158,11 +170,58 @@ function buildChat() {
     return box;
   }
 
+  const EMPTY = { talk: "Ask for ideas or have a prompt reworded. Pick “Work on my workflow” above to let the model change the open workflow.",
+    workflow: "Say what you want to make or change in the open workflow.",
+    loras: "Click “Find unsorted LoRAs”: the model sorts each LoRA that is out of place or has no notes, and you check the plan before anything moves. Ask here to change rows of the plan." };
   function redraw() {
     list.replaceChildren(...chat.messages.map(bubble));
-    if (!chat.messages.length) list.append(element("div", "opacity:.6;padding:10px", { textContent: "Ask for ideas, have a prompt reworded, or switch on “Work on my workflow” and say what you want to make." }));
+    if (!chat.messages.length) list.append(element("div", "opacity:.6;padding:10px", { textContent: EMPTY[chat.task] || EMPTY.talk }));
     list.scrollTop = list.scrollHeight;
+    task.value = chat.task;
+    askFirst.holder.style.display = chat.task === "workflow" ? "" : "none";
     offerRetry();
+    paintContext();
+    paintPlan();
+  }
+
+  // the task's own line: which workflow a chat works on, or the LoRA buttons
+  const findLoras = small("Find unsorted LoRAs", "Reads the LoRA folders and has the model sort each LoRA that is out of place or has no notes. Nothing moves yet.", "font-size:11px;padding:3px 8px");
+  const moveLoras = small("Move and save notes", "Moves and renames the ticked LoRAs, saves their notes, and updates your workflows and scenes that use them", "font-size:11px;padding:3px 8px;background:#2d6da3;color:#fff");
+  findLoras.addEventListener("click", () => sortLoras());
+  moveLoras.addEventListener("click", () => moveSorted());
+  async function paintContext() {
+    const shown = chat;
+    if (shown.task === "loras") {
+      const rows = (shown.plan || []).filter((entry) => entry.include !== false).length;
+      const gone = (shown.plan || []).filter((entry) => entry.include !== false && entry.remove).length;
+      moveLoras.textContent = `Move and save notes (${rows - gone}${gone ? `, remove ${gone}` : ""})`;
+      moveLoras.style.display = rows ? "" : "none";
+      context.replaceChildren(findLoras, moveLoras);
+      context.style.display = "flex";
+      return;
+    }
+    if (shown.task !== "workflow") { context.style.display = "none"; return; }
+    const now = openWork(), other = shown.work && shown.work !== now;
+    const words = element("span", "flex:1;min-width:0;opacity:.85", { textContent: !now ? "No workflow is open." : other ? `This chat is about “${workName(shown.work)}”. It changes the open one, “${workName(now)}”.` : `Works on “${workName(now)}”.` });
+    const own = now && (await savedChats()).find((entry) => entry.work === now && entry.id !== shown.id && entry.task !== "loras");
+    if (chat !== shown) return;
+    const parts = [words];
+    if (own) {
+      const go = small("Open its chat", `Open the chat “${own.title || "Untitled"}” about this workflow`, "font-size:11px;padding:2px 7px");
+      go.addEventListener("click", () => { if (!busy) line = line.then(() => open(own.id)).catch((error) => { status.textContent = error.message; }); });
+      parts.push(go);
+    }
+    context.replaceChildren(...parts);
+    context.style.display = "flex";
+  }
+  function paintPlan() {
+    const plan = chat.task === "loras" ? chat.plan || [] : [];
+    planBox.style.display = plan.length ? "flex" : "none";
+    if (!plan.length) return planBox.replaceChildren();
+    const keep = planBox.scrollTop;
+    planBox.replaceChildren(element("b", "font-size:12px", { textContent: `Plan: ${plan.length} LoRA${plan.length > 1 ? "s" : ""}. Check it, change what you like, then move them.` }),
+      planCard(plan, scan, (again) => { if (again) paintPlan(); paintContext(); save(); }));
+    planBox.scrollTop = keep;
   }
 
   async function savedChats() {
@@ -171,71 +230,69 @@ function buildChat() {
   }
 
   async function fillChats() {
-    const saved = await savedChats();
-    chats.replaceChildren(...(saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)]), ...saved.map((entry) => new Option((entry.work ? `${entry.work.slice(entry.work.indexOf("/") + 1).split("#")[0]} · ` : "") + (entry.title || "Untitled"), entry.id)));
+    const saved = await savedChats(), now = openWork(), placed = new Set();
+    const option = (entry) => new Option((entry.task !== "loras" && entry.work ? `${workName(entry.work)} · ` : "") + (entry.title || "Untitled"), entry.id);
+    const groups = [["About the open workflow", (entry) => now && entry.work === now && entry.task !== "loras"], ["Organize LoRAs", (entry) => entry.task === "loras"], ["Other chats", () => true]];
+    const parts = saved.some((entry) => entry.id === chat.id) ? [] : [new Option(chat.title || "New chat", chat.id)];
+    for (const [label, fits] of groups) {
+      const members = saved.filter((entry) => !placed.has(entry.id) && fits(entry));
+      if (!members.length) continue;
+      members.forEach((entry) => placed.add(entry.id));
+      const group = element("optgroup", "", { label });
+      group.append(...members.map(option));
+      parts.push(group);
+    }
+    chats.replaceChildren(...parts);
     chats.value = chat.id;
   }
 
   async function save(target = chat) {
     if (!target.messages.length) return;
     if (target === chat) localStorage.setItem(OPEN_KEY, target.id);
-    const response = await api.fetchApi("/samuraiforge/chat/chats", { method: "POST", body: JSON.stringify({ id: target.id, title: target.title, work: target.work, model: model.value, messages: target.messages.filter((message) => message.kind !== "nudge") }) });
+    const response = await api.fetchApi("/samuraiforge/chat/chats", { method: "POST", body: JSON.stringify({ id: target.id, title: target.title, work: target.work, task: target.task, plan: target.plan || [], model: model.value, messages: target.messages.filter((message) => message.kind !== "nudge") }) });
     if (!response.ok) status.textContent = "This chat could not be saved.";
     await fillChats();
+  }
+
+  // the pictures a chat has shown its model stay known with it, so the same references are not looked at again
+  function remember() {
+    seen.clear();
+    for (const message of chat.messages) for (const file of message.files || []) seen.add(file);
   }
 
   async function open(id) {
     const response = await api.fetchApi(`/samuraiforge/chat/chats?id=${encodeURIComponent(id)}`);
     if (!response.ok) return;
     const saved = await response.json();
-    chat = { id, title: saved.title, work: saved.work || "", messages: saved.messages };
+    chat = { id, title: saved.title, work: saved.work || "", task: saved.task || (saved.work ? "workflow" : "talk"), plan: saved.plan || [], messages: saved.messages };
     altered = null;
-    seen.clear();
+    remember();
     localStorage.setItem(OPEN_KEY, id);
+    if (chat.task === "loras" && chat.plan.length && !scan) scan = await scanLoras().catch(() => null);
     redraw();
     await fillChats();
   }
 
   function begin() {
-    chat = { id: newId(), title: "", work: "", messages: [] };
+    chat = { id: newId(), title: "", work: "", task: usualTask(), messages: [] };
     altered = null;
     localStorage.removeItem(OPEN_KEY);
-    seen.clear();
+    remember();
     redraw();
     return fillChats();
   }
 
-  // a saved work brings its own conversation; "open" and "new" never go on with one that is not about it
+  // a chat never changes by itself: changes of work only keep its link to the work right
   async function follow({ type, from, work = openWork() }) {
-    if (type === "gone") {
-      if (chat.work === from) chat.work = "";
-      return fillChats();
-    }
-    if (type === "renamed") {
-      if (followed === from) followed = work;
-      if (chat.work === from) chat.work = work;
-      return fillChats();
-    }
-    if (type === "load" && work === followed) return;
-    followed = work;
-    if (type === "new") return begin();
-    if (type === "copy") {
-      // the first save takes the conversation along; a copy of a saved work starts with an empty one
-      if (from) return begin();
-      if (chat.work && !chat.work.startsWith(FLOW) || !chat.messages.length) return;
+    if (type === "gone" && chat.work === from) chat.work = "";
+    if (type === "renamed" && chat.work === from) chat.work = work;
+    // the first save of a workflow takes the conversation about it along
+    if (type === "copy" && !from && chat.task === "workflow" && chat.messages.length && (!chat.work || chat.work.startsWith(FLOW))) {
       chat.work = work;
-      return save();
+      await save();
     }
-    if (work && chat.work === work) return;
-    const own = work && (await savedChats()).find((entry) => entry.work === work);
-    if (own) return open(own.id);
-    if (chat.messages.length && (chat.work || type === "open")) return begin();
-  }
-  /** Goes to the chat of a workflow that was just loaded. */
-  function arrive() {
-    if (!loaded) return;
-    loaded = false;
-    changed({ type: "load" });
+    await fillChats();
+    paintContext();
   }
   function changed(detail) {
     if (busy) { later.push(detail); return; }
@@ -258,7 +315,7 @@ function buildChat() {
     const shots = await unseenReferences(limit, target.seen);
     if (!shots.length) return false;
     const names = shots.map((shot) => shot.label).join(", ");
-    add({ role: "user", kind: "action", text: `[${why} Attached in this order: ${names}.${tell}]`, shown: `✓ Looked at ${names}`, pictures: shots.map((shot) => shot.picture), videos: shots.map((shot) => shot.video) }, target);
+    add({ role: "user", kind: "action", text: `[${why} Attached in this order: ${names}.${tell}]`, shown: `✓ Looked at ${names}`, pictures: shots.map((shot) => shot.picture), videos: shots.map((shot) => shot.video), files: shots.map((shot) => shot.file) }, target);
     return true;
   }
 
@@ -291,7 +348,8 @@ function buildChat() {
     if (reminder && typeof last.content === "string") last.content += reminder;
     else if (reminder) last.content[0].text += reminder;
     const persona = `${guide.persona}\n- ${EYES[eyes()]}`;
-    const system = mode === "review" ? `${persona}\n\n${guide.review}` : work.box.checked && packNodes().length ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
+    const system = mode === "review" ? `${persona}\n\n${guide.review}` : target.task === "loras" ? `${persona}\n\n${loraInstructions(guide, scan, target.plan)}`
+      : target.task === "workflow" && packNodes().length ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
     return [{ role: "system", content: system }, ...messages];
   }
 
@@ -299,7 +357,7 @@ function buildChat() {
     const message = { role: "assistant", text: "" };
     await learnLoras();
     const messages = wire(target, request, asked, mode), box = add(message, target);
-    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : work.box.checked ? 0.4 : 0.8, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
+    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
     if (!response.ok) throw new Error((await response.json()).error || "The chat did not answer.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let rest = "", ended = "", drawn = 0, doing = outside() ? "The model is thinking…" : "Loading the model…";
@@ -333,7 +391,7 @@ function buildChat() {
   }
 
   function tellResult(action, done, here) {
-    add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.shown || done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""] } : {}) }, here);
+    add({ role: "user", kind: "action", text: `[Result of ${action.tool || "the action"}] ${done.text}`, shown: done.quiet ? "" : `${done.failed ? "✕" : "✓"} ${done.shown || done.text.slice(0, 220)}`, ...(done.picture ? { pictures: [done.picture], videos: [done.video || ""], files: done.file ? [done.file] : [] } : {}) }, here);
     return done;
   }
   async function act(action, here, changes, text) {
@@ -344,20 +402,13 @@ function buildChat() {
 
   /** Answers a message. `judged` marks one that shows a finished result; what it was made from is not a request. */
   async function ask(text, { pictures = [], videos, shown, judged } = {}) {
-    arrive();
     await line;
     if (busy) return;
-    // the same workflow saved under another name keeps its chat
-    const now = openWork();
-    if (now !== followed && [now, followed].every((work) => work?.startsWith(FLOW))) {
-      if (chat.work === followed) chat.work = now;
-      followed = now;
-    }
     // a word to the checker starts a chat of its own: the next check writes the old one anew
     if (chat.id.startsWith(CHECK)) chat = { ...chat, id: newId(), messages: [...chat.messages] };
     const here = chat, controller = new AbortController(), changes = new Changes();
     if (!here.messages.length) list.replaceChildren();
-    here.work ||= openWork();
+    if (here.task === "workflow") here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
     add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
     busy = controller;
@@ -370,7 +421,7 @@ function buildChat() {
     let note = "", nudged = false, last = "";
     // the answer to its questions goes on with the request they were about
     const before = here.messages.slice(0, -1), question = before.findLast((message) => message.role === "assistant"), earlier = before.findLast((message) => message.role === "user" && !message.kind);
-    const answers = Boolean(question?.asks && earlier), asking = work.box.checked && askFirst.box.checked && !answers;
+    const working = here.task === "workflow", answers = Boolean(question?.asks && earlier), asking = working && askFirst.box.checked && !answers;
     // "yes, go" means the changes here, not the run
     if (answers) text = `${earlier.text}\n${text.replace(/\bgo\b( ahead| on| for it)?[.! ]*$/i, "").trim() || "yes"}`;
     try {
@@ -379,11 +430,15 @@ function buildChat() {
         status.textContent = "Waiting for the run to finish…";
         await new Promise((done, stop) => { landed = done; controller.signal.addEventListener("abort", () => stop(new DOMException("", "AbortError"))); });
       }
-      if (judged && work.box.checked) {
+      if (here.task === "loras") {
+        await talkLoras(here, controller.signal, text);
+        throw Object.assign(new Error(""), { name: "Done" });
+      }
+      if (judged && working) {
         // whatever was shown earlier in the talk may no longer be among the pictures that go along
         seen.clear();
         await lookFirst(here, "The references it was made from, to compare the result with.", keptPictures() - 1, "");
-      } else if (work.box.checked && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
+      } else if (working && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
       for (let step = 0; step < MAX_STEPS; step++) {
         const { message, ended } = await reply(here, controller.signal, step && here.messages[here.messages.length - 1].kind !== "nudge" ? text : "", text, asking ? "ask" : "");
         if (asking && ended === "done") {
@@ -397,12 +452,12 @@ function buildChat() {
           message.asks = /\?/.test(message.text);
           break;
         }
-        let actions = work.box.checked && ended === "done" ? readActions(split(message.text).answer) : [];
+        let actions = working && ended === "done" ? readActions(split(message.text).answer) : [];
         // the same actions again bring the same results again
         const same = JSON.stringify(actions);
         if (actions.length && same === last) { actions = []; message.text = ""; }
         last = same;
-        if (!actions.length && ended === "done" && work.box.checked && !nudged && (changes.before.size || WANTS_WORK.test(text))) {
+        if (!actions.length && ended === "done" && working && !nudged && (changes.before.size || WANTS_WORK.test(text))) {
           // a small model talks about a change, or forgets a part of it: ask once, out of sight
           nudged = true;
           here.messages.push({ role: "user", kind: "nudge", text: check(text, changes.before.size > 0), shown: "" });
@@ -425,7 +480,7 @@ function buildChat() {
         if (step === MAX_STEPS - 1) note = "Stopped after many steps. Say “go on” to continue.";
       }
     } catch (error) {
-      note = error.name === "AbortError" ? "Stopped." : error.message;
+      note = error.name === "AbortError" ? "Stopped." : error.name === "Done" ? "" : error.message;
     }
     // after changes the answer to the silent check is the summary, and it takes the place of the shorter answer before it
     const said = (message) => message?.role === "assistant" && !readActions(split(message.text).answer).length;
@@ -461,6 +516,108 @@ function buildChat() {
     for (const detail of later.splice(0)) changed(detail);
   }
 
+  /** Reads a streamed answer to the end; returns its text. */
+  async function quietTurn(messages, signal) {
+    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: false, temperature: 0.2, max_tokens: 900 } }) });
+    if (!response.ok) throw new Error((await response.json()).error || "The model did not answer.");
+    const reader = response.body.getReader(), decoder = new TextDecoder();
+    let rest = "", text = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      rest += decoder.decode(value, { stream: true });
+      const lines = rest.split("\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        const event = JSON.parse(line);
+        if (event.type === "text") text += event.text;
+        else if (event.type === "error") throw new Error(event.text);
+        else if (event.type === "stopped") throw new DOMException("", "AbortError");
+      }
+    }
+    return split(text).answer || text;
+  }
+
+  const REVIEW = "Check the plan against itself and against the LoRAs sorted before, model by model. Go through every close pair listed below and decide whether they really do the same thing; look also for other LoRAs that do, and for rows whose category, name or notes look wrong. Do not change anything yet. Ask the user about each finding as a numbered question with your own suggestion: keep both (and what sets them apart, written into their when), keep both but offer only one to the writer, or remove one (which, and why). Ask also what they know about a LoRA you could not tell. If nothing needs asking, say the plan looks right and that they can click “Move and save notes”.";
+
+  /** The task's button: the model sorts every LoRA the folders show as out of place or without notes, one by one, into the plan. */
+  async function sortLoras() {
+    await line;
+    if (busy) return;
+    const here = chat, controller = new AbortController();
+    busy = controller;
+    send.textContent = "Stop";
+    offerRetry();
+    let note = "";
+    try {
+      status.textContent = "Reading the LoRA folders…";
+      scan = await scanLoras();
+      const items = scan.items.filter((item) => item.family);
+      const unknown = scan.items.length - items.length, moving = items.filter((item) => item.move && scan.families[item.family]).length, bare = items.filter((item) => !item.note).length;
+      here.title ||= `Organize LoRAs ${new Date().toLocaleDateString()}`;
+      here.plan = [];
+      add({ role: "user", kind: "action", text: `[The LoRA folders were read: ${items.length} LoRAs to sort, ${moving} of them out of place, ${bare} without notes.${unknown ? ` ${unknown} more are of a model the pack cannot tell; they stay where they are.` : ""}]`,
+        shown: items.length ? `Found ${items.length} LoRA${items.length > 1 ? "s" : ""} to sort: ${moving} out of place, ${bare} without notes${unknown ? `, ${unknown} of an unknown model left as they are` : ""}.` : `Every LoRA is sorted and has notes.${unknown ? ` ${unknown} of an unknown model are left as they are.` : ""}` }, here);
+      for (const [index, item] of items.entries()) {
+        status.textContent = `Sorting ${index + 1} of ${items.length}: ${item.file.split("/").pop()}`;
+        here.plan.push(await sortOne(item, scan, here.plan, (messages) => quietTurn(messages, controller.signal)));
+        if (chat === here) paintPlan();
+        paintContext();
+      }
+      const failed = here.plan.filter((entry) => entry.error).length;
+      if (items.length) {
+        status.textContent = "Comparing the plan with your other LoRAs…";
+        const close = await overlaps(here.plan, scan).catch(() => "");
+        add({ role: "user", kind: "action", text: `[The plan is ready.${failed ? ` ${failed} could not be sorted and are skipped.` : ""} ${REVIEW}\n\n${close}]`, shown: `The plan is ready${failed ? `; ${failed} could not be sorted and are left out` : ""}. The model now checks it against your other LoRAs.` }, here);
+        status.textContent = "Checking the plan for LoRAs that do the same…";
+        await talkLoras(here, controller.signal, "");
+      }
+    } catch (error) {
+      note = error.name === "AbortError" ? "Stopped. The rows sorted so far stay in the plan." : error.message;
+    }
+    busy = null;
+    send.textContent = "Send";
+    await save(here);
+    redraw();
+    status.textContent = note;
+  }
+
+  async function moveSorted() {
+    await line;
+    if (busy) return;
+    const here = chat, problem = planProblem(here.plan || [], scan);
+    if (problem) { status.textContent = problem; return; }
+    status.textContent = "Moving the LoRAs…";
+    try {
+      const { results: done = [], rewritten = 0 } = await applyPlan(here.plan);
+      const moved = done.filter((entry) => entry.ok && !entry.removed), removed = done.filter((entry) => entry.removed), failed = done.filter((entry) => !entry.ok);
+      const ok = new Set(done.filter((entry) => entry.ok).map((entry) => entry.file));
+      here.plan = here.plan.filter((entry) => entry.include === false ? false : !ok.has(entry.file));
+      add({ role: "user", kind: "action", text: `[${moved.length} LoRAs were moved and noted, ${removed.length} removed.${failed.length ? ` Not done: ${failed.map((entry) => `${entry.file}: ${entry.error}`).join("; ")}` : ""}]`,
+        shown: `✓ ${moved.length} LoRA${moved.length === 1 ? "" : "s"} sorted and noted${removed.length ? `, ${removed.length} removed to lora_backup_removed` : ""}${rewritten ? `; ${rewritten} workflow or scene file${rewritten === 1 ? "" : "s"} updated to the new paths` : ""}.${failed.length ? `\n✕ Not done: ${failed.map((entry) => `${entry.file.split("/").pop()}: ${entry.error}`).join("; ")}` : ""}` }, here);
+      status.textContent = "";
+      scan = await scanLoras().catch(() => scan);
+    } catch (error) {
+      status.textContent = error.message;
+    }
+    await save(here);
+    redraw();
+  }
+
+  /** Talk in a LoRA chat: the model may change rows of the plan, never move files. */
+  async function talkLoras(here, signal, text) {
+    scan ||= await scanLoras();
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const { message, ended } = await reply(here, signal, "", text, "loras");
+      const actions = ended === "done" ? readActions(split(message.text).answer) : [];
+      if (!actions.length) return;
+      for (const action of actions) tellResult(action, action.error ? { text: action.error, failed: true } : setRow(action, here.plan, scan), here);
+      paintPlan();
+      paintContext();
+      await save(here);
+    }
+  }
+
   /** A check talks in a chat of its own, one for each run: it reads no other conversation and adds to none. */
   async function checkFor(detail, signal) {
     const asIs = (said) => ({ verdict: "ok", detail, said: `Chat check: ${said}` });
@@ -469,7 +626,7 @@ function buildChat() {
     if (!outside()) return asIs("not done, it needs an API model picked in the chat.");
     const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
     const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
-      title: `Check${about ? ` of ${about}` : ""}`, work: "", messages: [], seen: new Set() };
+      title: `Check${about ? ` of ${about}` : ""}`, work: "", task: "workflow", messages: [], seen: new Set() };
     let outcome = null, note = "";
     try {
       if (detail.stage === "edit") forgetRoles(here.seen);
@@ -502,12 +659,12 @@ function buildChat() {
     const index = lastAsk();
     if (busy || index < 0) return;
     const { text, ...rest } = chat.messages[index];
-    // the pictures it was shown go with the old answer
-    seen.clear();
     altered?.undo();
     // a run the old answer queued goes on, but its result is not part of the new one
     if (awaiting?.id === chat.id) awaiting = null;
+    // the pictures it was shown go with the old answer
     chat.messages = chat.messages.slice(0, index);
+    remember();
     redraw();
     await ask(text, rest);
   }
@@ -558,7 +715,7 @@ function buildChat() {
     attached = [];
     paintTray();
     let told = text;
-    if (work.box.checked) {
+    if (chat.task === "workflow") {
       // in the input folder, so the model can use the picture as a reference
       const names = [];
       for (const entry of pictures) names.push(await upload(entry.file));
@@ -567,7 +724,7 @@ function buildChat() {
     }
     if (result) {
       // what the user says about the result leads; the usual check follows it
-      told = `${text ? `${told}\n\nWith that first: ` : ""}${JUDGE}\n\n${work.box.checked ? "" : `${guide.result}\n\n`}[${result.text}]`;
+      told = `${text ? `${told}\n\nWith that first: ` : ""}${JUDGE}\n\n${chat.task === "workflow" ? "" : `${guide.result}\n\n`}[${result.text}]`;
       await ask(told, { pictures: [result.picture, ...pictures.map((entry) => entry.url)], videos: [result.video || "", ...pictures.map(() => "")],
                         shown: text ? `Check the newest result: ${text}` : "Check the newest result", judged: true });
       return;
@@ -606,6 +763,14 @@ function buildChat() {
   });
   chats.addEventListener("change", () => { const id = chats.value; if (busy) chats.value = chat.id; else line = line.then(() => open(id)).catch((error) => { status.textContent = error.message; }); });
   model.addEventListener("change", () => localStorage.setItem(MODEL_KEY, model.value));
+  task.addEventListener("change", () => {
+    if (busy) { task.value = chat.task; return; }
+    chat.task = task.value;
+    localStorage.setItem(TASK_KEY, task.value);
+    if (chat.task === "workflow" && !chat.work && chat.messages.length) chat.work = openWork();
+    if (chat.messages.length) save();
+    redraw();
+  });
 
   // the file the current run has finished with so far
   let made = null;
@@ -650,8 +815,6 @@ function buildChat() {
     });
     const last = localStorage.getItem(OPEN_KEY);
     if (last) await open(last);
-    followed = null;
-    await follow({ type: "load" });
     redraw();
     await fillChats();
   }
@@ -664,10 +827,8 @@ function buildChat() {
   };
   view.check = checkFor;
   view.follow = () => {
-    if (!started) return;
     // the page still names the workflow before this one while the new one loads
-    loaded = true;
-    setTimeout(arrive, 400);
+    if (started) setTimeout(() => { fillChats(); paintContext(); }, 400);
   };
   return view;
 }

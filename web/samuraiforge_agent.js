@@ -507,7 +507,7 @@ const TOOLS = {
       if (values.description && items[index].kind === "image" && !seen.has(file)) {
         const picture = await shrunk(viewUrl(file));
         seen.add(file);
-        return { text: `Not changed yet: you described reference ${values.number} without having seen it. Here it is. Set its description again, from what this picture shows.`, picture, failed: true };
+        return { text: `Not changed yet: you described reference ${values.number} without having seen it. Here it is. Set its description again, from what this picture shows.`, picture, file, failed: true };
       }
       fillReference(changes, node, items[index], values);
       changes.set(node, "items", JSON.stringify(items));
@@ -581,11 +581,11 @@ const TOOLS = {
       if (/\.(mp4|webm|mov|mkv)$/i.test(String(file))) {
         const shot = await stills(viewUrl(file));
         seen.add(file);
-        return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached; where you get four frames instead, they run left to right and top to bottom, each with its time.`, picture: shot.picture, video: file };
+        return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached; where you get four frames instead, they run left to right and top to bottom, each with its time.`, picture: shot.picture, video: file, file };
       }
       const shot = await shrunk(viewUrl(file));
       seen.add(file);
-      return { text: `Picture ${picture} is attached.`, picture: shot };
+      return { text: `Picture ${picture} is attached.`, picture: shot, file };
     },
   },
   set_lora: {

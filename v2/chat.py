@@ -482,7 +482,7 @@ def _listing():
             chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
         except ValueError:
             continue
-        chats.append({"id": target.stem, "title": chat.get("title", ""), "work": chat.get("work", ""), "saved": chat.get("saved", 0)})
+        chats.append({"id": target.stem, "title": chat.get("title", ""), "work": chat.get("work", ""), "task": chat.get("task", ""), "saved": chat.get("saved", 0)})
     return sorted(chats, key=lambda chat: -chat["saved"])
 
 
@@ -513,7 +513,8 @@ async def chats_save(request):
         target = _file(body.get("id", ""))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
-    chat = {"title": str(body.get("title") or "")[:120], "saved": time.time(), "model": str(body.get("model") or ""), "work": str(body.get("work") or ""), "messages": body.get("messages") or []}
+    chat = {"title": str(body.get("title") or "")[:120], "saved": time.time(), "model": str(body.get("model") or ""), "work": str(body.get("work") or ""),
+            "task": str(body.get("task") or ""), "plan": body.get("plan") or [], "messages": body.get("messages") or []}
     target.write_text(api_profiles.hide(json.dumps(chat)), encoding="utf-8")
     return web.json_response({"ok": True})
 
