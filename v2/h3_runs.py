@@ -21,6 +21,8 @@ import comfy.model_management
 import comfy.utils
 import folder_paths
 
+from ..console import say
+
 RUNS = "samuraiforge_runs"
 MEDIA = ("first_frame", "last_frame", "reference_images", "reference_video", "reference_videos", "reference_audio",
          "reference_audios", "reference_video_audio", "reference_video_audios", "lead_video", "lead_audio")
@@ -172,7 +174,13 @@ def ask(node_id, payload, unattended=None):
             "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
     _waiting[str(node_id)] = slot
     PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
-    began = seen = time.monotonic()
+    stage = payload.get("stage")
+    part = f"part {payload.get('index', 0) + 1} of {payload.get('total', 1)}"
+    what = "the edit" if stage == "edit" else "the plan" if stage == "plan" else f"the prompt of {part}" if stage == "prompt" else f"the finished {part}"
+    waiting = (f"the chat check of {what} (the API model picked in the sidebar chat)" if "check" in payload and not payload.get("ask_user")
+               else f"you to review {what} on the page")
+    tell(node_id, f"Director: waiting for {waiting}.")
+    began = seen = told = time.monotonic()
     try:
         while not slot["event"].wait(0.5):
             comfy.model_management.throw_exception_if_processing_interrupted()
@@ -180,10 +188,28 @@ def ask(node_id, payload, unattended=None):
             # a page that reloads is back within seconds
             seen = now if watched() else seen
             if unattended is not None and (now - seen > 60 or now - began > 900):
+                tell(node_id, f"Director: no answer about {what} after {now - began:.0f}s"
+                     f"{'' if now - seen <= 60 else ', the page that queued the run is gone'}; the run goes on with it unchecked.")
                 return unattended
+            # an API model can take minutes: a line now and then so the run does not look stuck
+            if now - told >= 20:
+                told = now
+                tell(node_id, f"Director: still waiting for {waiting}, {now - began:.0f}s so far.")
     finally:
         _waiting.pop(str(node_id), None)
-    return slot["reply"]
+    reply = slot["reply"]
+    verdict = {"approve": "approved", "approve_all": "approved", "render": "approved", "render_all": "approved",
+               "rewrite": "sent back to be written again", "stop": "stopped"}.get(reply.get("action"), reply.get("action"))
+    tell(node_id, f"Director: {what} {verdict} after {time.monotonic() - began:.0f}s." + (f"\n{reply['checked']}" if reply.get("checked") else "")
+         + (f"\nWhat to change: {reply['change']}" if reply.get("change") else ""))
+    return reply
+
+
+def tell(node_id, text):
+    """A line in the console and under the Director node."""
+    say(text)
+    if node_id is not None:
+        PromptServer.instance.send_progress_text(text, str(node_id))
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/review")

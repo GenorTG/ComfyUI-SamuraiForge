@@ -1054,6 +1054,8 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
     if method == "auto":
         method = "area" if mode == "half per side" else "bicubic"
     device = comfy.model_management.get_torch_device()
+    steps = f"upscale model {upscaler.scale:g}x, then area" if method == "upscale model" else method
+    status(f"Downscale: {count} frames {width}x{height} -> {size[1]}x{size[0]} by {steps}" + (f", then sharpen {sharpen}" if sharpen > 0 else ""))
     out = torch.empty((count, *size, images.shape[3]), dtype=images.dtype, device=images.device)
     blur = torch.tensor([1.0, 2.0, 1.0], device=device)
     blur = (blur[:, None] * blur[None, :] / 16).expand(images.shape[3], 1, 3, 3)
@@ -1065,7 +1067,9 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
         dtype = torch.float16 if upscaler.supports_half and comfy.model_management.should_use_fp16(device) else torch.float32
         upscaler.model.to(dtype)
         comfy.model_management.load_models_gpu([upscaler.patcher], memory_required=4 * 2**30, force_full_load=True)
+        say(f"Downscale: the upscale model runs in {str(dtype).removeprefix('torch.')} on {device}, {step} frames at a time in 1024 tiles.")
     bar = comfy.utils.ProgressBar(count)
+    begin, told = time.perf_counter(), 0
     for start in range(0, count, step):
         chunk = images[start:start + step].to(device).movedim(-1, 1)
         if method == "upscale model":
@@ -1082,6 +1086,13 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
             chunk = torch.lerp(soft, chunk, 1 + sharpen)
         out[start:start + step] = chunk.clamp_(0, 1).movedim(1, -1).to(out.device, out.dtype)
         bar.update(len(chunk))
+        # the model pass can take minutes: a line every quarter so the log does not look stuck
+        done = min(count, start + step)
+        if method == "upscale model" and done * 4 // count > told and done < count:
+            told = done * 4 // count
+            elapsed = time.perf_counter() - begin
+            status(f"Downscale: {done}/{count} frames in {elapsed:.0f}s, about {elapsed * (count - done) / done:.0f}s left")
+    say(f"Downscale: {count} frames done in {time.perf_counter() - begin:.1f}s.")
     return out
 
 
@@ -1187,7 +1198,7 @@ class H3PreviewSave(io.ComfyNode):
         if downscaled_copy != "off":
             upscaler = nodes_upscale_model.UpscaleModelLoader.execute(downscale_model).args[0] if downscale_method == "upscale model" else None
             target = "half per side" if downscaled_copy == "half per side" else f"{downscaled_megapixels} MP"
-            status(f"Downscaling {frames} frames to {target} with {downscale_method}" + (f" ({downscale_model})" if upscaler else "") + (f", sharpen {downscaled_sharpen}" if downscaled_sharpen > 0 else ""))
+            status(f"Downscaled copy: {target}, method {downscale_method}" + (f", model {downscale_model}" if upscaler else ""))
             small = shrunk(images, downscaled_copy, downscaled_megapixels, downscaled_sharpen, downscale_method, upscaler)
             kept = save and save_downscaled
             small_size = f"{int(small.shape[2])}x{int(small.shape[1])}"

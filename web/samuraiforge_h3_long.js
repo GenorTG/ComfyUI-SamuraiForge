@@ -293,7 +293,8 @@ async function review(detail) {
     // the run ended, or asks something newer by now
     if (own.signal.aborted) return;
     checking = null;
-    if (result.verdict === "rewrite" || !detail.ask_user) { await answer(detail, checkReply(result)); return; }
+    // what the check said goes with the answer, for the run's log
+    if (result.verdict === "rewrite" || !detail.ask_user) { await answer(detail, { ...checkReply(result), checked: result.said || "" }); return; }
     detail = { ...result.detail, checked: result.said };
   }
   showReview(detail);
