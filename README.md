@@ -143,7 +143,8 @@ character or a head; its swap LoRA downloads by itself.
 
 Models: an H3 checkpoint such as 10Eros Max (`checkpoints`, [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max)),
 the Qwen3-VL 32B text encoder above, the H3 video and audio VAEs (`vae`, [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)).
-For the full quality also: the 2× decode VAE ([Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE)),
+For the full quality also: the 2× decode VAE ([Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE);
+ComfyUI cannot load it by itself, the pack adds that),
 the H3 latent upscaler (`latent_upscale_models`, [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY))
 and RIFE 4.26 (`frame_interpolation`, [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation)).
 

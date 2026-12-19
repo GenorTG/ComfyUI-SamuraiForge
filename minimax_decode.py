@@ -6,7 +6,7 @@ which keeps the same quality. Whole-frame or larger tiles look fried and banded 
 chosen automatically.
 
 The decoder emits 12 packed sub-pixel channels per pixel for the 2x detail VAEs, so the frames are unpacked to
-RGB inside the decoder: blending and the output buffer then work on the final video instead of on four times
+RGB inside the decoder (h3_packed_vae.py): blending and the output buffer then work on the final video instead of on four times
 the sub-pixels. Decoding straight into the finished buffer also means the clip is never copied a second time.
 
 A clip decodes in one pass straight into its output frames. Only when a pass runs out of memory is it split into
@@ -23,9 +23,9 @@ import comfy.model_management as model_management
 import comfy.utils
 
 from . import frame_buffer
+from .h3_packed_vae import TILES_PER_CALL_MAX, PackedMiniMaxH3VideoVAE
 
 CONTEXT_GROUPS = 1  # latents kept before a pass for the causal context; one group (5) already covers the 3 the decoder trims
-TILES_PER_CALL_MAX = 16
 RESERVE = 512 << 20
 AUTO_GROUPS = 4  # pass size the first out-of-memory drops the whole clip to; out-of-memory halves it from there
 _worked = {}
@@ -33,7 +33,7 @@ _worked = {}
 
 def _inner(vae):
     inner = getattr(vae, "first_stage_model", None)
-    if not all(hasattr(inner, name) for name in ("tiling", "tile_size", "tile_overlap_min", "decode_output_shape")):
+    if not isinstance(inner, PackedMiniMaxH3VideoVAE):
         raise ValueError("[Samurai Forge] MiniMax H3 VAE Decode needs the MiniMax H3 video VAE (not the audio VAE).")
     return inner
 
