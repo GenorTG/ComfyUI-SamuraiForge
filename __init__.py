@@ -2545,7 +2545,7 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Generation dispatch
     # ------------------------------------------------------------------ #
-    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, api=None):
+    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, api=None, dynatemp_range=0.0, dry_multiplier=0.0):
         if api and api.get("llm_backend") == "api":
             return self._generate_api(system_prompt=system_prompt, user_prompt=user_prompt, mode=mode, image=image, image2=image2,
                                       image3=image3, video=video, frame_count=frame_count, max_tokens=max_tokens,
@@ -2566,6 +2566,7 @@ class SAMURAI_PromptEnhancer:
                     image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                     local_model_path=local_model_path, mmproj_path=mmproj_path,
                     disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget, converse=converse,
+                    dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier,
                 )
             return self._generate_text_encoder(
                 full_prompt=full_prompt, system_prompt=system_prompt, user_prompt=user_prompt,
@@ -2632,7 +2633,7 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # GGUF / llama.cpp engine
     # ------------------------------------------------------------------ #
-    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
+    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, dynatemp_range=0.0, dry_multiplier=0.0):
         entry = None
         gguf_path = None
         eff_local = (local_model_path or "").strip() or _local_model_option(model_name)
@@ -2795,6 +2796,11 @@ class SAMURAI_PromptEnhancer:
         for key, value in (("frequency_penalty", 0.1), ("presence_penalty", presence_penalty), ("penalty_last_n", 256)):
             if key in supported:
                 completion_kwargs[key] = value
+        if dynatemp_range:
+            completion_kwargs["dynatemp_range"] = float(dynatemp_range)
+        if dry_multiplier:
+            # a run of more than 3 tokens already written in the last 1024 is penalised; the separators of a tag list repeat by design
+            completion_kwargs.update(dry_multiplier=float(dry_multiplier), dry_allowed_length=3, dry_penalty_last_n=1024)
         if chat_template:
             # The model's own template with thinking disabled (empty think block / primed thought channel) is the
             # reliable non-thinking mode; llama.cpp adds BOS itself, so the template gets an empty bos_token.

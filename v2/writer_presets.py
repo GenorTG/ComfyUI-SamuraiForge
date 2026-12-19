@@ -16,7 +16,7 @@ DIR = Path(__file__).resolve().parent.parent / "presets"
 SHIPPED = DIR / "writer_presets.json"
 USER = data_store.path("writer_presets_user.json")
 LEGACY_USER = DIR / "writer_presets_user.json"
-FIELDS = ("temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
+FIELDS = ("temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
           "length_words", "llm_quantization", "llm_context_size")
 
 

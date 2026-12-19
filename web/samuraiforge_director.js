@@ -21,7 +21,7 @@ const SOURCE = {
 const STORED = ["parts_json", "story", "settings", "notes", "items", "sam3_checkpoint"];
 const SAMPLING = ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"];
 const fields = (section, ...names) => names.map((name) => [section, name]);
-const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty", "max_tokens",
+const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty", "max_tokens",
   "length_words", "thinking", "thinking_tokens", "checks", "retries"];
 // the settings page, top to bottom. `from` names the node that holds a section instead when one sits before the Director;
 // an optional section is applied only while its box is ticked; `more` fields show on request
@@ -34,7 +34,7 @@ const SECTIONS = [
   { group: "Size and sampling", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
   { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
   { group: "Prompt writer", title: "Prompt writer", presets: true,
-    fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p",
+    fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier",
                    "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries", "auto_loras",
                    "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
   { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_fallback"), apiProfiles: true },
@@ -56,7 +56,7 @@ const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
   "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
-  "writer.writer_preset": "template", "writer.auto_loras": "auto LoRAs", "writer.length_words": "longest (words)",
+  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",

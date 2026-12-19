@@ -883,7 +883,7 @@ def _writer_context(pipe, h3):
 
 
 def _write(encoder, service, config, system, text, images, video, seed, max_tokens, temperature, thinking=False,
-           top_p=.9, top_k=30, repetition_penalty=1.05, presence_penalty=.5, thinking_tokens=0, converse=None, min_p=.04, family=""):
+           top_p=.9, top_k=30, repetition_penalty=1.05, presence_penalty=.5, thinking_tokens=0, converse=None, min_p=.04, family="", dynatemp_range=0.0, dry_multiplier=0.0):
     # nothing chosen: a local GGUF is the default, never a catalog repository that would download
     if not config.get("source") or (config.get("gguf_model") in (None, "", "auto") and config.get("safetensors_model") in (None, "", "auto")):
         local = [path for path in service._scanned_ggufs() if path]
@@ -913,7 +913,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
             image3=images[2] if len(images) > 2 else None, video=video, frame_count=16, seed=seed,
             clip=settings.get("clip"), local_model_path=settings.get("local_model_path", ""),
             mmproj_path=settings.get("mmproj_path", ""), disable_thinking=not thinking, auto_retry=False,
-            thinking_budget=thinking_tokens, converse=converse, api=settings)
+            thinking_budget=thinking_tokens, converse=converse, api=settings, dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
 
     try:
         result = generate(config, "api" if config.get("llm_backend") == "api" else "local")
@@ -1830,6 +1830,10 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Int.Input("top_k", default=30, min=0, max=200, tooltip="30 keeps words plausible; 40+ drifts at higher temperature."),
                     io.Float.Input("min_p", default=0.04, min=0, max=1, step=.01, optional=True,
                            tooltip="Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."),
+                    io.Float.Input("dynatemp_range", default=0.0, min=0, max=1, step=.05, optional=True,
+                           tooltip="Local GGUF writer: the temperature moves this far either side of temperature, lower where the model is sure. llama.cpp applies it only without pictures; with pictures the plain temperature is used. 0 = off."),
+                    io.Float.Input("dry_multiplier", default=0.0, min=0, max=2, step=.05, optional=True,
+                           tooltip="Local GGUF writer: DRY, a penalty on repeating a phrase already written. 0.8 is the tested strength. It breaks comma tag lists, so leave it at 0 for Anima. 0 = off."),
                     io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
                     io.Float.Input("presence_penalty", default=.5, min=0, max=2, step=.05, tooltip="Fights repeating a scene's own words; above 1 it strains for synonyms. 0 = off."),
                     io.Boolean.Input("thinking", default=True,
@@ -1873,7 +1877,7 @@ class ImagePromptWriter(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True,
+    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
                 llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False):
@@ -2076,7 +2080,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, video, *images)
+                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -2096,12 +2100,14 @@ class ImagePromptWriter(io.ComfyNode):
                     say("H3 writer, call 1 of 2: the picture." if sound_sections else " H3 writer: the picture.")
                 text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                        attempt_seed, max_tokens, temperature, thinking_on,
-                                       top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens, min_p=min_p, family=pipe["family"])
+                                       top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens, min_p=min_p, family=pipe["family"],
+                                       dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
                 # the position reference rides along with the idea; a full prompt need not outgrow it
                 if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
                     say(f"thinking left a reply of only {len(text.split())} words; writing it again without thinking.")
                     direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
-                                       top_p, top_k, repetition_penalty, presence_penalty, min_p=min_p, family=pipe["family"])
+                                       top_p, top_k, repetition_penalty, presence_penalty, min_p=min_p, family=pipe["family"],
+                                       dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
                     text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
                 if pipe["family"] == "krea2" and not _krea_pose_locked(prompt.get("text", "")):
@@ -2422,7 +2428,7 @@ def _apply_auto(pipe, chosen):
 
 # writer options the Director passes to its writer; the node keeps them off the Director
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras")
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier")
 
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]

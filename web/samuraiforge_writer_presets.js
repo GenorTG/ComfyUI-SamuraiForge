@@ -3,8 +3,10 @@ import { api } from "../../scripts/api.js";
 
 // Prompt Writer presets: the model and how it writes. The chooser sits in the panel under the settings, so the node keeps its height.
 const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER"];
-const FIELDS = ["temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
+const FIELDS = ["temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "max_tokens", "retries", "checks",
   "length_words", "llm_quantization", "llm_context_size"];
+// samplers a preset leaves out are off, so a DRY preset does not carry into the next one picked
+const OFF = { dynatemp_range: 0, dry_multiplier: 0 };
 const TAGS = /^(\s*\[[^\]]+\])+\s*/;
 const SIZE = /\s*\[[^\]]*\]\s*$/;
 const BOX = "background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:4px;font:11px system-ui,sans-serif;padding:2px 4px";
@@ -41,7 +43,7 @@ function pickModel(node, parts) {
 function apply(node, preset) {
   const model = pickModel(node, preset.model);
   if (model) setValue(node, "writer_llm", model);
-  for (const name of FIELDS) setValue(node, name, preset.settings?.[name]);
+  for (const name of FIELDS) setValue(node, name, preset.settings?.[name] ?? OFF[name]);
   node.setDirtyCanvas?.(true, true);
   return model ? "" : " (its model is not in the list: the current model stays)";
 }
