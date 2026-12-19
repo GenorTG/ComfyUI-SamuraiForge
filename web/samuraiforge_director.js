@@ -998,7 +998,7 @@ function director(node) {
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
       } else {
-        const made = JSON.stringify(state.live), any = state.live.some(Boolean);
+        const made = JSON.stringify([state.live, state.liveLoras]), any = state.live.some(Boolean);
         // built once per new part: a redraw must not load every video again
         if (liveClips.dataset.made !== made) {
           liveClips.dataset.made = made;
@@ -1007,6 +1007,11 @@ function director(node) {
             const card = element("div", "display:flex;flex-direction:column;gap:3px;cursor:pointer");
             card.append(element("video", "background:#000;width:180px;height:110px;object-fit:contain;border:1px solid #4a86b8;border-radius:4px", { src: `${url}#t=0.1`, muted: true, preload: "metadata", playsInline: true }),
               element("span", "font:11px sans-serif;opacity:.8", { textContent: `Part ${index + 1}` }));
+            // what the writer's auto LoRAs added to this part; hover for its reasons
+            const loras = state.liveLoras?.[index] || [];
+            if (loras.length) card.append(element("span", "font:11px sans-serif;color:#9fc7e4;max-width:180px", {
+              textContent: `+ ${loras.map((entry) => `${entry.name} ${entry.strength}`).join(", ")}`,
+              title: loras.map((entry) => `${entry.name} ${entry.strength}${entry.why ? `: ${entry.why}` : ""}`).join("\n") }));
             card.addEventListener("click", () => {
               state.playhead = (show.spans[index]?.start || 0) / FPS;
               state.clip = url;
@@ -1649,6 +1654,7 @@ function director(node) {
       clipVideo.removeAttribute("src");
       clipVideo.style.display = "none";
       state.live = [];
+      state.liveLoras = [];
     },
     // a finished part: its card in the clips pane, and played at once while the
     // next part is being written and sampled
@@ -1656,6 +1662,7 @@ function director(node) {
       const video = detail.video;
       const url = api.apiURL(`/view?${new URLSearchParams({ filename: video.filename, subfolder: video.subfolder, type: video.type })}`);
       (state.live = state.live || [])[detail.index] = url;
+      (state.liveLoras = state.liveLoras || [])[detail.index] = detail.loras || [];
       refresh();
     },
     started() { self.clearLive(); },

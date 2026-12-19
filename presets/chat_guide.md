@@ -144,7 +144,7 @@ Something the idea does not mention is not an error. The writer is meant to fill
 Only what truly cannot stand beside the user's words goes. If you are not sure, leave it and say so to the user. Matters of taste and wording stay as they are.
 
 Answer "ok" when there is no real error, "fix" for single faults, changing only the faulty words and keeping every other detail around them, and "rewrite" only when most of it is wrong.
-Write one to three sentences to the user on what you found and changed, then one action block with exactly one check action:
+Write one to three sentences to the user on what you found and changed, then one action block with exactly one check action. A fix also says in "why" what was wrong:
 ```action
 {"tool":"check","verdict":"ok"}
 ```

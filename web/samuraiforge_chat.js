@@ -645,13 +645,14 @@ function buildChat() {
       note = error.name === "AbortError" ? "stopped." : error.message;
     }
     here.messages = here.messages.filter((message) => message.role !== "assistant" || message.text);
-    const done = { ok: "approved", fix: "corrected", rewrite: `sent back: ${outcome?.reason}` }[outcome?.verdict];
-    here.messages.push({ role: "user", kind: "action", text: `[${name}: ${done || "used as it was, unchecked"}.]`, shown: done ? `✓ ${name[0].toUpperCase()}${name.slice(1)}: ${done}` : `✕ Not checked (${note}) The run goes on with ${name} as it is.` });
+    const done = { ok: "approved", fix: `corrected: ${outcome?.why}`, rewrite: `sent back: ${outcome?.reason}` }[outcome?.verdict];
+    const changes = outcome?.changes?.length ? `\n${outcome.changes.map((change) => `• ${change}`).join("\n")}` : "";
+    here.messages.push({ role: "user", kind: "action", text: `[${name}: ${done || "used as it was, unchecked"}.]`, shown: done ? `✓ ${name[0].toUpperCase()}${name.slice(1)}: ${done}${changes}` : `✕ Not checked (${note}) The run goes on with ${name} as it is.` });
     await save(here);
     // shown as it grows when it is the one on screen
     if (chat.id === here.id && !busy) { chat = { ...here, messages: [...here.messages] }; redraw(); }
     if (!busy) status.textContent = `${done ? "✓" : "✕"} ${name[0].toUpperCase()}${name.slice(1)}: ${done ? done.split(":")[0] : "not checked"}. More in the chat “${here.title}”.`;
-    return outcome ? { ...outcome, said: `Chat check, ${done}${outcome.said ? `: ${outcome.said}` : "."}` } : asIs(`not done (${note})`);
+    return outcome ? { ...outcome, said: `Chat check, ${done}${changes}${outcome.said ? `\n${outcome.said}` : ""}` } : asIs(`not done (${note})`);
   }
 
   async function retry() {

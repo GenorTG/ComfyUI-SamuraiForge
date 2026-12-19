@@ -633,10 +633,12 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                              invalidate=("model", "clip", "vae", "audio_vae", "decode_vae", "latent", "positive", "negative", "first_pass_audio"))
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache()
+            # the LoRAs the writer added to this part, shown under its clip and in the report
+            picked = [{"name": entry["name"], "strength": entry["strength"], "why": entry.get("why", "")} for entry in (record.get("writer") or {}).get("auto_loras") or []]
             # a finished part is shown as it decodes: the user watches the clip while the next one is written and sampled
             if node_id is not None and PromptServer.instance.client_id is not None:
                 video = preview_file(None, decoded, 0, "cut", False)
-                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
+                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video, "loras": picked},
                                                 PromptServer.instance.client_id)
             # a new scene is a plain cut: nothing overlaps and its colours are its own
             join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)
@@ -710,7 +712,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                                                "images": ending, "memory": memory, "scene_color": scene_color}})
         source = "rendered" if fresh else "saved take"
         report.append(f"Part {index + 1}/{len(plan)}: {'new scene, ' if cut else ''}{source}, {part.get('source', 'raw')}, seed {record['seed']}, "
-                      f"{decoded['artifacts']['images'].shape[0] - overlap} new frames")
+                      f"{decoded['artifacts']['images'].shape[0] - overlap} new frames"
+                      + ("; auto LoRAs: " + ", ".join(f"{entry['name']} {entry['strength']}" for entry in picked) if picked else ""))
         if stop:
             break
     if assembled is None:

@@ -16,7 +16,7 @@ function editRequest({ kind, text, check: { idea } }) {
   return `[The run is paused and waits for your check of the words for an edit of the video you were shown. ${EDITS[kind] || EDITS.vfx}
 ${idea ? `The user wrote: ${JSON.stringify(idea)}. What they want stays; only its wording gets clearer.` : "The user wrote nothing; the Prompt Writer made this from the picture."}
 The text: ${JSON.stringify(text)}
-To fix it: {"tool":"check","verdict":"fix","text":"the whole new text"}
+To fix it: {"tool":"check","verdict":"fix","why":"what was wrong","text":"the whole new text"}
 If it is right: {"tool":"check","verdict":"ok"}
 It cannot be sent back, so fix what matters yourself. Tell the user in one line what you see in the video, then what you found.]`;
 }
@@ -29,10 +29,10 @@ export function checkRequest(detail) {
     lines.push("The plan:", ...SHARED.filter((name) => detail[name]).map((name) => `${name}: ${detail[name]}`));
     for (const [name, words] of Object.entries(detail.references || {})) lines.push(`reference "${name}": ${words}`);
     detail.parts.forEach((part, index) => lines.push(`clip ${index + 1} (${part.seconds} s): ${part.text}${part.sound ? `\n  sound: ${part.sound}` : ""}`));
-    lines.push(`To fix it: {"tool":"check","verdict":"fix","clips":[{"number":1,"text":"the whole new text of that clip"}],"characters":"..."} with only what changes; the shared fields are ${SHARED.join(", ")}.`);
+    lines.push(`To fix it: {"tool":"check","verdict":"fix","why":"what was wrong","clips":[{"number":1,"text":"the whole new text of that clip"}],"characters":"..."} with only what changes; the shared fields are ${SHARED.join(", ")}.`);
   } else {
     lines.push(`This clip is ${seconds} s long${carried ? `; its first ${carried} s repeat the end of the clip before, so its own action starts after that` : ""}. Times in the prompt count from its start. The plan for it: ${JSON.stringify(detail.beat)}`, ...(detail.notice ? [`Its last version could not be used: ${detail.notice}`] : []), "The prompt:", detail.text);
-    lines.push('To fix it: {"tool":"check","verdict":"fix","replace":[{"find":"words exactly as they stand in the prompt","with":"the new words"}]}. Headings, [Shot 1] and tags such as <Subject 1> stay as they are.');
+    lines.push('To fix it: {"tool":"check","verdict":"fix","why":"what was wrong","replace":[{"find":"words exactly as they stand in the prompt","with":"the new words"}]}. Headings, [Shot 1] and tags such as <Subject 1> stay as they are.');
   }
   lines.push('If it is right: {"tool":"check","verdict":"ok"}', rewrites > 0 ? 'If most of it is wrong: {"tool":"check","verdict":"rewrite","reason":"what is wrong and how it must be instead"}' : "It cannot be written again, so fix what matters yourself.");
   return `${lines.join("\n")}]`;
@@ -49,30 +49,43 @@ export function decide(detail, actions) {
     return { verdict: "rewrite", detail, reason: String(action.reason).trim() };
   }
   if (action.verdict !== "fix") throw new Error('the verdict is "ok", "fix" or "rewrite".');
+  // the user reads why and what changed, not only that it did
+  const why = String(action.why || "").trim();
+  if (!why) throw new Error('a fix needs "why": what was wrong.');
+  const changes = [];
   if (detail.stage === "edit") {
     const text = String(action.text || "").trim();
     if (!text || text === detail.text) throw new Error("the fix needs the whole new text.");
-    return { verdict: "fix", detail: { ...detail, text } };
+    return { verdict: "fix", detail: { ...detail, text }, why, changes: [`${JSON.stringify(detail.text)} → ${JSON.stringify(text)}`] };
   }
   if (detail.stage === "plan") {
     const next = { ...detail, parts: detail.parts.map((part) => ({ ...part })) };
     let changed = 0;
-    for (const name of SHARED) if (typeof action[name] === "string" && action[name].trim()) { next[name] = action[name].trim(); changed++; }
+    for (const name of SHARED) if (typeof action[name] === "string" && action[name].trim() && action[name].trim() !== (detail[name] || "")) {
+      changes.push(`${name}: ${JSON.stringify(detail[name] || "")} → ${JSON.stringify(action[name].trim())}`);
+      next[name] = action[name].trim();
+      changed++;
+    }
     for (const clip of action.clips || []) {
       const part = next.parts[Number(clip.number) - 1];
       if (!part) throw new Error(`there is no clip ${clip.number}.`);
-      for (const name of ["text", "sound"]) if (typeof clip[name] === "string" && clip[name].trim()) { part[name] = clip[name].trim(); changed++; }
+      for (const name of ["text", "sound"]) if (typeof clip[name] === "string" && clip[name].trim() && clip[name].trim() !== (part[name] || "")) {
+        changes.push(`clip ${clip.number} ${name}: ${JSON.stringify(part[name] || "")} → ${JSON.stringify(clip[name].trim())}`);
+        part[name] = clip[name].trim();
+        changed++;
+      }
     }
     if (!changed) throw new Error("the fix changes nothing.");
-    return { verdict: "fix", detail: next };
+    return { verdict: "fix", detail: next, why, changes };
   }
   let { text } = detail;
   for (const { find, with: words } of action.replace || []) {
     if (!find || typeof words !== "string" || text.split(find).length !== 2) throw new Error(`these words do not stand in the prompt exactly once: ${JSON.stringify(String(find).slice(0, 120))}`);
     text = text.split(find).join(words);
+    changes.push(`${JSON.stringify(find)} → ${JSON.stringify(words)}`);
   }
   if (text === detail.text) throw new Error("the fix changes nothing.");
-  return { verdict: "fix", detail: { ...detail, text } };
+  return { verdict: "fix", detail: { ...detail, text }, why, changes };
 }
 
 /** The body of the reply to the run. */
