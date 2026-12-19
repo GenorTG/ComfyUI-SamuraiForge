@@ -10,7 +10,7 @@ const typedKey = (node) => String(widget(node, "api_key")?.value || "").trim().r
 const say = (detail) => app.extensionManager?.toast?.add({ severity: "info", summary: "API profile", detail, life: 7000 });
 
 function pick(node, name) {
-  const values = { llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "node" };
+  const values = { llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "provider" };
   for (const [field, value] of Object.entries(values)) if (widget(node, field)) widget(node, field).value = value;
   node.setDirtyCanvas?.(true, true);
 }

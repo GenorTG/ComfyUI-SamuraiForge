@@ -596,7 +596,7 @@ def _action_text(action, subjects, notes, camera):
 
 
 def _writer_choice(model, quantization, context_size, local_path, mmproj_path, use_api=False, api_url="", api_key="",
-                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True):
+                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
     backend = "api" if use_api else "local"
     typed = (api_key or "").strip()
@@ -1855,8 +1855,8 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
                     io.Combo.Input("api_model", options=["auto"], default="auto", optional=True, tooltip="Model loaded with the button on the node."),
                     io.String.Input("api_model_custom", default="", optional=True, display_name="api model", tooltip="Another model than the profile's. Empty: the profile's own."),
-                    io.Combo.Input("api_sampling", options=["node", "provider"], default="node", optional=True,
-                                   tooltip="node sends this node's sampling. provider sends none and lets the API model use its own settings."),
+                    io.Combo.Input("api_sampling", options=["node", "provider"], default="provider", optional=True,
+                                   tooltip="provider sends no sampling and lets the API model use its own settings. node sends this node's temperature, top_p and penalties. The answer limit and thinking are always the server's own."),
                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
                                    tooltip="The saved connection to write with: address, key and model. Add one with the API profiles button, or in the sidebar's API tab."),
                     io.Boolean.Input("api_fallback", default=True, optional=True,
@@ -1875,7 +1875,7 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="node", api_profile="", api_fallback=True, auto_loras=False):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)

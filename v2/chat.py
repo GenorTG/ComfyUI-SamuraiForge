@@ -310,8 +310,11 @@ def _api_send(service, job, config, kind, payload):
 
 
 def _api_text(service, job, config, kind, model, messages):
-    payload = {"model": model, "max_tokens": int(job.options.get("max_tokens", 3072)), "stream": False}
+    payload = {"model": model, "stream": False}
+    # an OpenAI-style server keeps its own answer limit and the model its own way of thinking: a limit sent from here counts
+    # the thinking too, and a reasoning model spends all of it before it writes a word. Anthropic needs one and thinks only when asked.
     if kind == "anthropic":
+        payload["max_tokens"] = int(job.options.get("max_tokens", 3072))
         payload["system"] = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
         payload["messages"] = [{"role": message["role"], "content": message["content"] if isinstance(message["content"], str) else [
             part if part["type"] == "text" else {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": part["image_url"]["url"].split(",", 1)[1]}}
@@ -326,7 +329,8 @@ def _api_text(service, job, config, kind, model, messages):
         choice = (data.get("choices") or [{}])[0]
         text, full = (choice.get("message") or {}).get("content") or "", choice.get("finish_reason") == "length"
     if full and not text.strip():
-        raise ValueError("The model used up its whole answer on thinking and wrote nothing. Retry, or switch its thinking off on the server.")
+        raise ValueError("The API server stopped the model before it wrote anything: its answer limit was used up, by thinking or the "
+                         "length. Raise the model's maximum output tokens on the server, or lower its reasoning effort there.")
     return text
 
 

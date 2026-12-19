@@ -1134,7 +1134,7 @@ function director(node) {
   }
   function applyApiProfile(name) {
     if (!name) return;
-    for (const [field, value] of Object.entries({ llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "node" })) set("writer", field, value);
+    for (const [field, value] of Object.entries({ llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "provider" })) set("writer", field, value);
     paint();
   }
   // a workflow or scene from before profiles holds its own connection

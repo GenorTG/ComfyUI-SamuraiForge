@@ -2077,7 +2077,7 @@ def _https_address(url, timeout=10):
     return target if moved.scheme == "https" and moved.hostname == parts.hostname else ""
 
 
-def _api_post(url, kind, key, payload, timeout=300):
+def _api_post(url, kind, key, payload, timeout=900):
     require_secure_url(url, key)
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
     try:
@@ -2233,7 +2233,7 @@ class SAMURAI_PromptEnhancer:
                 "api_type": (API_TYPES, {"default": "auto", "tooltip": "auto picks Anthropic when the URL contains 'anthropic', otherwise an OpenAI-style chat-completions endpoint."}),
                 "api_model": (["auto"], {"default": "auto", "tooltip": "Model loaded from the endpoint with the button on the node. Pick one here, or type a custom name in the field below."}),
                 "api_model_custom": ("STRING", {"default": "", "tooltip": "A model name typed by hand; wins over the loaded list when it is not empty."}),
-                "api_sampling": (["node", "provider"], {"default": "node", "tooltip": "node sends this node's temperature, top_p, top_k and penalties. provider sends none of them and lets the API model use its own published sampling, which usually suits that model better."}),
+                "api_sampling": (["node", "provider"], {"default": "provider", "tooltip": "provider sends no sampling and lets the API model use its own settings, which usually suit it better. node sends this node's temperature, top_p, top_k and penalties. The answer limit and thinking are always the server's own."}),
                 "api_profile": ("STRING", {"default": "", "tooltip": "Saved endpoint profile name; its key is used while api_key holds only asterisks."}),
                 "api_fallback": ("BOOLEAN", {"default": True, "tooltip": "on: when the endpoint does not answer at all (refused, reset, timeout), the same request is written on the local model instead. off: fail. A reachable endpoint that returns an error (401, 404, 429, bad model) always fails."}),
             },
@@ -2283,7 +2283,7 @@ class SAMURAI_PromptEnhancer:
         api_type="auto",
         api_model="auto",
         api_model_custom="",
-        api_sampling="node",
+        api_sampling="provider",
         api_profile="",
         api_fallback=True,
         **kwargs,
@@ -2592,10 +2592,13 @@ class SAMURAI_PromptEnhancer:
         data_urls = [self._pil_data_url(im) for im in images]
         user_prompt = (user_prompt or "").rstrip() + "\n\nAnswer now with the final prompt text only, no preamble, no analysis."
         provider = api.get("api_sampling") == "provider"
-        payload = {"model": model, "max_tokens": int(max_tokens), "stream": False}
+        payload = {"model": model, "stream": False}
         if not provider:
             payload["temperature"] = float(temperature)
         if kind == "anthropic":
+            # Anthropic needs an answer limit and thinks only when asked; an OpenAI-style server keeps its own limit, which
+            # a reasoning model's thinking does not run out of
+            payload["max_tokens"] = int(max_tokens)
             payload["system"] = system_prompt
             if not provider:
                 payload["top_p"] = float(top_p)
