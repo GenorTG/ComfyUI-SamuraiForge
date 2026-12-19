@@ -61,10 +61,11 @@ function uploadCard(file) {
   };
 }
 
-export function upload(file) {
+export function upload(file, subfolder = "") {
   const body = new FormData();
   body.append("image", file, file.name);
   body.append("type", "input");
+  if (subfolder) body.append("subfolder", subfolder);
   const card = uploadCard(file);
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
@@ -79,6 +80,131 @@ export function upload(file) {
     };
     request.onerror = () => { card.done("connection lost"); reject(new Error("Upload failed: connection lost")); };
     request.send(body);
+  });
+}
+
+const ASPECTS = [["free", 0], ["1:1", 1], ["4:3", 4 / 3], ["3:4", 3 / 4], ["3:2", 3 / 2], ["2:3", 2 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16]];
+
+// A window to cut a picture by hand: draw the frame, move it from inside, resize it from an edge or corner. Saving uploads
+// the cut next to the original as "<name> crop.png" and resolves with its path; the original stays. Cancel resolves null.
+export function cropImage(file) {
+  return new Promise((resolve) => {
+    const backdrop = element("div");
+    backdrop.style.cssText = "position:fixed;inset:0;z-index:10040;background:#000c;display:flex;align-items:center;justify-content:center";
+    const box = element("div");
+    box.style.cssText = "width:min(1200px,96vw);height:min(860px,94vh);display:flex;flex-direction:column;gap:8px;padding:12px;box-sizing:border-box;background:var(--comfy-menu-bg,#222);border:1px solid #555;border-radius:8px;color:#ddd;font:13px sans-serif";
+    const stage = element("div");
+    stage.style.cssText = "position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#111;border-radius:4px;user-select:none;touch-action:none;cursor:crosshair";
+    const holder = element("div");
+    holder.style.cssText = "position:relative;line-height:0";
+    const picture = element("img", { src: viewUrl(file), draggable: false });
+    picture.style.cssText = "max-width:100%;max-height:100%;display:block";
+    const frame = element("div");
+    frame.style.cssText = "position:absolute;border:2px solid #9bd4ff;box-shadow:0 0 0 9999px #0009;box-sizing:border-box;cursor:move;display:none";
+    holder.append(picture, frame);
+    stage.append(holder);
+    const bar = element("div");
+    bar.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+    const aspect = element("select");
+    for (const [label, ratio] of ASPECTS) aspect.append(new Option(label, String(ratio)));
+    const size = element("span", { textContent: "Drag over the picture to draw the frame." });
+    size.style.cssText = "opacity:.8;margin-right:auto";
+    const cancel = element("button", { textContent: "Cancel" });
+    const save = element("button", { textContent: "Save crop" });
+    save.disabled = true;
+    bar.append(element("span", { textContent: "Shape" }), aspect, size, cancel, save);
+    box.append(stage, bar);
+    backdrop.append(box);
+    document.body.append(backdrop);
+
+    // the frame in the picture's own pixels
+    let rect = null, drag = null;
+    const scale = () => picture.clientWidth / picture.naturalWidth;
+    const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
+    function paint() {
+      if (!rect) return;
+      const s = scale();
+      Object.assign(frame.style, { display: "block", left: `${rect.x * s}px`, top: `${rect.y * s}px`, width: `${rect.w * s}px`, height: `${rect.h * s}px` });
+      size.textContent = `${Math.round(rect.w)} × ${Math.round(rect.h)} px of ${picture.naturalWidth} × ${picture.naturalHeight}`;
+      save.disabled = rect.w < 8 || rect.h < 8;
+    }
+    // a locked shape follows the width, then shrinks to fit inside the picture
+    function shaped(next, anchorX, anchorY) {
+      const ratio = Number(aspect.value);
+      let { x, y, w, h } = next;
+      if (ratio) {
+        h = w / ratio;
+        const room = { w: anchorX === "right" ? x + w : picture.naturalWidth - x, h: anchorY === "bottom" ? y + h : picture.naturalHeight - y };
+        if (h > room.h) { h = room.h; w = h * ratio; }
+        if (w > room.w) { w = room.w; h = w / ratio; }
+        if (anchorX === "right") x = next.x + next.w - w;
+        if (anchorY === "bottom") y = next.y + next.h - h;
+      }
+      return { x, y, w, h };
+    }
+    const point = (event) => {
+      const bounds = picture.getBoundingClientRect(), s = scale();
+      return [clamp((event.clientX - bounds.left) / s, 0, picture.naturalWidth), clamp((event.clientY - bounds.top) / s, 0, picture.naturalHeight)];
+    };
+    stage.addEventListener("pointerdown", (event) => {
+      if (!picture.naturalWidth) return;
+      const [px, py] = point(event), edge = 10 / scale();
+      stage.setPointerCapture(event.pointerId);
+      if (rect && px > rect.x - edge && px < rect.x + rect.w + edge && py > rect.y - edge && py < rect.y + rect.h + edge) {
+        const sides = { left: Math.abs(px - rect.x) < edge, right: Math.abs(px - rect.x - rect.w) < edge, top: Math.abs(py - rect.y) < edge, bottom: Math.abs(py - rect.y - rect.h) < edge };
+        drag = { mode: Object.values(sides).some(Boolean) ? "resize" : "move", sides, start: [px, py], from: { ...rect } };
+      } else {
+        drag = { mode: "draw", start: [px, py] };
+      }
+    });
+    stage.addEventListener("pointermove", (event) => {
+      if (!drag) return;
+      const [px, py] = point(event), [sx, sy] = drag.start;
+      if (drag.mode === "draw") {
+        rect = shaped({ x: Math.min(sx, px), y: Math.min(sy, py), w: Math.abs(px - sx), h: Math.abs(py - sy) }, px < sx ? "right" : "left", py < sy ? "bottom" : "top");
+      } else if (drag.mode === "move") {
+        const { from } = drag;
+        rect = { ...from, x: clamp(from.x + px - sx, 0, picture.naturalWidth - from.w), y: clamp(from.y + py - sy, 0, picture.naturalHeight - from.h) };
+      } else {
+        const { from, sides } = drag;
+        let left = from.x, top = from.y, right = from.x + from.w, bottom = from.y + from.h;
+        if (sides.left) left = Math.min(px, right - 8);
+        if (sides.right) right = Math.max(px, left + 8);
+        if (sides.top) top = Math.min(py, bottom - 8);
+        if (sides.bottom) bottom = Math.max(py, top + 8);
+        rect = shaped({ x: left, y: top, w: right - left, h: bottom - top }, sides.left ? "right" : "left", sides.top ? "bottom" : "top");
+      }
+      paint();
+    });
+    stage.addEventListener("pointerup", () => { drag = null; });
+    aspect.addEventListener("change", () => { if (rect) { rect = shaped(rect, "left", "top"); paint(); } });
+    new ResizeObserver(paint).observe(picture);
+
+    function close(result) {
+      document.removeEventListener("keydown", keys, true);
+      backdrop.remove();
+      resolve(result);
+    }
+    function keys(event) {
+      if (event.key === "Escape") { event.stopPropagation(); close(null); }
+      if (event.key === "Enter" && !save.disabled) { event.stopPropagation(); save.click(); }
+    }
+    document.addEventListener("keydown", keys, true);
+    cancel.onclick = () => close(null);
+    backdrop.addEventListener("pointerdown", (event) => { if (event.target === backdrop) close(null); });
+    save.onclick = () => {
+      const x = Math.round(rect.x), y = Math.round(rect.y), w = Math.round(rect.w), h = Math.round(rect.h);
+      const canvas = element("canvas", { width: w, height: h });
+      canvas.getContext("2d").drawImage(picture, x, y, w, h, 0, 0, w, h);
+      save.disabled = true;
+      size.textContent = "Saving…";
+      const slash = file.lastIndexOf("/");
+      const stem = file.slice(slash + 1).replace(/\.[^.]+$/, "");
+      canvas.toBlob(async (blob) => {
+        try { close(await upload(new File([blob], `${stem} crop.png`, { type: "image/png" }), slash < 0 ? "" : file.slice(0, slash))); }
+        catch (error) { size.textContent = `Could not save: ${error.message}`; save.disabled = false; }
+      }, "image/png");
+    };
   });
 }
 
@@ -391,6 +517,30 @@ function card(node, item, index, redraw) {
   const swap = iconButton("⇄", "Replace this file; name and description stay", () => replace(node, index, item.kind, redraw));
   swap.style.cssText += ";position:absolute;top:5px;right:5px;background:#000a;z-index:2";
   preview.append(swap);
+  if (item.kind === "image") {
+    const cut = iconButton("✂", "Crop by hand: saves a cut copy next to the original and uses it here; name and description stay", async () => {
+      const path = await cropImage(item.file);
+      if (!path) return;
+      const items = read(node);
+      items[index].original ??= items[index].file;
+      items[index].file = path;
+      write(node, items);
+      redraw();
+    });
+    cut.style.cssText += ";position:absolute;top:5px;right:36px;background:#000a;z-index:2";
+    preview.append(cut);
+    if (item.original) {
+      const back = iconButton("↺", `Back to the uncropped picture (${item.original})`, () => {
+        const items = read(node);
+        items[index].file = items[index].original;
+        delete items[index].original;
+        write(node, items);
+        redraw();
+      });
+      back.style.cssText += ";position:absolute;top:5px;right:67px;background:#000a;z-index:2";
+      preview.append(back);
+    }
+  }
   const chosen = element("div", { textContent: "Selected: Ctrl+V puts a new file here, everything else stays. Click again to deselect." });
   chosen.style.cssText = "font:11px sans-serif;color:#9fc7e4";
   box.append(preview, tools, ...(selected ? [chosen] : []), name, description, ...(item.kind === "image" ? [focusControls(node, item, index, redraw)] : []), file);

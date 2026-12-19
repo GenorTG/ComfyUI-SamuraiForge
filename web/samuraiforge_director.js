@@ -2,7 +2,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
-import { openLibrary, openMediaLibrary, previewFocus, upload, viewUrl } from "./samuraiforge_refs.js";
+import { cropImage, openLibrary, openMediaLibrary, previewFocus, upload, viewUrl } from "./samuraiforge_refs.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { tellChat } from "./samuraiforge_works.js";
@@ -731,9 +731,15 @@ function director(node) {
       const holder = element("div", "display:flex;flex-direction:column;gap:6px;width:240px");
       swapChoice.value = scene().swap || "character";
       holder.append(element("b", "font-size:12px", { textContent: "What changes" }), swapChoice,
-        note({ vfx: "Write one sentence: the change, then what stays the same. No picture is used.",
+        note({ vfx: "Write what changes, short is fine (\"make him shirtless\"). No picture is used.",
           style: "Write the style, or add a style picture and call it <Picture 1>." }[swapChoice.value]
           || "The guide video gives the scene, camera and motion; the picture gives the character. The parts follow the video's length."));
+      if (["vfx", "style"].includes(swapChoice.value)) {
+        const worded = ask("Writer words it from the video", () => auto().edit_writer ?? true, (value) => set("auto", "edit_writer", value));
+        worded.title = "The prompt writer watches 16 frames spread over the video and turns your words into the full instruction the edit LoRA was trained on: who changes, how it looks after, what stays. Off: your words go in as typed.";
+        worded.paint();
+        holder.append(worded);
+      }
       slots.append(holder);
     }
     modeHint.textContent = MODES.find(([id]) => id === key)?.[2] || "";
@@ -1402,7 +1408,12 @@ function director(node) {
     };
     const name = element("input", FIELD, { value: item.name, oninput: (event) => update({ name: event.target.value }, `name${item.id}`) });
     const preview = element(item.kind === "image" ? "img" : item.kind, "width:100%;max-height:150px;object-fit:contain;flex:none", { src: viewUrl(item.file), controls: item.kind !== "image" });
-    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, row("name", name), heading("Description"),
+    const cropping = item.kind === "image" ? [button("Crop by hand…", "Cut the picture yourself; a cut copy is saved next to the original and used here", async () => {
+      const path = await cropImage(item.file);
+      if (path) update({ file: path, original: item.original ?? item.file });
+      drawInspector(read());
+    }), ...(item.original ? [button("Back to the uncropped picture", item.original, () => { update({ file: item.original, original: undefined }); drawInspector(read()); })] : [])] : [];
+    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, ...cropping, row("name", name), heading("Description"),
       area(item.description, "What it shows or sounds like: who this is, what to keep. The prompt and the writer use it.", 80, (value) => update({ description: value }, `about${item.id}`)),
       tick("Reference for the whole video", item.ref !== false, (value) => update({ ref: value })),
       tick("Enabled", item.enabled !== false, (value) => update({ enabled: value })),

@@ -43,6 +43,20 @@ SWAP_FILES = {"character": "loras/minimax_h3_character_swap_v1.1_ref2va_fro.safe
               "vfx": "loras/minimax_h3_vfx_edit_v1.0_r128.safetensors", "style": "loras/minimax_h3_style_transfer_v1.0_r64.safetensors"}
 # the trigger each edit LoRA was trained on; the user's words follow it unchanged
 EDIT_TRIGGERS = {"vfx": "vfx_edit:", "style": "style_transfer:"}
+# the writer watches frames from the whole video and words the user's request the way each edit LoRA was trained
+EDIT_WORDS = {
+    "vfx": ("These are frames from the start to the end of a video that will be edited. The user asks: {words}\n"
+            "Write the one instruction the video edit model gets, in plain English, 40 to 90 words. First the change as a command with a plain verb, "
+            "naming who or what changes by what the frames show (\"the bald man in the grey sweater\"). Then how the changed part looks once it is done: "
+            "garments, colours, materials, bare skin, lasting through the whole video. Then what stays the same: identity, face, pose, motion, framing, camera, "
+            "lighting and background. A request that takes clothes off without naming which takes off every garment the frames show: name each as gone and "
+            "say the body is bare; only a garment the request keeps stays on. Bare body parts are named plainly. Keep everything the user asked for and add "
+            "nothing they did not ask for; do not describe the rest of the scene. Only the instruction."),
+    "style": ("These are frames from the start to the end of a video that will be restyled. The user asks: {words}\n"
+              "Write the one instruction the video restyle model gets, in plain English, 40 to 90 words. First the new look as a command, told by what the "
+              "eye sees: lines, colours, texture, light. Then what stays the same, naming the people and things the frames show: identity, pose, motion, "
+              "framing and camera. Keep everything the user asked for and add nothing they did not ask for. Only the instruction."),
+}
 CHARACTER_SWAP = ("body_swap: subject_definitions: <Subject 1> is the {details} shown in <Picture 1>, whose identity, face, head, hair or fur, skin, body shape, proportions and clothing define the character in the target video. "
                   "The guide video provides the scene and the performance: its background, environment, lighting, camera, framing, body pose, hand and arm movement, head rotation, gaze direction, lip movement and facial expression, frame by frame; "
                   "only the main subject of the guide video is replaced: its face, hair, body and clothing become <Subject 1>.  summary: [video generation + reference] Replace the guide subject with <Subject 1>, keeping the scene, camera and the complete motion and performance of the guide video.  "
@@ -510,7 +524,11 @@ class H3Director(io.ComfyNode):
             elif not script:
                 raise ValueError("Write what the edit changes in the Director's prompt.")
             else:
-                text = f"{EDIT_TRIGGERS[kind]} {chat_checked(node_id, auto, kind, script, script)}"
+                words = script
+                if auto.get("edit_writer", True):
+                    words = h3_plan.describe(pipe, None, EDIT_WORDS[kind].format(words=json.dumps(script)), seed, writer_model, video=load(edit_source)[0])
+                    say(f"Director edit: the writer worded the edit from 16 frames of the video: {len(words.split())} words.")
+                text = f"{EDIT_TRIGGERS[kind]} {chat_checked(node_id, auto, kind, words, script)}"
             pipe = with_swap_lora(pipe, kind, seed)
             parts_json = json.dumps([{"text": text, "source": "raw", "exact": True, "seconds": (frames - .5) / 24, **({"new_scene": True} if stretch and not index else {})}
                                      for stretch, lengths in enumerate(parts_of) for index, frames in enumerate(lengths)])

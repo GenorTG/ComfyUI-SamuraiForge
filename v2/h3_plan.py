@@ -307,13 +307,14 @@ def _writer(pipe, writer_model):
     return model
 
 
-def describe(pipe, image, instruction, seed, writer_model):
-    """One answer of the writer about one picture, such as a character description."""
+def describe(pipe, image, instruction, seed, writer_model, video=None):
+    """One answer of the writer about one picture, such as a character description, or about 16 frames spread over a video."""
     model, options, service = _writer(pipe, writer_model), pipe["settings"].get("writer_options", {}), _services()
     encoder = service.SAMURAI_PromptEnhancer()
     encoder.resident = {}
     try:
-        reply, _ = _write(encoder, service, model, "You describe pictures exactly as asked, with nothing else in the reply.", instruction, [image], None,
+        reply, _ = _write(encoder, service, model, "You answer exactly as asked about what you are shown, with nothing else in the reply.", instruction,
+                          [] if image is None else [image], video,
                           seed % (2**32 - 1) or 1, 768, .3, False, options.get("top_p", .95), options.get("top_k", 20),
                           options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4), 0)
     finally:
