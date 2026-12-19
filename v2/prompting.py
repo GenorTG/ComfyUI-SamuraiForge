@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 
 from comfy_api.latest import io
 
-from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, picture_allowance
+from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
 from .. import lora_loader
 from ..console import say
@@ -201,7 +201,8 @@ _ACT_ALIASES = {"doggy style": ("doggy", "doggystyle"), "spooning": ("spoon posi
 
 # a pose told in plain words rather than by name gets the same arrangement, when the request is tagged explicit
 _PLAIN_ACTS = (("doggy style", re.compile(r"(?is)(?:on all fours|hands and knees).{0,100}behind her|behind her.{0,100}(?:on all fours|hands and knees)")),
-               ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
+               # someone else is between her legs: her own hand there is a woman alone
+               ("missionary", re.compile(r"(?is)(?:lies|lying|on) (?:flat )?on her back.{0,120}(?:on top of her|\b(?:he|him|man|his (?:hips|body|pelvis))\b.{0,40}between her (?:legs|thighs))|on top of her.{0,120}between her (?:legs|thighs)")),
                ("cunnilingus", re.compile(r"(?is)\b(?:cunnilingus|(?:face|mouth|tongue|head) between her (?:thighs|legs)|(?:licks|eats|kisses) her (?:pussy|vulva|clit\w*)|eat(?:s|ing)? her out|ate her out|go(?:es|ing)? down on her)\b")),
                ("kneeling blowjob", re.compile(r"(?is)\b(?:blow ?job|fellatio|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|go(?:es|ing)? down on him|(?:takes|sucks|licks|has) (?:his )?(?:penis|cock|dick|shaft)|penis in her mouth)\b")),
                ("cowgirl", re.compile(r"(?is)(?:he lies|lying|on) on his back.{0,100}(?:she (?:straddles|rides|sits on)|riding him|straddling him)|(?:straddles|riding|straddling) him.{0,100}on his back")))
@@ -2237,8 +2238,8 @@ class ImagePromptWriter(io.ComfyNode):
                         if chosen:
                             pipe, _ = _apply_auto(pipe, chosen)
                             writer["auto_loras"] = chosen
-                            # only the wording this entry allows (own words and/or the LoRA's metadata); none means none
-                            words = [word for entry in chosen for word in auto_lora_library.trigger_words(entry)]
+                            # the words the writer judged the prompt still needs, out of the entry's own
+                            words = [word for entry in chosen for word in entry["words"]]
                             missing = [word for word in dict.fromkeys(words) if word.lower() not in text.lower()][:12]
                             if missing:
                                 text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
@@ -2282,7 +2283,7 @@ class ImagePromptWriter(io.ComfyNode):
                 if chosen:
                     pipe, _ = _apply_auto(pipe, chosen)
                     writer["auto_loras"] = chosen
-                    words = [word for entry in chosen for word in auto_lora_library.trigger_words(entry)]
+                    words = [word for entry in chosen for word in entry["words"]]
                     missing = [word for word in dict.fromkeys(words) if word.lower() not in text.lower()][:12]
                     if missing:
                         text = text.rstrip() + "\n\nTrigger words: " + ", ".join(missing) + "."
@@ -2307,7 +2308,11 @@ Only the LoRAs listed in the request exist. Pick one only when the request clear
 Never pick one the request does not need, never invent a name, and never change the prompt's subject or act to fit a LoRA.
 Slider entries are marked "range -1..+1" and say which end is which: negative moves one way, positive the other, 0 is no change.
 Pick a slider only when the request asks for that body change, and set the strength to a negative or positive value inside the range that matches the requested direction; keep the prompt's wording of the change.
-Reply with JSON only and nothing else: {"loras": [{"name": "<name from the list>", "strength": 0.8, "why": "a few words"}]}
+Trigger words: for each pick, "words" lists the few of its own listed words the prompt still needs, often none.
+Leave a word out when the prompt already says the same thing in its own plain words, or when the LoRA works without one.
+A slider used at a negative strength takes only words for its negative end, never the words of the other end.
+A made-up token that is no ordinary word (such as "kea2spo") is how its LoRA is switched on: list it whenever you pick that LoRA.
+Reply with JSON only and nothing else: {"loras": [{"name": "<name from the list>", "strength": 0.8, "words": [], "why": "a few words"}]}
 Use {"loras": []} when none fits. Keep a strength near the entry's own unless the scene needs a little more or less."""
 
 
@@ -2321,7 +2326,7 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
     request = ("LoRAs for this model family (the only ones you may add):\n" + listed +
                "\n\nRequest:\n" + idea.strip()[:4000] +
                "\n\nWritten prompt:\n" + written[:4000] +
-               "\n\nPick the ones that fit. For every LoRA you pick, also make sure its trigger wording is in the prompt.")
+               "\n\nPick the ones that fit, and for each say which of its words the prompt still needs.")
     reply, _ = _write(encoder, service, config, AUTO_PICK_SYSTEM, request, [], None, seed, 512,
                       max(0.1, min(0.4, temperature)), False, .9, 20, 1.05, .2)
     chosen = _parse_auto(reply, family)
@@ -2373,14 +2378,20 @@ def _parse_auto(reply, family):
         if entry["name"] in seen:
             continue
         seen.add(entry["name"])
-        window = reply[match.end():match.end() + 400]
+        # this pick's own fields: up to the next name, so a pick without words never takes the next one's
+        following = re.search(r'"name"\s*:', reply[match.end():])
+        window = reply[match.end():match.end() + (following.start() if following else 600)]
         strength = re.search(r'"strength"\s*:\s*(-?[\d.]+)', window)
         why = re.search(r'"why"\s*:\s*"([^"]*)"', window)
+        # only the entry's own wording, never a word the writer made up
+        allowed = {word.lower(): word for word in auto_lora_library.trigger_words(entry)}
+        listed = re.search(r'"words"\s*:\s*\[([^\]]*)\]', window)
+        words = [allowed[word.strip().lower()] for word in re.findall(r'"([^"]*)"', listed.group(1)) if word.strip().lower() in allowed] if listed else []
         try:
             value = round(float(strength.group(1)), 2) if strength else entry["strength"]
         except ValueError:
             value = entry["strength"]
-        chosen.append({**entry, "strength": max(-2.0, min(2.0, value)), "why": (why.group(1) if why else "").strip()})
+        chosen.append({**entry, "strength": max(-2.0, min(2.0, value)), "words": list(dict.fromkeys(words)), "why": (why.group(1) if why else "").strip()})
     if unmatched:
         say("auto LoRAs: the writer named entries that are not offered: " + "; ".join(unmatched)[:300])
     return chosen
@@ -2392,19 +2403,26 @@ def _apply_auto(pipe, chosen):
     if base is None or not chosen:
         return pipe, ""
     state = json.dumps({"items": [{"name": entry["file"], "on": True, "model": entry["strength"], "clip": entry.get("clip", entry["strength"])} for entry in chosen]})
-    model, clip, triggers, report = lora_loader.SAMURAI_LoraLoader().load(
-        base, state, 0, True, clip=pipe["artifacts"].get("clip"))
+    loader, clip, first = lora_loader.SAMURAI_LoraLoader(), pipe["artifacts"].get("clip"), []
+
+    def patch(model):
+        patched, *rest = loader.load(model, state, 0, True, clip=clip)
+        first.append(rest)
+        return patched
+    # both passes: the LoRA stack's own second-pass model gets them too
+    artifacts = patch_models(pipe, patch)
+    clip, triggers, report = first[0]
     result = evolve(pipe, section="auto_loras", settings={"enabled": True, "items": chosen},
-                    artifacts={"model": model, "clip": clip,
+                    artifacts={**artifacts, "clip": clip,
                                "lora_triggers": ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), triggers))),
                                "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), "auto LoRAs:", report)))},
-                    invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
+                    invalidate=("positive", "negative", "latent", "images", "audio"))
     return result, triggers
 
 
 # writer options the Director passes to its writer; the node keeps them off the Director
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens")
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras")
 
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]

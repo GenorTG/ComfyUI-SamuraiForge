@@ -393,6 +393,11 @@ def written(working, part, brief, writer_model, seed):
     if working["settings"].get("writer_llm", {}).get("llm_backend") != "api":
         comfy.model_management.unload_all_models()
         comfy.model_management.soft_empty_cache()
+    # the LoRAs the writer added load on this part's models, in both passes
+    picked = {name: writer_pipe["artifacts"][name] for name in ("model", "second_pass", "clip", "lora_triggers", "lora_report")
+              if writer_pipe["artifacts"]["writer"].get("auto_loras") and name in writer_pipe["artifacts"]}
+    if picked:
+        working = evolve(working, section="auto_loras", settings=writer_pipe["settings"]["auto_loras"], artifacts=picked)
     return evolve(working, section="prompt", settings=prompt, artifacts={"text": require(writer_pipe, "text"),
                   "writer": writer_pipe["artifacts"]["writer"]})
 

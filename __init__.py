@@ -2785,12 +2785,12 @@ class SAMURAI_PromptEnhancer:
             "top_p": top_p,
             "repeat_penalty": repetition_penalty,
             "seed": seed,
+            # 0 switches top-k off; left out, llama.cpp would use its own 40
+            "top_k": int(top_k),
         }
-        if top_k:
-            completion_kwargs["top_k"] = top_k
         # older llama-cpp-python builds lack penalty_last_n / reasoning_budget / min_p
         supported = inspect.signature(llm.create_completion if chat_template else llm.create_chat_completion).parameters
-        if min_p and "min_p" in supported:
+        if "min_p" in supported:
             completion_kwargs["min_p"] = float(min_p)
         for key, value in (("frequency_penalty", 0.1), ("presence_penalty", presence_penalty), ("penalty_last_n", 256)):
             if key in supported:
