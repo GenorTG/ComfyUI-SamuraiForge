@@ -24,6 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
+from . import settings as pack_settings
 from .. import lora_loader
 from ..console import say
 
@@ -2326,7 +2327,8 @@ Use {"loras": []} when none fits. Keep a strength near the entry's own unless th
 def _auto_pick(encoder, service, config, family, idea, written, seed, temperature):
     """The LoRAs the writer itself picks for this request, empty when none fits or the family has no list."""
     request_text = idea.strip()[:2000] + "\n" + written[:2000]
-    candidates, scores = auto_lora_library.shortlist(family, request_text)
+    candidates, scores = auto_lora_library.shortlist(family, request_text, pack_settings.load()["auto_lora_shortlist"])
+    say(f"auto LoRAs: the writer is offered {len(candidates)}: " + ", ".join(entry["name"] for entry in candidates))
     listed = auto_lora_library.render(candidates, scores)
     if not listed:
         return []

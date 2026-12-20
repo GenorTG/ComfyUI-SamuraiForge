@@ -273,8 +273,19 @@ function buildChat() {
     await fillChats();
   }
 
+  const readSettings = () => api.fetchApi("/samuraiforge/v2/settings").then((response) => response.json()).catch(() => ({}));
+  // a new chat starts on the model the Settings tab names for new chats, when it is still offered
+  async function useDefaultModel() {
+    const { chat_model: wanted } = await readSettings();
+    if (!wanted || ![...model.options].some((option) => option.value === wanted)) return;
+    model.value = wanted;
+    localStorage.setItem(MODEL_KEY, wanted);
+    redraw();
+  }
+
   function begin() {
     chat = { id: newId(), title: "", work: "", task: usualTask(), messages: [] };
+    useDefaultModel();
     altered = null;
     localStorage.removeItem(OPEN_KEY);
     remember();
@@ -300,17 +311,19 @@ function buildChat() {
   }
 
   // only the newest pictures go along: each one takes about a thousand tokens
-  const outside = () => model.value.startsWith("api: ");
-  const keptPictures = () => outside() ? 8 : 3;
+  // the check chat talks to the model the Settings tab names for checks; every other chat to the one picked here
+  const modelOf = (target = chat) => target?.model || model.value;
+  const outside = (target) => modelOf(target).startsWith("api: ");
+  const keptPictures = (target) => outside(target) ? 8 : 3;
   // a local model without its vision file is tagged so in the list; an API model that cannot see gets a note from the server side
   let apis = {};
-  const eyes = () => outside() ? sight(apis[model.value.slice(5)]) : /vision/i.test(model.value) ? "pictures" : "text";
-  const sees = () => eyes() !== "text";
+  const eyes = (target) => outside(target) ? sight(apis[modelOf(target).slice(5)]) : /vision/i.test(modelOf(target)) ? "pictures" : "text";
+  const sees = (target) => eyes(target) !== "text";
   const EYES = { video: "You can look at pictures and watch videos, without their sound.", pictures: "You can look at pictures. A video comes to you as four of its frames.", text: "You cannot see pictures or videos; go by the descriptions and say so when asked to look." };
 
   /** Shows the model the references it has not seen, so it writes from them and not from their names. */
-  async function lookFirst(target, why, limit = keptPictures(), tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
-    if (!sees()) return false;
+  async function lookFirst(target, why, limit = keptPictures(target), tell = " Start your answer with one short line for each: its number and what you see in it, the person or thing, its colours and what stands out.") {
+    if (!sees(target)) return false;
     if (target === chat) status.textContent = "Looking at the references…";
     const shots = await unseenReferences(limit, target.seen);
     if (!shots.length) return false;
@@ -323,7 +336,7 @@ function buildChat() {
   /** Has the model read how a prompt for this workflow is written before it writes one. A local model has no room for a template it does not have to follow itself. */
   async function rulesFirst(target, source) {
     const kind = promptKind(source);
-    if (!["idea", "raw"].includes(kind.source) || target.rules === rulesOf(source) || (kind.source === "idea" && !outside())) return false;
+    if (!["idea", "raw"].includes(kind.source) || target.rules === rulesOf(source) || (kind.source === "idea" && !outside(target))) return false;
     add({ role: "user", kind: "action", text: `[Nothing was changed yet: read how the text is written here, then write all of these actions again by it.]\n\n${await promptRules(source)}`, shown: "✓ Read the prompt rules of this workflow" }, target);
     target.rules = rulesOf(source);
     return true;
@@ -332,7 +345,7 @@ function buildChat() {
   // the system prompt, the open workflow and the messages of this one chat: nothing else is sent
   function wire(target, request, asked, mode) {
     // a video costs several pictures: the newest two go whole, older ones as their still
-    let left = keptPictures(), whole = eyes() === "video" ? 2 : 0;
+    let left = keptPictures(target), whole = eyes(target) === "video" ? 2 : 0;
     // the result being judged always goes whole
     const judged = whole ? target.messages.findLast((message) => message.judged) : null;
     const messages = [...target.messages].reverse().map((message) => {
@@ -347,7 +360,7 @@ function buildChat() {
     const reminder = request && `\n\n[The user's request was: "${request}". If a part of it is not done yet, do the next part now. If all of it is done, say so shortly.]`;
     if (reminder && typeof last.content === "string") last.content += reminder;
     else if (reminder) last.content[0].text += reminder;
-    const persona = `${guide.persona}\n- ${EYES[eyes()]}`;
+    const persona = `${guide.persona}\n- ${EYES[eyes(target)]}`;
     const system = mode === "review" ? `${persona}\n\n${guide.review}` : target.task === "loras" ? `${persona}\n\n${loraInstructions(guide, scan, target.plan)}`
       : target.task === "workflow" && packNodes().length ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
     return [{ role: "system", content: system }, ...messages];
@@ -357,10 +370,10 @@ function buildChat() {
     const message = { role: "assistant", text: "" };
     await learnLoras();
     const messages = wire(target, request, asked, mode), box = add(message, target);
-    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
+    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: modelOf(target), messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
     if (!response.ok) throw new Error((await response.json()).error || "The chat did not answer.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
-    let rest = "", ended = "", drawn = 0, doing = outside() ? "The model is thinking…" : "Loading the model…";
+    let rest = "", ended = "", drawn = 0, doing = outside(target) ? "The model is thinking…" : "Loading the model…";
     const since = Date.now();
     const tell = () => { if (target !== chat) return; const seconds = Math.round((Date.now() - since) / 1000); status.textContent = seconds > 2 ? `${doing} ${seconds} s` : doing; };
     tell();
@@ -405,7 +418,7 @@ function buildChat() {
     await line;
     if (busy) return;
     // a word to the checker starts a chat of its own: the next check writes the old one anew
-    if (chat.id.startsWith(CHECK)) chat = { ...chat, id: newId(), messages: [...chat.messages] };
+    if (chat.id.startsWith(CHECK)) chat = { ...chat, id: newId(), messages: [...chat.messages], model: undefined };
     const here = chat, controller = new AbortController(), changes = new Changes();
     if (!here.messages.length) list.replaceChildren();
     if (here.task === "workflow") here.work ||= openWork();
@@ -623,14 +636,16 @@ function buildChat() {
     const asIs = (said) => ({ verdict: "ok", detail, said: `Chat check: ${said}` });
     view.load();
     await line;
-    if (!outside()) return asIs("not done, it needs an API model picked in the chat.");
     const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
     const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
       title: `Check${about ? ` of ${about}` : ""}`, work: "", task: "workflow", messages: [], seen: new Set() };
+    const { check_model: wanted } = await readSettings();
+    here.model = wanted && apis[wanted.slice(5)] ? wanted : model.value;
+    if (!outside(here)) return asIs("not done, it needs an API model: pick one in the Settings tab or in the chat.");
     let outcome = null, note = "";
     try {
       if (detail.stage === "edit") forgetRoles(here.seen);
-      await lookFirst(here, "The video's references, to check the plan and the prompts against.", keptPictures(), "");
+      await lookFirst(here, "The video's references, to check the plan and the prompts against.", keptPictures(here), "");
       add({ role: "user", kind: "action", text: checkRequest(detail), shown: `⏸ The run waits: checking ${name}` }, here);
       for (let attempt = 0; !outcome && attempt < 3; attempt++) {
         const { message } = await reply(here, signal, "", "", "review"), { answer } = split(message.text);
@@ -816,6 +831,7 @@ function buildChat() {
     });
     const last = localStorage.getItem(OPEN_KEY);
     if (last) await open(last);
+    else await useDefaultModel();
     redraw();
     await fillChats();
   }

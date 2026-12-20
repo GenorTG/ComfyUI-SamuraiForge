@@ -419,7 +419,7 @@ def block(family):
     return render(listed) if listed else ""
 
 
-def shortlist(family, text, limit=6):
+def shortlist(family, text, limit=12):
     """(entries this request should consider, {file: meaning score}); every entry when nothing fits."""
     listed = usable(family)
     if not listed:
@@ -430,12 +430,6 @@ def shortlist(family, text, limit=6):
     scores = {entry["file"]: score for entry, score in ranked}
     chosen = list({entry["file"]: entry for entry in [*hits, *(entry for entry, _ in ranked)]}.values())
     return (chosen, scores) if chosen else (listed, {})
-
-
-def block_for(family, text, limit=6):
-    """The shortlist as the writer reads it: wording hits first, then the closest meanings."""
-    chosen, scores = shortlist(family, text, limit)
-    return render(chosen, scores) if chosen else ""
 
 
 routes = PromptServer.instance.routes

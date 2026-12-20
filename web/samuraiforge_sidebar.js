@@ -3,6 +3,7 @@ import { api } from "../../scripts/api.js";
 import { chatView, followChat } from "./samuraiforge_chat.js";
 import { profilesView } from "./samuraiforge_api_profiles.js";
 import { versionsView } from "./samuraiforge_versions.js";
+import { settingsView } from "./samuraiforge_settings.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
 
 const TAB_ID = "samuraiforge-browser";
@@ -222,11 +223,12 @@ export function createPanel() {
     if (name === "versions") views.versions?.load();
     if (name === "chat") views.chat?.load?.();
     if (name === "api") views.api?.load();
+    if (name === "settings") views.settings?.load();
     if (name === "preview") views.preview?.paint?.();
     else load(name);
   };
   const tabButtons = {};
-  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["versions", "Versions"], ["chat", "Chat"], ["api", "API"]]) {
+  for (const [key, label] of [["outputs", "Outputs"], ["inputs", "Inputs"], ["preview", "Live"], ["templates", "Templates"], ["loras", "Auto LoRAs"], ["versions", "Versions"], ["chat", "Chat"], ["api", "API"], ["settings", "Settings"]]) {
     const control = button(label, () => show(key));
     Object.assign(control.style, { borderBottomLeftRadius: "0", borderBottomRightRadius: "0", borderBottom: "none", padding: "6px 12px" });
     tabButtons[key] = control;
@@ -736,12 +738,13 @@ export function createPanel() {
   versions = views.versions;
   views.chat = chatView();
   views.api = profilesView();
+  views.settings = settingsView();
   for (const view of [views.outputs, views.inputs]) {
     view.status = el("div", { fontSize: "11px", color: "#c88" });
     body.append(view);
   }
   views.loras = lorasView();
-  body.append(views.preview, views.templates, views.loras, views.versions, views.chat, views.api);
+  body.append(views.preview, views.templates, views.loras, views.versions, views.chat, views.api, views.settings);
 
   const loadTemplates = () => views.templates.load?.();
 

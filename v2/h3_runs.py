@@ -177,7 +177,7 @@ def ask(node_id, payload, unattended=None):
     stage = payload.get("stage")
     part = f"part {payload.get('index', 0) + 1} of {payload.get('total', 1)}"
     what = "the edit" if stage == "edit" else "the plan" if stage == "plan" else f"the prompt of {part}" if stage == "prompt" else f"the finished {part}"
-    waiting = (f"the chat check of {what} (the API model picked in the sidebar chat)" if "check" in payload and not payload.get("ask_user")
+    waiting = (f"the chat check of {what} (the API model set in the Settings tab, else the one picked in the chat)" if "check" in payload and not payload.get("ask_user")
                else f"you to review {what} on the page")
     tell(node_id, f"Director: waiting for {waiting}.")
     began = seen = told = time.monotonic()
