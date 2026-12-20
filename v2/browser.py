@@ -23,6 +23,7 @@ from aiohttp import web
 from PIL import Image, ImageOps
 from server import PromptServer
 
+import execution
 import folder_paths
 from .. import data_store
 import node_helpers
@@ -241,9 +242,56 @@ def _playable(path):
     return cached
 
 
+# output file: how long the run that made it took; ComfyUI keeps run times only in memory, until a restart
+_TOOK = data_store.path("generation_times.json")
+_took_lock = threading.Lock()
+
+
+def _took():
+    try:
+        return json.loads(_TOOK.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _remember_run_time(history_result, status):
+    stamps = {event: data.get("timestamp") for event, data in (status.messages if status else []) if isinstance(data, dict)}
+    end = stamps.get("execution_success") or stamps.get("execution_error") or stamps.get("execution_interrupted")
+    if not stamps.get("execution_start") or not end:
+        return
+    seconds = round((end - stamps["execution_start"]) / 1000, 1)
+    files = [item for output in history_result.get("outputs", {}).values() for items in output.values() if isinstance(items, list)
+             for item in items if isinstance(item, dict) and item.get("filename") and item.get("type") == "output"]
+    if not files:
+        return
+    root = folder_paths.get_output_directory()
+    with _took_lock:
+        took = _took()
+        for item in files:
+            took[os.path.realpath(os.path.join(root, item.get("subfolder", ""), item["filename"]))] = seconds
+        # the newest 20000 are kept
+        took = dict(list(took.items())[-20000:])
+        _TOOK.parent.mkdir(parents=True, exist_ok=True)
+        _TOOK.write_text(json.dumps(took), encoding="utf-8")
+
+
+_task_done = execution.PromptQueue.task_done
+
+
+def _task_done_timed(self, item_id, history_result, status, process_item=None):
+    _task_done(self, item_id, history_result, status, process_item)
+    try:
+        _remember_run_time(history_result, status)
+    except OSError as error:
+        print(f"[Samurai Forge] could not save the run time: {error}")
+
+
+execution.PromptQueue.task_done = _task_done_timed
+
+
 @routes.get("/samuraiforge/browser/media_info")
 async def media_info(request):
-    """Matched start time of a clip: the save stamp from its metadata, else the file time."""
+    """Matched start time of a clip: the save stamp from its metadata, else the file time; and how long its run took."""
     try:
         name, path = _resolve(request.query.get("root", ""), request.query.get("path", ""))
     except ValueError as error:
@@ -260,7 +308,7 @@ async def media_info(request):
             stamp = datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
     except Exception:
         pass
-    return web.json_response({"created": stamp})
+    return web.json_response({"created": stamp, "took": _took().get(os.path.realpath(path))})
 
 
 @routes.get("/samuraiforge/browser/playable")

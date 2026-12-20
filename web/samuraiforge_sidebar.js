@@ -425,7 +425,8 @@ export function createPanel() {
       if (file.kind === "video" || file.kind === "image") {
         try {
           const info = await (await api.fetchApi(`/samuraiforge/browser/media_info?root=${root}&path=${encodeURIComponent(file.path)}`)).json();
-          if (info.created) lines.push(`generated ${new Date(info.created * 1000).toLocaleString()}`);
+          // the date is on the first line already; this is how long its run took
+          if (info.took != null) lines.push(`generated in ${info.took >= 60 ? `${Math.floor(info.took / 60)} min ${Math.round(info.took % 60)} s` : `${info.took} s`}`);
         } catch { /* ignore */ }
       }
       return lines;
