@@ -590,6 +590,12 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 if edited is None:
                     brief = writer_brief(pipe, index, clips, overlap) + (f"\n{change}" if change else "")
                     prompted = written(working, part, brief, writer_model, writer_seed)
+                    # the LoRAs the writer picked show on the node at once, also when none fit
+                    if part.get("source", "raw") != "raw" and working["settings"].get("writer_options", {}).get("auto_loras"):
+                        picked = [{"name": entry["name"], "strength": entry["strength"], "why": entry.get("why", "")} for entry in prompted["artifacts"]["writer"].get("auto_loras") or []]
+                        status(f"Part {index + 1}/{len(plan)}: auto LoRAs: " + (", ".join(f"{entry['name']} {entry['strength']}" for entry in picked) or "none fit this part"))
+                        if node_id is not None and PromptServer.instance.client_id is not None:
+                            PromptServer.instance.send_sync("samuraiforge.v2.loras", {"node": str(node_id), "index": index, "loras": picked}, PromptServer.instance.client_id)
                     if linked and part.get("source", "raw") != "raw" and not part.get("music"):
                         prompted = evolve(prompted, artifacts={"text": same_music(prompted["artifacts"]["text"], previous["artifacts"]["text"])})
                     if review_prompts or chat_check:
@@ -638,7 +644,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             # a finished part is shown as it decodes: the user watches the clip while the next one is written and sampled
             if node_id is not None and PromptServer.instance.client_id is not None:
                 video = preview_file(None, decoded, 0, "cut", False)
-                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video, "loras": picked},
+                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
                                                 PromptServer.instance.client_id)
             # a new scene is a plain cut: nothing overlaps and its colours are its own
             join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)

@@ -994,7 +994,12 @@ function director(node) {
       caption.style.display = "none";
       if (state.previewPane === "plan") {
         const holds = state.plan?.plan_story || (state.plan ? "One clip, written straight from your words." : "No plan yet: it is made when the video runs.");
-        const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)")).join("\n\n");
+        const picked = (index) => {
+          const loras = state.liveLoras?.[index];
+          if (!loras) return "";
+          return "\nAuto LoRAs: " + (loras.map((entry) => `${entry.name} ${entry.strength}${entry.why ? ` (${entry.why})` : ""}`).join(", ") || "none fit this part");
+        };
+        const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)") + picked(index)).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
       } else {
@@ -1662,7 +1667,10 @@ function director(node) {
       const video = detail.video;
       const url = api.apiURL(`/view?${new URLSearchParams({ filename: video.filename, subfolder: video.subfolder, type: video.type })}`);
       (state.live = state.live || [])[detail.index] = url;
-      (state.liveLoras = state.liveLoras || [])[detail.index] = detail.loras || [];
+      refresh();
+    },
+    loras(detail) {
+      (state.liveLoras = state.liveLoras || [])[detail.index] = detail.loras;
       refresh();
     },
     started() { self.clearLive(); },
@@ -1709,6 +1717,9 @@ app.registerExtension({
     });
     api.addEventListener("samuraiforge.v2.clip", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.clip(detail);
+    });
+    api.addEventListener("samuraiforge.v2.loras", ({ detail }) => {
+      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.loras(detail);
     });
     api.addEventListener("samuraiforge.v2.director_run", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.started();
