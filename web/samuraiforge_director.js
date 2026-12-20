@@ -38,7 +38,7 @@ const SECTIONS = [
                    "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries", "auto_loras",
                    "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
   { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_fallback"), apiProfiles: true },
-  { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only")] },
+  { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only", "first_pass_files")] },
 ];
 // video: the pass pair is chosen separately from the shape. The second pass is always twice the first, the step the latent
 // upscale models are made for; "single pass" renders straight at its megapixels, "custom" takes both areas by hand
@@ -58,7 +58,7 @@ const LABELS = {
   "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
   "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
-  "run.max_parts": "parts per run (0 = all)", "speedup.sol_attention": "sol attention",
+  "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",
   "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
 };

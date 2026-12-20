@@ -577,7 +577,8 @@ class H3Director(io.ComfyNode):
                          for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values())
         result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], keep_first, resume, writer_model, run["run_name"],
                                                      run["review"], automatic and auto.get("ask_prompts", False), progress_text=False,
-                                                     chat_check=auto["script"].strip() if automatic and auto.get("chat_check") else "", joined=clips).args
+                                                     chat_check=auto["script"].strip() if automatic and auto.get("chat_check") else "", joined=clips,
+                                                     first_pass_files=run.get("first_pass_files", False)).args
         audio = lay_over(audio, clips, load, replayed)
         result = evolve(result, artifacts={"audio": audio})
         if edit_source is not None and edit_source.get("keep"):

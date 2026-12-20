@@ -413,7 +413,7 @@ def save_first_pass(working, node_id, index):
         PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": saved}, PromptServer.instance.client_id)
 
 
-def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0):
+def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0, first_pass_file=False):
     """Encodes and samples one part: its latents by name."""
     from . import h3
     sampling = pipe["settings"]["sampling"]
@@ -447,7 +447,8 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0
         first_video, tensors["first_audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
         if keep_first_pass:
             tensors["first_video"] = first_video
-        save_first_pass(working, node_id, index)
+        if first_pass_file:
+            save_first_pass(working, node_id, index)
         working = h3.H3LatentUpscale.execute(working).args[0]
         t2 = time.perf_counter()
         working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
@@ -507,7 +508,8 @@ def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite, ask_
             notice = str(error)
 
 
-def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check="", joined=None):
+def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check="", joined=None,
+                 first_pass_files=False):
     """Renders, reviews and joins the parts planned on the pipe, for the node `node_id`.
 
     `chat_check` is the video idea the page's chat compares each prompt with; empty leaves the chat out.
@@ -615,7 +617,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
                                       artifacts={"text": edited[0], "writer": edited[1]})
-                sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index)
+                sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index, first_pass_file=first_pass_files)
                 record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
                           "writer": prompted["artifacts"]["writer"], "approved": not review,
                           "width": sampled["settings"]["format"]["width"], "height": sampled["settings"]["format"]["height"]}
@@ -753,6 +755,9 @@ class H3Sequence(io.ComfyNode):
             io.String.Input("run_name", default="", optional=True,
                             tooltip="Name it to keep every part in ComfyUI's temp/samuraiforge_runs (cleared when ComfyUI starts). Queue again after a stop, crash or edit: unchanged parts are loaded, "
                                     "the first changed part and those after it render. A finished run queued again with a new seed and no other change makes a new video."),
+            io.Boolean.Input("first_pass_files", default=False, optional=True, display_name="save first passes mid-run",
+                             tooltip="Decode and save each part's first pass as its own video before its second pass starts, so a failed second pass still leaves something. "
+                                     "Off saves a decode and an encode per part."),
             io.Boolean.Input("review", default=False, optional=True, label_on="ask after each part", label_off="run through",
                              tooltip="Wait after each part: approve it, change its prompt or seed and render it again, have it rewritten, or stop there. Needs the ComfyUI page.")],
             [Pipe.Output("pipe"), io.Image.Output("images"), io.Audio.Output("audio"), io.String.Output("report")],
@@ -763,5 +768,6 @@ class H3Sequence(io.ComfyNode):
         return h3_runs.unfinished.get((run_name or "").strip(), "")
 
     @classmethod
-    def execute(cls, pipe=None, max_parts=0, save_first_pass=True, resume=None, writer_model=None, run_name="", review=False):
-        return run_sequence(cls.hidden.unique_id if cls.hidden else None, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review)
+    def execute(cls, pipe=None, max_parts=0, save_first_pass=True, resume=None, writer_model=None, run_name="", review=False, first_pass_files=False):
+        return run_sequence(cls.hidden.unique_id if cls.hidden else None, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review,
+                            first_pass_files=first_pass_files)
