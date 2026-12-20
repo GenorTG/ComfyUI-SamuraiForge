@@ -2272,7 +2272,8 @@ class ImagePromptWriter(io.ComfyNode):
             text, issues = best["text"], best["validation"]
             say(f"writer: no attempt passed every check, using the best of {attempts} anyway.")
             for issue in issues:
-                say(f"writer warning: {issue}", "warn")
+                # the issue can quote the prompt: only its kind goes to the console
+                say(f"writer warning: {issue.split(':')[0]}", "warn")
             if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                 text = _fix_clone_opener(text, requested, male)
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
@@ -2339,7 +2340,7 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
     for item in chosen:
         item.setdefault("match", scores.get(item["file"]))
     if not chosen:
-        say("auto LoRAs: none chosen (" + " ".join(reply.split())[:400] + ")")
+        say("auto LoRAs: none chosen.")
     return chosen
 
 

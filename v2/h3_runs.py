@@ -200,16 +200,17 @@ def ask(node_id, payload, unattended=None):
     reply = slot["reply"]
     verdict = {"approve": "approved", "approve_all": "approved", "render": "approved", "render_all": "approved",
                "rewrite": "sent back to be written again", "stop": "stopped"}.get(reply.get("action"), reply.get("action"))
-    tell(node_id, f"Director: {what} {verdict} after {time.monotonic() - began:.0f}s." + (f"\n{reply['checked']}" if reply.get("checked") else "")
-         + (f"\nWhat to change: {reply['change']}" if reply.get("change") else ""))
+    # what the check said quotes the prompt: it goes under the node only, never into the console log
+    tell(node_id, f"Director: {what} {verdict} after {time.monotonic() - began:.0f}s.",
+         (f"\n{reply['checked']}" if reply.get("checked") else "") + (f"\nWhat to change: {reply['change']}" if reply.get("change") else ""))
     return reply
 
 
-def tell(node_id, text):
-    """A line in the console and under the Director node."""
+def tell(node_id, text, shown_only=""):
+    """A line in the console and under the Director node; `shown_only` is added under the node alone."""
     say(text)
     if node_id is not None:
-        PromptServer.instance.send_progress_text(text, str(node_id))
+        PromptServer.instance.send_progress_text(text + shown_only, str(node_id))
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/review")
