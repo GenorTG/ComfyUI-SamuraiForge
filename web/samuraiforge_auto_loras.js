@@ -43,8 +43,8 @@ function form(entry, save, cancel) {
   source.value = entry.triggers_source || "own words";
   const when = element("textarea", { value: entry.when || "", rows: 2, placeholder: "when it fits" }, `${FIELD};resize:vertical`);
   const numbers = element("div", {}, "display:flex;gap:8px;align-items:center");
-  const strength = element("input", { type: "number", step: "0.05", min: "-2", max: "2", value: entry.strength ?? 0.8 }, `${FIELD};width:70px`);
-  const clip = element("input", { type: "number", step: "0.05", min: "-2", max: "2", value: entry.clip ?? entry.strength ?? 0.8 }, `${FIELD};width:70px`);
+  const strength = element("input", { type: "number", step: "0.05", min: "-2", max: "2", value: entry.strength ?? 1 }, `${FIELD};width:70px`);
+  const clip = element("input", { type: "number", step: "0.05", min: "-2", max: "2", value: entry.clip ?? entry.strength ?? 1 }, `${FIELD};width:70px`);
   numbers.append(element("span", { textContent: "strength" }, "font:10px system-ui,sans-serif;opacity:.7"), strength,
                  element("span", { textContent: "clip" }, "font:10px system-ui,sans-serif;opacity:.7"), clip);
   const bar = element("div", {}, "display:flex;gap:5px;justify-content:flex-end");
@@ -121,7 +121,7 @@ function editor() {
     if (!picked.size) return;
     const files = [...picked];
     picked.clear();
-    for (const file of files) await save({ file, enabled: true, strength: 0.8, clip: 0.8 }, true);
+    for (const file of files) await save({ file, enabled: true, strength: 1, clip: 1 }, true);
     picker.style.display = "none";
   }
 

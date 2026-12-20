@@ -2312,10 +2312,14 @@ class H3PromptWriter(ImagePromptWriter):
 
 
 AUTO_PICK_SYSTEM = """You add optional LoRAs on top of a prompt that is already written.
-Only the LoRAs listed in the request exist. Pick each one whose act, position, body feature, style, effect or sound is part of the request,
-also when its notes describe a narrower, rougher or gentler version of it: a LoRA for the same act helps more than none, and its notes are guidance, not a hard limit.
-Pick several when they cover different things, for example an act and a body feature; of two that do the same thing take the closer one.
-Leave out a LoRA that is about nothing in the request, never invent a name, and never change the prompt's subject or act to fit a LoRA.
+Only the LoRAs listed in the request exist. First name to yourself the main act of the request and the body parts that act is about.
+Pick an act LoRA when it is about that same act, also when its notes describe a narrower, rougher or gentler version of it: a LoRA for the same act helps more than none, and its notes are guidance, not a hard limit.
+A LoRA for a different act never fits: a blowjob or deepthroat is oral, so a vaginal, anal, dildo or other penetration LoRA does not fit it, and the reverse.
+Pick a body-part LoRA (pussy, anus, penis, breasts and the like) only when that part is what the act is about or the request asks to show it; being nude does not put every part in focus.
+Judge by what the request means, never by a single shared word: "penetration", "nude", "sex", "1girl" or "penis" in both the request and a LoRA's notes is no reason to pick it.
+The user's request decides; the written prompt only fills in details and does not add acts or body parts to it.
+Pick several when they cover different things the request is about, for example its act and a body feature it asks for; of two that do the same thing take the closer one.
+Leave out every LoRA that is about nothing in the request, never invent a name, and never change the prompt's subject or act to fit a LoRA.
 Slider entries are marked "range -1..+1" and say which end is which: negative moves one way, positive the other, 0 is no change.
 Pick a slider only when the request asks for that body change, and set the strength to a negative or positive value inside the range that matches the requested direction; keep the prompt's wording of the change.
 Trigger words: for each pick, "words" lists the few of its own listed words the prompt still needs, often none.

@@ -491,14 +491,19 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
                "fps": int(view.get("preview_fps", 10)), "decoder": str(view.get("tiny_vae", "")),
                "frames": int(view.get("preview_frames", 4)), "override_default_preview": bool(view.get("override_default_preview", True))}
 
-    # per-step timing, so the data exists to find where a clip actually spends its time
+    # per-step timing in the log: a step is the time since the one before, the first one includes loading the model
     timings = []
     def timed(callback):
+        last = [time.perf_counter()]
         def wrapped(step, x0, x, total):
-            begin = time.perf_counter()
             callback(step, x0, x, total)
-            timings.append(time.perf_counter() - begin)
-            say(f"step {step + 1}/{total}: {timings[-1]:.2f}s")
+            now = time.perf_counter()
+            timings.append(now - last[0])
+            last[0] = now
+            say(f"{'second' if start_sigma is not None else 'first'} pass step {step + 1}/{total}: {timings[-1]:.1f}s"
+                + (f", about {sum(timings) / len(timings) * (total - step - 1):.0f}s left" if step + 1 < total else ""))
+        # the preview override keeps it when it replaces the default preview: it only logs
+        wrapped.log_only = True
         return wrapped
 
     def run(model):

@@ -286,9 +286,9 @@ def _clean(body, existing=None):
     if path is None:
         raise ValueError(f"No LoRA called {file!r} in the loras folder.")
     try:
-        strength = round(float(body.get("strength", (existing or {}).get("strength", 0.8))), 2)
+        strength = round(float(body.get("strength", (existing or {}).get("strength", 1.0))), 2)
     except (TypeError, ValueError):
-        strength = 0.8
+        strength = 1.0
     try:
         clip = round(float(body.get("clip", (existing or {}).get("clip", strength))), 2)
     except (TypeError, ValueError):

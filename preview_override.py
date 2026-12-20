@@ -159,6 +159,9 @@ class PreviewOverrideWrapper:
                     say(f"preview failed: {error}", "warn")
             if self.suppress_default:
                 progress.update_absolute(step + 1, total)
+                # a callback that only logs the step is not a preview: it still runs
+                if getattr(callback, "log_only", False):
+                    callback(step, x0, x, total)
             elif callback is not None:
                 callback(step, x0, x, total)
 
