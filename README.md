@@ -141,6 +141,10 @@ Video with sound, from a few seconds to minutes.
 holds size, sampling, the second pass, how parts join, speed and the prompt writer. *Edit a video* swaps a
 character or a head; its swap LoRA downloads by itself.
 
+With **auto LoRAs** on in the writer settings, the writer picks LoRAs for each part; they show under the node and in
+the plan as soon as the part is written. With the **chat check** on, an API model reads the plan and every prompt
+before it renders; the check chat says what it corrected and why, old → new.
+
 Models: an H3 checkpoint such as 10Eros Max (`checkpoints`, [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max)),
 the Qwen3-VL 32B text encoder above, the H3 video and audio VAEs (`vae`, [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)).
 For the full quality also: the 2× decode VAE ([Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE);
@@ -160,6 +164,11 @@ writer a picture that nothing else in the workflow sees; **Clear** takes it away
   `llama-cpp-python`, safetensors through `transformers` (the quantization setting applies to those only).
   The model and its vision file download the first time they are used. **Add Hugging Face model…** adds any
   other repo. A GGUF that does not fit in VRAM stops with an error saying what to free or pick instead.
+- **Writer presets** set model and sampling together. The 9B has a tested daily preset (thinking, 2k thinking cap) and
+  alternatives: cool (steadiest edits and likeness), cool with light DRY, dynamic temperature, narrow dynamic
+  temperature, DRY, and dynamic temperature with DRY for text only. DRY breaks Anima's comma tags.
+- **Auto LoRAs:** the writer reads the notes of your 12 LoRAs closest to the prompt (the number is in the sidebar's
+  **Settings** tab), picks the ones that fit with a strength, and adds only the trigger words the prompt still needs.
 - **API:** any OpenAI-compatible or Anthropic endpoint, set up once in the sidebar's **API** tab and picked by name in the writer, the Director and the chat. Keys are encrypted,
   kept in `models/SamuraiForge/` and only sent to the endpoint they were saved with. See [SECURITY.md](SECURITY.md).
 
@@ -175,8 +184,10 @@ All nodes are under **Samurai Forge V2** in the node menu. Every input is descri
 - **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
   Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
 
-The pack also adds a sidebar with input and output browsers, the templates, versions of your workflow (one per finished run), a live view
-of the running sampler and a chat.
+The pack also adds a sidebar with input and output browsers (hover a file for its size, date and how long its run
+took), the templates, versions of your workflow (one per finished run), a live view of the running sampler, a chat,
+the API profiles and **Settings**: how many LoRAs auto LoRAs offers the writer, the API model for Director checks and
+the model new chats start on.
 
 ### Chat
 

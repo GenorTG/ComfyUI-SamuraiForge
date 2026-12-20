@@ -120,7 +120,8 @@
         "MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors",
         "default",
         "balanced",
-        "minimax_h3"
+        "minimax_h3",
+        ""
       ],
       "color": "#335577",
       "bgcolor": "#172636",
@@ -246,7 +247,8 @@
         "fixed",
         true,
         false,
-        0.0
+        0.0,
+        ""
       ],
       "color": "#335577",
       "bgcolor": "#172636",
@@ -392,7 +394,8 @@
         "{\"references\": {\"mode\": \"t2v\"}, \"continuity\": {\"mode\": \"continue\", \"anchor_color\": true}, \"preview\": {\"tiny_vae\": \"taeh3-approx.safetensors\"}, \"format\": {\"sizing\": \"presets\", \"preset\": \"0.5 -> 1 MP\", \"aspect\": \"4:3\", \"megapixels\": 0.75, \"orientation\": \"portrait\", \"width\": 1024, \"height\": 1024, \"seconds\": 5, \"divisible_by\": \"32\"}, \"sampling\": {\"steps\": 8, \"cfg\": 1, \"sampler_name\": \"lcm\", \"scheduler\": \"simple\", \"shift_video\": 12, \"shift_audio\": 3, \"refine_steps\": 3, \"refine_cfg\": 1, \"refine_sampler\": \"lcm\", \"refine_scheduler\": \"simple\", \"start_sigma\": 0.4}, \"upscale\": {\"upscale_model\": \"minimax_h3_bf16_CONSERVATIVE_v5.safetensors\", \"enabled\": true, \"mode\": \"format preset\", \"percent\": 200, \"megapixels\": 1}, \"performance\": {\"attention\": \"comfy kitchen attention\", \"ffn_chunks\": 2, \"sparse_attention\": false, \"keep_percent\": 10, \"use_slg\": false, \"slg_layers\": \"22\", \"slg_start\": 0, \"slg_end\": 0.5}, \"speedup\": {\"sol_attention\": true, \"sol_when\": \"first pass only\", \"sol_tau\": 1, \"sol_start_percent\": 0.2, \"sol_end_percent\": 1, \"sol_extra_tokens\": 256, \"attention_backend\": \"comfy kitchen int8\", \"keep_models_for_first_pass\": true}}",
         "{}",
         "[]",
-        "auto"
+        "auto",
+        ""
       ],
       "color": "#2f6b62",
       "bgcolor": "#15302c",
@@ -861,7 +864,9 @@
           "audio_preset": "high 320",
           "downscaled_copy": "half per side",
           "downscaled_megapixels": 2.0,
-          "downscaled_sharpen": 0.25
+          "downscaled_sharpen": 0.25,
+          "save_downscaled": true,
+          "downscale_method": "auto"
         }
       },
       "widgets_values": [
@@ -885,7 +890,9 @@
         "high 320",
         "half per side",
         2.0,
-        0.25
+        0.25,
+        true,
+        "auto"
       ],
       "color": "#6a3a7a",
       "bgcolor": "#301a37",
@@ -971,7 +978,8 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false
+        false,
+        ""
       ],
       "color": "#2f6475",
       "bgcolor": "#152d35",
@@ -1171,8 +1179,8 @@
       "bounding": [
         0,
         0,
-        1020,
-        1260
+        1010,
+        1216
       ],
       "color": "#335577",
       "font_size": 24,
@@ -1184,8 +1192,8 @@
       "bounding": [
         1110,
         0,
-        1960,
-        1800
+        1950,
+        1756
       ],
       "color": "#2f6b62",
       "font_size": 24,
@@ -1197,8 +1205,8 @@
       "bounding": [
         3160,
         0,
-        700,
-        1710
+        690,
+        1666
       ],
       "color": "#6a3a7a",
       "font_size": 24,
@@ -1210,8 +1218,8 @@
       "bounding": [
         3950,
         0,
-        1160,
-        1610
+        1150,
+        1566
       ],
       "color": "#2f6475",
       "font_size": 24,

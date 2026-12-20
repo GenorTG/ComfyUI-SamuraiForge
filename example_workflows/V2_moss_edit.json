@@ -263,7 +263,8 @@
         "fixed",
         true,
         false,
-        0
+        0,
+        ""
       ],
       "widgets_values_named": {
         "loras": "{\"filter\":\"all\",\"items\":[{\"name\":\"MOSS Image/tool/moss_image_edit_lora_bf16.safetensors\",\"enabled\":true,\"model_strength\":1,\"clip_strength\":null,\"part\":\"all\",\"layers\":\"all\",\"rank\":0,\"random\":false,\"min\":0.6,\"max\":1}]}",
@@ -596,7 +597,8 @@
         "N/A",
         "image",
         "writer and encoder",
-        "",
+        "writer and encoder",
+        "none",
         "none"
       ],
       "widgets_values_named": {
@@ -858,7 +860,9 @@
           "api_sampling": "node",
           "api_profile": "",
           "api_fallback": true,
-          "auto_loras": false
+          "auto_loras": false,
+          "dynatemp_range": 0.0,
+          "dry_multiplier": 0.0
         }
       },
       "widgets_values": [
@@ -876,6 +880,8 @@
         true,
         "1",
         0.04,
+        0.0,
+        0.0,
         0,
         1024,
         "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
@@ -1373,7 +1379,7 @@
       ],
       "size": [
         340,
-        110
+        278
       ],
       "flags": {},
       "order": 11,
@@ -1536,7 +1542,7 @@
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
         5260,
-        476
+        316
       ],
       "size": [
         340,
@@ -1605,7 +1611,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        5750,
+        6110,
         86
       ],
       "size": [
@@ -1683,7 +1689,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        6420,
+        6780,
         86
       ],
       "size": [
@@ -1740,7 +1746,8 @@
       "widgets_values": [
         "",
         "{\"schema_version\":2,\"presets\":{}}",
-        false
+        false,
+        ""
       ],
       "widgets_values_named": {
         "preset_name": "",
@@ -1754,7 +1761,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        5750,
+        6110,
         696
       ],
       "size": [
@@ -1801,12 +1808,12 @@
       "id": 21,
       "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
-        5260,
-        326
+        5620,
+        86
       ],
       "size": [
         340,
-        90
+        110
       ],
       "flags": {},
       "order": 13,
@@ -2109,7 +2116,7 @@
       "id": 30,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        5750,
+        6110,
         276
       ],
       "size": [
@@ -2290,8 +2297,8 @@
       "bounding": [
         0,
         0,
-        1020,
-        1240
+        1010,
+        1196
       ],
       "color": "#335577",
       "font_size": 24,
@@ -2303,8 +2310,8 @@
       "bounding": [
         1110,
         0,
-        1410,
-        1180
+        1400,
+        1136
       ],
       "color": "#7a6230",
       "font_size": 24,
@@ -2316,8 +2323,8 @@
       "bounding": [
         2610,
         0,
-        2160,
-        1470
+        2150,
+        1426
       ],
       "color": "#3d6e3a",
       "font_size": 24,
@@ -2329,8 +2336,8 @@
       "bounding": [
         4860,
         0,
-        770,
-        1240
+        1120,
+        1364
       ],
       "color": "#7a3838",
       "font_size": 24,
@@ -2340,10 +2347,10 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        5720,
+        6080,
         0,
-        1150,
-        1290
+        1140,
+        1246
       ],
       "color": "#2f6475",
       "font_size": 24,
