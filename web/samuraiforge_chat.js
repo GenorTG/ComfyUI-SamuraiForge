@@ -370,7 +370,7 @@ function buildChat() {
     const message = { role: "assistant", text: "" };
     await learnLoras();
     const messages = wire(target, request, asked, mode), box = add(message, target);
-    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: modelOf(target), messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside() ? 8192 : think.box.checked ? 6144 : 3072 } }) });
+    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: modelOf(target), check: mode === "review", messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside(target) ? 8192 : think.box.checked ? 6144 : 3072 } }) });
     if (!response.ok) throw new Error((await response.json()).error || "The chat did not answer.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let rest = "", ended = "", drawn = 0, doing = outside(target) ? "The model is thinking…" : "Loading the model…";
@@ -639,9 +639,12 @@ function buildChat() {
     const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
     const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
       title: `Check${about ? ` of ${about}` : ""}`, work: "", task: "workflow", messages: [], seen: new Set() };
-    const { check_model: wanted } = await readSettings();
-    here.model = wanted && apis[wanted.slice(5)] ? wanted : model.value;
-    if (!outside(here)) return asIs("not done, it needs an API model: pick one in the Settings tab or in the chat.");
+    // the Settings tab names the checker: a model, the Director's own writer in a conversation of its own, or else the chat's
+    const { check_model: setting } = await readSettings();
+    const wanted = setting === "writer" ? detail.check?.writer : setting;
+    const offered = (name) => name && (name.startsWith("api: ") ? Boolean(apis[name.slice(5)]) : [...model.options].some((option) => option.value === name));
+    here.model = offered(wanted) ? wanted : model.value;
+    if (!here.model) return asIs("not done, no model is picked for it.");
     let outcome = null, note = "";
     try {
       if (detail.stage === "edit") forgetRoles(here.seen);

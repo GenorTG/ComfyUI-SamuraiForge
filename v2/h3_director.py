@@ -509,6 +509,7 @@ class H3Director(io.ComfyNode):
         pipe = H3UpscaleSettings.execute(pipe, **upscale).args[0]
         node_id = cls.hidden.unique_id if cls.hidden else None
         if node_id is not None:
+            h3_runs.writers[str(node_id)] = f"api: {writer['api_profile']}" if writer.get("llm_backend") == "api" and writer.get("api_profile") else writer.get("writer_llm") or ""
             # the page shows live frames only from the runs this Director announced
             PromptServer.instance.send_sync("samuraiforge.v2.director_run", {"node": str(node_id), "prompt_id": PromptServer.instance.last_prompt_id},
                                             PromptServer.instance.client_id)

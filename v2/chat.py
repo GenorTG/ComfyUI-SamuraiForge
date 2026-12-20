@@ -24,7 +24,7 @@ from server import PromptServer
 
 from .. import data_store
 from ..console import say
-from . import api_profiles
+from . import api_profiles, h3_runs
 from .browser import _resolve
 from .prompting import API_FIELDS, _services, _writer_choice, template_for, template_rules
 from .writer_presets import DIR
@@ -135,7 +135,7 @@ class Engine:
             config, _ = service.SAMURAI_Model().build(model, "auto", 0, "", "")
             if config.get("source") != "GGUF":
                 raise ValueError("The chat runs GGUF models and API profiles. Pick a [gguf] model.")
-            # what the last run left behind goes first, as it does for the writer; the queue is empty here
+            # what the last run left behind goes first, as it does for the writer; the queue is empty or a Director waits for its check
             comfy.model_management.unload_all_models()
             gc.collect()
             comfy.model_management.soft_empty_cache()
@@ -431,6 +431,9 @@ async def chat_turn(request):
     if not any(message["role"] == "user" for message in messages):
         return web.json_response({"error": "Nothing to answer."}, status=400)
     model = str(body.get("model") or _services()._DEFAULT_MODEL)
+    checking = bool(body.get("check"))
+    # a local check during a run borrows the GPU from the waiting Director and gives it back
+    lending = checking and not model.startswith("api: ") and bool(PromptServer.instance.prompt_queue.get_tasks_remaining())
     job = Job(messages, body.get("options") or {})
     response = web.StreamResponse(headers={"Content-Type": "application/x-ndjson", "Cache-Control": "no-store"})
     await response.prepare(request)
@@ -444,7 +447,8 @@ async def chat_turn(request):
             threading.Thread(target=_api_reply, args=(job, model[5:]), daemon=True).start()
         else:
             waiting = False
-            while PromptServer.instance.prompt_queue.get_tasks_remaining():
+            # a Director waiting for its check holds the queue but not the GPU: the check's model loads in its place
+            while PromptServer.instance.prompt_queue.get_tasks_remaining() and not (checking and h3_runs._waiting):
                 if not waiting:
                     await send({"type": "status", "text": "Waiting for the run to finish…"})
                 waiting = True
@@ -457,11 +461,17 @@ async def chat_turn(request):
             except queue.Empty:
                 await send({"type": "wait"})
                 continue
+            ended = event["type"] in ("done", "stopped", "error")
+            # the run goes on as soon as the page has the check's answer: its model leaves the card first
+            if ended and lending:
+                await loop.run_in_executor(None, ENGINE.release)
             await send(event)
-            if event["type"] in ("done", "stopped", "error"):
+            if ended:
                 break
     except (ConnectionResetError, asyncio.CancelledError):
         job.cancelled.set()
+        if lending:
+            await loop.run_in_executor(None, ENGINE.release)
         raise
     await response.write_eof()
     return response

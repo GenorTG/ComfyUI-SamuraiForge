@@ -17,7 +17,7 @@ export function settingsView() {
   const check = element("select", FIELD), chatModel = element("select", FIELD);
   view.append(
     row("Auto LoRAs: LoRAs offered to the writer", "How many of your LoRAs closest in meaning to the prompt the writer may pick from, plus any whose trigger word the prompt names. More finds more, and costs a little more reading.", shortlist),
-    row("Director checks: API model", "The model that checks the Director's plans and prompts when its chat check is on. Unset, the check uses the model picked in the chat.", check),
+    row("Director checks: model", "The model that checks the Director's plans and prompts when its chat check is on. A local model loads while the run waits and is closed before it goes on; the Director's own writer starts a conversation of its own as the checker. Unset, the check uses the model picked in the chat.", check),
     row("New chats: model", "The model a new chat starts on. Unset, a new chat keeps the one picked last.", chatModel),
     status);
 
@@ -49,7 +49,7 @@ export function settingsView() {
       const apis = Object.entries(models.api || {}).map(([name, entry]) => [`api: ${name}`, `API: ${name} (sees ${sightWords(entry)})`]);
       const local = (models.local || []).map((option) => [option, option.replace(/^\[gguf\]\s*/, "")]);
       shortlist.value = settings.auto_lora_shortlist;
-      fill(check, apis, settings.check_model, "the model picked in the chat");
+      fill(check, [["writer", "the Director's own writer model"], ...local, ...apis], settings.check_model, "the model picked in the chat");
       fill(chatModel, [...local, ...apis], settings.chat_model, "the one picked last");
     } catch (error) {
       status.textContent = `Restart ComfyUI to use these settings (${error.message}).`;

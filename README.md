@@ -142,8 +142,8 @@ holds size, sampling, the second pass, how parts join, speed and the prompt writ
 character or a head; its swap LoRA downloads by itself.
 
 With **auto LoRAs** on in the writer settings, the writer picks LoRAs for each part; they show under the node and in
-the plan as soon as the part is written. With the **chat check** on, an API model reads the plan and every prompt
-before it renders; the check chat says what it corrected and why, old → new.
+the plan as soon as the part is written. With the **chat check** on, a model reads the plan and every prompt before it renders: an API
+profile, a local model (loaded while the run waits, closed before it goes on) or the Director's own writer; the check chat says what it corrected and why, old → new.
 
 Models: an H3 checkpoint such as 10Eros Max (`checkpoints`, [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max)),
 the Qwen3-VL 32B text encoder above, the H3 video and audio VAEs (`vae`, [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)).
@@ -186,7 +186,7 @@ All nodes are under **Samurai Forge V2** in the node menu. Every input is descri
 
 The pack also adds a sidebar with input and output browsers (hover a file for its size, date and how long its run
 took), the templates, versions of your workflow (one per finished run), a live view of the running sampler, a chat,
-the API profiles and **Settings**: how many LoRAs auto LoRAs offers the writer, the API model for Director checks and
+the API profiles and **Settings**: how many LoRAs auto LoRAs offers the writer, the model for Director checks and
 the model new chats start on.
 
 ### Chat
