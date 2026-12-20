@@ -93,6 +93,79 @@
    "dry_multiplier": 0.8
   }
  },
+ "distill-cool-dry": {
+  "label": "Qwen3.8-9B Distill Heretic · cool + light DRY (thinks)",
+  "source": "0.5 with light DRY 0.6: the steadiest likeness in the 2026-12-20 mix test, for edits, two-person merges and H3; stiffer sentences; DRY breaks comma tag lists, so not for Anima",
+  "model": [
+   "Qwen3.8-9B Distill Heretic"
+  ],
+  "settings": {
+   "temperature": 0.5,
+   "top_p": 0.9,
+   "top_k": 30,
+   "min_p": 0.05,
+   "repetition_penalty": 1.0,
+   "presence_penalty": 0.2,
+   "thinking": true,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0,
+   "dry_multiplier": 0.6
+  }
+ },
+ "distill-dyn-narrow": {
+  "label": "Qwen3.8-9B Distill Heretic · narrow dynamic temperature (thinks)",
+  "source": "0.6 moving 0.2 either side, min_p 0.06: clean and compact on every template in the 2026-12-20 mix test, tags included; with pictures this writes at plain 0.6",
+  "model": [
+   "Qwen3.8-9B Distill Heretic"
+  ],
+  "settings": {
+   "temperature": 0.6,
+   "top_p": 0.9,
+   "top_k": 30,
+   "min_p": 0.06,
+   "repetition_penalty": 1.05,
+   "presence_penalty": 0.5,
+   "thinking": true,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0,
+   "dynatemp_range": 0.2
+  }
+ },
+ "distill-dyn-dry": {
+  "label": "Qwen3.8-9B Distill Heretic · dynamic temperature + DRY, text only (thinks)",
+  "source": "0.7 moving 0.3 either side with DRY 0.6: lively prose that kept its tag commas in the 2026-12-20 mix test; with pictures it once wrote a description instead of the edit, so use it without pictures",
+  "model": [
+   "Qwen3.8-9B Distill Heretic"
+  ],
+  "settings": {
+   "temperature": 0.7,
+   "top_p": 0.9,
+   "top_k": 30,
+   "min_p": 0.04,
+   "repetition_penalty": 1.0,
+   "presence_penalty": 0.2,
+   "thinking": true,
+   "thinking_tokens": 2048,
+   "checks": true,
+   "retries": "1",
+   "max_tokens": 4096,
+   "length_words": 0,
+   "llm_quantization": "auto",
+   "llm_context_size": 0,
+   "dynatemp_range": 0.3,
+   "dry_multiplier": 0.6
+  }
+ },
  "distill-fast": {
   "label": "Qwen3.8-9B Distill Heretic · fast (no thinking)",
   "source": "same sampling without the reasoning pass: about 40% faster, shallower",
