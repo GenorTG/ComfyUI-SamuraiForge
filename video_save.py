@@ -121,7 +121,8 @@ def resound(source, target, audio, bitrate_kbps):
     """`source` again at `target` with another soundtrack: the picture is copied as it is, only the sound is encoded."""
     with av.open(str(source)) as old, av.open(str(target), "w", format="mp4", options={"movflags": "faststart"}) as new:
         picture = old.streams.video[0]
-        stream = new.add_stream_from_template(picture)
+        # the decoder's own codec (libdav1d for AV1 has no encoder of that name): the packets are copied, never encoded
+        stream = new.add_stream_from_template(picture, opaque=True)
         audio_stream, frames = _audio_stream(new, audio, float(picture.duration * picture.time_base), bitrate_kbps)
         for packet in old.demux(picture):
             if packet.dts is None:
