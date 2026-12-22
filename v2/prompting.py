@@ -24,6 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
+from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
 from ..console import say
@@ -685,7 +686,7 @@ class ImagePrompt(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT", "H3 Prompt" if cls.H3 else "Image Prompt", inputs=[Pipe.Input("pipe", optional=True), io.Combo.Input("source", options=["raw", "idea", "advanced"], default="raw"),
-                    io.String.Input("text", default="", multiline=True), io.String.Input("text_in", optional=True, force_input=True),
+                    io.String.Input("text", default="", multiline=True, tooltip="With idea: {a|b|c} picks one option and [what to vary] has the writer pick something fitting, both by seed."), io.String.Input("text_in", optional=True, force_input=True),
                     io.String.Input("negative", default="", multiline=True),
                     io.String.Input("subject_1", default="", multiline=True),
                     io.String.Input("subject_2", default="", multiline=True),
@@ -1929,6 +1930,11 @@ class ImagePromptWriter(io.ComfyNode):
         mismatch = (f"{preset} is a {preset_family} template, the pipe is {pipe['family']}"
                     if preset_family and preset_family != pipe["family"] else "")
         encoder = service.SAMURAI_PromptEnhancer()
+        picked = []
+        if prompt.get("source") == "idea" and randomize.has_slots(prompt["text"]):
+            text, picked = randomize.fill(prompt["text"], int(seed), lambda request: _write(encoder, service, writer_model, randomize.LIST_SYSTEM, request, [], None,
+                                                                                          int(seed) % (2**32 - 1) or 1, 400, .9, False, .95, 40, 1.0, .3, 0)[0])
+            prompt = dict(prompt, text=text, **({"facts": randomize.apply(prompt["facts"], picked)} if prompt.get("facts") else {}))
         # H3 writes the picture and the sound in separate calls: one long output tends to
         # run past every section and lose the audio, so each call gets its own stop.
         sections = _services()._MINIMAX_SECTIONS[mode] if cls.H3 else None
@@ -2241,7 +2247,7 @@ class ImagePromptWriter(io.ComfyNode):
                         text = _fix_clone_opener(text, requested, male)
                     text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
                     writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
-                              "context": context, "preset": preset, "seen": people, **({"preset_mismatch": mismatch} if mismatch else {})}
+                              "context": context, "preset": preset, "seen": people, "picked": picked, **({"preset_mismatch": mismatch} if mismatch else {})}
                     if auto_loras:
                         try:
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
@@ -2287,7 +2293,7 @@ class ImagePromptWriter(io.ComfyNode):
             text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
             writer = {"status": "unchecked", "model": _model_label(writer_model),
                       "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
-                      "context": context, "preset": preset, "seen": people, **({"preset_mismatch": mismatch} if mismatch else {})}
+                      "context": context, "preset": preset, "seen": people, "picked": picked, **({"preset_mismatch": mismatch} if mismatch else {})}
             if auto_loras:
                 try:
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,

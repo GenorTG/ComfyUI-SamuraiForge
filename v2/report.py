@@ -94,6 +94,8 @@ def markdown(pipe, title, settings=False):
         lines += ["## How the prompt was written",
                   " · ".join(filter(None, (f"**Writer** {writer['model']}" if writer.get("model") else "", f"**Template** {writer['preset']}" if writer.get("preset") else "",
                                            f"**Result** {status}"))), ""]
+        if writer.get("picked"):
+            lines += ["## Random picks", *(f"- {slot} → **{pick}**" for slot, pick in writer["picked"]), ""]
         if writer.get("seen"):
             names = {entry.get("index"): entry.get("name") for entry in (pipe["settings"].get("references") or {}).get("descriptions") or [] if entry.get("kind") == "image"}
             lines += ["## What the writer saw in the references",

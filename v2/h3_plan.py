@@ -6,7 +6,7 @@ import re
 import comfy.model_management
 from server import PromptServer
 
-from . import h3_runs
+from . import h3_runs, randomize
 from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
                         _services, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
@@ -305,6 +305,20 @@ def _writer(pipe, writer_model):
     if model.get("llm_backend") != "api" and not model.get("source"):
         raise ValueError("Pick a writer model in the Director's settings.")
     return model
+
+
+def randomized(pipe, text, seed, writer_model):
+    """The idea with its random slots filled once, so every clip of the run gets the same picks; (text, picks)."""
+    if not randomize.has_slots(text):
+        return text, []
+    model, service = _writer(pipe, writer_model), _services()
+    encoder = service.SAMURAI_PromptEnhancer()
+    encoder.resident = {}
+    try:
+        return randomize.fill(text, seed, lambda request: _write(encoder, service, model, randomize.LIST_SYSTEM, request, [], None, seed % (2**32 - 1) or 1,
+                                                                 400, .9, False, .95, 40, 1.0, .3, 0)[0])
+    finally:
+        encoder.release()
 
 
 def describe(pipe, image, instruction, seed, writer_model, video=None):

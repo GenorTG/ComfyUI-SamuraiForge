@@ -19,7 +19,7 @@ from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
 from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
 from .refs import ReferenceManager, parse, _load
-from . import edit_loras, focus, h3_plan, h3_runs, media
+from . import edit_loras, focus, h3_plan, h3_runs, media, randomize
 from .. import frame_buffer, lora_loader
 from ..console import say
 
@@ -540,6 +540,11 @@ class H3Director(io.ComfyNode):
             script = auto.get("script", "").strip()
             if not script:
                 raise ValueError("Write the video prompt in the Director first.")
+            script, picked = h3_plan.randomized(pipe, script, seed, writer_model)
+            if picked:
+                auto = dict(auto, script=script)
+                # the picks are the user's own words: under the node, never in the console
+                h3_runs.tell(node_id, f"Director: filled {len(picked)} random slot{'s' if len(picked) > 1 else ''} of the prompt.", shown_only=" " + randomize.shown(picked))
             run["review"] = saved.get("run", {}).get("review", False)
             about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
             about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
