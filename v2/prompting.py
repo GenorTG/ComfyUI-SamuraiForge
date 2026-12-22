@@ -281,13 +281,16 @@ _LIQUID_LARGE = "Write as much as the request asks for, place by place, naming e
 
 
 # image and video models draw any shine word on skin as a wet film or beads of water
-_DRY_SKIN = ("\n\nSkin is dry: its own tone and texture (pores, fine hairs, small marks), with soft, broad highlights where the light falls. "
-             "Sheen, glow, dewy, glistening, glossy, luminous and radiant read as wet skin to the model, so they never describe skin or a body.")
+_NO_SHEEN = "Sheen, glow, dewy, glistening, glossy, luminous and radiant read as wet skin to the model, so they never describe skin or a body."
+_DRY_SKIN = "\n\nSkin is dry: its own tone and texture (pores, fine hairs), with soft, broad highlights where the light falls. " + _NO_SHEEN
+# Krea 2 overdraws every skin detail it is given: pores and fine hairs come out as lesions, scars and fur
+_KREA_DRY_SKIN = "\n\nSkin is dry and natural, even in its own tone, with soft, broad highlights where the light falls and a gentle fall-off into shadow. " + _NO_SHEEN
 
 
-def _liquid_note(requested, tags):
+def _liquid_note(requested, family):
+    tags = family == "anima"
     if not _LIQUID.search(requested):
-        return "" if tags else _DRY_SKIN
+        return "" if tags else _KREA_DRY_SKIN if family == "krea2" else _DRY_SKIN
     amount = _LIQUID_LARGE if _LIQUID_MUCH.search(requested) else _LIQUID_SMALL
     if tags:
         return ("\n\nLiquid on a person: " + amount + "Every liquid tag names its place, like \"light sweat on forehead\" or \"wet hair\"; "
@@ -1999,7 +2002,7 @@ class ImagePromptWriter(io.ComfyNode):
                 if people:
                     user_text += ("\n\n# What the pictures show, checked\n" + "\n".join(f"<Picture {number}>: {facts}" for number, facts in people.items())
                                   + "\nThese facts are right: take colours, marks and their places from here word for word, and give none of them another colour or place; what is not listed is written as the picture shows it. Where the user's own words differ, the user's words win. Each line belongs to the person in that picture alone: anyone else in the video gets a different face, hair and skin, and none of these marks.")
-        user_text += _liquid_note(requested, pipe["family"] == "anima") + _saliva_note(requested, pipe["family"] == "anima")
+        user_text += _liquid_note(requested, pipe["family"]) + _saliva_note(requested, pipe["family"] == "anima")
         # an edit that moves people into a new picture is a whole new scene; one that changes a photo in place stays short
         new_scene = not cls.H3 and picture_count and pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS and prompt.get("source") == "idea"
         if new_scene and not length_words:
