@@ -444,19 +444,27 @@ function buildUI(node) {
   const refresh = button("Refresh", () => reload(true), "Rescan the loras folders");
   const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
   // Silence all is a switch on the list: every row keeps its tick and strength and stays editable, the stack applies none
-  const silenced = () => { try { return JSON.parse(widget(node, "loras")?.value || "{}").silenced === true; } catch { return false; } };
-  const setSilenced = (on) => {
-    const state = widget(node, "loras");
-    let data = {};
-    try { data = JSON.parse(state.value || "{}"); } catch { /* an unreadable list starts over */ }
-    data = Array.isArray(data) ? { filter: "all", items: data } : data;
-    if (on) data.silenced = true; else delete data.silenced;
+  const listState = () => { try { const data = JSON.parse(widget(node, "loras")?.value || "{}"); return Array.isArray(data) ? { filter: "all", items: data } : data; } catch { return {}; } };
+  const silenced = () => listState().silenced === true;
+  // pinned LoRAs stay at the top in the order you put them, on or off; the order is saved with the workflow
+  const pinned = () => Array.isArray(listState().pinned) ? listState().pinned : [];
+  const editList = (mutate) => {
+    const state = widget(node, "loras"), data = listState();
+    mutate(data);
     node.graph?.beforeChange();
     try { state.value = JSON.stringify(data); } finally { node.graph?.afterChange(); }
     state.callback?.(state.value);
     node.setDirtyCanvas?.(true, true);
   };
-  const silence = () => { setSilenced(!silenced()); render(); };
+  const silence = () => { editList((data) => { if (silenced()) delete data.silenced; else data.silenced = true; }); render(); };
+  const pin = (name, on) => { editList((data) => { data.pinned = on ? [...pinned().filter((other) => other !== name), name] : pinned().filter((other) => other !== name); if (!data.pinned.length) delete data.pinned; }); render(); };
+  const move = (name, step) => {
+    const order = pinned(), at = order.indexOf(name), to = at + step;
+    if (at < 0 || to < 0 || to >= order.length) return;
+    [order[at], order[to]] = [order[to], order[at]];
+    editList((data) => { data.pinned = order; });
+    render();
+  };
   const silenceBtn = button(silenced() ? "Unsilence" : "Silence all", silence,
     "Apply no LoRA from this list without changing it: ticks and strengths stay as they are and can still be changed. Click again to apply them.");
   bar.append(modeSelect, refresh, clipToggle, silenceBtn);
@@ -635,6 +643,18 @@ function buildUI(node) {
     info.className = "pflora-info-btn";
     info.addEventListener("click", () => openInfo(node, item.name, entry));
     line.append(info);
+    const stuck = pinned().includes(item.name);
+    if (stuck) {
+      for (const [mark, step, tip] of [["▲", -1, "Move up"], ["▼", 1, "Move down"]]) {
+        const arrow = el("button", { type: "button", className: "pflora-hide", textContent: mark, title: tip });
+        arrow.addEventListener("click", () => move(item.name, step));
+        line.append(arrow);
+      }
+    }
+    const tack = el("button", { type: "button", className: "pflora-hide", textContent: stuck ? "unpin" : "pin",
+      title: stuck ? "Back into the On or Off group" : "Keep it in the Pinned group at the top, on or off, in the order you set with the arrows" });
+    tack.addEventListener("click", () => pin(item.name, !stuck));
+    line.append(tack);
     const tucked = hidden.has(item.name);
     const away = el("button", { type: "button", className: "pflora-hide", textContent: tucked ? "unhide" : "hide",
       title: tucked ? "Put it back into the list" : "Move it to the folded Hidden group at the end of the list, in every workflow. One that is on stays on and in view." });
@@ -660,10 +680,11 @@ function buildUI(node) {
     const all = [...stored, ...entries.filter((entry) => !stored.some((item) => item.name === entry.name)).map((entry) => normalize(blankRow(entry.name)))].sort(byName);
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found = (item) => words.every((word) => `${item.name} ${(known.get(item.name)?.words || []).join(" ")}`.toLowerCase().includes(word));
-    const groups = { on: [], off: [], hidden: [] };
+    const groups = { pinned: [], on: [], off: [], hidden: [] }, order = pinned();
     const others = (made) => { groups[`other:${made || ""}`] ||= []; return `other:${made || ""}`; }, titleOf = (made) => FAMILIES[made] || made;
     for (const item of all) {
       const entry = known.get(item.name), active = item.enabled !== false || item.refine?.enabled;
+      if (order.includes(item.name)) { groups.pinned.push(item); continue; }
       groups[active ? "on" : hidden.has(item.name) ? "hidden" : !family || !entry || entry.family === family ? "off" : others(entry.family)].push(item);
     }
     const otherKeys = Object.keys(groups).filter((key) => key.startsWith("other:")).sort((a, b) => (a === "other:") - (b === "other:") || titleOf(a.slice(6)).localeCompare(titleOf(b.slice(6))));
@@ -678,6 +699,9 @@ function buildUI(node) {
       list.append(head);
       if (open) for (const item of shown[key]) list.append(row(item, known.get(item.name)));
     };
+    groups.pinned.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    shown.pinned = groups.pinned.filter(found);
+    put("pinned", "Pinned", false, "Pinned LoRAs stay here, on or off, in the order of the arrows");
     put("on", "On", false);
     put("off", family ? `${FAMILIES[family] || family}, off` : "Off", false);
     // one folded group for each other model
@@ -688,7 +712,7 @@ function buildUI(node) {
     clipToggle.style.outline = showClip() ? "1px solid #6aa8d8" : "";
     clipToggle.setAttribute("aria-pressed", String(showClip()));
     silenceBtn.textContent = silenced() ? "Unsilence" : "Silence all";
-    status.textContent = `${silenced() ? "Silenced: none applied · " : ""}${groups.on.length} on · ${groups.off.length} off${groups.hidden.length ? ` · ${groups.hidden.length} hidden` : ""}${query ? ` · ${Object.values(shown).flat().length} found` : ""} · layer: ${resolvedMode()}`;
+    status.textContent = `${silenced() ? "Silenced: none applied · " : ""}${groups.on.length + groups.pinned.filter((item) => item.enabled !== false || item.refine?.enabled).length} on · ${groups.off.length + groups.pinned.filter((item) => item.enabled === false && !item.refine?.enabled).length} off${groups.hidden.length ? ` · ${groups.hidden.length} hidden` : ""}${query ? ` · ${Object.values(shown).flat().length} found` : ""} · layer: ${resolvedMode()}`;
     refreshFamily();
     fit(!sizedOnce);
   }
