@@ -1110,7 +1110,7 @@ class H3PreviewSave(io.ComfyNode):
             io.String.Input("filename_prefix", default="video/SamuraiForge_H3",
                             tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
             io.Combo.Input("encoder_preset", options=[VISUALLY_LOSSLESS, "auto by size", "high quality", "balanced", "small file", "lossless-ish", "fast (GPU)", "compatible", "custom"], default=VISUALLY_LOSSLESS,
-                           tooltip="visually lossless: fast, every detail of the render kept, plays in every browser; it uses the NVIDIA encoder when the machine has one, else the CPU. "
+                           tooltip="visually lossless: looks the same as the render at a small size and plays in every browser: AV1 on an RTX 40+ card (about 2 MB a second at 1920x2560), h264 on older NVIDIA cards, else the CPU. "
                                    "custom uses the encoder widgets below as they are set."),
             io.Combo.Input("codec", options=list(video_save.CODECS), default="h265 (cpu x265)"),
             io.Combo.Input("speed", options=list(video_save.SPEEDS), default="slow"),

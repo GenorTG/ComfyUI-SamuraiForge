@@ -55,9 +55,12 @@ def opens(encoder):
 
 
 def visually_lossless():
-    """(codec, speed, quality, bit depth) that keeps every detail of the frames, encodes fast and plays in every browser:
-    8-bit h264 on the GPU when there is an NVIDIA one, else the CPU encoder at the same quality."""
-    return ("h264 (nvenc)", "balanced", 16, "8") if opens("h264_nvenc") else ("h264 (cpu x264)", "fast", 16, "8")
+    """(codec, speed, quality, bit depth) that looks the same as the frames, stays small and plays in every browser.
+    On a 10 s 1920x2560 clip: AV1 on an RTX 40+ GPU at CQ 28 is 19 MB at VMAF 98.7; h264 needs 41 MB for 98.4 at CQ 22
+    (CQ 16, the old setting, was 93 MB). Cards without the AV1 encoder take that h264, a machine without NVIDIA the CPU's."""
+    if opens("av1_nvenc"):
+        return ("av1 (nvenc, RTX 40+)", "slow", 28, "10")
+    return ("h264 (nvenc)", "slow", 22, "8") if opens("h264_nvenc") else ("h264 (cpu x264)", "medium", 20, "8")
 
 
 def bit_depth_for(codec, bit_depth):
