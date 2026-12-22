@@ -841,7 +841,8 @@
           "auto_loras": false,
           "dynatemp_range": 0.0,
           "dry_multiplier": 0.0,
-          "chat_check": false
+          "chat_check": false,
+          "plan_steps": true
         }
       },
       "widgets_values": [
@@ -878,6 +879,7 @@
         "",
         true,
         false,
+        true,
         false
       ],
       "color": "#3d6e3a",

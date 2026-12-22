@@ -97,8 +97,9 @@ for two people in a new scene, and keeps your own presets. Same models as Krea 2
 
 ### MOSS Image: text to image and edit (`V2_moss_t2i.json`, `V2_moss_edit.json`)
 
-Detailed pictures with strong prompt following. 25 steps, CFG 2.5, `er_sde` / `simple`, refine 10 steps at
-0.50. For edits, put the picture on **References** and say what changes; the MOSS edit LoRA downloads by
+Detailed pictures with strong prompt following. 25 steps, CFG 2.5, `er_sde` / `simple`, one sampling run
+straight at full size (2 MP): MOSS does worse with a split low-size run and refine, so the template has **Sampling
+Settings** `second stage` off. For edits, put the picture on **References** and say what changes; the MOSS edit LoRA downloads by
 itself.
 
 Models: a MOSS Image model such as Dirty-MossV3 (`diffusion_models`, [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181)),
@@ -118,7 +119,8 @@ Qwen3-VL 32B text encoder (`text_encoders`, [Hugging Face](https://huggingface.c
 ### Anima: text to image (`V2_anima_t2i.json`)
 
 Anime and illustration. Type tags or a plain description; with `source` on `idea` the writer turns a
-description into Anima tags. 40 steps, CFG 3.5, `er_sde` / `simple`, refine 5 steps at 0.30; start at 1 MP.
+description into Anima tags. 40 steps, CFG 3.5, `er_sde` / `simple`, one sampling run straight at full size
+(2 MP): Anima does worse with a split low-size run and refine, so the template has **Sampling Settings** `second stage` off.
 
 Models: an Anima model such as AnimaIka (`diffusion_models`, [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574)),
 `qwen_0.6b_ace15` (`text_encoders`, [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors)),

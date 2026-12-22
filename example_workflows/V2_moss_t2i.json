@@ -379,7 +379,7 @@
           "sizing": "megapixels",
           "preset": "moss cover 4:3 960x1280",
           "aspect": "4:3",
-          "megapixels": 1.5,
+          "megapixels": 2.0,
           "orientation": "portrait",
           "width": 1024,
           "height": 1024,
@@ -394,7 +394,7 @@
         "megapixels",
         "moss cover 4:3 960x1280",
         "4:3",
-        1.5,
+        2.0,
         "portrait",
         1024,
         1024,
@@ -410,7 +410,7 @@
         "sizing": "megapixels",
         "preset": "moss cover 4:3 960x1280",
         "aspect": "4:3",
-        "megapixels": 1.5,
+        "megapixels": 2.0,
         "orientation": "portrait",
         "width": 1024,
         "height": 1024,
@@ -841,7 +841,8 @@
           "auto_loras": false,
           "dynatemp_range": 0.0,
           "dry_multiplier": 0.0,
-          "chat_check": false
+          "chat_check": false,
+          "plan_steps": true
         }
       },
       "widgets_values": [
@@ -878,6 +879,7 @@
         "",
         true,
         false,
+        true,
         false
       ],
       "color": "#3d6e3a",
@@ -1275,7 +1277,7 @@
           "nag_alpha": 0.25,
           "easycache": false,
           "easycache_threshold": 0.2,
-          "second_stage": true,
+          "second_stage": false,
           "refine_sampler": "same as first pass",
           "refine_scheduler": "same as first pass",
           "refine_cfg": 0.0,
@@ -1303,7 +1305,7 @@
         0.25,
         false,
         0.2,
-        true,
+        false,
         "same as first pass",
         "same as first pass",
         0.0,
@@ -1330,7 +1332,7 @@
         "nag_alpha": 0.25,
         "easycache": false,
         "easycache_threshold": 0.2,
-        "second_stage": true,
+        "second_stage": false,
         "refine_sampler": "same as first pass",
         "refine_scheduler": "same as first pass",
         "refine_cfg": 0.0,
@@ -1835,10 +1837,10 @@
       ],
       "size": [
         900,
-        725
+        737
       ],
       "widgets_values": [
-        "# MOSS Image: text to image\n1. Type what you want in **Prompt**.\n2. Queue.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | Dirty-MossV3 | diffusion_models | [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n## Settings\n25 steps, CFG 2.5, `er_sde` / `simple`. Refine: 10 steps at 0.50; MOSS's upscale is smooth, so its refine needs the higher denoise.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off.\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+        "# MOSS Image: text to image\n1. Type what you want in **Prompt**.\n2. Queue.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | Dirty-MossV3 | diffusion_models | [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n## Settings\n25 steps, CFG 2.5, `er_sde` / `simple`, in one run straight at full size: **Sampling Settings** `second stage` is off, since MOSS does worse with a split low-size run and refine. Turned on, its refine needs 10 steps at 0.50, the upscale being smooth.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off.\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
       ]
     },
     {

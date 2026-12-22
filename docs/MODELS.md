@@ -37,7 +37,8 @@ profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-prof
 Things that matter more than they look:
 - **MiniMax H3 Image** carries six fixed sigma steps. Refine values other than 3 at 0.50 or 2 at 0.333 fall between them and
   smear. Resolution decides small detail, not the quantisation; its VAE works on 16-pixel cells.
-- **MOSS** upscales smoothly, so its refine needs the high 0.50 denoise.
+- **MOSS and Anima** do best in one sampling run straight at full size: their templates have **Sampling Settings**
+  `second stage` off. When a refine is used anyway, MOSS needs the high 0.50 denoise, since it upscales smoothly.
 - **Eros Max v1.0** can flicker without sparse attention: **Performance** `sparse_attention` on, `keep_percent` 10.
 - **Size grid:** `divisible_by` (default 32) rounds every size; the video Format offers 32 and 64.
 

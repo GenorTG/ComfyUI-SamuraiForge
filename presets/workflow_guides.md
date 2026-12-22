@@ -68,7 +68,7 @@ Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.c
 The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).
 
 ## Settings
-40 steps, CFG 3.5, `er_sde` / `simple`. Refine: 5 steps at 0.30. Start at 1 MP.
+40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: **Sampling Settings** `second stage` is off, since Anima does worse with a split low-size run and refine.
 
 === moss_image
 ## Models
@@ -81,7 +81,7 @@ The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-la
 Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
 
 ## Settings
-25 steps, CFG 2.5, `er_sde` / `simple`. Refine: 10 steps at 0.50; MOSS's upscale is smooth, so its refine needs the higher denoise.
+25 steps, CFG 2.5, `er_sde` / `simple`, in one run straight at full size: **Sampling Settings** `second stage` is off, since MOSS does worse with a split low-size run and refine. Turned on, its refine needs 10 steps at 0.50, the upscale being smooth.
 
 === minimax_image
 ## Models
