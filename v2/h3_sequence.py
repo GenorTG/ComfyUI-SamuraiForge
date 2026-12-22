@@ -6,7 +6,7 @@ import re
 import time
 import uuid
 
-from . import h3_runs
+from . import h3_plan, h3_runs
 from .prompting import H3PromptWriter, _h3_sections, lora_facts, writer_from_pipe, writer_inputs
 
 import psutil
@@ -132,6 +132,11 @@ def writer_brief(pipe, index, clips, overlap):
     parts = pipe["settings"]["parts"]
     total = len(parts["plan"])
     lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."] if total > 1 else []
+    if index + 1 < total and not parts["plan"][index + 1].get("new_scene"):
+        # a clip that ends winding down (pulled out, at rest, "no further motion") leaves the next one nothing to continue
+        lines.append("The next part goes straight on from this one's last instant, so this part ends in the middle of what is under way: the act still going at full rhythm, "
+                     "joined bodies still joined, nobody pulling out, finishing, separating, slowing to a stop or settling, unless this part's request says so. "
+                     "The last sentence shows that ongoing motion, never that it ends or that nothing more happens.")
     if parts.get("story"):
         lines.append("Holds for every part: " + parts["story"])
     descriptions = [str(item.get("description", "")) for item in pipe["settings"].get("media", {}).values() if isinstance(item, dict) and item.get("description")]
@@ -554,6 +559,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         asked = h3_runs.whole(pipe, joined)
         round_id = h3_runs.round_of(runs, asked, seeds)
     rendered, abandoned = 0, False
+    # a planned clip is written out when its turn comes, from how the clip before it really ended
+    drafting, before = pipe["settings"]["parts"].get("drafting"), {}
     # the joined video is written into one file the length of the whole plan: it does not grow in RAM with every part,
     # and the parts before are not copied again at each join
     capacity = sum(round(entry["seconds"] * fmt["fps"]) + 128 for entry in plan)
@@ -592,6 +599,9 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             if saved is None:
                 status(f"Part {index + 1}/{len(plan)}: rendering")
                 if edited is None:
+                    if drafting and "ends" not in part:
+                        status(f"Part {index + 1}/{len(plan)}: writing the clip out from the plan")
+                        part = h3_plan.draft(pipe, part, index, before, writer_model, writer_seed)
                     brief = writer_brief(pipe, index, clips, overlap) + (f"\n{change}" if change else "")
                     prompted = written(working, part, brief, writer_model, writer_seed)
                     # the LoRAs the writer picked show on the node at once, also when none fit
@@ -631,6 +641,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 status(f"Part {index + 1}/{len(plan)}: loading the saved take")
                 record, tensors = saved
                 seed, fresh = record["seed"], False
+            before = {"ends": part.get("ends", ""), "filmed": record["text"]}
             t_dec = time.perf_counter()
             decoded = h3.decode(restore(working, record, tensors), **{"audio_from": pipe["settings"].get("upscale", {}).get("audio_from", "first pass"), **pipe["settings"].get("decode", {})})
             say(f"Part {index + 1}/{len(plan)} decode: {time.perf_counter() - t_dec:.1f}s")

@@ -2728,33 +2728,43 @@ class SAMURAI_PromptEnhancer:
                 chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
                 if chat_format:
                     llama_kwargs["chat_format"] = chat_format
-        if llama_kwargs["n_gpu_layers"] != 0:
-            try:
-                free_bytes = torch.cuda.mem_get_info()[0]
-            except Exception:
-                free_bytes = 0
-            required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj)
-            if free_bytes < required:
-                _free_vram(needed=int(required))
+        # one writer job (a plan, a part's prompt) asks several times: the same model with the same settings stays open between its calls
+        kept = self.resident.get("gguf") if isinstance(self.resident, dict) else None
+        key = (str(gguf_path), int(gpu_layers), bool(offload_kqv), bool(swa_full), kv_type, flash_type, n_batch, n_ubatch,
+               str(mmproj) if images else "", bool(disable_thinking) if images else None, llama_kwargs.get("chat_format"))
+        llm = kept[2] if kept and kept[0] == key and kept[1] >= n_ctx else None
+        if kept and llm is None:
+            self._release(llm=self.resident.pop("gguf")[2])
+        if llm is None:
+            if llama_kwargs["n_gpu_layers"] != 0:
                 try:
                     free_bytes = torch.cuda.mem_get_info()[0]
                 except Exception:
                     free_bytes = 0
+                required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj)
                 if free_bytes < required:
-                    # a writer a little too big keeps its last layers in system RAM: slower, same text
-                    layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj) if llama_kwargs["n_gpu_layers"] < 0 else 0
-                    if not layers:
-                        _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
-                    llama_kwargs["n_gpu_layers"] = layers
-                    say(f"{gguf_path.name} needs about {required / 2**30:.1f} GB and {free_bytes / 2**30:.1f} GB is free: {layers} of its layers run on the GPU, the rest on the CPU.", "warn")
+                    _free_vram(needed=int(required))
+                    try:
+                        free_bytes = torch.cuda.mem_get_info()[0]
+                    except Exception:
+                        free_bytes = 0
+                    if free_bytes < required:
+                        # a writer a little too big keeps its last layers in system RAM: slower, same text
+                        layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj) if llama_kwargs["n_gpu_layers"] < 0 else 0
+                        if not layers:
+                            _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
+                        llama_kwargs["n_gpu_layers"] = layers
+                        say(f"{gguf_path.name} needs about {required / 2**30:.1f} GB and {free_bytes / 2**30:.1f} GB is free: {layers} of its layers run on the GPU, the rest on the CPU.", "warn")
 
-        say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
-        loading = time.time()
-        try:
-            llm = Llama(**llama_kwargs)
-        except (RuntimeError, ValueError) as exc:
-            _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
-        say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+            say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
+            loading = time.time()
+            try:
+                llm = Llama(**llama_kwargs)
+            except (RuntimeError, ValueError) as exc:
+                _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
+            say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+            if isinstance(self.resident, dict):
+                self.resident["gguf"] = (key, n_ctx, llm)
 
         model_label_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
         gemma4 = "gemma-4" in model_label_lower or "gemma4" in model_label_lower
@@ -2874,7 +2884,8 @@ class SAMURAI_PromptEnhancer:
                 raise ValueError(f"[Samurai Forge] Vision GGUF could not load mmproj '{mmproj}'. It must match the text model {gguf_path.name}. Download {expected} next to the model or set mmproj_path.") from exc
             raise
         finally:
-            self._release(llm=llm)
+            if not (isinstance(self.resident, dict) and self.resident.get("gguf", (None, 0, None))[2] is llm):
+                self._release(llm=llm)
         return enhanced
 
     def _json_turn(self, llm, chat_template, max_tokens, top_p, top_k, repetition_penalty):
@@ -3161,6 +3172,9 @@ class SAMURAI_PromptEnhancer:
     def release(self):
         """Drop the writer: a finished writer left staged in system RAM makes the next load stream slowly."""
         import comfy.model_management
+        kept = (self.resident or {}).get("gguf")
+        if kept:
+            self._release(llm=kept[2])
         self.resident = None if self.resident is None else {}
         gc.collect()
         comfy.model_management.unload_all_models()

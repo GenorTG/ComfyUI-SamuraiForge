@@ -560,19 +560,25 @@ class H3Director(io.ComfyNode):
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:
-            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=len(pipe["settings"]["parts"]["plan"]) > 1 or bool(plan_story)))
+            drafting = planned.get("drafting")
+            # a plan whose clips were added or removed on the page has no outline for them: its clips are written as they stand
+            drafting = drafting if drafting and len(drafting["clips"]) == len(pipe["settings"]["parts"]["plan"]) else None
+            pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=len(pipe["settings"]["parts"]["plan"]) > 1 or bool(plan_story), drafting=drafting))
         pipe = H3Continuity.execute(pipe, **settings_for(H3Continuity, {"memory_frames": 3, **saved.get("continuity", {})})).args[0]
         lead_frames = 0 if lead is None else lead.shape[0]
         plan, held = pin_clips(pipe, clips, lead_frames, load, {"first_frame": first_frame, "last_frame": last_frame})
         pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], plan=plan), artifacts={"timeline_media": held})
         replayed = layout(pipe, lead_frames)[0][2]
         if run.get("prompts_only"):
-            report, prompts = [], []
+            report, prompts, before = [], [], {}
             for index, part in enumerate(plan):
                 working, overlap = part_pipe(pipe, index, None)
                 seed = part.get("seed", (pipe["settings"]["sampling"]["first"]["seed"] + index) % 2**64)
+                if pipe["settings"]["parts"].get("drafting"):
+                    part = h3_plan.draft(pipe, part, index, before, writer_model, seed)
                 prompted = written(working, part, writer_brief(pipe, index, prompts, overlap), writer_model, seed)
                 text = prompted["artifacts"]["text"]
+                before = {"ends": part.get("ends", ""), "filmed": text}
                 report.append(f"Part {index + 1}/{len(plan)}:\n{text}")
                 prompts.append({"artifacts": {"text": text, "writer": prompted["artifacts"].get("writer")}})
             return io.NodeOutput(evolve(pipe, artifacts={"sequence_report": report}), None, None, "\n\n".join(report),
