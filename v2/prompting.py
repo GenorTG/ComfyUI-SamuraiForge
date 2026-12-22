@@ -11,7 +11,7 @@ import gc
 import hashlib
 
 from .. import data_store
-from . import api_profiles
+from . import api_profiles, h3_runs
 from aiohttp import web
 from server import PromptServer
 
@@ -45,7 +45,7 @@ STYLE_TEXT = {
 }
 
 
-_SEX_REQUEST = re.compile(r"(?i)\b(?:sex|cock|penis|pussy|vagina|anal|missionary|doggy|cowgirl)\b")
+_SEX_REQUEST = re.compile(r"(?i)\b(?:sex|cock|dick|penis|pussy|vagina|anal|anus|missionary|doggy\w*|cowgirl|fuck\w*|blow ?jobs?|deep ?throat\w*|fellatio)\b")
 
 API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback")
 
@@ -1195,7 +1195,33 @@ _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
 # a small writer turns cowgirl or doggy into anal sex on its own
-_ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside) her (?:ass|anus|butt))\b")
+_ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|anus|ass ?holes?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside|up) (?:her|the|his) (?:ass|anus|butt|asshole)|fucks? her (?:ass|butt|asshole))\b")
+# one act's own picture of the join; a rule written for one act and sent for another makes the video model mix them up
+_H3_SEX = {
+    "Vaginal sex, his shaft in her pussy": ("He is inside her pussy: the shaft runs from his pubic bone into her vagina, only its root and a hand's width of it showing. "
+                "Her pussy lips grip it, stretched just enough, folding and moving with each stroke, no gaping hole and no hard rim; say how her pussy looks: "
+                "a neat innie, the lips tucked inward in a soft seam around the shaft, pale pink only where it shows. "
+                "Each stroke is short: his hips drive forward into her and back along one line, the shaft shortening and lengthening inside her while her lips ride on it, "
+                "and its head never comes out. For the sound: a slick squelch and soft suction at the join on every stroke, wet skin sliding, her breath and moans; "
+                "thump or thud only for a body hitting what it lies on."),
+    "Anal sex, his shaft in her ass": ("This is anal sex: the shaft is in her anus, never in her pussy. Call the join her ass or her anus every time and never write pussy, vagina or lips for it. "
+             "Her anus is stretched in a tight ring around the shaft; her pussy just below it shows closed and empty. Only the root and a hand's width of the shaft show; "
+             "each stroke is short, his hips drive forward and back along one line, the shaft shortening and lengthening inside her ass, and its head never comes out. "
+             "For the sound: a slick, lubed slide at the join, skin meeting skin softly on each stroke, her strained moans and gasps."),
+    "Oral sex, his shaft in her mouth (blowjob, deepthroat)": ("This is oral sex: his shaft is in her mouth and nothing enters her pussy or her ass. Her lips are wrapped around the shaft, her cheeks hollow as she sucks, "
+             "and the shaft slides in and out of her mouth along one line, its head staying inside her mouth the whole clip. How deep and how rough follow the request alone. "
+             "Her face, her mouth on the shaft and his pelvis stay in frame. For the sound: wet sucking and slurping at her lips, her muffled moans, breath through her nose."),
+}
+_H3_SEX_SHARED = ("Once it is introduced call it only the shaft, one noun for one thing. "
+                  "Put the bodies where the named position really is: doggy is her on all fours with him kneeling behind; standing from behind is both standing, her back to him, "
+                  "her hands braced on a wall; spooning is both lying on their sides facing the same way, her top leg over his hip; missionary is him on top between her legs; "
+                  "cowgirl is her sitting astride him as he lies on his back. The position stays the one the text names for the whole clip: nobody rolls over, sits up or changes it "
+                  "unless the text says so. His hands are where the request puts them, else on her hips, waist or head; no finger is pushed in beside the shaft and nothing holds its base. "
+                  "Account for every limb where it really is, both arms and both legs of each and what supports each body, so the model invents none. "
+                  "Only the people the request names are in the shot, and the one penis in frame is his. The place is only what the text says; a reference picture's own background "
+                  "stays out unless a place is named. The camera holds still unless the request moves it, so the body motion carries the shot. "
+                  "This clip is one continuous take: whatever is joined at its start stays joined to its end and the join stays in frame. Nothing pulls out, finishes or separates "
+                  "unless the request says so; the summary says the join holds throughout.")
 _EXPLICIT = re.compile(r"\b(?:nsfw|nude|naked|topless|bottomless|sex|sexual|explicit|erotic|porn\w*|fuck\w*|cock|dick|penis|pussy|vagina|vulva|clit\w*|cum|cumming|blowjob|handjob|anal|nipples?|breasts?|boobs?|tits|orgasm\w*|masturbat\w*|genitals?|penetrat\w*|intercourse|fellatio|cunnilingus|deepthroat\w*|suck(?:s|ing|ed)? (?:him|his) off|creampie|ejaculat\w*|erect|thrust\w*|doggy[- ]?style|prone bone|missionary(?= position| style)|(?<=in )missionary|(?<!\ba )(?<!\bthe )missionary(?! (?:man|woman|priest|nun|work|trip|school|church)\b)|reverse cowgirl|cowgirl(?= position| style)|(?:in|rides?|riding) (?:him )?cowgirl|(?:eats?|eating|ate) (?:her|him) out|eating out|go(?:es|ing)? down on|rid(?:es|ing) him|fingering|69 position|(?:they|do|doing|in a|into a) 69|sixty[- ]nine|spitroast\w*|threesome|scissoring|rim(?:ming|job)|tit(?:job|fuck\w*)|titty ?fuck\w*|squirt\w*|(?:enter|enters|entering|inside) (?:her|him))\b", re.I)
 
 
@@ -1637,7 +1663,7 @@ def _with_accent(text, accent):
 
 LINT = """You are a strict script editor. Someone else wrote the draft below for a video model, from the request. You did not write it. You judge whether the film made from the draft alone shows what the request asks for.
 
-Work through it in writing:
+Work through it in writing, each line a few words only, since the verdict at the end is what counts:
 1. List every action and spoken line the request wants on screen, then every look, garment, colour, count, side, object, place and camera instruction it gives for what is on screen, one per line, and after each write "shown", "missing" or "different: " with what the draft has instead. Other words for the same thing count as shown. An action counts as shown only when the draft has it happen on screen; that its people or objects are in the picture, or that it is already over, is not enough.
 2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
 
@@ -1654,8 +1680,10 @@ FIX = """You correct a draft from an editor's notes. Reply with the whole correc
 def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
     """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
     `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
-    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 2000, .2, False, .9, 20, 1.0, 0.0)
+    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 3000, .2, False, .9, 20, 1.0, 0.0)
     _, ended, verdict = reply.rpartition("VERDICT")
+    if not ended:
+        say("the fresh look ran out of room before its verdict; the draft is kept as written.", "warn")
     notes = [note for line in verdict.splitlines() if (note := line.strip(" -*#:\t")) and note.strip(".!").upper() != "OK"] if ended else []
     if not notes:
         return draft, []
@@ -1877,7 +1905,10 @@ class ImagePromptWriter(io.ComfyNode):
                                    tooltip="on: an endpoint that does not answer at all is replaced by the local model. off: fail. A reachable endpoint returning an error always fails."),
                     io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
-                                           "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect.")],
+                                           "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
+                    io.Boolean.Input("chat_check", default=False, optional=True,
+                                   tooltip="On: the written prompt goes to the sidebar chat before it is used, which compares it with your request and fixes what it lost or got wrong. "
+                                           "The checker is the model set in the Settings tab (else the chat's). Needs the ComfyUI page open; without it the prompt is used as written.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
@@ -1889,7 +1920,7 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
@@ -1969,61 +2000,16 @@ class ImagePromptWriter(io.ComfyNode):
         # the old hard-appended notes are instructions now: the writer says these things in its own words.
         if explicit and _SEX_REQUEST.search(requested):
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
-                          "Wetness stays a small, local detail at the join: a faint shine on her lips and the entering shaft, no more. "
+                          "Wetness stays a small, local detail at the join, no more. "
                           "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet.")
             if male:
                 user_text += (" He has exactly one penis and it is the only one in the frame: one shaft growing from his pubic bone, one glans at its tip, the scrotum below the base, "
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "
                               "Below the base hangs only the scrotum, a single loose pouch with two testicles; nothing else protrudes there.")
-            if cls.H3:
-                user_text += (" Frame both bodies whole: the camera stands back far enough that head, feet and hands of both are inside the picture and nothing of them pokes in blurred from the front edge; only bed is around them.")
-            if cls.H3:
-                user_text += (" The thrust runs along one line: his hips travel forward into her and back again along the frame's horizontal axis, deep and forceful, "
-                              "once per beat, while both torsos stay planted on the bed and the camera holds still so the body motion carries the shot.")
-            if cls.H3:
-                user_text += (" Each stroke is short: the same one shaft reaches from his pubic bone into her, part of it outside her belly and the rest inside her lips; it shortens and "
-                              "lengthens there, only the root and a hand's width of it ever showing, and nothing of it ever comes back out to the opening. "
-                              "Once it is introduced call it only the shaft, one noun for one thing; the part outside her is that same shaft. "
-                              "The clip opens already inside her, already mid-stroke, and ends the same way, so there is no approach or re-entry: the shaft is seated from the first frame. "
-                              "The shaft travels with his pelvis: it visibly drives in and slides back with him while her lips ride on it, so it is never a fixed rod standing between them. "
-                              "The summary says he stays inside her throughout.")
-            if cls.H3:
-                user_text += " The head of the shaft never leaves her lips the whole clip, not even for one frame."
-            if cls.H3:
-                user_text += " The root of the shaft and his scrotum stay visible against his own pelvis, with a clear stretch of shaft showing between his body and her vulva."
-            if cls.H3:
-                user_text += (" Both his hands stay away from her vulva and from his cock once he is inside: no finger pushed in beside the shaft, nothing held at the base. "
-                              "They rest beside her shoulders or on her waist with the wrist in frame, which marks them as hands, and the shaft holds itself. "
-                              "Account for every limb where it really is: both his arms and both his legs, both her arms and both her legs, and what supports each body, "
-                              "so no part is left unplaced for the model to invent somewhere else.")
-            if cls.H3:
-                user_text += " Keep the size gap the references show: she is a small, light woman under a bigger man, and his body covers hers."
-            if cls.H3:
-                user_text += (" The place is only what the text says: the reference pictures supply the people, and their own backgrounds stay out unless a place is named. "
-                              "State plainly where the bodies are and what they rest on: on a bed it is the mattress under them, dry, the room around it; no water and no pool unless the text says so.")
-            if cls.H3:
-                user_text += (" Say how her pussy looks: a neat innie, the lips tucked inward and closed in a soft seam around the shaft, pale pink only where it shows, snug and tight, "
-                              "with no puffy mound and no gaping hole.")
-            if cls.H3:
-                user_text += " Nothing else grows or swings out from the root beside it: one shaft leaves his body, nothing pivots or phases out of her skin."
-            if cls.H3:
-                user_text += (" Her lips grip the shaft: stretched just enough around it, flesh folding and moving with each stroke, no gaping hole and no hard plastic rim. The lips follow the shaft on the pull-back and stay hugging it.")
-            if cls.H3:
-                user_text += (" Only these two people are in the shot: one man and one woman, nobody else enters and no third body lies alongside. The one penis in frame is his.")
-            if cls.H3:
-                user_text += (" Put the bodies where that position really is and keep the camera on the join: doggy is her on all fours with him kneeling behind, camera low at hip height from the side-rear. "
-                              "Standing from behind is both standing with her back to him, his chest against her back, her hips pushed back onto him, her hands braced on a wall, camera at hip height from the side. "
-                              "Spooning is both lying on their sides facing the same way, her top leg lifted over his hip, camera level with the bed from the side. "
-                              "Missionary is him on top between her legs, camera at chest height from the side.")
-            if cls.H3:
-                user_text += (" The position stays the one the text names for the whole clip: in missionary he stays on top between her legs and she stays under him, nobody rolls over or sits up, "
-                              "so the joined bodies keep the same arrangement at the join and at the end.")
-            if cls.H3:
-                user_text += (" For the sound write the wet reality: a slick squelch and a soft suction at the contact on every stroke, wet skin sliding, her breath and whimpers, the bed taking the weight. "
-                              "The contact sounds wet and close, skin on fluid skin, not cloth: squelch and suction carry the rhythm, the slaps stay soft and slick, the sheets stay quiet underneath, "
-                              "and thump or thud is only for a body hitting the bed.")
-            if cls.H3:
-                user_text += " This clip is one continuous take: whatever is joined at the start stays joined to the end, and the join stays in frame."
+            if cls.H3 and male:
+                user_text += (" Read the request for which act it means, by what it describes and never by a single word, and write the join of that act only; "
+                              "a join written for another act makes the video model mix them up.\n" + "\n".join(f"- {act}: {words}" for act, words in _H3_SEX.items())
+                              + "\n" + _H3_SEX_SHARED)
         if pipe["family"] == "krea2" and _krea_pose_locked(prompt.get("text", "")):
             user_text += "\n\nThis edit keeps the photo's pose: write the subject in the exact pose, hand positions and framing of <Picture 1>, and invent no new pose."
         # with its own sound call the picture writer never sees the sound: a small writer draws whatever it reads, a humming fridge included
@@ -2269,6 +2255,8 @@ class ImagePromptWriter(io.ComfyNode):
                     _WRITTEN[request_key] = {"text": text, "writer": writer}
                     while len(_WRITTEN) > KEPT_PROMPTS:
                         _WRITTEN.popitem(last=False)
+                    if chat_check:
+                        text = _chat_checked(cls.hidden.unique_id if cls.hidden else None, pipe, prompt, text, cls.H3)
                     result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
                     return io.NodeOutput(result, text)
                 if not last:
@@ -2314,10 +2302,23 @@ class ImagePromptWriter(io.ComfyNode):
             _WRITTEN[request_key] = {"text": text, "writer": writer}
             while len(_WRITTEN) > KEPT_PROMPTS:
                 _WRITTEN.popitem(last=False)
+            if chat_check:
+                text = _chat_checked(cls.hidden.unique_id if cls.hidden else None, pipe, prompt, text, cls.H3)
             result = evolve(pipe, artifacts={"text": text, "writer": writer}, invalidate=("positive", "negative"))
             return io.NodeOutput(result, text)
         finally:
             encoder.release()
+
+
+def _chat_checked(node_id, pipe, prompt, text, h3):
+    """The written prompt after the page's chat compared it with the request: as it was, or with the chat's fixes."""
+    if node_id is None or not h3_runs.watched():
+        say("chat check skipped: no open ComfyUI page queued this run.")
+        return text
+    check = {"idea": prompt.get("text", ""), "loras": lora_facts(pipe), "rewrites": 0, **({"seconds": round(float(pipe["settings"]["format"].get("seconds", 5)), 2)} if h3 else {})}
+    reply = h3_runs.ask(node_id, {"stage": "prompt", "who": "Prompt Writer", "picture": not h3, "index": 0, "total": 1, "beat": prompt.get("text", ""), "text": text,
+                                  "ask_user": False, "can_rewrite": False, "check": check}, {"action": "render", "text": text})
+    return reply.get("text") or text
 
 
 class H3PromptWriter(ImagePromptWriter):

@@ -1,6 +1,7 @@
 // The Director's chat check: what the chat is asked about a plan or a clip's prompt, and what its answer does to them.
 const SHARED = ["about", "characters", "place", "look", "soundscape", "music"];
-const label = (detail) => detail.stage === "edit" ? "the edit" : detail.stage === "plan" ? `the plan of ${detail.parts.length} clip${detail.parts.length > 1 ? "s" : ""}` : `the prompt of clip ${detail.index + 1} of ${detail.total}`;
+const label = (detail) => detail.stage === "edit" ? "the edit" : detail.stage === "plan" ? `the plan of ${detail.parts.length} clip${detail.parts.length > 1 ? "s" : ""}`
+  : detail.picture ? "the written picture prompt" : detail.total === 1 ? "the written video prompt" : `the prompt of clip ${detail.index + 1} of ${detail.total}`;
 export const checkable = (detail) => Boolean(detail.check) && ["plan", "prompt", "edit"].includes(detail.stage);
 export const checkLabel = label;
 
@@ -31,7 +32,8 @@ export function checkRequest(detail) {
     detail.parts.forEach((part, index) => lines.push(`clip ${index + 1} (${part.seconds} s): ${part.text}${part.sound ? `\n  sound: ${part.sound}` : ""}`));
     lines.push(`To fix it: {"tool":"check","verdict":"fix","why":"what was wrong","clips":[{"number":1,"text":"the whole new text of that clip"}],"characters":"..."} with only what changes; the shared fields are ${SHARED.join(", ")}.`);
   } else {
-    lines.push(`This clip is ${seconds} s long${carried ? `; its first ${carried} s repeat the end of the clip before, so its own action starts after that` : ""}. Times in the prompt count from its start. The plan for it: ${JSON.stringify(detail.beat)}`, ...(detail.notice ? [`Its last version could not be used: ${detail.notice}`] : []), "The prompt:", detail.text);
+    if (detail.picture) lines.push("It is the prompt of one picture, written from the user's request above.", "The prompt:", detail.text);
+    else lines.push(`This clip is ${seconds} s long${carried ? `; its first ${carried} s repeat the end of the clip before, so its own action starts after that` : ""}. Times in the prompt count from its start. The plan for it: ${JSON.stringify(detail.beat)}`, ...(detail.notice ? [`Its last version could not be used: ${detail.notice}`] : []), "The prompt:", detail.text);
     lines.push('To fix it: {"tool":"check","verdict":"fix","why":"what was wrong","replace":[{"find":"words exactly as they stand in the prompt","with":"the new words"}]}. Headings, [Shot 1] and tags such as <Subject 1> stay as they are.');
   }
   lines.push('If it is right: {"tool":"check","verdict":"ok"}', rewrites > 0 ? 'If most of it is wrong: {"tool":"check","verdict":"rewrite","reason":"what is wrong and how it must be instead"}' : "It cannot be written again, so fix what matters yourself.");

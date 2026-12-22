@@ -180,10 +180,12 @@ def ask(node_id, payload, unattended=None):
     PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
     stage = payload.get("stage")
     part = f"part {payload.get('index', 0) + 1} of {payload.get('total', 1)}"
-    what = "the edit" if stage == "edit" else "the plan" if stage == "plan" else f"the prompt of {part}" if stage == "prompt" else f"the finished {part}"
+    what = ("the edit" if stage == "edit" else "the plan" if stage == "plan" else "the written prompt" if stage == "prompt" and payload.get("total", 1) == 1
+            else f"the prompt of {part}" if stage == "prompt" else f"the finished {part}")
     waiting = (f"the chat check of {what} (the model set in the Settings tab, else the one picked in the chat)" if "check" in payload and not payload.get("ask_user")
                else f"you to review {what} on the page")
-    tell(node_id, f"Director: waiting for {waiting}.")
+    who = payload.get("who", "Director")
+    tell(node_id, f"{who}: waiting for {waiting}.")
     began = seen = told = time.monotonic()
     try:
         while not slot["event"].wait(0.5):
@@ -192,20 +194,20 @@ def ask(node_id, payload, unattended=None):
             # a page that reloads is back within seconds
             seen = now if watched() else seen
             if unattended is not None and (now - seen > 60 or now - began > 900):
-                tell(node_id, f"Director: no answer about {what} after {now - began:.0f}s"
+                tell(node_id, f"{who}: no answer about {what} after {now - began:.0f}s"
                      f"{'' if now - seen <= 60 else ', the page that queued the run is gone'}; the run goes on with it unchecked.")
                 return unattended
             # an API model can take minutes: a line now and then so the run does not look stuck
             if now - told >= 20:
                 told = now
-                tell(node_id, f"Director: still waiting for {waiting}, {now - began:.0f}s so far.")
+                tell(node_id, f"{who}: still waiting for {waiting}, {now - began:.0f}s so far.")
     finally:
         _waiting.pop(str(node_id), None)
     reply = slot["reply"]
     verdict = {"approve": "approved", "approve_all": "approved", "render": "approved", "render_all": "approved",
                "rewrite": "sent back to be written again", "stop": "stopped"}.get(reply.get("action"), reply.get("action"))
     # what the check said quotes the prompt: it goes under the node only, never into the console log
-    tell(node_id, f"Director: {what} {verdict} after {time.monotonic() - began:.0f}s.",
+    tell(node_id, f"{who}: {what} {verdict} after {time.monotonic() - began:.0f}s.",
          (f"\n{reply['checked']}" if reply.get("checked") else "") + (f"\nWhat to change: {reply['change']}" if reply.get("change") else ""))
     return reply
 
