@@ -60,7 +60,7 @@ Builds the prompt for image workflows from idea, subjects, camera, style and opt
 Writes or rewrites the image prompt locally or through an external API, with preset, sampling and retry controls.
 
 **Required:** `writer_preset`, `seed`, `max_tokens`, `style_prefix`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `presence_penalty`, `thinking`, `checks`, `retries`  
-**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `dynatemp_range`, `dry_multiplier`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`  
+**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `dynatemp_range`, `dry_multiplier`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`, `chat_check`  
 **Outputs:** `pipe`, `text`
 
 ### `SAMURAI_V2_IMAGE_REFERENCES` — Samurai Forge V2 · Image · Image References
