@@ -2114,11 +2114,41 @@ def _https_address(url, timeout=10):
     return target if moved.scheme == "https" and moved.hostname == parts.hostname else ""
 
 
+def _streamed(response):
+    """A streamed chat completion put together into the shape of a whole one; how much has come in is told as it grows, never what."""
+    content, reasoning, refusal, ended = [], [], [], None
+    told = time.monotonic()
+    for raw in response:
+        if time.monotonic() - told >= 15:
+            told = time.monotonic()
+            say(f"API writer: {len(''.join(reasoning).split())} words of thinking and {len(''.join(content).split())} of answer so far.")
+        line = raw.decode("utf-8", "replace").strip()
+        if not line.startswith("data:") or line == "data: [DONE]":
+            continue
+        chunk = json.loads(line[5:])
+        if chunk.get("error"):
+            return chunk
+        choice = (chunk.get("choices") or [{}])[0]
+        delta = choice.get("delta") or {}
+        content.append(delta.get("content") or "")
+        reasoning.append(delta.get("reasoning_content") or delta.get("reasoning") or "")
+        refusal.append(delta.get("refusal") or "")
+        ended = choice.get("finish_reason") or ended
+    return {"choices": [{"finish_reason": ended, "message": {"content": "".join(content), "reasoning_content": "".join(reasoning), "refusal": "".join(refusal)}}]}
+
+
 def _api_post(url, kind, key, payload, timeout=900):
+    """The endpoint's answer. A streamed request gives up after `timeout` seconds without a byte; a whole one only gets its answer at the end."""
     require_secure_url(url, key)
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
+            if payload.get("stream") and "text/event-stream" in (response.headers.get("Content-Type") or ""):
+                data = _streamed(response)
+                if data.get("error"):
+                    error = data["error"]
+                    raise ValueError(f"[Samurai Forge] API error: {error.get('message') if isinstance(error, dict) else error}")
+                return data
             body = response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         # urllib follows a redirect for a GET only
@@ -2162,24 +2192,28 @@ def _api_waiting(post, stop):
             done["error"] = error
     worker = threading.Thread(target=run, daemon=True)
     worker.start()
+    began = told = time.monotonic()
     while worker.is_alive():
         worker.join(.5)
         stop()
+        if time.monotonic() - told >= 60:
+            told = time.monotonic()
+            say(f"still waiting for the API writer's answer ({told - began:.0f} s); Stop ends the wait.")
     if "error" in done:
         raise done["error"]
     return done["data"]
 
 
-def _api_ask(url, kind, key, payload, pause, stop=lambda: None):
+def _api_ask(url, kind, key, payload, pause, stop=lambda: None, timeout=900):
     """`_api_post` for a server that may be busy; `pause(seconds)` waits between the tries and may raise to stop,
     and `stop()` is called while an answer is awaited and may raise to stop too."""
     for seconds in API_PAUSES:
         try:
-            return _api_waiting(lambda: _api_post(url, kind, key, payload), stop)
+            return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout), stop)
         except ApiBusy as error:
             say(f"the API server is busy or restarting, asking again in {seconds} s.", "warn")
             pause(seconds, error)
-    return _api_waiting(lambda: _api_post(url, kind, key, payload), stop)
+    return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout), stop)
 
 
 def _pause_run(seconds, _error):
@@ -2650,7 +2684,8 @@ class SAMURAI_PromptEnhancer:
         data_urls = [self._pil_data_url(im) for im in images]
         user_prompt = (user_prompt or "").rstrip() + "\n\nAnswer now with the final prompt text only, no preamble, no analysis."
         provider = api.get("api_sampling") == "provider"
-        payload = {"model": model, "stream": False}
+        # streamed, so an endpoint that sends nothing for three minutes counts as gone instead of holding the run
+        payload = {"model": model, "stream": kind != "anthropic"}
         if not provider:
             payload["temperature"] = float(temperature)
         if kind == "anthropic":
@@ -2678,7 +2713,7 @@ class SAMURAI_PromptEnhancer:
                     payload["presence_penalty"] = float(presence_penalty)
         say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
         data = _api_ask(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload, _pause_run,
-                        comfy.model_management.throw_exception_if_processing_interrupted)
+                        comfy.model_management.throw_exception_if_processing_interrupted, 180 if payload["stream"] else 900)
         if kind == "anthropic":
             parts = data.get("content") or []
             text = _drop_reasoning("".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip())
