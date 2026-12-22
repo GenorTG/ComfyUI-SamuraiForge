@@ -187,6 +187,7 @@ export function snapshot() {
     lines.push("", brief.edit ? `Director: edits the video in the slot "the video to edit", with the ${brief.edit} edit LoRA. The result is as long as that video; seconds do not apply.`
       : `Director: mode ${brief.mode}, ${share(brief.seconds, brief.count)}.`,
       `Video idea: ${JSON.stringify(brief.script || "")}`,
+      `Negative (what the video must not show; goes to the ${brief.negativeTo.replace(" only", "")}): ${JSON.stringify(brief.negative)}`,
       ...(["character", "head"].includes(brief.edit) ? ["In this edit the idea is only the new person, head to toe, as one comma list starting with the gender, for example: \"Female, slim build, oval face, freckles, long red wavy hair, olive bomber jacket, white t-shirt, dark jeans\". No scene, no action, no camera."]
         : brief.edit ? ["In this edit the idea is one sentence: what changes, then what is kept, for example: \"Change his sweater into a red chef's jacket while preserving his identity, pose, motion, framing, lighting and background.\""] : []),
       brief.script ? "Asked to rewrite or improve it: write the new idea yourself right away and set it with set_video; do not ask what to change first." : "The idea is empty: ask what the video should be, or offer one.");
@@ -415,7 +416,7 @@ export function forgetRoles(known) {
 
 /** An action that writes about what is in the picture, so it has to come after looking. */
 /** An action that writes the words the picture or video is made from; only a reading one is allowed before the user agreed. */
-export const writesPrompt = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined);
+export const writesPrompt = (action) => (action.tool === "set_video" && (action.idea !== undefined || action.negative !== undefined)) || (action.tool === "set_fields" && action.values?.text !== undefined);
 export const onlyReads = (action) => ["prompt_rules", "look_at", "find_files", "field_options"].includes(action.tool);
 export const writes = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined) || (action.tool === "set_reference" && action.description !== undefined);
 function mustHaveSeen(values) {
@@ -618,10 +619,10 @@ const TOOLS = {
     },
   },
   set_video: {
-    use: '{"tool":"set_video","idea":"...","seconds":30,"clips":4}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), its whole length in seconds and into how many clips it is cut (each 3 to 14 s); leave out what stays", needs: "H3_DIRECTOR",
-    run(changes, { idea, seconds, clips }, request) {
+    use: '{"tool":"set_video","idea":"...","negative":"...","seconds":30,"clips":4}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), its whole length in seconds and into how many clips it is cut (each 3 to 14 s); leave out what stays", needs: "H3_DIRECTOR",
+    run(changes, { idea, seconds, clips, negative }, request) {
       const target = director(), now = target.brief();
-      if (idea === undefined && seconds === undefined && clips === undefined) throw new Error("set_video needs an idea, seconds or clips.");
+      if (idea === undefined && seconds === undefined && clips === undefined && negative === undefined) throw new Error("set_video needs an idea, a negative, seconds or clips.");
       // a small model writes a few lines for a minute of video; it is sent back once, and the user's own words always go in
       const length = Number(seconds ?? now.seconds), cut = Number(clips) || clipCount(length, now.slice), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
       if (idea !== undefined && !now.edit && !changes.toldLength && words < cut * clipWords(cut)[0] * 0.7 && !String(request || "").includes(String(idea).trim())) {
@@ -629,10 +630,15 @@ const TOOLS = {
         return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
       }
       // the panel keeps its state in this field, so it is what one click takes back
-      if (!changes.before.has(`${target.node.id}:settings`)) changes.before.set(`${target.node.id}:settings`, { node: target.node, name: "settings", value: widget(target.node, "settings").value });
-      target.setIdea({ script: idea, seconds, count: clips });
+      for (const name of ["settings", "notes"]) {
+        if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
+      }
+      target.setIdea({ script: idea, seconds, count: clips, negative });
       const brief = target.brief();
-      return { text: `The video idea is set${idea !== undefined ? ` (${String(idea).split(/\s+/).length} words)` : ""}; ${share(brief.seconds, brief.count)}.` };
+      const done = [...(idea !== undefined ? [`the video idea is set (${String(idea).split(/\s+/).length} words)`] : []),
+        ...(negative !== undefined ? [`the negative is ${brief.negative ? JSON.stringify(brief.negative) : "empty"}`] : []),
+        ...(seconds !== undefined || clips !== undefined || idea !== undefined ? [share(brief.seconds, brief.count)] : [])];
+      return { text: done.join("; ").replace(/^./, (first) => first.toUpperCase()) + "." };
     },
   },
   run_workflow: {

@@ -815,8 +815,17 @@ function director(node) {
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 18px");
   const line = (...items) => { const result = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none"); result.append(...items); return result; };
   const scriptTitle = element("b", "font-size:14px;margin-right:auto");
+  // what the video must not show: the planner and the writers steer around it
+  const avoid = element("textarea", FIELD + ";height:44px;min-height:32px;resize:vertical;flex:none;line-height:1.45",
+    { placeholder: "Negative: what the video must not show (optional)" });
+  avoid.addEventListener("input", () => set("notes", "negative", avoid.value));
+  const avoidTarget = element("select", FIELD + ";width:auto");
+  for (const [value, label] of [["writer and encoder", "goes to the writer and the encoder"], ["encoder only", "goes to the encoder only"], ["writer only", "goes to the writer only"]]) {
+    avoidTarget.append(new Option(label, value));
+  }
+  avoidTarget.addEventListener("change", () => set("notes", "negative_goes_to", avoidTarget.value));
   writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
-    modeHint, slots, script,
+    modeHint, slots, script, avoid, line(avoidTarget),
     line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, skipSingle),
     storeRow, line(go, planState));
   function paintWriting(model = read()) {
@@ -832,6 +841,8 @@ function director(node) {
     length.disabled = mode() === "edit";
     length.title = mode() === "edit" ? "An edited video is as long as what you keep of the video it edits" : "How long the whole video is";
     if (document.activeElement !== script) script.value = auto().script || "";
+    if (document.activeElement !== avoid) avoid.value = get("notes", "negative") || "";
+    avoidTarget.value = get("notes", "negative_goes_to") || "writer and encoder";
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== count) count.value = editing ? auto().edit_clips || "" : want.count;
     count.placeholder = editing ? "auto" : "";
@@ -1647,16 +1658,18 @@ function director(node) {
     prompts(list) { state.prompts = list; refresh(); },
     // what the sidebar chat reads and writes: the idea box and the lengths under it
     brief() {
-      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), template: get("writer", "writer_preset") || "auto", setup: setup() };
+      return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), template: get("writer", "writer_preset") || "auto", setup: setup(),
+        negative: get("notes", "negative") || "", negativeTo: get("notes", "negative_goes_to") || "writer and encoder" };
     },
     removeAsset(id) {
       const model = read();
       commit({ assets: model.assets.filter((item) => item.id !== id), clips: model.clips.filter((clip) => clip.asset !== id) });
       refresh();
     },
-    setIdea({ script: idea, seconds, count: clips }) {
+    setIdea({ script: idea, seconds, count: clips, negative }) {
       state.plan = null;
       if (idea !== undefined) set("auto", "script", String(idea));
+      if (negative !== undefined) set("notes", "negative", String(negative));
       // a new length alone keeps the clips about as long as they are
       const now = wanted(), total = Number(seconds) || now.seconds;
       if (seconds !== undefined || clips !== undefined) setLengths(total, Number(clips) || clipCount(total, now.slice));
