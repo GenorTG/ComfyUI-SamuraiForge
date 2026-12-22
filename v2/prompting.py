@@ -251,16 +251,10 @@ def _camera_note(shot, angle):
             "leaving out or rewording what could not be seen that way. It replaces any other camera wording.")
 
 
-def _camera_missing(text, shot, angle):
-    return [f"the camera asked for is missing: say in the opening sentence, worded to fit the scene, that it is {name}"
-            for name, _, shown in _camera_picks(shot, angle) if not re.search(shown, text, re.I)]
-
-
 # positions a small writer overwrites with "stands" when it introduces the person
 _LOW_POSITION = re.compile(r"(?i)\b(?:on all fours|on (?:her |his |their )?(?:hands and knees|knees|back|stomach|belly)|kneel(?:s|ing)?|lies|lying|sits|sitting|seated"
                            r"|squats?|squatting|crouch(?:es|ed|ing)?|bent over|bend(?:s|ing) over|curled up)\b")
 _LETTERED = re.compile(r"(?i)\b(?:line|text|title|lettering|caption|sign|logo|banner|label)\b[^.!?,;]{0,40}\Z")
-_SAID_STANDING = re.compile(r"(?i)(?:\b(?:she|he|they|woman|man|girl|guy|person|the photo)\b[^.;:]{0,80}?\b(?:stands|standing)\b|(?:^|\.\s+)standing\b)")
 _NAMES_STANDING = re.compile(r"(?i)(?<!not )\bstand(?:s|ing)?\b")
 
 
@@ -321,13 +315,6 @@ def _people_named(text):
     return sum(bool(_NAMED.match(sentence)) for sentence in re.split(r"(?<=[.!?])\s+|\n+", lead))
 
 
-def _handed_back(requested, text):
-    """Whether the reply is the request with a few words changed."""
-    runs = lambda value: {tuple(words[index:index + 5]) for words in [re.findall(r"[^\W\d_]+", value.lower())] for index in range(len(words) - 4)}
-    asked = runs(requested)
-    return len(asked) > 30 and len(asked & runs(text)) > .3 * len(asked)
-
-
 def _saliva_note(requested, tags):
     if not _SALIVA.search(requested):
         return ""
@@ -347,12 +334,6 @@ def _position_note(request):
     position = _low_position(request)
     return (f'\n\nPosition, binding: the request has "{position}". The very first sentence that places that person gives this position with its own verb, '
             "also when a device, furniture or the photo suggests an upright body. Nobody is written as standing.") if position else ""
-
-
-def _position_conflict(request, text):
-    position = _low_position(request)
-    return [f'the position is contradicted: the request has "{position}", so write that position from the first sentence on and never that the person stands'] \
-        if position and _SAID_STANDING.search(text) else []
 
 
 def _prompt(pipe):
@@ -920,13 +901,6 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
     return cleaned, thinking
 
 
-# female anatomy written onto the scrotum ("a slit down the middle of his sac"); the verbs of contact keep "his balls slap against her vulva" legal
-_SCROTUM_AS_VULVA = re.compile(r"(?i)\b(?:scrotum|balls|testicles|sac)\b(?:(?!\b(?:against|onto|on|between|slaps?|presses|press|swings?|hits?|touch\w*|brush\w*|rest\w*|rubs?|grind\w*|bounc\w*|her)\b)[^.,;]){0,40}?\b(?:labia|vulva|pussy|slit|cleft|folds|vagina\w*)\b")
-# a penetrative stroke that leaves the body gets drawn as the shaft falling out and landing back in
-_LEAVES_THE_BODY = re.compile(r"(?i)\b(?:pull(?:s|ed|ing)?|slid(?:es|ing)?|slip(?:s|ped|ping)?|pop(?:s|ped|ping)?|fall(?:s|ing)?|withdraw(?:s|n|ing)?)\s+(?:all the way |completely |fully |right |back )?out\b"
-                              r"|\bleaves? (?:her|the) (?:vagina|body|opening|entrance|anus)\b|\b(?:completely|fully) withdraw\w*")
-
-
 # "(appears in )" / "(the first frame of )": the template's placeholders written out with nothing in them
 _H3_EMPTY_REF = re.compile(r"\s*\((?:appears in|the first frame of|from)?\s*\)")
 
@@ -1145,8 +1119,6 @@ _PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling eve
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
-# a small writer turns cowgirl or doggy into anal sex on its own
-_ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|anus|ass ?holes?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside|up) (?:her|the|his) (?:ass|anus|butt|asshole)|fucks? her (?:ass|butt|asshole))\b")
 # one act's own picture of the join; a rule written for one act and sent for another makes the video model mix them up
 _H3_SEX = {
     "vaginal": ("He is inside her pussy: the shaft runs from his pubic bone into her vagina, only its root and a hand's width of it showing. "
@@ -1245,14 +1217,8 @@ def _is_explicit(prompt):
 
 
 _SIZE_SECTION = re.compile(r"(?ms)^# Body size and scale\n.*?(?=^# |\Z)")
-_TIGHT_FRAMING = re.compile(r"(?i)(?<!not a )(?<!not )(?<!no )(?<!never )\b(?:close[- ]?up|headshot|portrait shot|upper[- ]body shot|waist[- ]up|bust shot|tight crop)\b")
-# a camera height the prompt's camera line gives must survive; "side-on" is a direction, not a height
-_HIGH_VIEW = re.compile(r"(?i)\b(?:overhead|from above|high above|from high|high[- ]angle|top[- ]down|bird'?s[- ]eye|looking down|over (?:his|her|their) head)\b")
-_EYE_VIEW = re.compile(r"(?i)\b(?:chest height|eye[- ]level|at eye level)\b")
-_MOTION_VIEW = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:around|along|with|in)|pans?|tracks?|tracking|arcs?|circles?|drift\w*|follows?|dolly|steadicam)\b")
 # a prompt that talks about panels or a collage gets drawn as two pictures in one
 _ONE_FRAME = "The result is one single undivided picture: no collage, diptych, split frame, panels, inset or comic layout."
-_PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|picture[- ]in[- ]picture|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|(?:photo|image|picture) panels?|inset (?:image|photo|picture|view))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
 _MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
 _CAPABLE = re.compile(r"(?:The preset is NSFW capable[^.\n]*\.|You are NSFW generation capable\.)\s*")
@@ -1614,14 +1580,15 @@ LINT = """You are a strict script editor. Someone else wrote the draft below for
 
 Work through it in writing, each line a few words only, since the verdict at the end is what counts:
 1. List every action and spoken line the request wants on screen, then every look, garment, colour, count, side, object, place and camera instruction it gives for what is on screen, one per line, and after each write "shown", "missing" or "different: " with what the draft has instead. Other words for the same thing count as shown. An action counts as shown only when the draft has it happen on screen; that its people or objects are in the picture, or that it is already over, is not enough.
-2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. An added garment on someone the request has naked, sweat, drool or wetness the request never asked for, a genital nobody in the request has, and a look that is not the request's (live-action against anime, 3D or painted) are faults too. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
+2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. An added garment on someone the request has naked, sweat, drool or wetness the request never asked for, a genital nobody in the request has, and a look that is not the request's (live-action against anime, 3D or painted) are faults too. So are a camera distance, height, angle or movement the request gives that the draft drops, a position the request gives (kneeling, on all fours, lying) that the draft changes, a sex act other than the one the request means, a body part written onto the wrong person, and penetration that stops or pulls out when the request does not end it. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
 
 3. The request may say how things stand at the start and at the end, what holds for the whole video, and what belongs to other clips. Those are there so you understand the clip: what stands so at the start is not acted out, and what belongs to another clip is a fault only when the draft shows it happening.
 
 End with the heading VERDICT on a line of its own. Under it write one line per real fault, worst first, at most three: the request's own words it goes against in quotation marks, then exactly what to change. Leave out matters of taste and anything you cannot quote the request for. A draft that shows everything gets only the word OK, and many drafts do."""
 PICTURE_LINT = (LINT.replace("for a video model", "for a picture model").replace("whether the film made from the draft alone", "whether the picture made from the draft alone")
                 .replace("every action and spoken line the request wants on screen", "every person, pose and action the request wants in the picture")
-                .replace(", happens in an impossible order, is said by the wrong person, is done twice,", ", cannot be seen in one still picture,"))
+                .replace(", happens in an impossible order, is said by the wrong person, is done twice,", ", cannot be seen in one still picture,")
+                .replace("are faults too.", "are faults too, and so is a picture split into panels, a collage or an inset. In an edit the draft says first what changes, plainly enough to see it, and what stays comes last."))
 FIX = """You correct a draft from an editor's notes. Reply with the whole corrected draft and nothing else.
 - Put every note right where it belongs in the order of events, in the style of the text around it. Where a note goes against the request, follow the request.
 - A missing action is written out as it happens. To make room, shorten descriptions of things that do not move, never another action.
@@ -2122,33 +2089,10 @@ class ImagePromptWriter(io.ComfyNode):
                     if not checks:
                         return []
                     found = validation_issues(value, pipe["family"])
-                    if not cls.H3 and pipe["family"] != "anima" and _PANELS.search(value) and not _PANELS.search(prompt.get("text", "")):
-                        found.append("write one single photograph: no collage, panels, split frame, inset or comic layout")
-                    if prompt.get("shot") in ("full body", "wide shot") and _TIGHT_FRAMING.search(value):
-                        found.append(f"a {prompt['shot']} was asked for: write no close-up or upper-body wording and keep the whole figure in frame")
-                    if context.get("edit_mode", "off") != "off" and value.lstrip().lower().startswith("keep"):
-                        found.append("the change is missing: open with what changes, the keep list comes last")
-                    elif context.get("edit_mode", "off") != "off" and len(value.split()) < 60:
-                        found.append("the edit is too thin: say what the change looks like, not only that it happens")
-                    found.extend(_camera_missing(value, prompt.get("shot"), prompt.get("angle")))
-                    camera_line = next((line for line in requested.splitlines() if line.strip().lower().startswith("camera:")), "")
-                    if _HIGH_VIEW.search(camera_line) and not _HIGH_VIEW.search(value):
-                        found.append("the camera height asked for is missing: write it as overhead or from above")
-                    elif _EYE_VIEW.search(camera_line) and not _EYE_VIEW.search(value):
-                        found.append("the camera height asked for is missing: write it at chest or eye height")
-                    if _MOTION_VIEW.search(camera_line) and not _MOTION_VIEW.search(value):
-                        found.append("the moving camera asked for is missing: keep the camera moving")
-                    found.extend(_position_conflict(requested, value))
-                    if _ANAL.search(value) and not _ANAL.search(requested):
-                        found.append("anal sex the request does not have: write only the act it names")
                     if cls.H3:
                         found.extend(_h3_issues(value, mode, context))
                         # a line that stands only in the soundscape has nobody who says it
                         value = re.split(r"(?m)^overall_soundscape:", value)[0]
-                        if _SCROTUM_AS_VULVA.search(value):
-                            found.append("female anatomy written onto the man's scrotum: write it as a loose rounded pouch hanging below the shaft")
-                        if prompt.get("source") == "idea" and _LEAVES_THE_BODY.search(value) and _library("h3_actions").penetration_modes(str(prompt.get("action", "")).split(": ", 1)[-1] or str(prompt.get("text", ""))):
-                            found.append("the shaft leaves the body during the stroke: keep it inside through the whole stroke")
                         found.extend(f'spoken line missing, write it word for word: "{line}"' for line in _missing_speech(prompt.get("speech") or (), value))
                         if prompt.get("source") == "idea" and pipe["settings"].get("parts", {}).get("outline"):
                             found.extend(_library("v2.h3_plan").strange_lines(prompt.get("text", ""), value))
@@ -2158,8 +2102,6 @@ class ImagePromptWriter(io.ComfyNode):
                     return found
 
                 issues = check(text)
-                if checks and new_scene and _handed_back(requested, text):
-                    issues.append("the request was handed back: write it new in your own short sentences, with the materials, textures and light the notes leave open")
                 if checks and context.get("edit_mode") == "two people" and (_people_named(text) < picture_count or "Subject:" not in text):
                     issues.append("the identity sentences are incomplete: start with one sentence per photo, each saying who is in it, as in \"The woman from the first photo has\", then the labelled parts from Subject: on")
                 if checks and undefined:
@@ -2173,13 +2115,8 @@ class ImagePromptWriter(io.ComfyNode):
                 conflict = _shot_conflict(text) if pipe["family"] == "anima" and checks else ""
                 # negative wording alone is a blemish, not a failure: after the last retry the text is used and the warning stays in the report
                 last = index == attempts - 1
-                # a collage is a real failure in an edit (the reference gets drawn beside the result), only a blemish in text to image
-                collage_matters = context.get("edit_mode", "off") != "off"
                 blemish = all(issue.startswith((
-                    "negative wording", "the shaft leaves", "female anatomy written", "a shot or action is timed after",
-                    "spoken line missing", "quoted text missing", "the camera asked for", "the camera height asked for",
-                    "the moving camera asked for", "the position is contradicted", "a line of another clip",
-                    *(() if collage_matters else ("write one single photograph",)))) for issue in issues)
+                    "negative wording", "a shot or action is timed after", "spoken line missing", "quoted text missing", "a line of another clip")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
                     if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
                         text = _fix_clone_opener(text, requested, male)
