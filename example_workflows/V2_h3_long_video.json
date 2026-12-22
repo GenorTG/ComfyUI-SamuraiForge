@@ -867,7 +867,8 @@
           "downscaled_sharpen": 0.25,
           "save_downscaled": true,
           "downscale_method": "auto",
-          "downscale_model": "fast for video/2xLiveActionV1_SPAN.pth"
+          "downscale_model": "fast for video/2xLiveActionV1_SPAN.pth",
+          "save_other_sound": false
         }
       },
       "widgets_values": [
@@ -894,7 +895,8 @@
         0.25,
         true,
         "auto",
-        "fast for video/2xLiveActionV1_SPAN.pth"
+        "fast for video/2xLiveActionV1_SPAN.pth",
+        false
       ],
       "color": "#6a3a7a",
       "bgcolor": "#301a37",
