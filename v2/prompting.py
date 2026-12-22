@@ -1060,8 +1060,8 @@ def _shot_budget(seconds):
 
 
 # H3 gives each speaker ID its own voice; a line without one gets the model's one default voice for that sex
-_H3_SPEAKERS = ("Write every spoken line as H3 needs it: the first time a person speaks, their voice in a few words (age, pitch, timbre, pace, accent), "
-                "then their ID and how this line is delivered, then the words: \"the woman in her fifties with a low, clipped alto voice (S1) says sharply: <d>[English] ...</d>\". "
+_H3_SPEAKERS = ("Write every spoken line as H3 needs it: the first time a person speaks, their voice in a few words (pitch, timbre, pace, accent), "
+                "then their ID and how this line is delivered, then the words: \"the woman with a low, clipped alto voice (S1) says sharply: <d>[English] ...</d>\". "
                 "Later lines of the same person keep their ID: \"(S1) cuts in:\". Two people of the same sex get clearly different voices.")
 
 
@@ -1561,7 +1561,7 @@ _LIKENESS = ("\n\n# Likeness\nLook closely at every picture a person is taken fr
              "Then find the two to four details that set this person apart from an average face, the ones a copy gets wrong first and a friend would miss. Check the teeth and anything worn on them, the exact eye colour, "
              "the exact hair shade, hairstyle and hairline, facial hair, the height of the forehead, the brows, nose, lips, jaw and ears, the width of the neck, the skin tone, and the marks on the skin; when the whole body is taken over, its build and proportions too. "
              "Write them where that person is introduced, as plain facts with colour, size and place. Use the proper name of a hairstyle or a shape only when the picture leaves no doubt; a wrong name changes the face, so otherwise leave that feature to the picture. "
-             "Call a grown person a woman or a man. Write only what the picture clearly shows or the user says, and follow the request where it changes one of them.")
+             "Write only what the picture clearly shows or the user says, and follow the request where it changes one of them.")
 
 
 def _lora_lines(active):

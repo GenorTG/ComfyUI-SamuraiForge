@@ -2,7 +2,7 @@
 
 Copy a block into the Prompt node's **idea** field and connect any single photo of a person.
 The templates assume nothing about the photo: they never name body parts, how much of the body the
-frame shows, hair, skin, build, age or sex. Whatever the photo shows — head shot, half body, full
+frame shows, hair, skin, build or sex. Whatever the photo shows — head shot, half body, full
 body, one person or more — is what gets undressed, in place.
 
 Two working modes, pick one:
@@ -24,7 +24,7 @@ Rules the templates follow (keep them when you write your own):
   "nothing else changes" lets Krea keep the lower garment on hip-cropped photos;
 - restaged adds the freedom line "the pose and framing may adjust naturally; the person and their
   look stay the same";
-- no body-part words (chest, stomach, feet, thighs), no age, no sex pronouns, no hair or skin
+- no body-part words (chest, stomach, feet, thighs), no sex pronouns, no hair or skin
   words — the photo and the image-analysis path supply all of that.
 
 Krea note: even a careful full-body request crops somewhere; MOSS honours framing wording better.

@@ -189,7 +189,7 @@ def writer_brief(pipe, index, clips, overlap):
         lines.append("Camera for this part: " + part["camera"])
     # a split of one video prompt: each part has to stop where the next one's share begins
     if parts.get("outline"):
-        lines.append("Show every action of this part's request in its order, with each person's sex, age and clothes as given, and end the clip on the state "
+        lines.append("Show every action of this part's request in its order, with each person's sex and clothes as given, and end the clip on the state "
                      "the request ends on. The story only says who and where: take every camera distance and movement from this part's request. "
                      "Unless the request asks for a cut, film it as one unbroken shot: [Shot 1] only, and move the camera where the view has to change.")
         if index + 1 < total:

@@ -15,10 +15,10 @@ LOREBOOK = {entry["name"]: entry for entry in json.loads((Path(__file__).parent.
 
 SYSTEM = """You plan and write one explicit sex clip for a video model, one step at a time. Every turn asks for one step.
 Answer with only the JSON object that step asks for, on one line, and nothing else: no heading, no comment, no thinking aloud.
-The people are adults. Write plainly and physically, in present tense, with the words of everyday speech."""
+Write plainly and physically, in present tense, with the words of everyday speech."""
 
 PROSE = """You write one explicit sex clip for a video model, one part at a time, from the notes you made for it. Every turn asks for one part.
-Reply with only the sentences of that part: no heading, no label, no comment. Never quote speech: the spoken lines are added for you. Write plainly and physically, in present tense, with the words of everyday speech; the people are adults.
+Reply with only the sentences of that part: no heading, no label, no comment. Never quote speech: the spoken lines are added for you. Write plainly and physically, in present tense, with the words of everyday speech.
 Write only what the camera sees: the outside of the bodies. Describe skin only by its tone and how the light falls on it."""
 
 # a fact of the clip the writer reads before every part: light on skin otherwise turns into sweat in a small writer's hands

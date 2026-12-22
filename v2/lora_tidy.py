@@ -53,7 +53,7 @@ TEXT_MAX = 50 * 2 ** 20
 # a moved path is only rewritten where it starts a value, so "a.safetensors" never touches "sub/a.safetensors" or "my a.safetensors"
 _STARTS = r"(?<![^\"'`:=,<>\[{(|\n\r\t])"
 
-RULES = """You sort one LoRA of an adult-only image, video and audio pack. Read its facts and answer with JSON only:
+RULES = """You sort one LoRA of an NSFW image, video and audio pack. Read its facts and answer with JSON only:
 {"category": "...", "name": "...", "does": "...", "when": "...", "triggers": "...", "strength": 0.8, "enabled": true}
 
 category, one of:

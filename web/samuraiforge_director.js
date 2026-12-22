@@ -56,7 +56,7 @@ const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
   "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
-  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.sex_steps": "sex clips in steps", "writer.length_words": "longest (words)",
+  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.sex_steps": "NSFW prompting improvements", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.carry": "replayed frames go in as", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",

@@ -3429,7 +3429,7 @@ class SAMURAI_PromptEnhancer:
             f"The only media connected to this node: {' and '.join(media)}. "
             "Nothing else is connected: no additional images, references, video, or frames. "
             "Write the prompt for exactly these inputs. Never mention, imply, reference, or invent "
-            "any other image, reference, video, frame, or media. The user's text still wins on age, "
+            "any other image, reference, video, frame, or media. The user's text still wins on "
             "body size, proportions, pose, act and camera; use the media for identity, face, hair and detail."
         )
 

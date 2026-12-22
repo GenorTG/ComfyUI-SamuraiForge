@@ -1,4 +1,4 @@
-"""Action and camera presets of the H3 Idea node (adult content): a position or solo act with who is who, and a camera angle, become a brief for the prompt writer.
+"""Action and camera presets of the H3 Idea node (NSFW): a position or solo act with who is who, and a camera angle, become a brief for the prompt writer.
 
 {A} and {B} stand for the two people (a picture such as <Picture 1> in reference mode, or words). Only the arrangement of the bodies is written here; the
 prompt writer's video template turns it into a full video prompt, for one clip or spread over the parts.
@@ -137,7 +137,7 @@ def stage(index, total):
 
 
 def _role_name(genders, index):
-    """A readable, age-free name for a subject role, numbered when both roles share a sex."""
+    """A readable name for a subject role, numbered when both roles share a sex."""
     gender = "male" if genders[index] == "male" else "female"
     same = [i for i, candidate in enumerate(genders) if candidate == gender]
     return f"the {('first', 'second', 'third')[same.index(index)]} {gender}" if len(same) > 1 else f"the {gender}"
