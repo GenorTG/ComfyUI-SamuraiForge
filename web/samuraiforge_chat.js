@@ -648,9 +648,9 @@ function buildChat() {
     const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
     const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
       title: `Check${about ? ` of ${about}` : ""}`, work: "", task: "workflow", messages: [], seen: new Set() };
-    // the Settings tab names the checker: a model, the Director's own writer in a conversation of its own, or else the chat's
+    // the Settings tab names the checker: a model, or (unset too) the Director's own writer in a conversation of its own
     const { check_model: setting } = await readSettings();
-    const wanted = setting === "writer" ? detail.check?.writer : setting;
+    const wanted = !setting || setting === "writer" ? detail.check?.writer : setting;
     const offered = (name) => name && (name.startsWith("api: ") ? Boolean(apis[name.slice(5)]) : [...model.options].some((option) => option.value === name));
     here.model = offered(wanted) ? wanted : model.value;
     if (!here.model) return asIs("not done, no model is picked for it.");
