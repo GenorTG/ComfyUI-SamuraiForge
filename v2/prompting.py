@@ -24,7 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
-from . import h3_sex_steps
+from . import h3_sex_steps, image_steps
 from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
@@ -1629,13 +1629,15 @@ FIX = """You correct a draft from an editor's notes. Reply with the whole correc
 def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
     """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
     `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
-    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 6000, .2, False, .9, 20, 1.0, 0.0)
+    # a cold editor with no repetition penalty can run its checklist round and round until the token limit
+    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 6000, .2, False, .9, 20, 1.05, 0.0)
     # the heading as asked, or as a model dresses it: "**Verdict:**", "## Verdict"
     heading = list(re.finditer(r"(?im)^[#*\s]*verdict\b[*:]*", reply))
     if not heading:
         say("the fresh look ended without a verdict; the draft is kept as written.", "warn")
     verdict = reply[heading[-1].end():] if heading else ""
-    notes = [note for line in verdict.splitlines() if (note := line.strip(" -*#:\t")) and note.strip(".!").upper() != "OK"]
+    # the editor is asked for at most three faults; past them it is repeating itself
+    notes = [note for line in verdict.splitlines() if (note := line.strip(" -*#:\t")) and note.strip(".!").upper() != "OK"][:3]
     if not notes:
         return draft, []
     fixed, _ = write(encoder, service, config, FIX, f"# Request\n{request}\n\n# Draft\n{draft}\n\n# Editor's notes\n" + "\n".join(f"- {note}" for note in notes),
@@ -1861,7 +1863,11 @@ class ImagePromptWriter(io.ComfyNode):
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
                     *([io.Boolean.Input("sex_steps", default=False, optional=True,
                                         tooltip="On: a sex clip is written in steps: the fitting entries of the position lorebook, the pose, the motion and the beats first, then the paragraph part by part. "
-                                                "Meant for a small local writer that loses the geometry when it gets every rule at once. Off, or for any other clip: written in one go.")] if cls.H3 else []),
+                                                "Meant for a small local writer that loses the geometry when it gets every rule at once. Off, or for any other clip: written in one go.")] if cls.H3 else
+                      [io.Boolean.Input("plan_steps", default=True, optional=True,
+                                        tooltip="On: before writing, the writer plans the picture in steps: the subject and each person's facts, the framing for this frame's shape, "
+                                                "every pose, and the place and light (for an edit: what changes and what stays). The template then writes the prompt from that plan. "
+                                                "Off: written in one go.")]),
                     io.Boolean.Input("chat_check", default=False, optional=True,
                                    tooltip="On: the written prompt goes to the sidebar chat before it is used, which compares it with your request and fixes what it lost or got wrong. "
                                            "The checker is the model picked in the chat. Needs the ComfyUI page open; without it the prompt is used as written.")],
@@ -1876,7 +1882,7 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, sex_steps=False):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, sex_steps=False, plan_steps=True):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
@@ -2037,7 +2043,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, sex_steps, video, *images)
+                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, sex_steps, plan_steps and not cls.H3, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -2045,6 +2051,17 @@ class ImagePromptWriter(io.ComfyNode):
                             invalidate=("positive", "negative"))
             encoder.release()
             return io.NodeOutput(result, saved["text"])
+        if not cls.H3 and plan_steps and prompt.get("source") == "idea":
+            say("writer: the picture planned in steps.")
+            edit = bool(picture_count) and context.get("edit_mode") not in (None, "off")
+            try:
+                planned, _ = image_steps.plan(
+                    lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, int(seed) % (2**32 - 1) or 1, tokens, heat,
+                                                                                       top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                    requested, context.get("orientation") or "square", explicit and read["sex"] != "none", edit, bool(new_scene), images if edit or new_scene else [])
+                user_text += "\n\n" + planned
+            except ValueError as error:
+                say(f"writer: {error}; writing it without a plan.", "warn")
         try:
             records = []
             feedback = ""

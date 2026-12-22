@@ -184,6 +184,42 @@ def _part_problem(text, cap, needed):
     return ""
 
 
+NAMES = list(LOREBOOK)
+INDEX = "\n".join(f"{number}. {name}: {LOREBOOK[name]['summary']}" for number, name in enumerate(NAMES, 1))
+
+
+def pick_problem(found, request):
+    """What is wrong with a reply to the PICK step; it is mended in place where the meaning is plain."""
+    # one number, a number as text or an entry's exact name all mean that entry
+    entries = found["entries"] = [NAMES.index(item) + 1 if item in NAMES else int(item) if isinstance(item, str) and item.strip().isdigit() else item
+                                  for item in (found["entries"] if isinstance(found["entries"], list) else [found["entries"]])]
+    if not 1 <= len(entries) <= 4 or not all(isinstance(number, int) and 1 <= number <= len(NAMES) for number in entries):
+        return "entries lists the numbers of one to four entries"
+    # no point of view unless the request names whose it is: a point of view entry picked without one is dropped
+    eyes = str(found["eyes"] or "").strip()
+    if not eyes or not _asked_eyes(request, eyes):
+        found["eyes"] = ""
+        found["entries"] = [number for number in entries if not LOREBOOK[NAMES[number - 1]].get("pov")] or entries
+        if all(LOREBOOK[NAMES[number - 1]].get("pov") for number in found["entries"]):
+            return "a point of view entry is picked, but the request asks for no one's point of view: pick the plain entry"
+    return ""
+
+
+def picked_entries(found, request):
+    """The entry names a checked PICK reply chose, and whose eyes the camera is, spelled as the request spells it."""
+    eyes = str(found["eyes"] or "").strip()
+    spelled = re.search(re.escape(eyes), request, re.I) if eyes else None
+    return [NAMES[number - 1] for number in found["entries"]], spelled.group(0) if spelled else eyes
+
+
+def reference_text(picked, orientation, eyes):
+    """The picked entries in full, each with its camera for this frame unless the camera is someone's eyes."""
+    # square frames take the wide camera
+    frame = "portrait" if orientation == "portrait" else "landscape"
+    return "\n".join(f"{name}: {LOREBOOK[name]['detail']}" + (f" Its camera for this {frame} frame: {LOREBOOK[name]['camera'][frame]}." if "camera" in LOREBOOK[name] and not eyes else "")
+                      for name in picked)
+
+
 def write(ask, request, look, orientation, speech, seconds, pictures):
     """The integrated_multimodal_description of one sex clip, and the notes it was written from.
     `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; with a schema the reply is JSON of that shape. Raises ValueError when a step stays unusable."""
@@ -201,32 +237,9 @@ def write(ask, request, look, orientation, speech, seconds, pictures):
             user += f"\n\nYour last reply could not be used: {wrong}. Answer this step again."
         raise ValueError(f"the {name} step: {wrong}")
 
-    names = list(LOREBOOK)
-    index = "\n".join(f"{number}. {name}: {LOREBOOK[name]['summary']}" for number, name in enumerate(names, 1))
-    def pick_problem(found):
-        # one number, a number as text or an entry's exact name all mean that entry
-        entries = found["entries"] = [names.index(item) + 1 if item in names else int(item) if isinstance(item, str) and item.strip().isdigit() else item
-                                      for item in (found["entries"] if isinstance(found["entries"], list) else [found["entries"]])]
-        if not isinstance(entries, list) or not 1 <= len(entries) <= 4 or not all(isinstance(number, int) and 1 <= number <= len(names) for number in entries):
-            return "entries lists the numbers of one to four entries"
-        # no point of view unless the request names whose it is: a point of view entry picked without one is dropped
-        eyes = str(found["eyes"] or "").strip()
-        if not eyes or not _asked_eyes(request, eyes):
-            found["eyes"] = ""
-            found["entries"] = [number for number in entries if not LOREBOOK[names[number - 1]].get("pov")] or entries
-            if all(LOREBOOK[names[number - 1]].get("pov") for number in found["entries"]):
-                return "a point of view entry is picked, but the request asks for no one's point of view: pick the plain entry"
-        return ""
-    step("reference", PICK + index, ("entries", "eyes"), pick_problem, .2)
-    chosen = notes.pop("reference")
-    picked, eyes = [names[number - 1] for number in chosen["entries"]], str(chosen["eyes"] or "").strip()
-    # the name as the request spells it
-    spelled = re.search(re.escape(eyes), request, re.I) if eyes else None
-    eyes = spelled.group(0) if spelled else eyes
-    # square frames take the wide camera
-    frame = "portrait" if orientation == "portrait" else "landscape"
-    reference = "\n".join(f"{name}: {LOREBOOK[name]['detail']}" + (f" Its camera for this {frame} frame: {LOREBOOK[name]['camera'][frame]}." if "camera" in LOREBOOK[name] and not eyes else "")
-                          for name in picked)
+    step("reference", PICK + INDEX, ("entries", "eyes"), lambda found: pick_problem(found, request), .2)
+    picked, eyes = picked_entries(notes.pop("reference"), request)
+    reference = reference_text(picked, orientation, eyes)
     if eyes:
         # the pose and the motion are worked out knowing whose eyes the camera is
         reference += f"\nThe camera is {eyes}'s eyes."
