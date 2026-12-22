@@ -474,7 +474,11 @@ function director(node) {
     button("Delete", "Delete this scene's saved file", () => deleteScene()),
     nameRow, autosaveLabel, sceneStatus, modeBar);
   const modelWidget = () => widget(upstreamNodes(node).find((entry) => entry.comfyClass === "SAMURAI_V2_H3_MODEL") || {}, "model_name");
-  const widgetsNow = () => ({ ...Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value])), model: modelWidget()?.value });
+  // the LoRA Stack in front of the Director: which LoRAs are on, at what strength, belongs to the scene too
+  const loraStack = () => upstreamNodes(node).find((entry) => entry.comfyClass === "SAMURAI_V2_LORA_STACK");
+  const STACK = ["loras", "layer_controls", "seed", "skip_mismatched", "balance", "balance_floor"];
+  const stackNow = (stack = loraStack()) => stack && Object.fromEntries(STACK.filter((name) => widget(stack, name)).map((name) => [name, widget(stack, name).value]));
+  const widgetsNow = () => ({ ...Object.fromEntries([...STORED, "seed"].filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value])), model: modelWidget()?.value, loras: stackNow() });
   /** Picks the model a scene was saved with. The value is set without the picker's callback, which would put the model's profile over the scene's own sampling. */
   function pickModel(name) {
     const picker = modelWidget();
@@ -544,8 +548,13 @@ function director(node) {
     const data = await reply.json().catch(() => ({}));
     if (!reply.ok) return say(data.error || "The scene could not be read.");
     if (scene().name && scene().autosave !== false) await saveScene(true);
-    const { model, ...saved } = data.widgets || {}, sampling = section("sampling"), picked = pickModel(model);
+    const { model, loras, ...saved } = data.widgets || {}, sampling = section("sampling"), picked = pickModel(model), stack = loraStack();
     for (const [name, value] of Object.entries(saved)) if (widget(node, name) && value !== null && value !== undefined) put(name, value);
+    if (loras && stack) {
+      for (const [name, value] of Object.entries(loras)) if (widget(stack, name) && value !== null && value !== undefined) widget(stack, name).value = value;
+      stack.samuraiforgeV2Refresh?.();
+      stack.setDirtyCanvas?.(true, true);
+    }
     // sampling settings belong to a model: without the scene's own model, those of the model in use stay
     if (!picked) put("settings", JSON.stringify({ ...json("settings"), sampling }));
     dropSavedPlan();

@@ -15,7 +15,7 @@ from .. import data_store
 from .api_profiles import hide, show
 from .chat import unlink
 
-FIELDS = ("parts_json", "story", "settings", "notes", "items", "seed", "model")
+FIELDS = ("parts_json", "story", "settings", "notes", "items", "seed", "model", "loras")
 
 
 def _file(name, folder="scenes"):
