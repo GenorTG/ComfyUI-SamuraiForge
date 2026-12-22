@@ -117,6 +117,22 @@ def _audio_stream(container, audio, seconds, bitrate_kbps):
     return stream, frames()
 
 
+def resound(source, target, audio, bitrate_kbps):
+    """`source` again at `target` with another soundtrack: the picture is copied as it is, only the sound is encoded."""
+    with av.open(str(source)) as old, av.open(str(target), "w", format="mp4", options={"movflags": "faststart"}) as new:
+        picture = old.streams.video[0]
+        stream = new.add_stream_from_template(picture)
+        audio_stream, frames = _audio_stream(new, audio, float(picture.duration * picture.time_base), bitrate_kbps)
+        for packet in old.demux(picture):
+            if packet.dts is None:
+                continue
+            packet.stream = stream
+            new.mux(packet)
+        for frame in frames:
+            new.mux(audio_stream.encode(frame))
+        new.mux(audio_stream.encode(None))
+
+
 class SAMURAI_SaveVideo:
     @classmethod
     def INPUT_TYPES(cls):

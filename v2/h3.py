@@ -776,26 +776,35 @@ def decode(pipe, tile_size=256, frames_per_pass=0, output_device="auto", audio_n
             if index == len(attempts) - 1:
                 raise
             free_vram()
-    audio_latent = pipe["artifacts"].get("first_pass_audio") if audio_from == "first pass" else None
-    audio = nodes_audio.vae_decode_audio(audio_vae, {"samples": latent["samples"].unbind()[1] if audio_latent is None else audio_latent})
     frames = pipe["settings"]["format"]["frames"]
     images = images[:frames]
-    length = round(images.shape[0] / 24 * audio["sample_rate"])
-    waveform = audio["waveform"][..., :length]
-    if waveform.shape[-1] < length:
-        waveform = torch.nn.functional.pad(waveform, (0, length - waveform.shape[-1]))
-    if audio_normalize:
-        peak = waveform.abs().amax()
-        if peak > 1e-4:
-            waveform = waveform * (0.708 / peak)
-    if audio_gain_db:
-        waveform = waveform * (10 ** (audio_gain_db / 20))
-    audio = dict(audio, waveform=waveform.clamp(-1.0, 1.0))
+
+    def sound(samples):
+        audio = nodes_audio.vae_decode_audio(audio_vae, {"samples": samples})
+        length = round(images.shape[0] / 24 * audio["sample_rate"])
+        waveform = audio["waveform"][..., :length]
+        if waveform.shape[-1] < length:
+            waveform = torch.nn.functional.pad(waveform, (0, length - waveform.shape[-1]))
+        if audio_normalize:
+            peak = waveform.abs().amax()
+            if peak > 1e-4:
+                waveform = waveform * (0.708 / peak)
+        if audio_gain_db:
+            waveform = waveform * (10 ** (audio_gain_db / 20))
+        return dict(audio, waveform=waveform.clamp(-1.0, 1.0))
+
+    # after a second pass both soundtracks are decoded: the other one can be previewed beside the video
+    first, second = pipe["artifacts"].get("first_pass_audio"), latent["samples"].unbind()[1]
+    chosen, other = (first, second) if audio_from == "first pass" and first is not None else (second, first)
+    audio = sound(chosen)
+    sounds = {"audio": audio}
+    if other is not None:
+        sounds["other_audio"] = dict(sound(other), name="second pass sound" if audio_from == "first pass" else "first pass sound")
     pipe = evolve(pipe, section="timing", settings={"fps": 24})
     return evolve(pipe, section="decode", settings={"tile_size": tile_size, "frames_per_pass": frames_per_pass,
                   "output_device": output_device, "audio_normalize": audio_normalize, "audio_gain_db": audio_gain_db, "audio_from": audio_from,
                   "decode_with": decode_with},
-                  artifacts={"images": images, "audio": audio}, invalidate=("video",))
+                  artifacts={"images": images, **sounds}, invalidate=("video", "other_audio"))
 
 
 class H3Decode(io.ComfyNode):
@@ -988,30 +997,37 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
         step = (images[seam - 1] - images[seam]).mean((0, 1)).clamp(-.02, .02)
         count = min(48, images.shape[0] - seam)
         images[seam:seam + count] = (images[seam:seam + count] + step * torch.linspace(1, 0, count).to(step).view(-1, 1, 1, 1)).clamp(0, 1)
-    rate = la["sample_rate"]
-    lw = la["waveform"]
-    rw = ra["waveform"]
-    if ra["sample_rate"] != rate:
-        rw = comfy.audio.resample(rw, ra["sample_rate"], rate)
-    rw = rw.to(lw)
-    if lw.shape[1] != rw.shape[1]:
-        channels = max(lw.shape[1], rw.shape[1])
-        lw, rw = (wave.expand(-1, channels, -1) if wave.shape[1] == 1 else wave for wave in (lw, rw))
-    if rw.shape[:2] != lw.shape[:2]:
-        raise ValueError(f"Join requires matching audio batch and channel counts, got {tuple(lw.shape[:2])} and {tuple(rw.shape[:2])}.")
     fps = current["settings"]["format"]["fps"]
-    # Align both audio tracks to their video clocks before splicing.
-    def fit(wave, length):
-        return torch.nn.functional.pad(wave[..., :length], (0, max(0, length - wave.shape[-1])))
-    lw = fit(lw, round(left.shape[0] / fps * rate))
-    rw = fit(rw, round(right.shape[0] / fps * rate))
-    # the picture may cut where the sound still has to blend
-    wave = join_audio(lw, rw, min(round(n / fps * rate), lw.shape[-1], rw.shape[-1]), rate)
-    wave = fit(wave, round(images.shape[0] / fps * rate))
+
+    def spliced(la, ra):
+        rate = la["sample_rate"]
+        lw = la["waveform"]
+        rw = ra["waveform"]
+        if ra["sample_rate"] != rate:
+            rw = comfy.audio.resample(rw, ra["sample_rate"], rate)
+        rw = rw.to(lw)
+        if lw.shape[1] != rw.shape[1]:
+            channels = max(lw.shape[1], rw.shape[1])
+            lw, rw = (wave.expand(-1, channels, -1) if wave.shape[1] == 1 else wave for wave in (lw, rw))
+        if rw.shape[:2] != lw.shape[:2]:
+            raise ValueError(f"Join requires matching audio batch and channel counts, got {tuple(lw.shape[:2])} and {tuple(rw.shape[:2])}.")
+
+        # Align both audio tracks to their video clocks before splicing.
+        def fit(wave, length):
+            return torch.nn.functional.pad(wave[..., :length], (0, max(0, length - wave.shape[-1])))
+        lw = fit(lw, round(left.shape[0] / fps * rate))
+        rw = fit(rw, round(right.shape[0] / fps * rate))
+        # the picture may cut where the sound still has to blend
+        wave = join_audio(lw, rw, min(round(n / fps * rate), lw.shape[-1], rw.shape[-1]), rate)
+        return {"waveform": fit(wave, round(images.shape[0] / fps * rate)), "sample_rate": rate}
+
+    sounds = {"audio": spliced(la, ra)}
+    lo, ro = previous["artifacts"].get("other_audio"), current["artifacts"].get("other_audio")
+    if lo is not None and ro is not None:
+        sounds["other_audio"] = dict(spliced(lo, ro), name=ro["name"])
     fmt = dict(current["settings"]["format"], frames=images.shape[0], seconds=images.shape[0] / fps,
                width=images.shape[2], height=images.shape[1])
-    return evolve(current, section="format", settings=fmt, artifacts={"images": images, "audio": {"waveform": wave, "sample_rate": rate}},
-                  invalidate=("video",))
+    return evolve(current, section="format", settings=fmt, artifacts={"images": images, **sounds}, invalidate=("video", "other_audio"))
 
 
 class H3SourceClip(io.ComfyNode):
@@ -1175,7 +1191,10 @@ class H3PreviewSave(io.ComfyNode):
                                    "Upscale model draws the frames larger with the model below first, then averages them down: slower, often more detail."),
             io.Combo.Input("downscale_model", options=downscale_models(), default=downscale_models()[0], optional=True, display_name="downscale model",
                            tooltip="The upscale model the upscale model method uses. The ones in \"fast for video/\" are small models that do a "
-                                   "10 second 1080p clip in about 20 seconds; the others can take minutes.")],
+                                   "10 second 1080p clip in about 20 seconds; the others can take minutes."),
+            io.Boolean.Input("save_other_sound", default=False, optional=True, display_name="save the other soundtrack",
+                             tooltip="After a second pass the shown video also comes with the soundtrack of the other pass, as a view to switch to (Soundtrack from in the "
+                                     "Second pass settings picks which one the video gets). On: that copy is saved beside the video too.")],
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
@@ -1183,7 +1202,7 @@ class H3PreviewSave(io.ComfyNode):
                 encoder_preset="auto by size", codec="h265 (nvenc)", speed="slow", rate_control="quality",
                 quality=17, bitrate_mbit=40, bit_depth="10", pingpong=False, save_metadata=True,
                 audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time",
-                downscaled_copy="off", downscaled_megapixels=2.0, downscaled_sharpen=0.25, save_downscaled=True, downscale_method="auto", downscale_model=""):
+                downscaled_copy="off", downscaled_megapixels=2.0, downscaled_sharpen=0.25, save_downscaled=True, downscale_method="auto", downscale_model="", save_other_sound=False):
         pipe = take(checked(ensure_pipe(pipe, family="minimax_h3")), images=images, audio=audio)
         audio_bitrate_kbps = {"lossless-ish 512": 512, "high 320": 320, "standard 192": 192, "small 96": 96}.get(audio_preset, audio_bitrate_kbps)
         if codec not in video_save.CODECS or speed not in video_save.SPEEDS or rate_control not in ("quality", "bitrate") or bit_depth not in ("8", "10"):
@@ -1249,13 +1268,24 @@ class H3PreviewSave(io.ComfyNode):
             shown_type = io.FolderType.output if kept else io.FolderType.temp
             status(f"{'Saved' if kept else 'Previewed'} the downscaled copy {small_size} in {time.perf_counter() - encode_begin:.1f}s; it is the shown result")
             del small
+        other = pipe["artifacts"].get("other_audio")
+        if other is not None:
+            # the same picture with the other pass's sound: copied, not encoded again
+            kept = save and save_other_sound
+            folder, name, counter, subfolder, _ = folder_paths.get_save_image_path(f"{filename_prefix}_{other['name'].replace(' ', '_')}",
+                folder_paths.get_output_directory() if kept else folder_paths.get_temp_directory())
+            os.makedirs(folder, exist_ok=True)
+            filename = f"{name}_{counter:05}.mp4"
+            shown_root = folder_paths.get_output_directory() if shown_type == io.FolderType.output else folder_paths.get_temp_directory()
+            video_save.resound(os.path.join(shown_root, item["subfolder"], item["filename"]), os.path.join(folder, filename), other, audio_bitrate_kbps)
+            views[other["name"]] = {"filename": filename, "subfolder": subfolder, "type": "output" if kept else "temp", "kind": "video"}
         result = evolve(pipe, section="output", settings={"save": save, "codec": codec, "speed": speed,
             "rate_control": rate_control, "quality": quality, "bitrate_mbit": bitrate_mbit, "bit_depth": bit_depth,
             "pingpong": pingpong, "save_metadata": save_metadata, "audio_bitrate_kbps": audio_bitrate_kbps,
             "film_grain": film_grain, "show_preview": show_preview, "loop_preview": loop_preview,
             "autoplay_preview": autoplay_preview, "filename_prefix": filename_prefix,
             "encoder_preset": encoder_preset, "downscaled_copy": downscaled_copy, "save_downscaled": save_downscaled,
-            "downscale_method": downscale_method, "downscale_model": downscale_model}, artifacts={"video": video, "views": {**pipe["artifacts"].get("views", {}), **views}})
+            "downscale_method": downscale_method, "downscale_model": downscale_model, "save_other_sound": save_other_sound}, artifacts={"video": video, "views": {**pipe["artifacts"].get("views", {}), **views}})
         # sent even with the preview off: the node hides the player, so the switch works without another run
         preview = ui.PreviewVideo([ui.SavedResult(item["filename"], item["subfolder"], shown_type)])
         return io.NodeOutput(result, video, ui=preview)

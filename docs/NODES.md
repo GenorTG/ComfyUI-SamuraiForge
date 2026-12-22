@@ -139,10 +139,10 @@ Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode 
 
 ### `SAMURAI_V2_H3_PREVIEW_SAVE` — Samurai Forge V2 · MiniMax H3 · Preview / Save
 
-Encodes and saves the video, with codec, quality, grain, ping-pong and preview controls.
+Encodes and saves the video, with codec, quality, grain, ping-pong and preview controls. After a second pass, the preview also offers the same video with the other pass's soundtrack. Switch to it in the preview. `save_other_sound` saves that copy too.
 
 **Required:** `save`, `filename_prefix`, `encoder_preset`, `codec`, `speed`, `rate_control`, `quality`, `bitrate_mbit`, `bit_depth`, `audio_bitrate_kbps`, `film_grain`, `pingpong`, `save_metadata`, `show_preview`, `loop_preview`, `autoplay_preview`  
-**Optional:** `pipe`, `images`, `audio`, `playback`, `audio_preset`, `downscaled_copy`, `downscaled_megapixels`, `downscaled_sharpen`, `save_downscaled`, `downscale_method`, `downscale_model`  
+**Optional:** `pipe`, `images`, `audio`, `playback`, `audio_preset`, `downscaled_copy`, `downscaled_megapixels`, `downscaled_sharpen`, `save_downscaled`, `downscale_method`, `downscale_model`, `save_other_sound`  
 **Outputs:** `pipe`, `video`
 
 ### `SAMURAI_V2_H3_SAMPLING_SETTINGS` — Samurai Forge V2 · MiniMax H3 · Sampling Settings
