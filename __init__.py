@@ -955,6 +955,9 @@ def _scan_local_text_models():
                 continue
             if p.suffix.lower() == ".gguf" and "mmproj" in p.name.lower():
                 continue
+            # a split GGUF is opened by its first part; llama.cpp finds the others beside it
+            if p.suffix.lower() == ".gguf" and re.search(r"-0000[2-9]-of-\d{5}\.gguf$", p.name):
+                continue
             if p.suffix.lower() in (".safetensors", ".bin") and (p.parent / "config.json").is_file():
                 model_path = p.parent
             elif p.suffix.lower() == ".safetensors" and not _safetensors_is_decoder(p):
@@ -1258,6 +1261,39 @@ def _gguf_metadata(path):
             if needed is not None and needed <= meta.keys():
                 break
     return meta
+
+
+def _gguf_expert_bytes(path):
+    """Bytes of the MoE expert weights in each layer of a GGUF, in layer order; empty for a dense model."""
+    with open(path, "rb") as f:
+        if f.read(4) != b"GGUF":
+            return []
+        f.read(4)
+        tensors, count = struct.unpack("<QQ", f.read(16))
+        alignment = 32
+        for _ in range(count):
+            key = f.read(struct.unpack("<Q", f.read(8))[0]).decode("utf-8", "replace")
+            vtype = struct.unpack("<I", f.read(4))[0]
+            if key == "general.alignment":
+                alignment = _gguf_read(f, vtype)
+            else:
+                _gguf_skip(f, vtype)
+        infos = []
+        for _ in range(tensors):
+            name = f.read(struct.unpack("<Q", f.read(8))[0]).decode("utf-8", "replace")
+            dims = struct.unpack("<I", f.read(4))[0]
+            f.seek(8 * dims + 4, 1)
+            infos.append((struct.unpack("<Q", f.read(8))[0], name))
+        data = -(-f.tell() // alignment) * alignment
+    infos.sort()
+    # a tensor runs to where the next one starts
+    ends = [offset for offset, _ in infos[1:]] + [path.stat().st_size - data]
+    layers = {}
+    for (offset, name), end in zip(infos, ends):
+        found = re.match(r"blk\.(\d+)\.ffn_(?:up|down|gate|gate_up)_(?:ch|)exps", name)
+        if found:
+            layers[int(found.group(1))] = layers.get(int(found.group(1)), 0) + end - offset
+    return [layers.get(index, 0) for index in range(max(layers) + 1)] if layers else []
 
 
 def _gguf_kv_profile(path):
@@ -2748,7 +2784,17 @@ class SAMURAI_PromptEnhancer:
                         free_bytes = torch.cuda.mem_get_info()[0]
                     except Exception:
                         free_bytes = 0
-                    if free_bytes < required:
+                    experts = _gguf_expert_bytes(gguf_path) if free_bytes < required and llama_kwargs["n_gpu_layers"] < 0 else []
+                    if experts and "n_cpu_moe" in llama_parameters:
+                        # a MoE writer keeps only the expert weights of its first layers in RAM: each token reads just the few experts
+                        # it routes to, so it stays fast while attention and the KV cache stay on the GPU
+                        moved = 0
+                        while moved < len(experts) and required - sum(experts[:moved]) > free_bytes:
+                            moved += 1
+                        llama_kwargs["n_cpu_moe"] = moved
+                        say(f"{gguf_path.name} needs about {required / 2**30:.1f} GB and {free_bytes / 2**30:.1f} GB is free: "
+                            f"the experts of {moved} of its {len(experts)} layers stay in system RAM.")
+                    elif free_bytes < required:
                         # a writer a little too big keeps its last layers in system RAM: slower, same text
                         layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj) if llama_kwargs["n_gpu_layers"] < 0 else 0
                         if not layers:
