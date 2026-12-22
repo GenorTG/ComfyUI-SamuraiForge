@@ -25,12 +25,31 @@ Write only what the camera sees: the outside of the bodies. Describe skin only b
 SKIN = "# Skin\nEveryone's skin is dry and matte from the first frame to the last; light only warms it and shapes it.\n\n"
 
 WORDS = ("Words for the body, the ones the video model knows: penis, the head of his penis, shaft, balls, pussy, pussy lips, clit, ass, butt, "
-         "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing.")
+         "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing: \"his head\" is only ever the head on his shoulders.")
 
 PICK = """Step 1 of 5, the reference. Below is a list of positions, acts and camera setups. Pick every entry this clip needs: its position, its act, and its camera when the request names one (a point of view, a side view).
+A "from his eyes" or "pov" entry only when the request asks for a certain person's point of view (Marco's POV, from her eyes, male POV); otherwise the plain entry.
 Reply as {"entries": [], "eyes": ""}: entries are the numbers of one to four entries; an act or pose the list does not have gets the nearest entries, which you adapt.
-eyes is the name of the person whose eyes the camera is when the request films from someone's point of view (POV), else "".
+eyes is the name of the person whose point of view the request asks for, else "".
 """
+
+# a request asks for someone's point of view only by naming whose: "Marco's POV", "POV of Lena", "from his eyes", "male POV".
+# A bare "POV" or "point of view" names no one, and the clip is filmed from outside.
+_VIEW = r"(?:pov|point[- ]of[- ]view|perspective)"
+POV = re.compile(rf"\b(?P<name>[\w-]+)'s (?:own )?{_VIEW}|\b(?:from|through) (?P<eyes>[\w-]+)'s (?:own )?eyes|\b{_VIEW} (?:of|from) (?P<after>[\w-]+)\b"
+                 rf"|\b(?:his|her|male|female|man's|woman's|guy's|girl's) (?:own )?{_VIEW}|\b(?:from|through) (?:his|her) (?:own )?eyes", re.I)
+
+
+def _asked_eyes(request, eyes):
+    """Whether the request asks for this person's point of view: named for it, or a his/her/male/female view of someone it names."""
+    for found in POV.finditer(request):
+        named = found.group("name") or found.group("eyes") or found.group("after")
+        if named and named.lower() not in ("his", "her", "their", "man", "woman", "guy", "girl"):
+            if named.lower() == eyes.lower():
+                return True
+        elif re.search(rf"\b{re.escape(eyes)}\b", request, re.I):
+            return True
+    return False
 
 OPENINGS = {"photo": "Live-action, cinematic", "anime": "2D-animated, anime", "3d": "3D CG", "painting": "Painted"}
 
@@ -38,7 +57,8 @@ POSE = """Step 2 of 5, the pose. Work out where every body is before anything is
 Reply as {"camera": {"shot": "", "height": "", "side": "", "moves": ""}, "people": [{"name": "", "weight_on": [], "hands": "", "legs": "", "facing": ""}], "seen": ""}
 - shot: how much of the bodies is in frame. height and side: where the camera is on a sphere around the bodies, so the contact and the line of each move are in view.
   side is any way round them (in front, behind, either side, a three-quarter angle, between the legs, at the head); height is any height (on the bed looking up,
-  level, above, straight down). Take the request's camera or the reference's when one is given, else the point that shows this position best.
+  level, above, straight down). Take the request's camera when it gives one; a clip that goes on from the one before keeps the camera where that one left it;
+  else the reference's camera.
   When the camera is someone's eyes, it is where their eyes are and looks where they look.
   moves: "still" unless the request or the reference moves the camera, then that move; a camera that is someone's eyes moves as their body moves it.
 - one entry per person in the request. weight_on: the parts that carry their weight, from "back", "front", "side", "butt", "knees", "feet", "hands", "forearms".
@@ -164,7 +184,7 @@ def _part_problem(text, cap, needed):
     return ""
 
 
-def write(ask, request, look, speech, seconds, pictures):
+def write(ask, request, look, orientation, speech, seconds, pictures):
     """The integrated_multimodal_description of one sex clip, and the notes it was written from.
     `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; with a schema the reply is JSON of that shape. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
@@ -189,8 +209,13 @@ def write(ask, request, look, speech, seconds, pictures):
                                       for item in (found["entries"] if isinstance(found["entries"], list) else [found["entries"]])]
         if not isinstance(entries, list) or not 1 <= len(entries) <= 4 or not all(isinstance(number, int) and 1 <= number <= len(names) for number in entries):
             return "entries lists the numbers of one to four entries"
-        if any(LOREBOOK[names[number - 1]].get("pov") for number in entries) and not str(found["eyes"]).strip():
-            return "a point of view entry is picked: eyes names the person whose eyes the camera is"
+        # no point of view unless the request names whose it is: a point of view entry picked without one is dropped
+        eyes = str(found["eyes"] or "").strip()
+        if not eyes or not _asked_eyes(request, eyes):
+            found["eyes"] = ""
+            found["entries"] = [number for number in entries if not LOREBOOK[names[number - 1]].get("pov")] or entries
+            if all(LOREBOOK[names[number - 1]].get("pov") for number in found["entries"]):
+                return "a point of view entry is picked, but the request asks for no one's point of view: pick the plain entry"
         return ""
     step("reference", PICK + index, ("entries", "eyes"), pick_problem, .2)
     chosen = notes.pop("reference")
@@ -198,7 +223,10 @@ def write(ask, request, look, speech, seconds, pictures):
     # the name as the request spells it
     spelled = re.search(re.escape(eyes), request, re.I) if eyes else None
     eyes = spelled.group(0) if spelled else eyes
-    reference = "\n".join(f"{name}: {LOREBOOK[name]['detail']}" for name in picked)
+    # square frames take the wide camera
+    frame = "portrait" if orientation == "portrait" else "landscape"
+    reference = "\n".join(f"{name}: {LOREBOOK[name]['detail']}" + (f" Its camera for this {frame} frame: {LOREBOOK[name]['camera'][frame]}." if "camera" in LOREBOOK[name] and not eyes else "")
+                          for name in picked)
     if eyes:
         # the pose and the motion are worked out knowing whose eyes the camera is
         reference += f"\nThe camera is {eyes}'s eyes."
@@ -232,6 +260,10 @@ def write(ask, request, look, speech, seconds, pictures):
             text = re.sub(r"\s+", " ", ask(PROSE, user, [], 120 + 4 * cap, .7 + .1 * attempt)).strip().strip('"')
             # the opening words are added by code; a writer that repeats them would have them twice
             text = re.sub(rf"(?i)^{re.escape(opening)},?\s*", "", text)
+            if name == "camera":
+                # it goes on the opening's sentence
+                text = re.sub(r"^[\s.,;:]+", "", text)
+                text = text[:1].lower() + text[1:]
             wrong = _part_problem(text, cap, needed)
             if not wrong:
                 break
@@ -243,9 +275,10 @@ def write(ask, request, look, speech, seconds, pictures):
             if not replies:
                 raise ValueError(f"the {name} part: {wrong}")
             text = min(replies, key=lambda reply: len(reply.split()))
-        # a sentence the writer already wrote, word for word, is said once
+        # a sentence the writer already wrote, word for word, is said once; one quoting words the request does not have would be voiced, so it goes
         said = {sentence.lower() for part in written for sentence in re.split(r"(?<=[.!?])\s+", part)}
-        text = " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if sentence.lower() not in said)
+        text = " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+|(?<=[.!?][\"”])\s+", text) if sentence.lower() not in said
+                        and all(quoted.strip(" ,.!?") in " ".join(speech) for quoted in re.findall(r'["“]([^"”]+)["”]', sentence)))
         if text:
             written.append(text if text[-1] in ".!?\"" else text + ".")
     text = f"[Shot 1] {opening}, " + " ".join(written)

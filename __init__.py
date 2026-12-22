@@ -3032,11 +3032,16 @@ class SAMURAI_PromptEnhancer:
             say(f"writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.")
             return "".join(parts), finish
 
-        def turn(messages, schema, temperature, seed):
+        def turn(messages, schema, temperature, seed, think=0):
+            """`think` tokens of reasoning come first when the model has a chat template; the answer after them is held to the schema."""
             kwargs = {"temperature": temperature, "top_p": top_p, "top_k": top_k, "repeat_penalty": repetition_penalty, "seed": seed}
             if chat_template:
                 prompt = render_jinja_template([messages], chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
-                                               enable_thinking=False)[0][0]
+                                               enable_thinking=bool(think))[0][0]
+                if think:
+                    prompt = prompt if prompt.rstrip().endswith("<think>") else prompt + "<think>\n"
+                    thought, _ = generate(llm.create_completion, think, prompt=prompt, stop=["</think>", *stops], **kwargs)
+                    prompt += thought.rstrip() + "\n</think>\n\n"
                 call, request = llm.create_completion, {"prompt": prompt, "stop": stops}
             else:
                 call, request = llm.create_chat_completion, {"messages": messages}

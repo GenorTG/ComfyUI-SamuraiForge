@@ -2054,15 +2054,17 @@ class ImagePromptWriter(io.ComfyNode):
                 # the structure is known after the first reply; a retry only has to repair it
                 thinking_on = bool(thinking) and index == 0
                 text = ""
+                stepped = False
                 if cls.H3 and sex_steps and index == 0 and explicit and read["sex"] != "none" and mode != "ref2va":
                     say(" H3 writer: the sex clip in steps.")
                     try:
                         text, steps = h3_sex_steps.write(
                             lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
-                                                                                               top_p, top_k, repetition_penalty, min_p, pipe["family"], schema),
-                            requested, read["look"],
+                                                                                               top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                            # a later clip's own words can leave out the position: the brief says how the clip before ended
+                            requested + (f"\n\n{_NOTES_HEAD}{prompt['brief']}" if prompt.get("brief") else ""), read["look"], context.get("orientation"),
                             prompt.get("speech") or (), float(context.get("duration") or 5), images[:1])
-                        thought = json.dumps(steps, ensure_ascii=False)
+                        thought, stepped = json.dumps(steps, ensure_ascii=False), True
                     except ValueError as error:
                         say(f" H3 writer: {error}; writing it in one go instead.", "warn")
                 if not text:
@@ -2102,7 +2104,8 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _H3_EMPTY_REF.sub("", _h3_headings(text, mode))
                     # the repair below fills a bare line in, which says nothing about the person
                     undefined = mode == "ref2va" and picture_count and not re.search(r"(?m)^subject_definitions:\s*\S", text)
-                    if prompt.get("source") == "idea" and checks:
+                    # a clip written in steps was checked step by step: a fresh look rewrites it back into the one-go wording
+                    if prompt.get("source") == "idea" and checks and not stepped:
                         say(" H3 writer: a fresh look at the picture.")
                         before = text
                         text, notes = reviewed(_write, encoder, service, writer_model, _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + "\n\nThe look: " + LOOK_WORDS[read["look"]] + ("\n\n" + note if note else ""),
@@ -2250,12 +2253,14 @@ class ImagePromptWriter(io.ComfyNode):
             encoder.release()
 
 
-def _step_write(encoder, service, config, system, request, pictures, seed, max_tokens, temperature, top_p, top_k, repetition_penalty, min_p, family, schema):
+def _step_write(encoder, service, config, system, request, pictures, seed, max_tokens, temperature, top_p, top_k, repetition_penalty, min_p, family, schema, thinking):
     """One call of the sex steps. A local writer is held to the schema while it writes; an API one answers in the form the step describes.
-    The steps repeat their notes on purpose, so no presence penalty pushes the writer off them."""
+    The steps repeat their notes on purpose, so no presence penalty pushes the writer off them.
+    With thinking on, a local planning step reasons briefly first: on the 9B that settled the poses for about 10 s a clip, where thinking
+    before the written parts only added time and slips."""
     if schema and config.get("llm_backend") != "api" and not pictures:
         return _write(encoder, service, config, system, request, [], None, seed, max_tokens, temperature, converse=lambda turn: turn(
-            [{"role": "system", "content": system}, {"role": "user", "content": request}], schema, temperature, seed))
+            [{"role": "system", "content": system}, {"role": "user", "content": request}], schema, temperature, seed, 256 if thinking else 0))
     return _write(encoder, service, config, system, request, pictures, None, seed, max_tokens, temperature, False, top_p, top_k, repetition_penalty, 0.0,
                   min_p=min_p, family=family)[0]
 

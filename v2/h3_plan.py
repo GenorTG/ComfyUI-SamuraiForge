@@ -44,6 +44,7 @@ CLIP = """You write the shooting script of one clip of a longer video. A video m
 
 - Film every one of the user's lines for this clip, with each action, person, object, colour, number, side (left or right), place and spoken line as the user gives it, in that order. Break each action into its physical steps: how it starts, what moves, how people react, how it finishes. Add no new event, person, object, place or spoken line.
 - Film only this clip's share. What the clips before and after film is listed so you stay out of it: a finished action is not repeated and a later one is not begun.
+- Name bodies and sex with everyday words (penis, head of his penis, shaft, balls, pussy, ass, breasts), never medical ones, and only what is seen from outside the bodies.
 - Call every person by the name given in CHARACTERS, the same each time, never just "she" or "the man" where two could be meant. Their looks and clothes are as given there, and are only mentioned when they change.
 - Keep track of what each person holds and wears, where they stand and their posture (standing, sitting, kneeling, lying). Nothing appears, disappears or changes without an action that shows it. A body position given only by its name is spelled out once where it begins: who is where, facing which way, where the hands are.
 - The camera only changes by moving: say how it moves and where it stops. Keep the height and distance the user asks for.
