@@ -86,6 +86,9 @@ class H3Continuity(io.ComfyNode):
         return schema("CONTINUITY", "Continuity", [Pipe.Input("pipe", optional=True),
             io.Combo.Input("mode", options=["independent", "last_frame", "continue"], default="continue"),
             io.Int.Input("carried_frames", default=22, min=1, max=124, tooltip="How much of the previous part's ending the next one replays and goes on from. H3 takes 5, 22, 39, 56 and so on; other numbers count as the one below."),
+            io.Combo.Input("carry", options=["guide rows", "held in place"], default="guide rows", optional=True,
+                           tooltip="How the replayed frames reach the model. guide rows: added beside the part as guides, which the part also makes again, so "
+                                   "they cost twice. held in place: written into the part's start and kept there with a noise mask, at half the cost."),
             io.Combo.Input("transition", options=["cut", "crossfade"], default="cut",
                            tooltip="The picture at a join. cut: the new part takes over where its replayed frames end. crossfade blends the replay, which doubles anything that moved."),
             io.Int.Input("overlap_frames", default=0, min=0, max=3600),
@@ -97,12 +100,12 @@ class H3Continuity(io.ComfyNode):
                                  "after a close-up. 1 is its first new frame, 2 adds its last, 3 adds its middle. Each one makes sampling a little slower.")])
 
     @classmethod
-    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="cut", overlap_frames=0, match_levels=True, anchor_color=False, memory_frames=0):
+    def execute(cls, pipe=None, mode="continue", carried_frames=22, transition="cut", overlap_frames=0, match_levels=True, anchor_color=False, memory_frames=0, carry="guide rows"):
         pipe = ensure_pipe(pipe, family="minimax_h3")
         from .h3 import checked
         checked(pipe)
         return io.NodeOutput(evolve(pipe, section="continuity", settings={"mode": mode,
-            "carried_frames": carried_frames, "transition": transition, "overlap_frames": overlap_frames, "match_levels": match_levels,
+            "carried_frames": carried_frames, "carry": carry, "transition": transition, "overlap_frames": overlap_frames, "match_levels": match_levels,
             "anchor_color": anchor_color, **({"memory_frames": memory_frames} if memory_frames else {})}))
 
 

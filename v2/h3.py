@@ -19,6 +19,7 @@ import comfy.utils
 import comfy.samplers
 import comfy.model_management
 import comfy.model_prefetch
+import comfy.nested_tensor
 from comfy_api.latest import io, ui, InputImpl
 from comfy_execution.utils import get_executing_context
 from server import PromptServer
@@ -255,8 +256,27 @@ def carried_count(pipe, available):
     return 1 if count < 5 else count - ((count - 5) % 17)
 
 
+def held(latent, image, audio, vae, audio_vae):
+    """`latent` with the carried frames and their sound written over its start and masked out of the denoising: the frames are
+    kept in place instead of being added as guide rows beside a target that makes them again."""
+    video, sound = (tensor.clone() for tensor in latent["samples"].unbind())
+    frames = comfy.utils.common_upscale(image[..., :3].movedim(-1, 1), video.shape[4] * 16, video.shape[3] * 16, "lanczos", "center").movedim(1, -1)
+    encoded = vae.encode(frames).to(video)
+    steps = encoded.shape[2]
+    video[:, :, :steps] = encoded
+    video_mask = torch.ones(1, 1, *video.shape[2:])
+    video_mask[:, :, :steps] = 0
+    sound_mask = torch.ones(1, 1, *sound.shape[2:])
+    if audio is not None:
+        encoded, length = core._encode_ref_audio(audio_vae, audio)
+        length = min(length, sound.shape[-1])
+        sound[..., :length] = encoded[..., :length].to(sound)
+        sound_mask[..., :length] = 0
+    return {**latent, "samples": comfy.nested_tensor.NestedTensor((video, sound)), "noise_mask": comfy.nested_tensor.NestedTensor((video_mask, sound_mask))}
+
+
 def add_guides(pipe, positive, latent, mode):
-    """Anchors the ending a part continues from and the video's last frame: (positive, carried frames or 0)."""
+    """Anchors the ending a part continues from and the video's last frame: (positive, latent, carried frames or 0)."""
     a = pipe["artifacts"]
     source, audio = a.get("carried_video"), a.get("carried_audio")
     if source is None and mode == "continue":
@@ -274,8 +294,11 @@ def add_guides(pipe, positive, latent, mode):
         # the guide's centre crop kept that stretch, and the next part replayed it as a jump in scale at the join: stretch it back
         if abs(math.log(image.shape[2] * height / (image.shape[1] * width))) < .05:
             image = comfy.utils.common_upscale(image.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1)
-        positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
-            audio_vae=a.get("audio_vae"), image=image, audio=audio).args[0]
+        if count >= 5 and pipe["settings"].get("continuity", {}).get("carry") == "held in place":
+            latent = held(latent, image, audio, require(pipe, "vae"), a.get("audio_vae"))
+        else:
+            positive = core.MiniMaxH3AddGuide.execute(positive, latent, 0, vae=require(pipe, "vae"),
+                audio_vae=a.get("audio_vae"), image=image, audio=audio).args[0]
         # a single carried still replays nothing, so the join keeps it
         if mode != "continue" and source.shape[0] == 1:
             count = 0
@@ -284,7 +307,7 @@ def add_guides(pipe, positive, latent, mode):
     for frame, image, sound in a.get("guides", []):
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, frame, vae=require(pipe, "vae"),
             audio_vae=a.get("audio_vae"), image=image, audio=sound).args[0]
-    return positive, count
+    return positive, latent, count
 
 
 def encode(pipe, seconds=0.0):
@@ -324,7 +347,7 @@ def encode(pipe, seconds=0.0):
         if mode in ("l2v", "fl2v"):
             args["last_frame"] = fit_frame(require(pipe, "last_frame"), fmt["width"], fmt["height"])
         positive, latent = core.MiniMaxH3ImageToVideo.execute(**args).args
-    positive, count = add_guides(pipe, positive, latent, mode)
+    positive, latent, count = add_guides(pipe, positive, latent, mode)
     if count:
         pipe = evolve(pipe, artifacts={"continuation_overlap": count})
     negative_text = pipe["settings"].get("prompt", {}).get("negative", "")
@@ -367,8 +390,7 @@ def sampling_inputs():
 
 
 def refresh_keyframes(pipe, positive, latent):
-    if not positive or not positive[0][1].get("minimax_keyframes"):
-        return positive
+    """The second pass's guides and held frames, made again at its size: (positive, latent)."""
     refs = pipe["settings"].get("references", {})
     mode = refs.get("mode", "t2v")
     positive = node_helpers.conditioning_set_values(positive, {"minimax_keyframes": []})
@@ -380,7 +402,7 @@ def refresh_keyframes(pipe, positive, latent):
         # cropped to fit the way encode cropped it, so the guide matches the first pass
         image = fit_frame(require(pipe, name)[:1], width, height)
         positive = core.MiniMaxH3AddGuide.execute(positive, latent, index, vae=require(pipe, "vae"), image=image).args[0]
-    return add_guides(pipe, positive, latent, mode)[0]
+    return add_guides(pipe, positive, latent, mode)[:2]
 
 
 # bytes of activations per packed token in one block, in the order they are alive together, at 2 bytes each
@@ -483,7 +505,7 @@ def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="sim
     if comfy.model_management.get_free_memory() < 1 << 30:
         free_vram()
     if start_sigma is not None:
-        positive = refresh_keyframes(pipe, positive, latent)
+        positive, latent = refresh_keyframes(pipe, positive, latent)
     if shift_video or shift_audio:
         original = model.get_model_object("model_sampling")
         video_shift = shift_video or original.shift
