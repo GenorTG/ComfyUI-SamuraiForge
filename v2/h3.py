@@ -1061,7 +1061,7 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
     device = comfy.model_management.get_torch_device()
     steps = f"upscale model {upscaler.scale:g}x, then area" if method == "upscale model" else method
     status(f"Downscale: {count} frames {width}x{height} -> {size[1]}x{size[0]} by {steps}" + (f", then sharpen {sharpen}" if sharpen > 0 else ""))
-    out = torch.empty((count, *size, images.shape[3]), dtype=images.dtype, device=images.device)
+    out = frame_buffer.empty((count, *size, images.shape[3]), images.dtype, images.device)
     blur = torch.tensor([1.0, 2.0, 1.0], device=device)
     blur = (blur[:, None] * blur[None, :] / 16).expand(images.shape[3], 1, 3, 3)
     # a model works on frames many times larger: a few at a time, in half precision when it allows (about 2.7x faster
