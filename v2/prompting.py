@@ -280,14 +280,19 @@ _LIQUID_SMALL = ("It is a small amount on one or two exact places, the ones the 
 _LIQUID_LARGE = "Write as much as the request asks for, place by place, naming each body part it is on; parts the request leaves out keep their normal skin. "
 
 
+# image and video models draw any shine word on skin as a wet film or beads of water
+_DRY_SKIN = ("\n\nSkin is dry: its own tone and texture (pores, fine hairs, small marks), with soft, broad highlights where the light falls. "
+             "Sheen, glow, dewy, glistening, glossy, luminous and radiant read as wet skin to the model, so they never describe skin or a body.")
+
+
 def _liquid_note(requested, tags):
     if not _LIQUID.search(requested):
-        return ""
+        return "" if tags else _DRY_SKIN
     amount = _LIQUID_LARGE if _LIQUID_MUCH.search(requested) else _LIQUID_SMALL
     if tags:
         return ("\n\nLiquid on a person: " + amount + "Every liquid tag names its place, like \"light sweat on forehead\" or \"wet hair\"; "
                 "that tag stands in for the request's own word, so leave out bare tags such as sweaty, sweat, wet or shiny skin.")
-    return ("\n\nLiquid on a person: " + amount + "Say it once, like \"a light sheen of sweat on the forehead and collarbones\" or \"wet hair and a few water drops on the shoulders\"; "
+    return ("\n\nLiquid on a person: " + amount + "Say it once, like \"a little sweat at the hairline and on the collarbones\" or \"wet hair and a few water drops on the shoulders\"; "
             "that sentence stands in for the request's own word, so never call the person, the body or the skin sweaty, wet, damp, slick or glistening.")
 
 
