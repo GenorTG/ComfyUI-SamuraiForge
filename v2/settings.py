@@ -6,7 +6,7 @@ from .. import data_store
 
 STORE = data_store.path("settings.json")
 # auto_lora_shortlist: how many of the closest LoRAs the writer is shown; the models are "" for the one picked in the chat
-DEFAULTS = {"auto_lora_shortlist": 12, "check_model": "", "chat_model": ""}
+DEFAULTS = {"auto_lora_shortlist": 12, "chat_model": ""}
 
 
 def load():
@@ -28,8 +28,7 @@ async def _set(request):
     current = load()
     if "auto_lora_shortlist" in body:
         current["auto_lora_shortlist"] = max(1, min(50, int(body["auto_lora_shortlist"])))
-    for name in ("check_model", "chat_model"):
-        if name in body:
-            current[name] = str(body[name] or "")
+    if "chat_model" in body:
+        current["chat_model"] = str(body["chat_model"] or "")
     data_store.write_json(STORE, current)
     return web.json_response(current)

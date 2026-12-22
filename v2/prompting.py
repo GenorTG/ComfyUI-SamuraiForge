@@ -1837,7 +1837,7 @@ class ImagePromptWriter(io.ComfyNode):
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
                     io.Boolean.Input("chat_check", default=False, optional=True,
                                    tooltip="On: the written prompt goes to the sidebar chat before it is used, which compares it with your request and fixes what it lost or got wrong. "
-                                           "The checker is the model set in the Settings tab (else the chat's). Needs the ComfyUI page open; without it the prompt is used as written.")],
+                                           "The checker is the model picked in the chat. Needs the ComfyUI page open; without it the prompt is used as written.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod

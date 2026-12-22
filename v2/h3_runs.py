@@ -28,8 +28,8 @@ MEDIA = ("first_frame", "last_frame", "reference_images", "reference_video", "re
          "reference_audios", "reference_video_audio", "reference_video_audios", "lead_video", "lead_audio")
 # node id: the review the page has not answered yet
 _waiting = {}
-# node id: the model its Director writes with, as the chat names it; a check may use it in a conversation of its own
-writers = {}
+# node id: the model that checks its Director's runs, as the chat names it: the one picked in the Director, else its writer
+checkers = {}
 # run name: changes when a run ends with parts left, so queueing the same graph again runs it
 unfinished = {}
 
@@ -173,7 +173,7 @@ def ask(node_id, payload, unattended=None):
 
     `unattended` is the answer when only the chat was asked and its page went away or never replied."""
     if "check" in payload:
-        payload = dict(payload, check=dict(payload["check"], writer=writers.get(str(node_id), "")))
+        payload = dict(payload, check=dict(payload["check"], model=checkers.get(str(node_id), "")))
     slot = {"event": threading.Event(), "reply": None, "client": PromptServer.instance.client_id,
             "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
     _waiting[str(node_id)] = slot
@@ -182,7 +182,7 @@ def ask(node_id, payload, unattended=None):
     part = f"part {payload.get('index', 0) + 1} of {payload.get('total', 1)}"
     what = ("the edit" if stage == "edit" else "the plan" if stage == "plan" else "the written prompt" if stage == "prompt" and payload.get("total", 1) == 1
             else f"the prompt of {part}" if stage == "prompt" else f"the finished {part}")
-    waiting = (f"the chat check of {what} (the model set in the Settings tab, else the one picked in the chat)" if "check" in payload and not payload.get("ask_user")
+    waiting = (f"the chat check of {what} (the model picked in the Director, else its own writer; the chat's model for a Prompt Writer)" if "check" in payload and not payload.get("ask_user")
                else f"you to review {what} on the page")
     who = payload.get("who", "Director")
     tell(node_id, f"{who}: waiting for {waiting}.")

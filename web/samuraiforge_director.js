@@ -803,8 +803,24 @@ function director(node) {
     ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
   const skipSingle = ask("One clip: skip the plan", () => auto().skip_single ?? true, (value) => set("auto", "skip_single", value));
   skipSingle.title = "With one clip there is nothing to share out: its prompt is written straight from your words, without a plan first";
-  const chatCheck = ask("Chat check (API)", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
-  chatCheck.title = "The API model picked in the sidebar's chat reads the plan and each clip's prompt before they are used, compares them with your idea and your talk, and approves, corrects or sends them back. For an edit it watches the video and checks your words, or the description of the new person. With a question ticked on the left you decide after it.";
+  const chatCheck = ask("Chat check", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
+  // who checks: the Director's own writer unless another model is picked here
+  const checkModel = element("select", FIELD + ";width:auto;max-width:260px", { title: "The model that does the chat check. A local one loads while the run waits and is closed before it goes on." });
+  checkModel.addEventListener("change", () => set("auto", "check_model", checkModel.value));
+  checkModel.paint = async () => {
+    const wanted = auto().check_model || "";
+    checkModel.disabled = !(auto().chat_check ?? false);
+    if (!checkModel.options.length) {
+      const models = await api.fetchApi("/samuraiforge/chat/models").then((response) => response.json()).catch(() => ({}));
+      checkModel.replaceChildren(new Option("checked by: the Director's writer", ""),
+        ...(models.local || []).map((name) => new Option(`checked by: ${name.replace(/^\[gguf\]\s*/, "")}`, name)),
+        ...Object.keys(models.api || {}).map((name) => new Option(`checked by: API ${name}`, `api: ${name}`)));
+    }
+    // a model that is gone stays listed, so the pick is not lost by opening the node
+    if (wanted && ![...checkModel.options].some((option) => option.value === wanted)) checkModel.append(new Option(`checked by: ${wanted} (not found)`, wanted));
+    checkModel.value = wanted;
+  };
+  chatCheck.title = "The model picked beside this (else the Director's own writer) reads the plan and each clip's prompt before they are used, compares them with your idea and your talk, and approves, corrects or sends them back. For an edit it watches the video and checks your words, or the description of the new person. With a question ticked on the left you decide after it.";
   const planState = element("span", "opacity:.75");
   const go = button("▶ Generate video", "Queue the workflow", () => {
     const missing = (SLOTS[mode()] || []).find(([role]) => !read().assets.some((item) => item.role === role && item.enabled !== false));
@@ -826,7 +842,7 @@ function director(node) {
   avoidTarget.addEventListener("change", () => set("notes", "negative_goes_to", avoidTarget.value));
   writing.append(line(scriptTitle, button("Monitor", "The picture at the playhead and the last result", () => { state.centre = "watch"; refresh(); })),
     modeHint, slots, script, avoid, line(avoidTarget),
-    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, skipSingle),
+    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, checkModel, skipSingle),
     storeRow, line(go, planState));
   function paintWriting(model = read()) {
     const want = wanted(), editing = mode() === "edit";
@@ -848,7 +864,7 @@ function director(node) {
     count.placeholder = editing ? "auto" : "";
     if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
     cutInto.textContent = editing ? json("items", []).some((item) => item.role === "source" && item.keep) ? "of the trimmed video" : "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
-    for (const holder of [...asks, chatCheck, skipSingle]) holder.paint();
+    for (const holder of [...asks, chatCheck, checkModel, skipSingle]) holder.paint();
     planState.textContent = editing ? "Every part uses the same prompt, sent as written." : "Each run plans the clips from its seed; the same seed with the same prompt keeps its plan.";
   }
   const track = timeline(actions);

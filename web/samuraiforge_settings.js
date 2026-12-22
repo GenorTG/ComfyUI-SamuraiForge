@@ -14,10 +14,9 @@ export function settingsView() {
     return box;
   };
   const shortlist = element("input", FIELD + ";width:90px", { type: "number", min: 1, max: 50, step: 1 });
-  const check = element("select", FIELD), chatModel = element("select", FIELD);
+  const chatModel = element("select", FIELD);
   view.append(
     row("Auto LoRAs: LoRAs offered to the writer", "How many of your LoRAs closest in meaning to the prompt the writer may pick from, plus any whose trigger word the prompt names. More finds more, and costs a little more reading.", shortlist),
-    row("Director checks: model", "The model that checks the Director's plans and prompts when its chat check is on. A local model loads while the run waits and is closed before it goes on; the Director's own writer starts a conversation of its own as the checker. Unset, the check uses the Director's own writer.", check),
     row("New chats: model", "The model a new chat starts on. Unset, a new chat keeps the one picked last.", chatModel),
     status);
 
@@ -33,7 +32,6 @@ export function settingsView() {
     }
   };
   shortlist.addEventListener("change", () => save({ auto_lora_shortlist: Number(shortlist.value) || 12 }));
-  check.addEventListener("change", () => save({ check_model: check.value }));
   chatModel.addEventListener("change", () => save({ chat_model: chatModel.value }));
 
   const fill = (select, options, wanted, unset) => {
@@ -49,8 +47,6 @@ export function settingsView() {
       const apis = Object.entries(models.api || {}).map(([name, entry]) => [`api: ${name}`, `API: ${name} (sees ${sightWords(entry)})`]);
       const local = (models.local || []).map((option) => [option, option.replace(/^\[gguf\]\s*/, "")]);
       shortlist.value = settings.auto_lora_shortlist;
-      // "writer" was the explicit pick of what unset now means
-      fill(check, [...local, ...apis], settings.check_model === "writer" ? "" : settings.check_model, "the Director's own writer model");
       fill(chatModel, [...local, ...apis], settings.chat_model, "the one picked last");
     } catch (error) {
       status.textContent = `Restart ComfyUI to use these settings (${error.message}).`;

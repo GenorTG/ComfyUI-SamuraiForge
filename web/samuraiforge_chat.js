@@ -316,7 +316,7 @@ function buildChat() {
   }
 
   // only the newest pictures go along: each one takes about a thousand tokens
-  // the check chat talks to the model the Settings tab names for checks; every other chat to the one picked here
+  // the check chat talks to the model its Director names; every other chat to the one picked here
   const modelOf = (target = chat) => target?.model || model.value;
   const outside = (target) => modelOf(target).startsWith("api: ");
   const keptPictures = (target) => outside(target) ? 8 : 3;
@@ -648,9 +648,8 @@ function buildChat() {
     const name = checkLabel(detail), work = openWork(), about = work.slice(work.indexOf("/") + 1).split("#")[0];
     const here = checking ||= { id: CHECK + [...work].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7).toString(36).padStart(7, "0"),
       title: `Check${about ? ` of ${about}` : ""}`, work: "", task: "workflow", messages: [], seen: new Set() };
-    // the Settings tab names the checker: a model, or (unset too) the Director's own writer in a conversation of its own
-    const { check_model: setting } = await readSettings();
-    const wanted = !setting || setting === "writer" ? detail.check?.writer : setting;
+    // the Director names its checker (the one picked there, else its own writer), which talks in a conversation of its own; else the chat's model
+    const wanted = detail.check?.model;
     const offered = (name) => name && (name.startsWith("api: ") ? Boolean(apis[name.slice(5)]) : [...model.options].some((option) => option.value === name));
     here.model = offered(wanted) ? wanted : model.value;
     if (!here.model) return asIs("not done, no model is picked for it.");
