@@ -892,31 +892,33 @@ def fill_hole(wave, start, rate):
 
 
 def match_sound(wave, start, rate):
-    """Where its replay ends H3's sound picks up again at another level and colour (measured: steps of 2 to 5 dB, most in the highs, and
-    a 5 dB drop): each octave of the second after `start` is moved onto the second before it, then eased out over 1.5 s."""
-    window, span = round(.05 * rate), round(2.5 * rate)
+    """Where its replay ends H3's sound picks up again at another level and colour (measured: steps of 2 to 6 dB, most in the highs) and
+    keeps it for the whole part, which plays as the sound starting over: each octave of what follows `start` is moved onto the second
+    before it, for the rest of the track."""
+    window, span = round(.05 * rate), round(2 * rate)
     if start < rate or wave.shape[-1] < start + span:
         return wave
 
     def unsteady(part):
+        # footsteps and other single sounds stand out of a steady bed; speech or music that comes or goes moves its median
         level = part.mean((0, 1)).unfold(0, window, window).square().mean(-1).sqrt()
-        return float(level.std() / level.median().clamp(min=1e-6)) > .5
+        return float((level - level.median()).abs().median() / level.median().clamp(min=1e-6)) > .35
 
-    # speech or music that comes or goes is its own level
-    if unsteady(wave[..., start - rate:start]) or unsteady(wave[..., start:start + rate]):
+    if unsteady(wave[..., start - rate:start]) or unsteady(wave[..., start:start + span]):
         return wave
     size, hop = 2048, 512
-    part = wave[..., start - rate:start + span]
+    part = wave[..., start - rate:]
     spec = torch.stft(part.flatten(0, 1), size, hop, window=torch.hann_window(size, device=wave.device), return_complex=True)
     power = spec.abs().square().mean(0)
     seconds = torch.arange(spec.shape[-1], device=wave.device) * hop / rate
     octave = (torch.fft.rfftfreq(size, 1 / rate, device=wave.device) / 125).clamp(min=1).log2().floor().clamp(max=7).long()
     bands = torch.zeros(8, spec.shape[-1], device=wave.device).index_add_(0, octave, power)
-    gain = (bands[:, seconds < 1].median(-1).values / bands[:, (seconds >= 1) & (seconds < 2)].median(-1).values.clamp(min=1e-10)).sqrt().clamp(.5, 2)
-    weight = torch.where(seconds < 1, 0, (1 + span / rate - seconds) / 1.5).clamp(0, 1)
+    gain = (bands[:, seconds < 1].median(-1).values / bands[:, (seconds >= 1) & (seconds < 3)].median(-1).values.clamp(min=1e-10)).sqrt().clamp(.5, 2)
+    # the replayed second keeps its own sound; the step is taken over a tenth of a second at the seam
+    weight = ((seconds - 1) / .1).clamp(0, 1)
     spec = spec * gain[octave][:, None].pow(weight)
     matched = wave.clone()
-    matched[..., start - rate:start + span] = torch.istft(spec, size, hop, window=torch.hann_window(size, device=wave.device), length=part.shape[-1]).view(part.shape)
+    matched[..., start - rate:] = torch.istft(spec, size, hop, window=torch.hann_window(size, device=wave.device), length=part.shape[-1]).view(part.shape)
     return matched
 
 
