@@ -628,6 +628,13 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, u
             "api_fallback": bool(api_fallback)}
 
 
+def writer_inputs(choice):
+    """A stored writer choice as the Prompt Writer's own inputs, so a node that writes later keeps its model and API pick."""
+    return {"writer_llm": choice["model"] or None, "llm_quantization": choice["quantization"], "llm_context_size": choice["context_size"],
+            "llm_local_path": choice["local_model_path"], "llm_mmproj_path": choice["mmproj_path"], "llm_backend": choice["llm_backend"] == "api",
+            **{name: choice[name] for name in ("api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback")}}
+
+
 def _model_label(config):
     """What to call the writer model in a report: the picked entry without its status tags, or the connected encoder."""
     if config.get("llm_backend") == "api":

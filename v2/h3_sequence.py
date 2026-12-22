@@ -7,7 +7,7 @@ import time
 import uuid
 
 from . import h3_runs
-from .prompting import H3PromptWriter, _h3_sections, lora_facts, writer_from_pipe
+from .prompting import H3PromptWriter, _h3_sections, lora_facts, writer_from_pipe, writer_inputs
 
 import psutil
 import torch
@@ -389,7 +389,9 @@ def written(working, part, brief, writer_model, seed):
             invalidate=("last_frame", "reference_video", "reference_audio"))
     writer_pipe = evolve(writer_pipe, section="prompt", settings=dict(prompt, brief=brief),
                          invalidate=("writer",))
-    writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32, **working["settings"].get("writer_options", {})).args[0]
+    # the Director's model and API pick go along: left out, the writer node falls back to its own default, the local model
+    llm = writer_inputs(working["settings"]["writer_llm"]) if working["settings"].get("writer_llm") else {}
+    writer_pipe = H3PromptWriter.execute(writer_pipe, writer_model=writer_model, seed=seed % 2**32, **llm, **working["settings"].get("writer_options", {})).args[0]
     if working["settings"].get("writer_llm", {}).get("llm_backend") != "api":
         comfy.model_management.unload_all_models()
         comfy.model_management.soft_empty_cache()
