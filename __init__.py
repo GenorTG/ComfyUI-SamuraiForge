@@ -587,6 +587,8 @@ def _fits_schema(value, schema):
                 and all(_fits_schema(item, schema["items"]) for item in value))
     if kind == "integer":
         return isinstance(value, int)
+    if kind == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
     return isinstance(value, str) and value in schema.get("enum", [value])
 
 
@@ -2808,7 +2810,7 @@ class SAMURAI_PromptEnhancer:
             llama_kwargs["flash_attn_type"] = flash_type
         metadata = _gguf_metadata(gguf_path)
         architecture = str(metadata.get("general.architecture", ""))
-        if architecture == "qwen35" and metadata.get("qwen35.nextn_predict_layers") and "speculative" in llama_parameters:
+        if metadata.get(f"{architecture}.nextn_predict_layers") and "speculative" in llama_parameters:
             # llama.cpp drafts with the file's multi-token-prediction head and checks every drafted token: the same sampling,
             # written faster (the 9B on a 3080 Laptop: 49 -> 72 tok/s)
             from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
@@ -2902,7 +2904,9 @@ class SAMURAI_PromptEnhancer:
             try:
                 return converse(self._json_turn(llm, chat_template, max_tokens, top_p, top_k, repetition_penalty))
             finally:
-                self._release(llm=llm)
+                # a writer kept open for the whole write (its steps) stays open, as for a plain call
+                if not (isinstance(self.resident, dict) and self.resident.get("gguf", (None, 0, None))[2] is llm):
+                    self._release(llm=llm)
         completion_kwargs = {
             "max_tokens": max_tokens,
             "temperature": temperature,
@@ -2987,7 +2991,9 @@ class SAMURAI_PromptEnhancer:
             progress.update_absolute(max_tokens, max_tokens)
             elapsed = time.time() - started
             say(f"GGUF generated {tokens} tokens in {elapsed:.1f}s ({tokens / max(elapsed, 0.01):.1f} tok/s, reading included).")
-            return "".join(parts).strip()
+            # a template that opens the reasoning block in the prompt leaves the reply without its opening tag: an unclosed one is all thought
+            opened = chat_template and completion_kwargs["prompt"].rstrip().endswith("<think>")
+            return ("<think>" if opened else "") + "".join(parts).strip()
 
         try:
             enhanced = _generate_checked(attempt, seed, min_chars, auto_retry)

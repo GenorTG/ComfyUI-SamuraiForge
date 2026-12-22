@@ -20,6 +20,7 @@ OUTLINE = """You are the director of one long video that is filmed as consecutiv
 Sharing out the lines:
 - Every line number goes to the clip where it happens, in the order of the prompt. Share the actions out evenly: every clip has some, none waits for the next. A line that only describes a person, the place, the light, the style, the music or the camera for the whole video goes under THROUGHOUT instead.
 - Give each clip only what fits its length at a natural pace: a move into a new position takes about three seconds, and each position or activity needs about five seconds of its own. The ending gets its own seconds.
+- A line that starts something that keeps going (a sex act and its position, a dance, a fight, rain) goes to every clip it lasts through, not only the first: a clip that adds a moan, a look or a line of speech lists that line too, so the act is still filmed in it, and its "shows" says the act goes on.
 - With fewer lines than clips, one line may go to several clips: break its action into its physical steps and say in "shows" which step each clip films. Add no new event, person or place.
 - A clip is CONTINUE when it carries straight on from the clip before as one unbroken shot, and CUT only when the prompt asks for a cut or the place or time changes.
 
