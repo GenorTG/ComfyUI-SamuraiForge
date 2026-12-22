@@ -840,7 +840,8 @@
           "api_fallback": true,
           "auto_loras": false,
           "dynatemp_range": 0.0,
-          "dry_multiplier": 0.0
+          "dry_multiplier": 0.0,
+          "chat_check": false
         }
       },
       "widgets_values": [
@@ -876,6 +877,7 @@
         "node",
         "",
         true,
+        false,
         false
       ],
       "color": "#3d6e3a",
@@ -1503,7 +1505,7 @@
       "id": 17,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        5620,
+        5980,
         236
       ],
       "size": [
@@ -1570,7 +1572,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        6110,
+        6470,
         86
       ],
       "size": [
@@ -1645,7 +1647,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        6780,
+        7140,
         86
       ],
       "size": [
@@ -1714,7 +1716,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        6110,
+        6470,
         696
       ],
       "size": [
@@ -1759,11 +1761,11 @@
       "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
         5250,
-        1216
+        1374
       ],
       "size": [
         340,
-        110
+        278
       ],
       "flags": {},
       "order": 19,
@@ -2057,7 +2059,7 @@
       "id": 28,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        6110,
+        6470,
         276
       ],
       "size": [
@@ -2276,8 +2278,8 @@
       "bounding": [
         4860,
         0,
-        1120,
-        1574
+        1480,
+        1672
       ],
       "color": "#7a3838",
       "font_size": 24,
@@ -2287,7 +2289,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        6080,
+        6440,
         0,
         1140,
         1246

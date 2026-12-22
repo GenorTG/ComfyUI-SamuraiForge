@@ -866,7 +866,8 @@
           "downscaled_megapixels": 2.0,
           "downscaled_sharpen": 0.25,
           "save_downscaled": true,
-          "downscale_method": "auto"
+          "downscale_method": "auto",
+          "downscale_model": "fast for video/2xLiveActionV1_SPAN.pth"
         }
       },
       "widgets_values": [
@@ -892,7 +893,8 @@
         2.0,
         0.25,
         true,
-        "auto"
+        "auto",
+        "fast for video/2xLiveActionV1_SPAN.pth"
       ],
       "color": "#6a3a7a",
       "bgcolor": "#301a37",

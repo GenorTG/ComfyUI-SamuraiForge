@@ -840,7 +840,8 @@
           "api_fallback": true,
           "auto_loras": false,
           "dynatemp_range": 0.0,
-          "dry_multiplier": 0.0
+          "dry_multiplier": 0.0,
+          "chat_check": false
         }
       },
       "widgets_values": [
@@ -876,6 +877,7 @@
         "node",
         "",
         true,
+        false,
         false
       ],
       "color": "#3d6e3a",
@@ -1570,7 +1572,7 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        5100,
+        5460,
         86
       ],
       "size": [
@@ -1645,7 +1647,7 @@
       "id": 14,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        5770,
+        6130,
         86
       ],
       "size": [
@@ -1714,7 +1716,7 @@
       "id": 15,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        5100,
+        5460,
         696
       ],
       "size": [
@@ -1763,7 +1765,7 @@
       ],
       "size": [
         340,
-        110
+        278
       ],
       "flags": {},
       "order": 14,
@@ -1909,7 +1911,7 @@
       "id": 20,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        5100,
+        5460,
         276
       ],
       "size": [
@@ -2131,7 +2133,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        5070,
+        5430,
         0,
         1140,
         1246
