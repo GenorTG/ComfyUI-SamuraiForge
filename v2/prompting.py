@@ -45,8 +45,6 @@ STYLE_TEXT = {
 }
 
 
-_SEX_REQUEST = re.compile(r"(?i)\b(?:sex|cock|dick|penis|pussy|vagina|anal|anus|missionary|doggy\w*|cowgirl|fuck\w*|blow ?jobs?|deep ?throat\w*|fellatio)\b")
-
 API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback")
 
 
@@ -303,10 +301,6 @@ def _liquid_note(requested, tags):
 _SALIVA = re.compile(r"(?i)\b(?:drool\w*|saliva|spit(?:s|ting|tle)?|slobber\w*|dribbl\w*)\b")
 
 
-_SALIVA_MUCH = re.compile(r"(?i)\b(?:heav(?:y|ily)|lots|a lot|excessive\w*|everywhere|all over|covered in|pouring|streaming)\b")
-_WET_MOUTH = re.compile(r"(?i)\b(?:wet|shiny|moist|shines)\b[^.]*\b(?:lips?|mouth|chin)\b|\b(?:lips?|mouth|chin)\b[^.]*\b(?:wet|shiny|moist|shines)\b")
-# what a writer adds on its own; a scene with water in it keeps it
-_UNASKED_MOISTURE = re.compile(r"(?i)\b(?:sweat(?!er|shirt|pants|band)\w*|perspir\w*|moisture|moist|dewy|droplets?|glisten\w*)\b")
 def _develop_note(requested):
     """A long request leaves a small writer nothing to do but hand it back; the length it has to reach and its own sentences make it write."""
     words = len(requested.split())
@@ -334,10 +328,6 @@ def _handed_back(requested, text):
     return len(asked) > 30 and len(asked & runs(text)) > .3 * len(asked)
 
 
-_HANGS_ON = re.compile(r"(?i)\s*(?:and |as |which |that )?(?:\w+ly )?(?:\w+ing|catches|catch|glistens?|shines?|runs?|reflects?)\b")
-_WATERY = re.compile(r"(?i)\b(?:rain\w*|water\w*|pool|swim\w*|shower\w*|bath\w*|sea|lake|river|ocean|beach|surf\w*|snow\w*|fog\w*|mist\w*|steam\w*|sauna|storm\w*|dew)\b")
-
-
 def _saliva_note(requested, tags):
     if not _SALIVA.search(requested):
         return ""
@@ -348,45 +338,6 @@ def _saliva_note(requested, tags):
     return ("\n\nDrool: think about how much this moment would really show, and describe in one sentence how it looks on the skin: \"his lower lip is wet and shiny\", "
             "\"a faint transparent wet line shines on the skin below the corner of her mouth\". That look stands in for the words drool, saliva, spit, streak, string and drip, which the model draws as thick white strings. "
             "A little is one such spot; more than that only when the request's own words say more.")
-
-
-def _drop_unasked_liquids(text, requested, tags):
-    """Sweat, moisture or drool the request never asked for is the writer's decoration, and the image model spreads it over the whole person."""
-    unasked = [] if _SALIVA.search(requested) else [_SALIVA]
-    if not _LIQUID.search(requested) and not _WATERY.search(requested):
-        unasked.append(_UNASKED_MOISTURE)
-    for pattern in unasked:
-        if tags:
-            text = ", ".join(tag.strip() for tag in text.split(",") if not pattern.search(tag)) or text
-        else:
-            text = _drop_liquid(text, pattern) or text
-    # the look of a little drool is written; the word beside it would still be drawn as a thick string
-    if not tags and _SALIVA.search(requested) and not _SALIVA_MUCH.search(requested):
-        cut = _drop_liquid(text, _SALIVA)
-        if _WET_MOUTH.search(cut):
-            return cut
-    return text
-
-
-def _drop_liquid(text, pattern):
-    """text without the clauses the pattern finds and what hangs on them: "Drool runs down, glistening in the light." leaves nothing."""
-    def line(text):
-        sentences = []
-        for sentence in re.split(r"(?<=[.!?])\s+", text):
-            kept, cut, before = [], False, False
-            for clause in re.split(r"(?<=[,;\u2014])\s*", sentence):
-                before = bool(pattern.search(clause) and not _NEGATED.search(clause) or before and _HANGS_ON.match(clause))
-                cut = cut or before
-                if not before:
-                    kept.append(clause)
-            # drool that is still here was asked for, and its sentence may shine
-            if not cut or pattern is not _SALIVA and _SALIVA.search(sentence):
-                sentences.append(sentence)
-            elif kept:
-                sentences.append(" ".join(kept).strip().rstrip(".,;\u2014").strip() + ".")
-        return " ".join(sentences)
-    # line by line, so the section headings and the paragraph layout stay
-    return "\n".join(line(text) if pattern.search(text) else text for text in text.split("\n"))
 
 
 _POSITION_REFERENCE = "\nPosition reference, the arrangement of the bodies, who faces which way and where the camera stands. Follow it, except where the idea itself says otherwise: a facing, camera, hand or other detail the idea states wins over it:\n"
@@ -1198,17 +1149,17 @@ _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 _ANAL = re.compile(r"(?i)\b(?:anal(?:ly)?|anus|ass ?holes?|ass[- ]?fuck\w*|butt[- ]?fuck\w*|(?:in|into|inside|up) (?:her|the|his) (?:ass|anus|butt|asshole)|fucks? her (?:ass|butt|asshole))\b")
 # one act's own picture of the join; a rule written for one act and sent for another makes the video model mix them up
 _H3_SEX = {
-    "Vaginal sex, his shaft in her pussy": ("He is inside her pussy: the shaft runs from his pubic bone into her vagina, only its root and a hand's width of it showing. "
+    "vaginal": ("He is inside her pussy: the shaft runs from his pubic bone into her vagina, only its root and a hand's width of it showing. "
                 "Her pussy lips grip it, stretched just enough, folding and moving with each stroke, no gaping hole and no hard rim; say how her pussy looks: "
                 "a neat innie, the lips tucked inward in a soft seam around the shaft, pale pink only where it shows. "
                 "Each stroke is short: his hips drive forward into her and back along one line, the shaft shortening and lengthening inside her while her lips ride on it, "
                 "and its head never comes out. For the sound: a slick squelch and soft suction at the join on every stroke, wet skin sliding, her breath and moans; "
                 "thump or thud only for a body hitting what it lies on."),
-    "Anal sex, his shaft in her ass": ("This is anal sex: the shaft is in her anus, never in her pussy. Call the join her ass or her anus every time and never write pussy, vagina or lips for it. "
+    "anal": ("This is anal sex: the shaft is in her anus, never in her pussy. Call the join her ass or her anus every time and never write pussy, vagina or lips for it. "
              "Her anus is stretched in a tight ring around the shaft; her pussy just below it shows closed and empty. Only the root and a hand's width of the shaft show; "
              "each stroke is short, his hips drive forward and back along one line, the shaft shortening and lengthening inside her ass, and its head never comes out. "
              "For the sound: a slick, lubed slide at the join, skin meeting skin softly on each stroke, her strained moans and gasps."),
-    "Oral sex, his shaft in her mouth (blowjob, deepthroat)": ("This is oral sex: his shaft is in her mouth and nothing enters her pussy or her ass. Her lips are wrapped around the shaft, her cheeks hollow as she sucks, "
+    "oral": ("This is oral sex: his shaft is in her mouth and nothing enters her pussy or her ass. Her lips are wrapped around the shaft, her cheeks hollow as she sucks, "
              "and the shaft slides in and out of her mouth along one line, its head staying inside her mouth the whole clip. How deep and how rough follow the request alone. "
              "Her face, her mouth on the shaft and his pelvis stay in frame. For the sound: wet sucking and slurping at her lips, her muffled moans, breath through her nose."),
 }
@@ -1262,63 +1213,13 @@ def _drop_negations(text):
     return "\n\n".join(" ".join(sentences) for sentences in paragraphs if sentences)
 
 
-_GENITALS = {name: re.compile(rf"(?i)\b(?:{words})\b") for name, words in (
-    ("female", "vulva|labia|clitoris|clitoral|pussy|vagina|vaginal"), ("male", "penis|cock|scrotum|testicles|balls|glans|foreskin"), ("anal", "anus|anal|asshole"))}
-_CAMERA_SENTENCE = re.compile(r"(?i)^\W*(?:the )?camera\b")
-
-
-def _grounded(text, brief, tags=False):
-    """An action brief is the whole scene. A genital it never names, or a camera it never gives, is the writer's
-    invention from the template lists, and the image model draws it (a second set of genitals, a stranger's shoulder)."""
-    absent = [pattern for pattern in _GENITALS.values() if not pattern.search(brief)]
-    camera = bool(re.search(r"(?m)(?:^|[.!?]\s+)(?:The )?Camera\b", brief))
-    def unsupported(part):
-        return any(pattern.search(part) for pattern in absent)
-
-    if tags:
-        kept = [tag.strip() for tag in text.split(",") if not unsupported(tag)]
-        return ", ".join(kept) if kept else text
-    sentences = []
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if not camera and _CAMERA_SENTENCE.match(sentence):
-            continue
-        # only the clause that names the invented part goes: the act often shares its sentence
-        body, end = re.match(r"(.*?)([.!?]*)$", sentence, re.S).groups()
-        clauses = [clause for clause in re.split(r"\s*[,;]\s+", body) if not unsupported(clause)]
-        if clauses:
-            joined = re.sub(r"(?i)^(?:and|but|while|with)\s+", "", ", ".join(clauses)).strip()
-            if not joined:
-                continue
-            sentences.append(joined[0].upper() + joined[1:] + end)
-    return " ".join(sentences) if sentences else text
-
-
-def _grounded_h3(text, brief):
-    """The same guard for the H3 description body; the brief's own 'never a vulva' constraints do not count as naming one."""
-    named = re.sub(r"(?i)\b(?:never|no) (?:(?:gets|grows|has|shows) )?(?:a |an |any )?(?:penis|vulva|vagina|pussy|cock)\b", "", brief)
-    parts = re.split(r"(?m)^([a-z_]+:)[ \t]*$", text)
-    for index in range(2, len(parts), 2):
-        if parts[index - 1] in ("integrated_multimodal_description:", "detailed_description:"):
-            parts[index] = "\n" + _grounded(parts[index].strip(), named) + "\n\n"
-    return "".join(parts)
-
-
 def _positive(line):
     return " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+", line) if not _NEGATIVE.search(sentence))
 
 
-_GARMENT = re.compile(r"(?i)\b(?:bras?|bralettes?|lingerie|panties|thongs?|briefs|boxers|underwear|lace|stockings|garters?|shorts|jeans|pants|trousers|t-shirts?|shirts?|tank tops?|crop tops?|camisoles?|rompers?|bodysuits?|leotards?|sweaters?|hoodies?|jackets?|coats?|dress|skirts?|robe)\b")
 _NEGATED = re.compile(r"(?i)\b(?:no|without|not wearing|free of|bare of)\b")
 # devices a writer invents for room tone; the video model then draws them into the room. Weather, nature and the street stay: they are heard, not shown
 _AMBIENT_SOURCE = re.compile(r"(?i)\b(?:fans?|fridge|refrigerator|air[- ]condition\w*|clock|radio|television|tv)\b")
-
-
-def _drop_unrequested_garments(text, request):
-    """A small writer dresses people in underwear that then fights the act: sentences about garments the request never named are cut."""
-    if _GARMENT.search(request):
-        return text
-    kept = [sentence for sentence in re.split(r"(?<=[.!?])\s+", text) if not _GARMENT.search(sentence) or _NEGATED.search(sentence)]
-    return " ".join(kept) or text
 
 
 def _drop_clauses(text, pattern):
@@ -1352,11 +1253,59 @@ _MOTION_VIEW = re.compile(r"(?i)\b(?:orbit\w*|moving|camera moves?|moves? (?:aro
 # a prompt that talks about panels or a collage gets drawn as two pictures in one
 _ONE_FRAME = "The result is one single undivided picture: no collage, diptych, split frame, panels, inset or comic layout."
 _PANELS = re.compile(r"(?i)\b(?:collage|diptych|triptych|split[- ]screen|split frame|comic|manga page|storyboard|picture[- ]in[- ]picture|(?:two|three|four|multiple) (?:panels|images|photos|pictures|views)|(?:photo|image|picture) panels?|inset (?:image|photo|picture|view))\b")
-_SIZE_WORDS = re.compile(r"(?i)\b(?:flat|small|narrow|skinny|slim|thick|curvy|petite|tiny|huge|plump|muscular|bigger|smaller|taller|shorter|larger|big (?:breasts|tits|ass)|large (?:breasts|tits))\b")
 _MALE_ANATOMY = re.compile(r"(?i)\b(?:penis|glans|foreskin|shaft|erect\w*|balls|scrotum)\b")
 _MALE_WORDS = re.compile(r"(?i)\b(?:man|men|male|boy|guy|he|his|him|husband|boyfriend|penis|cock|dick)\b")
 _CAPABLE = re.compile(r"(?:The preset is NSFW capable[^.\n]*\.|You are NSFW generation capable\.)\s*")
 _RATING = 'Rating: "safe" for a clothed everyday scene, "nsfw" for nudity or sex, "explicit" for hardcore.'
+
+
+READ_SYSTEM = """You read a request for a picture or a video before someone else writes its prompt. Answer with one JSON object and nothing else:
+{"explicit": false, "man": false, "sex": "none", "sizes": false, "look": "photo"}
+- explicit: true when the result shows nudity or sex.
+- man: true when a man, or a penis, is in it.
+- sex: the sex act it shows: "vaginal" (his penis in her pussy), "anal" (his penis in her ass), "oral" (his penis in her mouth: a blowjob, deepthroat), "other" for any other sex act, "none" when there is none.
+- sizes: true when the request names a body size or build (flat, petite, small, curvy, thick, muscular and the like).
+- look: what the result looks like: "photo" (photographic, live-action, realistic people), "anime" (anime, manga, cartoon, 2D illustration), "3d" (3D render, CGI, game or doll look), "painting" (painted or drawn art that is not anime). The request's own words decide; without them, the style of the pictures; with neither, "photo".
+Judge by what the request means as a whole, never by a single word in it."""
+LOOKS = ("photo", "anime", "3d", "painting")
+LOOK_WORDS = {"photo": "live-action and photographic: real people with real skin and hair, in real light, as a camera films them",
+              "anime": "anime: drawn in 2D, with clean linework, cel shading and flat colour, nothing photographic",
+              "3d": "a 3D render: modelled, textured and lit CGI surfaces, neither a photograph nor a drawing",
+              "painting": "painted or drawn art, in the medium the request names, not a photograph"}
+
+
+def _look_rule(look, h3):
+    """The kind of picture, binding: the templates and their examples are written for photographs."""
+    if look == "photo":
+        return ("# The look, binding\nThe result is " + LOOK_WORDS["photo"] + ". A character, costume or name that comes from anime, games or cartoons "
+                "is played by a real person in a real costume: never drawn, anime, 3D or painted.")
+    opening = {"anime": "2D-animated, anime", "3d": "3D CG", "painting": "the painted medium, such as watercolor or oil painting"}[look]
+    return ("# The look, binding\nThe result is " + LOOK_WORDS[look] + ". The rules and examples above are written for photographs: carry them over into this medium. "
+            + (f'Every shot opens "[Shot 1] {opening}, ..." where the examples have "[Shot 1] Live-action, cinematic, ...": nothing stands before the shot mark. ' if h3 else "Name the medium first. ")
+            + "Skin, hair, fabric and light are described the way this medium draws them; no pores, lens, film grain or photographic words, "
+            "and nothing that calls the people real. A reference photo gives who the people are, drawn in this medium.")
+SEX_ACTS = ("none", "vaginal", "anal", "oral", "other")
+
+
+def _read_request(encoder, service, config, prompt, pictures, seed):
+    """What the writer is set up for, read from the request (and its first picture) by the writer model itself:
+    nudity or sex, a man in it, which sex act, size words, and the look. A saved action knows its own cast and rating."""
+    text = prompt.get("text", "")
+    for attempt in range(2):
+        reply, _ = _write(encoder, service, config, READ_SYSTEM, "Request:\n" + text, pictures, None, (seed + 31 * attempt) % (2**32 - 1) or 1, 200, .1 + .3 * attempt)
+        try:
+            read = json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
+        except ValueError:
+            continue
+        if isinstance(read, dict) and read.get("sex") in SEX_ACTS and read.get("look") in LOOKS and all(isinstance(read.get(name), bool) for name in ("explicit", "man", "sizes")):
+            break
+    else:
+        say("the writer could not read the request; it is written as a realistic picture, with every rule kept.", "warn")
+        read = {"explicit": True, "man": True, "sex": "other", "sizes": True, "look": "photo"}
+    if prompt.get("action"):
+        family, label = prompt["action"].split(": ", 1)
+        read["explicit"], read["man"] = _is_explicit(prompt), _male_present(prompt)
+    return read
 
 
 def _male_present(prompt):
@@ -1665,11 +1614,14 @@ LINT = """You are a strict script editor. Someone else wrote the draft below for
 
 Work through it in writing, each line a few words only, since the verdict at the end is what counts:
 1. List every action and spoken line the request wants on screen, then every look, garment, colour, count, side, object, place and camera instruction it gives for what is on screen, one per line, and after each write "shown", "missing" or "different: " with what the draft has instead. Other words for the same thing count as shown. An action counts as shown only when the draft has it happen on screen; that its people or objects are in the picture, or that it is already over, is not enough.
-2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
+2. Then read the draft as a viewer: name what contradicts itself, happens in an impossible order, is said by the wrong person, is done twice, or is an added event, person or spoken line the request does not have. An added garment on someone the request has naked, sweat, drool or wetness the request never asked for, a genital nobody in the request has, and a look that is not the request's (live-action against anime, 3D or painted) are faults too. Added light, texture, sound, small gestures and camera detail are welcome and no fault.
 
 3. The request may say how things stand at the start and at the end, what holds for the whole video, and what belongs to other clips. Those are there so you understand the clip: what stands so at the start is not acted out, and what belongs to another clip is a fault only when the draft shows it happening.
 
 End with the heading VERDICT on a line of its own. Under it write one line per real fault, worst first, at most three: the request's own words it goes against in quotation marks, then exactly what to change. Leave out matters of taste and anything you cannot quote the request for. A draft that shows everything gets only the word OK, and many drafts do."""
+PICTURE_LINT = (LINT.replace("for a video model", "for a picture model").replace("whether the film made from the draft alone", "whether the picture made from the draft alone")
+                .replace("every action and spoken line the request wants on screen", "every person, pose and action the request wants in the picture")
+                .replace(", happens in an impossible order, is said by the wrong person, is done twice,", ", cannot be seen in one still picture,"))
 FIX = """You correct a draft from an editor's notes. Reply with the whole corrected draft and nothing else.
 - Put every note right where it belongs in the order of events, in the style of the text around it. Where a note goes against the request, follow the request.
 - A missing action is written out as it happens. To make room, shorten descriptions of things that do not move, never another action.
@@ -1721,7 +1673,7 @@ def _mask_note(focus):
     return note + "]"
 
 
-def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0, seed=0):
+def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0, seed=0, look=""):
     """The writer's system prompt: the family template, then only the facts of this request."""
     seconds = float(context.get("duration") or 5)
     text = _without_length_rules(service.SAMURAI_PRESETS[preset]["text"].replace("{video_seconds}", f"{seconds:.2f}"), length)
@@ -1804,6 +1756,8 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
     if sections:
         parts.append("# This call\nWrite only these sections, each with its heading: " + ", ".join(sections)
                      + ". The other sections are written by a separate call; do not write them.")
+    if look and context["family"] != "anima":
+        parts.append(_look_rule(look, context["family"] == "minimax_h3"))
     if style_prefix:
         parts.append(f"Always start with: {style_prefix}.")
     # an image or video model reads "no excess hair" as "excess hair": every prompt only says what is there
@@ -1876,7 +1830,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Boolean.Input("thinking", default=True,
                            tooltip="On lets the enhancer think before writing: slower, and clearly better on anything dense. Retries never think."),
                     io.Boolean.Input("checks", default=True,
-                           tooltip="Strict runs the prompt lint and the H3 section syntax. Off keeps whatever came back."),
+                           tooltip="On: the prompt lint, the H3 section syntax, and for an idea a fresh look by the same model that puts right what the prompt lost, added or got wrong. Off keeps whatever came back."),
                     io.Combo.Input("retries", options=["off", "1", "2", "3"], default="1",
                            tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
                     io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True, display_mode=io.NumberDisplay.slider,
@@ -1961,6 +1915,8 @@ class ImagePromptWriter(io.ComfyNode):
         mismatch = (f"{preset} is a {preset_family} template, the pipe is {pipe['family']}"
                     if preset_family and preset_family != pipe["family"] else "")
         encoder = service.SAMURAI_PromptEnhancer()
+        # the writer stays open for every call of this write: the reading, the slots, the prompt and its checks
+        encoder.resident = {}
         picked = []
         if prompt.get("source") == "idea" and randomize.has_slots(prompt["text"]):
             text, picked = randomize.fill(prompt["text"], int(seed), lambda request: _write(encoder, service, writer_model, randomize.LIST_SYSTEM, request, [], None,
@@ -1972,10 +1928,10 @@ class ImagePromptWriter(io.ComfyNode):
         sound_sections = [name for name in sections or () if name in ("overall_soundscape", "non_diegetic_music")]
         picture_sections = [name for name in sections or () if name not in sound_sections]
         negative = (prompt.get("avoid") or "").strip()
-        explicit, male = _is_explicit(prompt), _male_present(prompt)
-        sized = bool(_SIZE_WORDS.search(prompt.get("text", "")))
+        read = _read_request(encoder, service, writer_model, prompt, images[:1], int(seed))
+        explicit, male, sized = read["explicit"], read["man"], read["sizes"]
         system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words, seed=seed,
-                                   brief=False, idea=prompt.get("text", "") if prompt.get("source") == "idea" else "",
+                                   brief=False, idea=prompt.get("text", "") if prompt.get("source") == "idea" else "", look=read["look"],
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
         sound_base = _system_text(service, preset, context, "", sound_sections, negative, explicit, male, sized, length=length_words) if sound_sections else ""
         user_text = prompt["text"]
@@ -1998,7 +1954,7 @@ class ImagePromptWriter(io.ComfyNode):
                 # without this a small writer adds garments that then contradict the act
                 user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
         # the old hard-appended notes are instructions now: the writer says these things in its own words.
-        if explicit and _SEX_REQUEST.search(requested):
+        if explicit and read["sex"] != "none":
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
                           "Wetness stays a small, local detail at the join, no more. "
                           "Never write drops, drips, strings, foam, ooze, caking, pools or a wet sheen anywhere else, and never call the skin, face, chin, chest, thighs, body or place wet.")
@@ -2007,9 +1963,8 @@ class ImagePromptWriter(io.ComfyNode):
                               "the whole thing firm and attached. When the shaft is named again later it is still that same one, not a second one. "
                               "Below the base hangs only the scrotum, a single loose pouch with two testicles; nothing else protrudes there.")
             if cls.H3 and male:
-                user_text += (" Read the request for which act it means, by what it describes and never by a single word, and write the join of that act only; "
-                              "a join written for another act makes the video model mix them up.\n" + "\n".join(f"- {act}: {words}" for act, words in _H3_SEX.items())
-                              + "\n" + _H3_SEX_SHARED)
+                # the reading named the act; another act's join in the request makes the video model mix them up
+                user_text += " " + (_H3_SEX[read["sex"]] if read["sex"] in _H3_SEX else "Write the join of the act the request describes.") + " " + _H3_SEX_SHARED
         if pipe["family"] == "krea2" and _krea_pose_locked(prompt.get("text", "")):
             user_text += "\n\nThis edit keeps the photo's pose: write the subject in the exact pose, hand positions and framing of <Picture 1>, and invent no new pose."
         # with its own sound call the picture writer never sees the sound: a small writer draws whatever it reads, a humming fridge included
@@ -2063,7 +2018,6 @@ class ImagePromptWriter(io.ComfyNode):
         if picture_count and (mode == "ref2va" if cls.H3 else pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS):
             user_text += _LIKENESS
             if cls.H3:
-                encoder.resident = {}
                 try:
                     people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
                 finally:
@@ -2086,8 +2040,8 @@ class ImagePromptWriter(io.ComfyNode):
             saved = _WRITTEN[request_key]
             result = evolve(pipe, artifacts={"text": saved["text"], "writer": {**saved["writer"], "context": context, "reused": True}},
                             invalidate=("positive", "negative"))
+            encoder.release()
             return io.NodeOutput(result, saved["text"])
-        encoder.resident = {}
         try:
             records = []
             feedback = ""
@@ -2120,24 +2074,22 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _clean_tags(text)
                 elif not cls.H3:
                     text = _drop_negations(text)
-                    if explicit:
-                        text = _drop_unrequested_garments(text, prompt.get("text", ""))
-                if prompt.get("source") == "idea" and not cls.H3:
-                    text = _grounded(text, user_text, tags=pipe["family"] == "anima")
-                text = _drop_unasked_liquids(text, requested, pipe["family"] == "anima")
+                if prompt.get("source") == "idea" and checks and not cls.H3 and text.strip():
+                    say("writer: a fresh look at the prompt.")
+                    before = text
+                    text, notes = reviewed(_write, encoder, service, writer_model, requested + "\n\nThe look: " + LOOK_WORDS[read["look"]], text, attempt_seed,
+                                           lambda fixed: len(fixed.split()) > .6 * len(before.split()), PICTURE_LINT)
+                    if notes:
+                        say(f"writer: {len(notes)} point{'s' if len(notes) != 1 else ''} looked at again.")
                 audio_text, undefined = "", False
                 if cls.H3 and text.strip():
                     text = _H3_EMPTY_REF.sub("", _h3_headings(text, mode))
                     # the repair below fills a bare line in, which says nothing about the person
                     undefined = mode == "ref2va" and picture_count and not re.search(r"(?m)^subject_definitions:\s*\S", text)
-                    if prompt.get("source") == "idea":
-                        text = _grounded_h3(text, user_text)
-                    if explicit and not _GARMENT.search(prompt.get("text", "")):
-                        text = _drop_clauses(text, _GARMENT)
                     if prompt.get("source") == "idea" and checks:
                         say(" H3 writer: a fresh look at the picture.")
                         before = text
-                        text, notes = reviewed(_write, encoder, service, writer_model, _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + ("\n\n" + note if note else ""),
+                        text, notes = reviewed(_write, encoder, service, writer_model, _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + "\n\nThe look: " + LOOK_WORDS[read["look"]] + ("\n\n" + note if note else ""),
                                                text, attempt_seed,
                                                lambda fixed: len(fixed.split()) > .6 * len(before.split()) and all(mark in fixed for mark in re.findall(r"(?m)^\w+:|\[Shot 1\]", before))
                                                and fixed.count("<d>") == fixed.count("</d>") == len(re.findall(r"<d>\s*\[", fixed)))

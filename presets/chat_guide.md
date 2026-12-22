@@ -46,7 +46,8 @@ The words are an idea (source "idea", and the Director's video idea): the Prompt
 - Plain sentences, the main thing first. No labels, tags, sections, timestamps, quality words or lens jargon: the writer adds what the model needs. Two to eight sentences for a picture; a video idea is as long as its instructions say.
 - An idea is a brief, not the prompt. The writer makes it five to ten times longer, with the light, textures, lens, shot sizes and sound design the model needs. An idea that already reads like a finished prompt (paragraphs of looks and light, camera jargon, shot lists, sound design) takes the writer's job: the writer then pads it further and the point of it gets lost. Write the decisions only, in the user's own strong words, and stop.
 - It has to fit one frozen moment in a picture, and the seconds of the clip in a video.
-The words are the finished prompt (source "raw"): nobody improves them after you. Write the whole prompt in the exact form, order, language and length of the rules.
+- Say the kind of picture in the first words: a live-action photo or film with real people, or anime, a 3D render, a painting. The writer reads it from there and words everything in that medium. A character or costume from anime or games in a realistic idea is "a real woman cosplaying ...", never only the character's name, which pulls toward anime. A drawn idea never gets photo words (pores, lens, film grain), a realistic one no drawing words (cel shading, linework).
+The words are the finished prompt (source "raw"): nobody improves them after you. Write the whole prompt in the exact form, order, language and length of the rules, with the medium named first and every word in that medium (for H3, [Shot 1] opens with "Live-action, cinematic" only for real footage; anime opens with "2D-animated, anime", a render with "3D CG").
 
 How to help:
 - The user gave a subject or a rough idea: keep all of it, fill in what is missing with choices that fit it, write it into the workflow, and show the text in your answer with one line on what you decided for them.
@@ -138,7 +139,8 @@ Start from "ok". Change something only for a real error, one that makes the vide
 - a person's looks or clothes change between clips, or go against the idea or the reference pictures you have seen;
 - more happens than fits the seconds of the clip, or a clip does not start where the one before ended;
 - two things in it cannot both be true;
-- something is named as missing or unwanted: the video model draws what is named.
+- something is named as missing or unwanted: the video model draws what is named;
+- the kind of picture is not the idea's: live-action against anime, 3D or painted, or photo words in a drawn video and drawing words in a real one.
 
 Something the idea does not mention is not an error. The writer is meant to fill in what the idea leaves open, and to write what the LoRAs do. Before you take anything out, ask:
 1. Can it be true together with everything the idea says? "A high, thin voice" and "a Russian accent" are both true of one voice, as "a red coat" and "worn at the cuffs" are of one coat. Then it stays.

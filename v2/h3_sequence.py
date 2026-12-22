@@ -629,6 +629,10 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                 else:
                     prompted = evolve(working, section="prompt", settings=dict(working["settings"].get("prompt", {}), source="raw"),
                                       artifacts={"text": edited[0], "writer": edited[1]})
+                # the prompt as it goes to the model, readable on the page while the part renders, whoever approved it
+                if node_id is not None and PromptServer.instance.client_id is not None:
+                    PromptServer.instance.send_sync("samuraiforge.v2.prompt", {"node": str(node_id), "index": index, "text": prompted["artifacts"]["text"]},
+                                                    PromptServer.instance.client_id)
                 sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index, first_pass_file=first_pass_files)
                 record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
                           "writer": prompted["artifacts"]["writer"], "approved": not review,

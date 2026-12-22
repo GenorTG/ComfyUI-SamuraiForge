@@ -7,7 +7,7 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs, randomize
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _EXPLICIT, _GARMENT, _POSITION_REFERENCE, _action_text, _drop_clauses, _drop_unasked_liquids, _named_act, _people,
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _POSITION_REFERENCE, _action_text, _drop_clauses, _named_act, _people,
                         _services, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
 
@@ -60,7 +60,7 @@ SHEET = """You check a fact sheet that someone else made from a user's video pro
 
 The sheet never holds actions, events, spoken words, sounds, camera moves or things that only turn up later; a person's voice (pitch, timbre, pace, accent) is part of who they are and does belong under CHARACTERS. They are left out on purpose and written elsewhere: their absence is no fault, and one that is in the sheet is a fault to take out.
 
-Work through it in writing: list every descriptive fact of the prompt (hair, glasses, clothes, colours, age, body, place, weather, time of day, light, film look) and whose it is, one per line, and after each write "there", "missing" or "different: " with what the sheet has. Looks the prompt leaves open are filled in by the sheet, which is welcome as long as they contradict nothing.
+Work through it in writing: list every descriptive fact of the prompt (hair, glasses, clothes, colours, age, body, place, weather, time of day, light, film look) and whose it is, one per line, and after each write "there", "missing" or "different: " with what the sheet has. Looks the prompt leaves open are filled in by the sheet, which is welcome as long as they contradict nothing. Two inventions are faults all the same: a garment on people the prompt has naked, and sweat, drool, oil or wetness the prompt never asked for. LOOK has to be the prompt's kind of picture: live-action and photographic, or anime, 3D or painted, as the prompt or its pictures have it.
 
 End with the heading VERDICT on a line of its own. Under it write one line per real fault: the prompt's own words in quotation marks, then what to change under CHARACTERS, PLACE or LOOK. A right sheet gets only the word OK."""
 
@@ -407,11 +407,6 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                 clip.update(lines=share, shows="")
         for name in ("characters", "place", "look"):
             planned[name] = _drop_clauses(without_views(planned.get(name, "")), _UNKNOWN)
-        # the clip writer takes the plan as the request, so what the plan invents is cut here
-        planned["characters"] = _drop_unasked_liquids(planned["characters"], script, False)
-        bare = _EXPLICIT.search(script) and not _GARMENT.search(script)
-        if bare:
-            planned["characters"] = _drop_clauses(planned["characters"], _GARMENT)
         planned = with_looks(planned, looks, cast)
         always, clips = [lines[number - 1] for number in planned.pop("always")], planned.pop("clips")
         def headed():
@@ -440,7 +435,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     planned["parts"] = parts
     heard = sorted({word.lower() for word in _AMBIENT_SOURCE.findall(script + " " + planned["place"])})
     planned["soundscape"] = _unheard(planned.get("soundscape", ""), heard)
-    planned["drafting"] = {"story": story, "shared": shared, "always": always, "told": told, "clips": specs, "script": script, "bare": bool(bare), "heard": heard}
+    planned["drafting"] = {"story": story, "shared": shared, "always": always, "told": told, "clips": specs, "script": script, "heard": heard}
     return planned
 
 
@@ -500,10 +495,6 @@ def draft(pipe, part, index, before, writer_model, seed):
     # the writer of the final prompt reads the clip in the plan's words; the user's own words for it go along and decide, so nothing of them is retold away
     if own:
         drafted["text"] += "\nThe user's own words for this clip, which decide what it shows and how: " + " ".join(own)
-    # the clip writer would take sweat or drool from the plan as asked for
-    drafted["text"] = _drop_unasked_liquids(drafted["text"], drafting["script"], False)
-    if drafting["bare"]:
-        drafted["text"] = _drop_clauses(drafted["text"], _GARMENT)
     if drafted.get("sound"):
         drafted["sound"] = _unheard(drafted["sound"], drafting["heard"])
     return {**part, **drafted, "ends": fields.get("end", "")}

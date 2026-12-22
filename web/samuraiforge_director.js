@@ -1008,7 +1008,8 @@ function director(node) {
           if (!loras) return "";
           return "\nAuto LoRAs: " + (loras.map((entry) => `${entry.name} ${entry.strength}${entry.why ? ` (${entry.why})` : ""}`).join(", ") || "none fit this part");
         };
-        const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)") + picked(index)).join("\n\n");
+        const sent = (index) => state.livePrompts?.[index] ? `\n\nThe full prompt sent to the model for clip ${index + 1}:\n${state.livePrompts[index]}` : "";
+        const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)") + picked(index) + sent(index)).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
       } else {
@@ -1369,10 +1370,11 @@ function director(node) {
       note(`${clock(span.start / FPS)} to ${clock((span.start + span.frames) / FPS)} · ${partMode(model, index)}${span.overlap ? ` · replays ${(span.overlap / FPS).toFixed(1)} s of what came before` : ""}`),
       note(automatic() ? "Each run plans the clips anew from its seed. To change what happens here, change the video prompt, or tick a question to correct the plan or a prompt while it runs." : "Every clip of an edited video uses the same prompt.")];
     if (part.text) page.push(heading("Planned in the last run"), note(part.text));
-    const used = state.prompts[index];
+    // the running part's prompt arrives as it goes to the model; the saved one once the run is over
+    const live = state.livePrompts?.[index], used = live || state.prompts[index];
     if (used) {
-      const box = element("details", "");
-      box.append(element("summary", "cursor:pointer", { textContent: "Prompt used in the last run" }),
+      const box = element("details", "", { open: Boolean(live) });
+      box.append(element("summary", "cursor:pointer", { textContent: live ? "Full prompt sent to the model in this run" : "Prompt used in the last run" }),
         element("textarea", FIELD + ";height:180px;margin:6px 0", { value: used, readOnly: true }));
       page.push(box);
     }
@@ -1669,6 +1671,7 @@ function director(node) {
       clipVideo.style.display = "none";
       state.live = [];
       state.liveLoras = [];
+      state.livePrompts = [];
     },
     // a finished part: its card in the clips pane, and played at once while the
     // next part is being written and sampled
@@ -1680,6 +1683,10 @@ function director(node) {
     },
     loras(detail) {
       (state.liveLoras = state.liveLoras || [])[detail.index] = detail.loras;
+      refresh();
+    },
+    prompt(detail) {
+      (state.livePrompts = state.livePrompts || [])[detail.index] = detail.text;
       refresh();
     },
     started() { self.clearLive(); },
@@ -1729,6 +1736,9 @@ app.registerExtension({
     });
     api.addEventListener("samuraiforge.v2.loras", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.loras(detail);
+    });
+    api.addEventListener("samuraiforge.v2.prompt", ({ detail }) => {
+      for (const entry of directors) if (String(entry.node.id) === detail.node) entry.prompt(detail);
     });
     api.addEventListener("samuraiforge.v2.director_run", ({ detail }) => {
       for (const entry of directors) if (String(entry.node.id) === detail.node) entry.started();
