@@ -136,6 +136,10 @@ function buildChat() {
 
   // a picture grows its bubble by up to 220 px once it has loaded
   const atEnd = (slack = 60) => list.scrollHeight - list.scrollTop - list.clientHeight < slack;
+  // a chat opened while the tab is hidden has no height to scroll yet: it keeps to its end until the user scrolls up
+  let stick = true;
+  list.addEventListener("scroll", () => { stick = atEnd(); });
+  new ResizeObserver(() => { if (stick) list.scrollTop = list.scrollHeight; }).observe(list);
 
   const lastAsk = () => chat.messages.findLastIndex((message) => message.role === "user" && !message.kind);
   const offerRetry = () => { judge.style.display = busy || chat.task === "loras" ? "none" : ""; again.style.display = !busy && chat.task !== "loras" && lastAsk() >= 0 ? "" : "none"; };
@@ -146,7 +150,7 @@ function buildChat() {
     const body = element("div"), thoughts = element("details", "font-size:11px;opacity:.7;margin-bottom:4px"), inner = element("div", "max-height:220px;overflow:auto");
     thoughts.append(element("summary", "cursor:pointer", { textContent: "Thinking" }), inner);
     box.append(thoughts, body);
-    for (const picture of message.pictures || []) box.append(element("img", "display:block;max-width:100%;max-height:220px;border-radius:6px;margin-top:5px", { src: picture, onload: () => { if (atEnd(300)) list.scrollTop = list.scrollHeight; } }));
+    for (const picture of message.pictures || []) box.append(element("img", "display:block;max-width:100%;max-height:220px;border-radius:6px;margin-top:5px", { src: picture, onload: () => { if (stick || atEnd(300)) list.scrollTop = list.scrollHeight; } }));
     box.paint = () => {
       const { answer, thinking } = split(message.text);
       thoughts.style.display = thinking ? "" : "none";
@@ -176,6 +180,7 @@ function buildChat() {
   function redraw() {
     list.replaceChildren(...chat.messages.map(bubble));
     if (!chat.messages.length) list.append(element("div", "opacity:.6;padding:10px", { textContent: EMPTY[chat.task] || EMPTY.talk }));
+    stick = true;
     list.scrollTop = list.scrollHeight;
     task.value = chat.task;
     askFirst.holder.style.display = chat.task === "workflow" ? "" : "none";
