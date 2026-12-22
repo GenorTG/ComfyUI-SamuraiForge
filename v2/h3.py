@@ -26,7 +26,7 @@ from comfy_extras import nodes_minimax_h3 as core
 from comfy_extras import nodes_hunyuan, nodes_custom_sampler, nodes_audio, nodes_upscale_model
 from .. import frame_buffer, minimax_decode, video_save, unified_loader as loader
 from . import live
-from .performance import chunk_attention, chunk_feed_forward
+from .performance import chunk_attention, chunk_feed_forward, sol_model
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
 from .image import CLOSEST, closest_aspect, pick_random, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
@@ -468,11 +468,17 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
     return callback
 
 
+def sparse(pipe, model, first):
+    """The model a pass samples with: Sol where Experimental Speedup asks for it on this pass."""
+    speedup = pipe["settings"].get("speedup", {})
+    sol = speedup.get("sol_attention") and speedup.get("sol_when") in ("both passes", "first pass only" if first else "second pass only")
+    return sol_model(model, speedup) if sol else model
+
+
 def sample(pipe, seed=0, steps=30, cfg=1.0, sampler_name="euler", scheduler="simple", shift_video=12.0, shift_audio=3.0, start_sigma=None):
     checked(pipe)
     model, positive, negative, latent = require(pipe, "model", "positive", "negative", "latent")
-    # Experimental Speedup may keep one pass dense: take that pass's model
-    model = pipe["artifacts"].get("sol_first_model" if start_sigma is None else "sol_refine_model") or model
+    model = sparse(pipe, model, start_sigma is None)
     # a leftover encoder can starve the sampler; the model comes back from the patcher
     if comfy.model_management.get_free_memory() < 1 << 30:
         free_vram()

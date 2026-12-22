@@ -11,7 +11,7 @@ from comfy_extras.nodes_sparse_attention import BlockSparseAttention
 from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
 
 from .. import preview_decoder, preview_override
-from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, patch_models, require, second_pass_model
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, patch_models, require
 from ..console import say
 
 Pipe = io.Custom(PIPE)
@@ -161,6 +161,12 @@ class PreviewSettings(io.ComfyNode):
 BACKENDS = {"pytorch attention": "pytorch", "comfy kitchen int8": "comfy_kitchen_int8", "sage attention": "sage", "sage attention 3": "sage3"}
 
 
+def sol_model(model, speedup):
+    """`model` with Sol sparse attention, a fresh patch for each sampling so nothing of one run's attention carries into the next."""
+    return BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": speedup["sol_tau"]}, speedup["sol_start_percent"], speedup["sol_end_percent"],
+                                        extra_tokens=speedup["sol_extra_tokens"], sink_conditioning="exact_kv_and_rows", verbose=speedup.get("log_to_console", True)).args[0]
+
+
 class H3Speedup(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -199,24 +205,14 @@ class H3Speedup(io.ComfyNode):
         if sol_attention and pipe["settings"].get("performance", {}).get("sparse_attention"):
             raise ValueError("Turn off sparse_attention on the Performance node to use Sol attention: one sparse method at a time.")
 
-        def sparse(model):
-            return BlockSparseAttention.execute(model, {"selection": "sol-attn", "tau": sol_tau}, sol_start_percent, sol_end_percent,
-                                                extra_tokens=sol_extra_tokens, sink_conditioning="exact_kv_and_rows", verbose=log_to_console).args[0]
-        # a pass that runs dense needs the model without the sparse wrapper; the refine pass keeps its own LoRAs
-        artifacts.update(sol_first_model=None, sol_refine_model=None)
-        if sol_attention:
-            staged = evolve(pipe, artifacts=artifacts)
-            if sol_when == "both passes":
-                artifacts.update(patch_models(staged, sparse))
-            elif sol_when == "first pass only":
-                artifacts["sol_first_model"] = sparse(artifacts["model"])
-            else:
-                artifacts["sol_refine_model"] = sparse(second_pass_model(staged))
         settings = {"sol_attention": sol_attention, "sol_when": sol_when, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
-                    "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass}
+                    "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass,
+                    "log_to_console": log_to_console}
         if log_to_console:
             say("experimental speedup: " + ", ".join(f"{key}={value}" for key, value in settings.items()))
-        return io.NodeOutput(evolve(pipe, "speedup", settings, artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
+        # the pipe keeps the plain model: each pass takes Sol on at sampling, on top of the LoRAs and preview it runs with
+        return io.NodeOutput(evolve(pipe, "speedup", settings, artifacts, invalidate=("images", "audio", "video")),
+                             sol_model(artifacts["model"], settings) if sol_attention else artifacts["model"])
 
 
 NODES = [Performance, PreviewSettings, H3Speedup]

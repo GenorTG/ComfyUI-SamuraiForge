@@ -155,7 +155,7 @@ Collects the H3 sampling settings, including the first-pass/refine split and sig
 
 ### `SAMURAI_V2_H3_SPEEDUP` — Samurai Forge V2 · MiniMax H3 · Experimental Speedup
 
-Optional MiniMax H3 speedups, all off by default. Place it after Performance and Live Preview and before Encode, with no model wire into Encode, Sample or Refine. Compare the same seed with it bypassed.
+Optional MiniMax H3 speedups, all off by default. Place it after Performance and Live Preview and before Encode, with no model wire into Encode, Sample or Refine. Compare the same seed with it bypassed. Sol is put on each pass when it samples, on top of that pass's LoRAs and preview.
 
 **Required:** `sol_attention`, `sol_when`, `sol_tau`, `sol_start_percent`, `sol_end_percent`, `sol_extra_tokens`, `attention_backend`, `keep_models_for_first_pass`, `log_to_console`  
 **Optional:** `pipe`, `model`  
