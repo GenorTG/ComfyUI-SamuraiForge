@@ -19,6 +19,7 @@ import inspect
 import os
 import re
 import struct
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -2150,15 +2151,35 @@ def _api_post(url, kind, key, payload, timeout=900):
 API_PAUSES = (3, 6, 10, 15, 25)
 
 
-def _api_ask(url, kind, key, payload, pause):
-    """`_api_post` for a server that may be busy; `pause(seconds)` waits between the tries and may raise to stop."""
+def _api_waiting(post, stop):
+    """`post()` on a thread of its own, so `stop()` can raise while the answer is awaited; a request left behind times out by itself."""
+    done = {}
+
+    def run():
+        try:
+            done["data"] = post()
+        except Exception as error:
+            done["error"] = error
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    while worker.is_alive():
+        worker.join(.5)
+        stop()
+    if "error" in done:
+        raise done["error"]
+    return done["data"]
+
+
+def _api_ask(url, kind, key, payload, pause, stop=lambda: None):
+    """`_api_post` for a server that may be busy; `pause(seconds)` waits between the tries and may raise to stop,
+    and `stop()` is called while an answer is awaited and may raise to stop too."""
     for seconds in API_PAUSES:
         try:
-            return _api_post(url, kind, key, payload)
+            return _api_waiting(lambda: _api_post(url, kind, key, payload), stop)
         except ApiBusy as error:
             say(f"the API server is busy or restarting, asking again in {seconds} s.", "warn")
             pause(seconds, error)
-    return _api_post(url, kind, key, payload)
+    return _api_waiting(lambda: _api_post(url, kind, key, payload), stop)
 
 
 def _pause_run(seconds, _error):
@@ -2656,15 +2677,26 @@ class SAMURAI_PromptEnhancer:
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
         say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
-        data = _api_ask(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload, _pause_run)
+        data = _api_ask(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload, _pause_run,
+                        comfy.model_management.throw_exception_if_processing_interrupted)
         if kind == "anthropic":
             parts = data.get("content") or []
-            return _drop_reasoning("".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip())
-        message = (data.get("choices") or [{}])[0].get("message") or {}
-        content = message.get("content")
-        if isinstance(content, list):
-            return _drop_reasoning("".join(part.get("text", "") for part in content if isinstance(part, dict)).strip())
-        return _drop_reasoning((content or "").strip()) or (message.get("reasoning_content") or "").strip()
+            text = _drop_reasoning("".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip())
+            ended = data.get("stop_reason")
+        else:
+            choice = (data.get("choices") or [{}])[0]
+            message, ended = choice.get("message") or {}, choice.get("finish_reason")
+            content = message.get("content")
+            if message.get("refusal"):
+                raise ValueError(f"[Samurai Forge] the API model refused: {str(message['refusal'])[:300]}")
+            text = (_drop_reasoning("".join(part.get("text", "") for part in content if isinstance(part, dict)).strip()) if isinstance(content, list)
+                    else _drop_reasoning((content or "").strip()) or (message.get("reasoning_content") or "").strip())
+        # an empty or refused answer fails the run here instead of passing on as a prompt
+        if not text:
+            raise ValueError(f"[Samurai Forge] the API model returned no text (stop reason: {ended or 'none given'}).")
+        if any(text.lower().startswith(marker) for marker in REFUSAL_MARKERS):
+            raise ValueError(f"[Samurai Forge] the API model refused: {text[:300]}")
+        return text
 
     # ------------------------------------------------------------------ #
     # GGUF / llama.cpp engine
