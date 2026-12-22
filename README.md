@@ -256,6 +256,8 @@ ComfyUI launch options that helped on an RTX 3080 Laptop GPU:
 
 ## Documentation
 
+- [docs/MODELS.md](docs/MODELS.md): settings per model and checkpoint, edit jobs and their presets
+- [docs/AUTOMATION.md](docs/AUTOMATION.md): queueing the workflows and the Director from another app or agent
 - [docs/NODES.md](docs/NODES.md): every node and input
 - [docs/PIPE.md](docs/PIPE.md): what the pipe carries and when stages rerun
 - [docs/V2.md](docs/V2.md): the V2 suite
