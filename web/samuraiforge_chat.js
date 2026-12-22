@@ -18,11 +18,11 @@ const workName = (work) => (work ? work.slice(work.indexOf("/") + 1).split("#")[
 const JUDGE = "Judge the newest result: what came out as asked, what did not, and the new wording or setting for it.";
 // a request that wants something done, not only said
 const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix)\b/i;
-const closing = () => `If everything is there, finish with a message to the user: what you changed, field by field, the idea or prompt you wrote in two or three sentences, ${usesReferences() ? "what you took from each picture, " : ""}and anything still open. Do not write an action block then.`;
-const check = (request, changed) => `[Check before you finish. The user's request was: "${request}"
+// a small model says what it will change and then changes nothing: it is asked once, out of sight
+const check = (request) => `[Nothing in the workflow was changed yet. The user's request was: "${request}"
 The workflow now:
 ${state()}
-Compare them part by part. New clothes and the new scene belong in the prompt text${usesReferences() ? "; a description says who is in the photo; masks stay as they are" : ""}. If something the user asked for is missing or does not fit, change it now with an action block. ${changed ? closing() : "If nothing was to be changed, answer only: OK"}]`;
+Make the changes it asks for now, with an action block.]`;
 
 const element = (tag, css = "", props = {}) => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 
@@ -339,10 +339,10 @@ function buildChat() {
 
   const rulesOf = (source) => JSON.stringify(promptKind(source));
   /** Has the model read how a prompt for this workflow is written before it writes one. A local model has no room for a template it does not have to follow itself. */
-  async function rulesFirst(target, source) {
+  async function rulesFirst(target, source, why = "[Nothing was changed yet: read how the text is written here, then write all of these actions again by it.]") {
     const kind = promptKind(source);
     if (!["idea", "raw"].includes(kind.source) || target.rules === rulesOf(source) || (kind.source === "idea" && !outside(target))) return false;
-    add({ role: "user", kind: "action", text: `[Nothing was changed yet: read how the text is written here, then write all of these actions again by it.]\n\n${await promptRules(source)}`, shown: "✓ Read the prompt rules of this workflow" }, target);
+    add({ role: "user", kind: "action", text: `${why}\n\n${await promptRules(source)}`, shown: "✓ Read the prompt rules of this workflow" }, target);
     target.rules = rulesOf(source);
     return true;
   }
@@ -456,7 +456,11 @@ function buildChat() {
         // whatever was shown earlier in the talk may no longer be among the pictures that go along
         seen.clear();
         await lookFirst(here, "The references it was made from, to compare the result with.", keptPictures() - 1, "");
-      } else if (working && WANTS_WORK.test(text)) await lookFirst(here, "The references as they are now, for you to look at before you write.");
+      } else if (working && WANTS_WORK.test(text)) {
+        await lookFirst(here, "The references as they are now, for you to look at before you write.");
+        // the rules before the first word, so nothing is written twice
+        await rulesFirst(here, undefined, "[How the text is written here, for when you write it.]");
+      }
       for (let step = 0; step < MAX_STEPS; step++) {
         const { message, ended } = await reply(here, controller.signal, step && here.messages[here.messages.length - 1].kind !== "nudge" ? text : "", text, asking ? "ask" : "");
         if (asking && ended === "done") {
@@ -475,10 +479,10 @@ function buildChat() {
         const same = JSON.stringify(actions);
         if (actions.length && same === last) { actions = []; message.text = ""; }
         last = same;
-        if (!actions.length && ended === "done" && working && !nudged && (changes.before.size || WANTS_WORK.test(text))) {
-          // a small model talks about a change, or forgets a part of it: ask once, out of sight
+        // a chat that made its changes ends with its summary; checking it again only had it write the same prompt anew
+        if (!actions.length && ended === "done" && working && !nudged && !changes.before.size && WANTS_WORK.test(text)) {
           nudged = true;
-          here.messages.push({ role: "user", kind: "nudge", text: check(text, changes.before.size > 0), shown: "" });
+          here.messages.push({ role: "user", kind: "nudge", text: check(text), shown: "" });
           continue;
         }
         if (!actions.length) { note = ended === "stopped" ? status.textContent : ""; break; }
