@@ -209,7 +209,7 @@ function director(node) {
   const settingsFull = element("div", "display:none;flex:1;min-height:0;overflow:auto;padding:12px;gap:10px;flex-direction:column");
   const settingsNav = element("div", "display:flex;gap:4px;flex-wrap:wrap;flex:none");
   const settingsBody = element("div", "display:flex;flex-direction:column;gap:8px");
-  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], previewPane: "plan", clip: null, plan: null };
+  const state = { selected: { type: "part", index: 0 }, playhead: 0, zoom: 0, tab: "inspect", view: "plan", centre: "write", result: null, prompts: [], durations: {}, playing: 0, live: [], runLog: [], previewPane: "plan", clip: null, plan: null };
   const auto = () => section("auto");
   const scene = () => section("scene");
   const mode = () => scene().mode || "";
@@ -965,9 +965,9 @@ function director(node) {
     state.previewPane = name;
     paintPreviewTabs(); refresh();
   };
-  const previewTabBar = ["plan", "clips"].map((name) => {
-    const control = button({ plan: "Plan text", clips: "Finished parts" }[name],
-      name === "plan" ? "The plan and every part's prompt" : "The parts already rendered",
+  const previewTabBar = ["plan", "clips", "log"].map((name) => {
+    const control = button({ plan: "Plan text", clips: "Finished parts", log: "Run log" }[name],
+      { plan: "The plan and every part's prompt", clips: "The parts already rendered", log: "What the run did and does now: writing, checks, sampling" }[name],
       () => previewPane(name));
     return [name, control];
   });
@@ -1023,6 +1023,10 @@ function director(node) {
         const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)") + picked(index) + sent(index)).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
+      } else if (state.previewPane === "log") {
+        blank.style.cssText = READING;
+        blank.textContent = state.runLog.join("\n") || "Nothing yet: what the run does shows here while it runs.";
+        blank.scrollTop = blank.scrollHeight;
       } else {
         const made = JSON.stringify([state.live, state.liveLoras]), any = state.live.some(Boolean);
         // built once per new part: a redraw must not load every video again
@@ -1627,17 +1631,13 @@ function director(node) {
       node.setDirtyCanvas(true, true);
     }
   };
-  let runText = false;
+  // the run's own lines go to the Run log, not over the toolbar
   api.addEventListener("progress_text", ({ detail }) => {
     if (String(detail?.nodeId) !== String(node.id)) return;
-    clearTimeout(messageTimer);
-    message.textContent = detail.text;
-    runText = true;
+    if (!state.runLog.at(-1)?.endsWith(`  ${detail.text}`)) state.runLog.push(`${new Date().toLocaleTimeString()}  ${detail.text}`);
     requestAnimationFrame(hideRunText);
+    if (state.view === "live" && state.previewPane === "log") refresh();
   });
-  for (const name of ["execution_success", "execution_error", "execution_interrupted"]) {
-    api.addEventListener(name, () => { if (runText) message.textContent = ""; runText = false; });
-  }
   hideRunText();
   node.addDOMWidget("director", "samuraiforge_v2", frame, { serialize: false, getMinHeight: () => 980 });
   // the timeline is fitted to its width, which is only known once the node is on screen
@@ -1684,6 +1684,7 @@ function director(node) {
       clipVideo.style.display = "none";
       state.live = [];
       state.liveLoras = [];
+      state.runLog = [];
       state.livePrompts = [];
     },
     // a finished part: its card in the clips pane, and played at once while the
