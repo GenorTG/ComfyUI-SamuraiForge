@@ -24,7 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
-from . import h3_sex_steps, image_steps
+from . import agentic_writer, image_steps, video_steps
 from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
@@ -411,8 +411,8 @@ async def _actions(request):
     return web.json_response(_action_catalog())
 
 
-def _ref_subjects(pipe):
-    """Bind every picture to a subject: a cock picture belongs to the man above it, never a third body."""
+def _ref_subjects(pipe, people={}):
+    """Bind every picture to a subject: a cock picture belongs to the man above it, never a third body. `people` is what each picture was seen to show, by its number."""
     described = pipe["settings"].get("references", {}).get("descriptions") or []
     pictures = [entry for entry in described if entry.get("kind") == "image" and not entry.get("memory")]
     earlier = [f"<Picture {entry['index']}> is {entry['description']}" for entry in described if entry.get("memory")]
@@ -433,6 +433,8 @@ def _ref_subjects(pipe):
         name = entry.get("name") or f"reference {number}"
         line = f"<Subject {index}> is the person in <Picture {number}> ({name})"
         line += f": {detail}. " if detail else ". "
+        if number in people:
+            line += f"The picture shows {people[number]}. "
         line += f"Use <Picture {number}> only for face, hair and body."
         lines.append(line)
     return "subject_definitions:\n" + "\n".join(lines + earlier)
@@ -950,6 +952,7 @@ def _dropped_facts(idea, text):
 def _h3_headings(text, mode):
     """One heading per line, colon attached, content underneath: repair what the writer returns."""
     for section in _h3_section_names(mode):
+        text = re.sub(rf"(?m)^#+[ \t]*({section})\b:?", r"\1:", text)        # heading written as markdown
         text = re.sub(rf"(?<=[^\n])({section}:)", r"\n\n\1", text)          # heading written mid-line
         text = re.sub(rf"(?m)^({section}):?[ \t]*:?[ \t]*(?=\S)", r"\1:\n", text)  # content glued to it
         text = re.sub(rf"(?m)^({section}):?[ \t]*:?[ \t]*$", r"\1:", text)     # bare heading, double colon
@@ -1022,7 +1025,7 @@ def _h3_repair_sections(text, pipe, mode):
         elif name == "summary":
             body = "The clip shows the requested action."
         elif name == "subject_definitions":
-            body = _ref_subjects(pipe)
+            body = _ref_subjects(pipe).split("\n", 1)[1]
         elif name == "retention_analysis":
             body = _ref_retention(pipe)
         else:
@@ -1254,7 +1257,7 @@ READ_SYSTEM = """You read a request for a picture or a video before someone else
 {"explicit": false, "man": false, "sex": "none", "position": "other", "sizes": false, "look": "photo"}
 - explicit: true when the result shows nudity or sex.
 - man: true when a man, or a penis, is in it.
-- sex: the sex act it shows: "vaginal" (his penis in her pussy), "anal" (his penis in her ass), "oral" (his penis in her mouth: a blowjob, deepthroat), "other" for any other sex act, "none" when there is none.
+- sex: the sex act it shows: "vaginal" (his penis in her pussy), "anal" (his penis in her ass), "oral" (his penis in her mouth: a blowjob, deepthroat), "other" for any other sex act, alone or with someone (masturbation, fingering, a toy, a handjob, licking her pussy, two women), "none" when there is none.
 - position: for vaginal or anal sex, the position it is in: "missionary", "doggy", "standing from behind", "spooning", "cowgirl", "reverse cowgirl"; "other" for any other position and for every other act.
 - sizes: true when the request names a body size or build (flat, petite, small, curvy, thick, muscular and the like).
 - look: what the result looks like: "photo" (photographic, live-action, realistic people), "anime" (anime, manga, cartoon, 2D illustration), "3d" (3D render, CGI, game or doll look), "painting" (painted or drawn art that is not anime). The request's own words decide; without them, the style of the pictures; with neither, "photo".
@@ -1863,7 +1866,11 @@ class ImagePromptWriter(io.ComfyNode):
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
                     *([io.Boolean.Input("sex_steps", default=True, optional=True,
                                         tooltip="On: a sex clip is written in steps: the fitting entries of the position lorebook, the pose, the motion and the beats first, then the paragraph part by part. "
-                                                "Clips without sex, and clips with reference pictures, are written in one go either way. Off: every clip is.")] if cls.H3 else
+                                                "In every mode: a given first or last frame is read for the pose, and people from reference pictures keep their subject labels. Clips without sex are planned by the switch below. Off: no clip is."),
+                       io.Boolean.Input("plan_steps", default=True, optional=True,
+                                        tooltip="On: before writing, the writer plans the clip in steps: the given first and last pictures, the subject and each person's facts, the camera, the action beat by beat "
+                                                "with the spoken lines, and the place and light. The template then writes the prompt from that plan. For every clip the switch above does not write, with or without references. "
+                                                "Off: written in one go.")] if cls.H3 else
                       [io.Boolean.Input("plan_steps", default=True, optional=True,
                                         tooltip="On: before writing, the writer plans the picture in steps: the subject and each person's facts, the framing for this frame's shape, "
                                                 "every pose, and the place and light (for an edit: what changes and what stays). The template then writes the prompt from that plan. "
@@ -2043,7 +2050,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, sex_steps, plan_steps and not cls.H3, video, *images)
+                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, sex_steps, plan_steps, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -2058,10 +2065,24 @@ class ImagePromptWriter(io.ComfyNode):
                 planned, _ = image_steps.plan(
                     lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, int(seed) % (2**32 - 1) or 1, tokens, heat,
                                                                                        top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
-                    requested, context.get("orientation") or "square", explicit and read["sex"] != "none", edit, bool(new_scene), images if edit or new_scene else [])
+                    requested, context.get("orientation") or "square", explicit, edit, bool(new_scene), images if edit or new_scene else [])
                 user_text += "\n\n" + planned
             except ValueError as error:
                 say(f"writer: {error}; writing it without a plan.", "warn")
+        if cls.H3 and plan_steps and not (sex_steps and explicit and read["sex"] != "none") and prompt.get("source") == "idea":
+            say(" H3 writer: the clip planned in steps.")
+            known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
+            known += [f"What picture {number} shows: {facts}" for number, facts in people.items()]
+            try:
+                planned, _ = video_steps.plan(
+                    lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, int(seed) % (2**32 - 1) or 1, tokens, heat,
+                                                                                       top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                    # a later clip's own words can leave out where things stand: the brief says how the clip before ended
+                    _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + (f"\n\n{_NOTES_HEAD}{prompt['brief']}" if prompt.get("brief") else ""),
+                    mode, context.get("orientation") or "square", float(context.get("duration") or 5), prompt.get("speech") or (), "\n".join(known), images[:picture_count], explicit)
+                user_text += "\n\n" + planned
+            except ValueError as error:
+                say(f" H3 writer: {error}; writing it without a plan.", "warn")
         try:
             records = []
             feedback = ""
@@ -2072,15 +2093,18 @@ class ImagePromptWriter(io.ComfyNode):
                 thinking_on = bool(thinking) and index == 0
                 text = ""
                 stepped = False
-                if cls.H3 and sex_steps and index == 0 and explicit and read["sex"] != "none" and mode != "ref2va":
-                    say(" H3 writer: the sex clip in steps.")
+                if cls.H3 and sex_steps and index == 0 and explicit and read["sex"] != "none":
+                    say(" H3 writer: the clip written in steps.")
+                    defined = _ref_subjects(pipe, people) if mode == "ref2va" else ""
                     try:
-                        text, steps = h3_sex_steps.write(
+                        text, steps = agentic_writer.write(
                             lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
                                                                                                top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
                             # a later clip's own words can leave out the position: the brief says how the clip before ended
                             requested + (f"\n\n{_NOTES_HEAD}{prompt['brief']}" if prompt.get("brief") else ""), read["look"], context.get("orientation"),
-                            prompt.get("speech") or (), float(context.get("duration") or 5), images[:1])
+                            prompt.get("speech") or (), float(context.get("duration") or 5), images[:picture_count], mode,
+                            [line for line in defined.split("\n") if line.startswith("<Subject")])
+                        text = f"{defined}\n\n{text}" if defined else text
                         thought, stepped = json.dumps(steps, ensure_ascii=False), True
                     except ValueError as error:
                         say(f" H3 writer: {error}; writing it in one go instead.", "warn")
@@ -2423,7 +2447,7 @@ def _apply_auto(pipe, chosen):
 
 # writer options the Director passes to its writer; the node keeps them off the Director
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier", "sex_steps")
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier", "sex_steps", "plan_steps")
 
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]

@@ -1,0 +1,1116 @@
+{
+ "about": "Positions, acts, poses and camera setups the agentic prompt writer reads from, for video clips and still pictures. The writer picks the entries that fit a request from their summaries and gets their detail. Everyday words only: they are the words the image and video models know.",
+ "entries": [
+  {
+   "name": "missionary",
+   "kind": "position",
+   "summary": "she lies on her back with her legs apart, he lies on top of her between her thighs, face to face",
+   "detail": "She lies on her back, her head on the pillow or the bed, knees bent and thighs open, feet flat on the bed or her legs wrapped around his waist or his thighs. He lies on top of her between her thighs, his weight on his forearms or his straight arms planted beside her shoulders, his knees on the bed between her legs, his chest above hers. His penis goes down and forward from between his hips into her pussy. He moves his hips: down and forward into her, then up and back, a short stroke; at the deep end his pelvis meets hers and her body is pushed a little up the bed. Her breasts shake with each stroke, her hands can hold his back, shoulders or butt. From the side the stroke reads as his butt rising and dropping. Seen from his eyes he does not lie on her: he kneels upright between her thighs with his hands on her hips, as \"pov, his eyes\" says.",
+   "camera": {
+    "landscape": "from his side at bed height, a three-quarter angle toward her feet: both bodies from head to knees across the frame, the join in the middle, his hips moving across the frame",
+    "portrait": "high, beside her shoulder at the head of the bed, looking down her body: her face at the top, her breasts and belly, the join and his hips at the bottom, his strokes running up and down the frame"
+   }
+  },
+  {
+   "name": "missionary, legs up",
+   "kind": "position",
+   "summary": "missionary with her legs raised: on his shoulders, held up by her hands, or pressed back toward her chest",
+   "detail": "She lies on her back with her legs lifted: her calves on his shoulders, or her knees pulled toward her chest by her own hands behind them, or her ankles held up and apart by his hands. Her hips tilt up so her pussy and butt face him. He kneels upright or leans over her, his knees on the bed close under her butt, his hands on the backs of her thighs or her ankles. His hips drive forward and down into her and draw back, a deep stroke; at the deep end his thighs and pelvis meet the backs of her thighs and her butt with a slap, and her legs and breasts shake.",
+   "camera": {
+    "landscape": "from the side at hip height: her raised legs against his chest, the join in the middle, both faces in frame",
+    "portrait": "low at the foot of the bed behind him, looking up: his butt and balls and the join in the middle, her raised legs and feet at the top, her face between them"
+   }
+  },
+  {
+   "name": "mating press",
+   "kind": "position",
+   "summary": "she is on her back folded with her knees by her shoulders, he is above her driving straight down",
+   "detail": "She lies on her back with her knees pulled up beside her shoulders, her feet in the air above or behind him, her butt lifted off the bed. He is above her on his toes or knees, his hands planted beside her head or holding the backs of her thighs, his weight bearing down. His hips drop straight down into her and rise, a long hard stroke; at the bottom his pelvis lands on her butt and the backs of her thighs with a heavy slap and the bed gives under them. His balls swing below. From the side or from behind and below, the line of the stroke is vertical.",
+   "camera": {
+    "landscape": "from the side, low at bed height: his body folding hers, the join in the middle, his hips driving down",
+    "portrait": "low at the foot of the bed behind him, looking up: his butt and balls and the join in the middle, her legs over his shoulders and her feet at the top"
+   }
+  },
+  {
+   "name": "edge of the bed",
+   "kind": "position",
+   "summary": "she lies on her back at the edge of the bed, he stands on the floor between her legs",
+   "detail": "She lies on her back with her butt at the edge of the bed or table, her legs held apart, raised in his hands, around his waist or resting on his shoulders. He stands on the floor between her thighs, upright, his hands holding her thighs, her hips or her ankles. His hips drive straight forward into her and back, level; at the deep end his pelvis meets her butt and the backs of her thighs with a slap, her body slides a little up the bed and her breasts shake. Seen from the side, the stroke crosses the frame level.",
+   "camera": {
+    "landscape": "from the side at his hip height: his standing body and her body lying on the bed across the frame, the join in the middle",
+    "portrait": "beside him at chest height, a three-quarter angle looking down: her face at the top, her body, the join and his hips at the bottom"
+   }
+  },
+  {
+   "name": "doggy",
+   "kind": "position",
+   "summary": "she is on all fours, he kneels behind her",
+   "detail": "She is on her hands and knees (or down on her forearms with her chest low and her butt high), her back level or arched, her knees apart, her face toward the bed head. He kneels upright behind her between her knees, his knees on the bed, his hands on her hips or her butt, sometimes one hand in her hair or on her shoulder. His penis goes forward from between his hips into her from behind. His hips move straight forward and back along the line of her back, level, never up and down; at the deep end his pelvis slaps her butt and a ripple runs across it, her body is pushed forward and her breasts swing below her. Film it from the side at hip height so each thrust crosses the frame; from his point of view, looking down her back at her butt.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: both bodies across the frame, his hips meeting her butt in the middle, her face at one end",
+    "portrait": "behind them at a three-quarter angle, a little above his hips: her butt and the join at the bottom, her back, and her face looking back at the top"
+   }
+  },
+  {
+   "name": "prone bone",
+   "kind": "position",
+   "summary": "she lies flat on her front, he lies on top of her from behind",
+   "detail": "She lies flat on her stomach, legs together or slightly apart, maybe a pillow under her hips, her cheek on the bed or the pillow, her hands by her head or gripping the sheet. He lies on top of her back from behind, his legs outside or between hers, his weight on his forearms or his hands on the bed beside her shoulders. His hips press down and forward into her from behind and lift back, a short stroke; at the deep end his pelvis presses into her butt, which flattens and shakes. She is pressed into the mattress with each stroke.",
+   "camera": {
+    "landscape": "from the side, low at bed height: both bodies flat across the frame, his hips pressing down onto her butt in the middle",
+    "portrait": "low at the foot of the bed, looking up along his legs: his butt over hers and the join in the middle, her head at the top"
+   }
+  },
+  {
+   "name": "standing from behind",
+   "kind": "position",
+   "summary": "she stands bent forward with her hands on a wall, table or bed, he stands behind her",
+   "detail": "She stands with her feet apart, bent forward at the hips, her hands flat on a wall, a table, the back of a sofa or the bed, her back sloping and her butt pushed back toward him. He stands behind her, close, his feet between or outside hers, his hands on her hips. His hips drive forward and back, level, along the line of her body; at the deep end his pelvis slaps her butt with a ripple and her body rocks forward toward her hands, her breasts swing. Film it from the side so each thrust crosses the frame.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: both bodies from head to knees, his hips meeting her butt in the middle",
+    "portrait": "from the side, in profile: both bodies from head to feet, his hips meeting her butt in the middle"
+   }
+  },
+  {
+   "name": "standing face to face",
+   "kind": "position",
+   "summary": "both stand facing each other, often her back against a wall, one of her legs lifted or both around him",
+   "detail": "She stands with her back against a wall, facing him, one leg lifted and held at the knee by his hand or hooked around his hip; or he holds her up off the floor by her butt with both her legs around his waist and her arms around his neck. He stands facing her, close, his knees a little bent. His hips drive up and forward into her and draw back; held up, she rises and drops a little with each stroke and her back slides on the wall.",
+   "camera": {
+    "landscape": "from the side at chest height, in profile: both bodies from head to thighs, the join in the middle",
+    "portrait": "from the side, in profile: both bodies from head to feet, the join in the middle"
+   }
+  },
+  {
+   "name": "spooning",
+   "kind": "position",
+   "summary": "both lie on their sides facing the same way, he is behind her",
+   "detail": "Both lie on their sides facing the same way, her back against his chest, her top leg bent forward or lifted and held by his hand, his arm under her head or around her waist or on her breast. His hips are behind her butt. His hips move forward and back along the bed, short, close strokes; at the deep end his pelvis presses her butt and it shakes, her body rocks forward a little. It is slow and close. Film it from in front of them or from above, so the join between her legs faces the camera.",
+   "camera": {
+    "landscape": "in front of them at bed height: both bodies lying across the frame, her top leg raised so the join shows in the middle, both faces in frame",
+    "portrait": "above them, looking straight down: heads at the top, bodies down the frame, her top leg raised and the join in the middle"
+   }
+  },
+  {
+   "name": "cowgirl",
+   "kind": "position",
+   "summary": "he lies on his back, she sits astride him facing him and rides",
+   "detail": "He lies on his back, head on the pillow, his hands on her hips, her thighs, her breasts or behind his head. She kneels astride his hips facing him, her knees on the bed on either side of his waist, her hands on his chest or on her own thighs, upright or leaning forward over him. His penis points up from between his hips into her pussy. She moves her hips: she rises on her knees and sinks back down, so his penis goes in as she drops and shows more as she rises, with its head staying inside her; at the bottom her butt lands on his thighs and hips with a slap and shakes, her breasts bounce. Or she rocks her hips forward and back, grinding, without rising. He may push his hips up to meet her.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom of the frame, her upright body riding him, the join in the middle",
+    "portrait": "low between his feet, looking up between his legs: the join in the middle, her upright body rising to her face at the top"
+   }
+  },
+  {
+   "name": "reverse cowgirl",
+   "kind": "position",
+   "summary": "he lies on his back, she sits astride him facing his feet and rides",
+   "detail": "He lies on his back, his hands on her hips or her butt. She kneels or squats astride his hips facing away from him, toward his feet, her hands on his thighs or knees, upright or leaning forward. Her back and butt face him; her front faces his feet. She rises and sinks on his penis: it shows more as she rises, its head staying inside her, and goes in as she drops; at the bottom her butt lands on his hips and lower belly with a slap and shakes. Film it from the side or from his feet, so her front, her face and the join face the camera.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom, her upright body facing away from him, the join in the middle",
+    "portrait": "low in front of her at the foot of the bed, looking up: the join between his thighs at the bottom, her body facing the camera, her face at the top"
+   }
+  },
+  {
+   "name": "lotus, seated face to face",
+   "kind": "position",
+   "summary": "he sits, she sits on his lap facing him with her legs around him",
+   "detail": "He sits on the bed with his legs crossed or straight, or on a chair or sofa. She sits on his lap facing him, her legs around his waist or her knees on either side of him, her arms around his neck, their chests close, their faces close enough to kiss. His hands hold her butt or her back. She rocks and grinds her hips forward and back against him and rises a little and sinks; the moves are small and slow, their bodies stay pressed together.",
+   "camera": {
+    "landscape": "from the side at chest height, in profile: both bodies from head to hips, the join in the middle",
+    "portrait": "from the side at a three-quarter angle: both bodies from head to their folded legs, the join in the middle"
+   }
+  },
+  {
+   "name": "seated reverse, on his lap",
+   "kind": "position",
+   "summary": "he sits on a chair, sofa or bed edge, she sits on his lap facing away",
+   "detail": "He sits upright on a chair, a sofa or the edge of the bed, his feet on the floor. She sits on his lap facing away from him, her feet on the floor or her legs spread over his knees, her hands on his knees or the armrests, her back against his chest or leaning forward. His hands hold her hips, her breasts or spread her thighs. She bounces up and down on his penis: it shows as she rises, head staying inside her, and goes in as she drops; her butt lands on his thighs with a slap, her breasts bounce. Film it from the front, so her body and the join face the camera.",
+   "camera": {
+    "landscape": "in front of them at seat height: her body facing the camera on his lap, his face behind her shoulder, the join in the middle",
+    "portrait": "in front of them at seat height: both bodies from heads to his knees, her facing the camera, the join in the middle"
+   }
+  },
+  {
+   "name": "blowjob, kneeling",
+   "kind": "act",
+   "summary": "he stands or sits, she kneels in front of him with his penis in her mouth",
+   "detail": "He stands, or sits on the edge of the bed, a chair or a sofa, his legs apart. She kneels on the floor between his legs or in front of him, upright, her face at the height of his hips, one hand around the base of his penis or on his thighs. His penis is in her mouth, her lips closed around the shaft. Her head moves forward and back along it: forward takes more of it into her mouth, back draws her lips toward the head; her cheeks hollow as she sucks. Her eyes may look up at him. His hands may rest on her head or in her hair. Wetness only on his penis and her lips.",
+   "camera": {
+    "landscape": "from the side at her head height, in profile: his body from chest to knees, her kneeling body, her mouth on him in the middle",
+    "portrait": "beside him at his chest height, a three-quarter angle looking down: her face looking up at the bottom, her mouth on him, his belly and thighs above"
+   }
+  },
+  {
+   "name": "blowjob, lying",
+   "kind": "act",
+   "summary": "he lies on his back, she lies or kneels between his legs with his penis in her mouth",
+   "detail": "He lies on his back, his legs apart, his head on the pillow, his hands at his sides, behind his head or in her hair. She lies on her stomach or kneels between his legs, bent down over his hips, one hand around the base of his penis. His penis points up into her mouth. Her head moves up and down along it, her lips closed around the shaft, her cheeks hollowing as she sucks; her hand may stroke the base in time. From his point of view, she looks up along his belly at him.",
+   "camera": {
+    "landscape": "from the side at bed height: his body lying across the frame, her head over his hips in the middle",
+    "portrait": "above, looking down along his body: his chest at the top, her head between his thighs and her mouth on him in the middle"
+   }
+  },
+  {
+   "name": "deepthroat",
+   "kind": "act",
+   "summary": "she takes his whole penis into her mouth and throat",
+   "detail": "As a blowjob, but she takes his penis all the way in, her lips at its base and her nose against his belly, held there for a moment before she draws back. Her throat bulges a little, her eyes water, she gags softly. Slow, deep moves; his hands may hold her head.",
+   "camera": {
+    "landscape": "from the side at her head height, in profile, so the depth shows: her lips reaching the base of his penis in the middle",
+    "portrait": "from the side at her head height, in profile: his body from chest to knees, her face and throat in the middle, her lips at the base"
+   }
+  },
+  {
+   "name": "handjob",
+   "kind": "act",
+   "summary": "she strokes his penis with her hand",
+   "detail": "Her hand is wrapped around the shaft of his penis; it slides up toward the head and down to the base, steady, the head showing above her fist. Her other hand may hold his balls or rest on his thigh. He lies back, sits or stands. The pace is in strokes per second.",
+   "camera": {
+    "landscape": "from the side at his hip height: her hand on his penis in the middle, both faces in frame",
+    "portrait": "beside them, a little above: her face at the top, her hand on his penis in the middle, his thighs at the bottom"
+   }
+  },
+  {
+   "name": "titjob",
+   "kind": "act",
+   "summary": "his penis slides between her breasts",
+   "detail": "She kneels or lies with her breasts around his penis, pressing them together with her hands; his penis slides up and down between them, its head showing above her cleavage on each up stroke. She moves her breasts up and down, or he moves his hips. Her head is bent down, her mouth near the head of his penis.",
+   "camera": {
+    "landscape": "from the side at her chest height: her breasts around his penis in the middle, her face looking up",
+    "portrait": "above, beside him, looking down: her face at the top, her breasts around his penis in the middle"
+   }
+  },
+  {
+   "name": "cunnilingus",
+   "kind": "act",
+   "summary": "she lies or sits with her legs apart, he licks her pussy",
+   "detail": "She lies on her back with her legs apart and her knees bent, or sits at the edge of the bed with her thighs open. He lies on his stomach or kneels between her legs, his face at her pussy, his hands on her thighs or under her butt. His tongue licks up along her pussy lips and circles her clit; his head moves in small motions. Her hips lift toward his mouth, her hands grip the sheet or his hair, her thighs tremble.",
+   "camera": {
+    "landscape": "from the side at bed height: her body lying across the frame, his head between her thighs, her face at the far end",
+    "portrait": "high beside her hip, looking down: his face between her thighs at the bottom, her body rising to her face at the top"
+   }
+  },
+  {
+   "name": "facesitting",
+   "kind": "act",
+   "summary": "he lies on his back, she kneels astride his face",
+   "detail": "He lies on his back. She kneels astride his head facing his feet or his chest, her knees on either side of his head, her pussy at his mouth, her hands on his chest, the headboard or her own thighs. She rocks and grinds her hips forward and back on his mouth; his hands hold her thighs or her butt.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom, her upright body over his face",
+    "portrait": "low in front of her: his head under her at the bottom, her upright body rising to her face at the top"
+   }
+  },
+  {
+   "name": "69",
+   "kind": "act",
+   "summary": "each uses their mouth on the other at the same time, head to feet",
+   "detail": "He lies on his back; she lies on top of him facing his feet, her knees on either side of his head, her pussy at his mouth, her mouth at his penis. She sucks his penis, her head moving up and down; he licks her pussy, his hands on her butt. Both move at once.",
+   "camera": {
+    "landscape": "from the side at bed height: both bodies across the frame head to toe, each mouth in view",
+    "portrait": "above, looking straight down: both bodies top to bottom, each mouth in view"
+   }
+  },
+  {
+   "name": "fingering",
+   "kind": "act",
+   "summary": "his fingers move inside her pussy",
+   "detail": "She lies or sits with her legs apart. One or two of his fingers are inside her pussy, his hand palm up; they slide in and out or curl inside her while his thumb rubs her clit. Her hips move with his hand, her thighs shake.",
+   "camera": {
+    "landscape": "from the side at bed height: her spread thighs and his hand in the middle, her face at the far end",
+    "portrait": "low between her knees, looking up: his fingers in her pussy at the bottom, her body rising to her face at the top"
+   }
+  },
+  {
+   "name": "anal",
+   "kind": "act",
+   "summary": "his penis goes into her ass instead of her pussy, in any position",
+   "detail": "The same position and motion as the position entry, but his penis goes into her ass, the tight ring of her anus stretched around the shaft, her pussy empty and closed below or above it. The strokes start slower and shorter. Say \"her ass\" for where it goes, every time.",
+   "camera": {
+    "landscape": "the camera of the position it is done in, a little closer, from the side so the join at her ass shows",
+    "portrait": "the camera of the position it is done in, from behind and low so the join at her ass shows"
+   }
+  },
+  {
+   "name": "missionary, from his eyes",
+   "kind": "position",
+   "summary": "POV missionary: the camera is his eyes, she lies on her back below him",
+   "detail": "He kneels upright between her spread thighs, sitting back a little on his heels, his weight on his knees, both hands holding her hips or the backs of her thighs. She lies on her back, her head on the pillow, her knees bent and apart, looking up at his face, which is the camera. The camera is his eyes looking down: her face at the top of the frame, her breasts in the middle, her belly, her spread thighs, his hands on her hips, his belly and his penis entering her pussy at the bottom of the frame. His face and head are never seen. His hips move straight forward and back into her, level; the camera rocks forward and back with each stroke, at the same pace. Her breasts shake, her body slides a little on the sheet with each stroke.",
+   "pov": "his"
+  },
+  {
+   "name": "doggy, from his eyes",
+   "kind": "position",
+   "summary": "POV doggy: the camera is his eyes, looking down her back from behind her",
+   "detail": "She is on her hands and knees, her back arched, her butt raised toward him; he kneels upright behind her, his weight on his knees, his hands on her hips or her butt. The camera is his eyes looking down along her back: her butt fills the bottom of the frame with his penis going into her pussy from below the frame, his hands on her hips, her back, her hair and her head beyond it; she may turn her face back over her shoulder to look into the camera. His hips drive straight forward and back, level; at the deep end his pelvis slaps her butt and it ripples; the camera rocks forward and back with each stroke.",
+   "pov": "his"
+  },
+  {
+   "name": "cowgirl, from his eyes",
+   "kind": "position",
+   "summary": "POV cowgirl: the camera is his eyes, she rides him while he lies on his back",
+   "detail": "He lies on his back, his head raised on a pillow; she kneels astride his hips facing him, upright, her hands on his chest or her thighs. The camera is his eyes looking up along his own body: his belly at the bottom of the frame, her pussy on his penis, her belly, her breasts and her face above, looking down into the camera, the ceiling or wall behind her. His hands may come into view on her hips or thighs. She rises and sinks: his penis shows more as she rises, its head staying inside her, and goes in as she drops; her butt lands on his hips, her breasts bounce. The camera stays at his head, moving only a little with his breathing.",
+   "pov": "his"
+  },
+  {
+   "name": "blowjob, from his eyes",
+   "kind": "act",
+   "summary": "POV blowjob: the camera is his eyes looking down at her sucking his penis",
+   "detail": "He stands, or sits or lies back; she kneels or lies between his legs. The camera is his eyes looking down: his belly at the top or edge of the frame, his penis in her mouth, her lips closed around the shaft, her hand around its base, her face looking up into the camera, her hair, her shoulders and breasts below. His hand may rest on her head. Her head moves forward and back along his penis, taking more into her mouth and drawing back to the head; the camera holds steady.",
+   "pov": "his"
+  },
+  {
+   "name": "pov, his eyes",
+   "kind": "camera",
+   "summary": "the camera is the man's eyes, for a position without its own \"from his eyes\" entry",
+   "detail": "The camera is his eyes, at the height of his head, looking where he looks: down at her body and her face. His face, his head and his back are never seen. In view of himself are only what his eyes see: his hands (on her thighs, her hips, her waist), his forearms, his belly and chest from above, his thighs, and his penis reaching from the bottom of the frame into her. She looks into the camera when she looks at him. His thrusts move the camera: it is never still, it rocks forward toward her and back with each stroke, at the same pace.",
+   "pov": "his"
+  },
+  {
+   "name": "pov, her eyes",
+   "kind": "camera",
+   "summary": "the camera is the woman's eyes: the video is seen from her point of view",
+   "detail": "The camera is her eyes, looking where she looks. Her face is never seen; her own hands, breasts, belly and thighs can be, from above. He looks into the camera when he looks at her. Her moves rock the camera.",
+   "pov": "her"
+  },
+  {
+   "name": "side view",
+   "kind": "camera",
+   "summary": "the camera stands to the side of the bodies at hip height",
+   "detail": "The camera stands to the side at the height of their hips, close enough that both bodies fill the frame, so the line of each stroke crosses the frame and the join between them is in profile. It is the clearest view of a thrust from behind or above."
+  },
+  {
+   "name": "from above",
+   "kind": "camera",
+   "summary": "the camera looks straight or steeply down on the bodies",
+   "detail": "The camera is above the bed looking down, so the bodies lie flat in the frame: faces, chests, the join between them seen from above. Up and down motion reads poorly from here; use it for lying positions with sideways or rocking motion."
+  },
+  {
+   "name": "pile driver",
+   "kind": "position",
+   "summary": "she is upside down on her shoulders with her hips in the air, he stands over her driving straight down",
+   "detail": "She lies on her upper back and shoulders with her hips lifted straight up, her back held up by her own hands at her waist or by his legs, her legs folded over her body so her knees are near her face and her feet point past her head. Her pussy faces the ceiling. He stands or half squats over her, his feet on the bed on either side of her hips, facing her legs or facing away from them, his hands on her thighs or her ankles; his penis is pushed down with its head pointing at the bed. He bends and straightens his knees: his hips drop straight down into her and rise, a vertical stroke; at the bottom his pelvis lands on the backs of her thighs and her butt, and her folded body is pressed down and springs back.",
+   "camera": {
+    "landscape": "from the side at bed height: her folded body at the bottom with her face low in the frame, his standing legs and hips above, the join in the middle, the stroke running straight down",
+    "portrait": "from the side, in profile: his whole standing body from head to feet, her upturned hips and the join in the middle, her face and shoulders on the bed at the bottom"
+   }
+  },
+  {
+   "name": "standing carry",
+   "kind": "position",
+   "summary": "he stands in open space holding her off the floor, her legs around his waist, no wall",
+   "detail": "He stands with his feet apart and his knees a little bent, away from any wall. She is off the floor, facing him, her arms around his neck, her thighs around his waist and her ankles crossed behind his back. Both his hands are under her butt or under her thighs, carrying her weight, his fingers pressing into her. His penis points up and forward from between his hips into her pussy. He lifts her and lets her drop with his arms while his hips push up: she rises and sinks along his penis, its head staying inside her; at the bottom her butt lands in his hands and on his thighs, her breasts press and slide on his chest and her hair swings.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: both bodies from head to his knees, her butt in his hands and the join in the middle",
+    "portrait": "behind her at a three-quarter angle, at the height of his hips: her back and butt held in his hands, the join below her butt in the middle, his face over her shoulder at the top, his legs to the floor"
+   }
+  },
+  {
+   "name": "wheelbarrow",
+   "kind": "position",
+   "summary": "she holds herself up on her hands or forearms, he stands behind her holding her legs up at his hips",
+   "detail": "She faces down with her weight on her straight arms, hands flat on the floor, or on her forearms on the bed or a sofa seat. Her hips are lifted to the height of his hips and her legs are apart, one on each side of his body, her feet behind him. He stands behind her between her thighs, upright, his hands gripping her thighs just above the knees or her hips, carrying the weight of her lower body. Her body slopes down from his hips to her shoulders. His hips drive forward and back, level; at the deep end his pelvis meets her butt with a slap, her body is pushed toward her hands, her arms bend a little and her breasts swing below her.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: her sloping body from her hands to his hips across the frame, his standing body at one end, the join in the middle",
+    "portrait": "from the side, in profile: his whole standing body from head to feet, her legs held at his hips, her body sloping down to her hands at the bottom corner"
+   }
+  },
+  {
+   "name": "full nelson",
+   "kind": "position",
+   "summary": "he is behind her with his arms hooked under her knees and locked behind her neck, her legs folded up and spread",
+   "detail": "Her back is against his chest. His arms come from behind under both her knees and his hands lock together behind her neck, so her legs are folded up and held wide apart with her knees beside her shoulders and her feet in the air; her head is bent a little forward by his hands. He sits on the bed edge or a sofa, or lies on his back with her lying on top of him, or stands holding her whole weight in his arms. Her pussy and the join face forward, open. His penis goes up into her from below and behind. He drives his hips up and lets them drop, fast short strokes; at the top his pelvis meets her butt and her breasts and her hanging feet shake.",
+   "camera": {
+    "landscape": "in front of them at the height of her hips: her spread thighs across the frame, the join in the middle, her breasts and face above it, his arms under her knees and his face behind her shoulder",
+    "portrait": "in front of them, low, looking a little up: his balls and the join at the bottom, her folded legs at both sides, her breasts and her face at the top"
+   }
+  },
+  {
+   "name": "amazon",
+   "kind": "position",
+   "summary": "he lies on his back with his knees pulled up to his chest, she squats over him from above and drives down",
+   "detail": "He lies on his back with his knees drawn up toward his chest and his legs apart, his feet in the air, his hands holding his own knees or her hips. She squats over his raised butt and the backs of his thighs, facing him, her feet flat on the bed on either side of his hips, her hands on his knees or his shins for balance. His penis is bent back between his thighs, pointing up and toward his feet, into her pussy. She does the thrusting: she bends and straightens her knees so her hips drop down and forward onto him and rise; at the bottom her butt and thighs land on the backs of his thighs and his balls, her breasts bounce, and his folded legs are pushed toward his chest.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his folded body on its back at the bottom, her squatting body above the backs of his thighs, the join in the middle, both faces in frame",
+    "portrait": "behind her, low at the foot of the bed, looking up: her butt and the join in the middle, his balls under it, her back rising to her head, his knees at both sides"
+   }
+  },
+  {
+   "name": "squatting cowgirl",
+   "kind": "position",
+   "summary": "he lies on his back, she squats over him on her feet instead of her knees and bounces, also called asian cowgirl",
+   "detail": "He lies on his back, his legs straight and together, his hands under her butt or on her hips. She squats astride his hips facing him with both feet flat on the bed beside his waist, her knees up and wide apart, her weight on her feet; her hands are on his chest, on his belly or on her own knees. Nothing but the join touches between her thighs, so his whole shaft shows under her as she rises. She bends and straightens her legs: her hips rise until only the head of his penis is inside her and drop until her butt lands on his hips with a slap. The strokes are long and fast; her breasts bounce and her thighs tighten on each rise.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom, her squatting body with her knees up, his shaft showing under her in the middle",
+    "portrait": "low between his feet, looking up: his thighs at the bottom, his shaft and the join in the middle between her wide knees, her belly, breasts and face at the top"
+   }
+  },
+  {
+   "name": "cowgirl, leaning back",
+   "kind": "position",
+   "summary": "she rides him facing him but leans far back on her hands, her body open toward his face",
+   "detail": "He lies on his back, his head on the pillow, his hands on her thighs or his thumb on her clit. She kneels or squats astride his hips facing him and leans back, her arms straight behind her with her hands planted on his thighs or on the bed beside his knees, her chest lifted toward the ceiling, her head tipped back. Her belly is stretched long and her thighs are open, so the join is in plain view from his head. His penis is bent forward, toward his feet, inside her. She lifts and lowers her hips on her arms and knees, or rolls them forward and back; his shaft shows as she rises. Her breasts sway toward her shoulders with each move.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom, her body leaning back in a long arch from her knees to her hands, the join in the middle",
+    "portrait": "above his head, looking down along his chest: his chest at the bottom, the join in the middle between her open thighs, her belly and breasts and her tipped-back chin at the top"
+   }
+  },
+  {
+   "name": "cowgirl, lying on his chest",
+   "kind": "position",
+   "summary": "she is astride him lying forward chest to chest, he holds her butt and thrusts up from below",
+   "detail": "He lies on his back with his knees bent and his feet flat on the bed. She kneels astride his hips and lies forward on him, her breasts pressed to his chest, her face beside his or kissing him, her forearms on the bed beside his head; her butt is raised a little behind her, off his hips. His hands hold her butt, one on each side, pulling it apart and holding it still. He does the thrusting: he pushes off his feet so his hips drive up into her and drop back to the bed, fast short strokes; at the top his pelvis and balls slap up against her and her butt shakes in his hands. Her body rocks forward along his chest with each stroke.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: both bodies lying across the frame chest to chest, her raised butt in his hands, his hips driving up into the join",
+    "portrait": "low at the foot of the bed between his feet, looking along his legs: his balls and the join in the middle, her butt held apart by his hands above it, her back and hair at the top"
+   }
+  },
+  {
+   "name": "reverse cowgirl, leaning forward",
+   "kind": "position",
+   "summary": "she rides him facing his feet, bent far forward with her hands by his ankles, her butt raised toward his face",
+   "detail": "He lies on his back, his head raised on a pillow, his hands on her butt. She kneels astride his hips facing his feet and leans far forward, her chest down toward his shins, her hands on the bed beside his ankles or holding them, her back sloping down away from him. Her butt is lifted toward his face and the join shows under it from his end of the bed. His penis is bent toward his feet inside her. She rocks her whole body back and forward along his legs and lifts and drops her butt: his shaft shows as her butt goes up and forward, and goes in as it comes back down onto his hips with a slap; her butt shakes, her breasts brush his shins.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom, her body bent forward over his legs, her raised butt and the join in the middle",
+    "portrait": "above his head, looking down along his body: his belly at the bottom, her butt and the join in the middle, her back sloping away to her head at the top"
+   }
+  },
+  {
+   "name": "scissors, legs crossed",
+   "kind": "position",
+   "summary": "both lie back with heads at opposite ends of the bed, legs crossed through each other, joined at the hips",
+   "detail": "They lie on the bed with their heads at opposite ends, each propped up on the elbows or lying flat. Their legs pass through each other like two open pairs of scissors: one of her legs lies over his hip and belly, her other leg under his thigh; one of his legs lies across her belly, his other under her thigh. Their hips meet in the middle of the bed, pelvis to pelvis, his penis going level into her pussy. Neither can make long strokes: both rock their hips toward each other and apart, a short grinding push, each holding the other's ankle or shin to pull closer. Her breasts shake a little with each push.",
+   "camera": {
+    "landscape": "from the side at bed height: both bodies in one long line across the frame, a head at each end, the crossed thighs and the join in the middle",
+    "portrait": "above the bed, looking straight down: one head at the top and one at the bottom, the crossed legs and the join in the middle"
+   }
+  },
+  {
+   "name": "face down, ass up",
+   "kind": "position",
+   "summary": "she kneels with her chest and cheek flat on the bed and her butt raised high, he kneels or half stands behind her",
+   "detail": "She kneels with her knees apart and her thighs upright, her back sloping steeply down, her breasts, shoulders and one cheek pressed flat on the bed, her arms stretched forward gripping the sheet or reaching back to hold her butt apart. Her butt is the highest point of her body. He kneels upright close behind her, or stands on one foot and one knee over her, his hands on her hips, on the small of her back or pressing down between her shoulders. His penis goes forward and a little down into her. His hips drive forward and down along the slope of her back and draw back; at the deep end his pelvis slaps her raised butt and it ripples, and her body slides forward on the sheet.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: her body sloping from her raised butt down to her face on the bed, his upright body behind her, the join in the middle",
+    "portrait": "in front of her, low on the bed: her face on the sheet at the bottom, her back rising away to her butt, his body and face above it at the top"
+   }
+  },
+  {
+   "name": "kneeling upright from behind",
+   "kind": "position",
+   "summary": "both kneel upright on the bed, her back against his chest, his arm around her from behind",
+   "detail": "Both kneel on the bed, upright. She kneels with her knees apart, her back arched and leaning against his chest, her head turned back toward his face or resting on his shoulder, one of her arms reaching back around his neck. He kneels behind her with his knees between or outside hers, one arm across her body with his hand on her breast or at her throat, the other hand on her hip or between her thighs on her clit. Her butt is pushed back into his hips; his penis goes up and forward into her from behind. His hips drive up and forward and draw back, short strokes; at the deep end his pelvis presses her butt and her whole body lifts a little, her breasts shaking under his hand.",
+   "camera": {
+    "landscape": "in front of them at chest height: her body facing the camera from her knees to her face, his arm across her, his face beside hers, his hand between her thighs",
+    "portrait": "in front of them at a three-quarter angle, at chest height: both upright bodies from their knees on the bed to their heads, her front toward the camera, the join low in the frame"
+   }
+  },
+  {
+   "name": "bent over a table",
+   "kind": "position",
+   "summary": "she lies with her chest flat on a table or desk, feet on the floor, he stands behind her",
+   "detail": "She stands at a table or desk and is bent over it at the hips, her breasts, belly and one cheek flat on the top, her arms stretched across it or her hands gripping its far edge, her feet on the floor apart, her legs straight or up on her toes. The table carries her upper body; its edge is under her hips. He stands behind her between her feet, upright, his hands on her hips, on her lower back or holding her wrists behind her back. His hips drive straight forward and back, level; at the deep end his pelvis slaps her butt with a ripple, her body slides forward on the table top and the table shakes. Her breasts are pressed flat under her and bulge at her sides.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: her body lying along the table top, her legs down to the floor, his standing body behind her, the join in the middle",
+    "portrait": "in front of her across the table, at table height: her face on the table top at the bottom, her back behind it, his body and face above at the top"
+   }
+  },
+  {
+   "name": "sitting on a table edge",
+   "kind": "position",
+   "summary": "she sits on the edge of a table, counter or desk facing him, he stands between her open thighs",
+   "detail": "She sits on the edge of a table, a kitchen counter or a desk, her butt right at the edge, her thighs open, her body upright or leaning back on her straight arms with her hands flat on the top behind her. Her legs are around his waist, or her heels rest on the edge, or he holds her knees up and apart. He stands on the floor between her thighs facing her, his hands on her hips, under her knees or on her back, their faces close. His hips drive forward and a little up into her and draw back; at the deep end his pelvis meets hers and her butt slides a little on the top, her breasts shake. When she leans back, the join shows between them from above.",
+   "camera": {
+    "landscape": "from the side at the height of the table top, in profile: her seated body leaning back, his standing body, the join in the middle, both faces in frame",
+    "portrait": "from the side at a three-quarter angle, at chest height: both bodies from heads to his knees, her legs around him, the table edge and the join in the middle"
+   }
+  },
+  {
+   "name": "butterfly",
+   "kind": "position",
+   "summary": "she lies on her back at the bed edge with her hips lifted off it in his hands, legs up on his shoulders, he stands",
+   "detail": "She lies on her back across the bed with only her shoulders and upper back on it, near the edge. He stands on the floor and holds her hips up off the bed with both hands under her butt, at the height of his own hips, so her body slopes down from his hips to her shoulders. Her legs go straight up his chest with her calves or ankles on his shoulders, or fall open to both sides. Her arms lie on the bed above her head or grip the sheet. His hips drive forward and a little down into her and draw back, long strokes; at the deep end his pelvis meets the backs of her thighs and her butt, and her breasts slide toward her chin with each stroke.",
+   "camera": {
+    "landscape": "from the side at his hip height, in profile: his standing body, her body sloping down from his hips to her shoulders on the bed, her legs up his chest, the join in the middle",
+    "portrait": "beside him at shoulder height, looking down: the join and his hands under her butt at the bottom, her belly and breasts sloping away, her face at the top"
+   }
+  },
+  {
+   "name": "side-lying, leg on his shoulder",
+   "kind": "position",
+   "summary": "she lies on her side, he kneels astride her lower thigh with her upper leg raised against his chest",
+   "detail": "She lies on her side, her lower leg straight along the bed, her upper leg lifted straight up. He kneels upright astride her lower thigh, one knee in front of it and one behind, facing her; her raised leg rests against his chest with her calf or ankle on his shoulder, and his arm is wrapped around that thigh, holding it to him. Her hips are turned on edge, so his penis goes level into her pussy between her split thighs. Her upper body twists toward him or lies on its side, one hand on her own breast or on the bed. His hips drive forward and back, level and deep; at the deep end his pelvis meets the inside of her thighs and his balls press her lower thigh. Her breasts shake sideways.",
+   "camera": {
+    "landscape": "in front of her at bed height: her body lying across the frame facing the camera, her leg straight up against his chest, the join open in the middle, his upright body behind it",
+    "portrait": "above, at the height of his head beside him, looking down: her raised leg and his chest at the top, the join in the middle, her side-lying body and her face below"
+   }
+  },
+  {
+   "name": "missionary, legs together",
+   "kind": "position",
+   "summary": "she lies on her back with her legs closed and straight, he lies on top with his legs outside hers",
+   "detail": "She lies on her back with her legs straight and pressed together, her arms around his back or above her head. He lies on top of her, face to face, with his knees and thighs outside hers, squeezing her legs closed between them, his weight on his forearms beside her shoulders. His penis goes down between the tops of her closed thighs into her pussy; her thighs and pussy lips grip the shaft. He cannot go deep: his hips slide down and forward along her body and back, short pressing strokes, his pelvis rubbing over her clit at the deep end. Their bodies stay pressed together from chest to feet and move on the bed as one, her breasts flattened under his chest.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: both bodies in one flat line across the frame, his on top, their faces together at one end, his butt rising and pressing in the middle",
+    "portrait": "above the foot of the bed, looking down along them: their four feet at the bottom, his legs outside hers, his butt in the middle, his back and both heads at the top"
+   }
+  },
+  {
+   "name": "reverse missionary",
+   "kind": "position",
+   "summary": "he lies flat on his back, she lies flat on top of him face to face with her legs straight, sliding along him",
+   "detail": "He lies on his back with his legs straight. She lies flat on top of him, face to face, her breasts on his chest, her legs straight and inside or outside his, her toes on the bed, her forearms on the bed beside his shoulders or her hands holding his. His penis points up along his belly and is bent into her pussy from below. His hands are on her butt or her lower back. She does the moving: she slides her whole body up toward his head and back down toward his feet along his, pushing with her toes; sliding down takes him in, sliding up draws him out to the head. Her butt tightens and rises a little with each slide and her breasts drag on his chest.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: both bodies in one flat line across the frame, hers on top, his hands on her butt in the middle",
+    "portrait": "above the foot of the bed, looking down along them: their feet at the bottom, her butt and his hands on it in the middle, her back and both heads at the top"
+   }
+  },
+  {
+   "name": "bridge",
+   "kind": "position",
+   "summary": "she lies on her shoulders with her feet flat and her hips pushed high in an arch, he kneels upright between her thighs",
+   "detail": "She lies with her shoulders and head on the bed and her feet flat, knees bent and apart, and pushes her hips up high, so her body makes an arch from her shoulders to her knees; her arms lie flat beside her, palms down. Her belly is stretched and her ribs show. He kneels upright between her thighs, his knees under her raised butt, both hands under her hips or around her waist holding the arch up. His penis goes level into her. His hips drive forward and back; at the deep end his pelvis meets hers and the arch is pushed toward her shoulders, her breasts sliding toward her chin. Her thighs shake from holding herself up.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: the arch of her body from her shoulders to her knees across the frame, his upright body at her hips, the join at the top of the arch in the middle",
+    "portrait": "high above her head, looking down her body: her face at the bottom, her breasts and stretched belly rising, the join and his belly and chest at the top"
+   }
+  },
+  {
+   "name": "shower, standing from behind",
+   "kind": "position",
+   "summary": "in the shower: she stands facing the tiled wall with her hands on it, he stands close behind her",
+   "detail": "They stand in a shower stall on the wet floor, the water falling on his back or beside them. She faces the tiled wall, nearly upright, her feet apart, both hands and forearms flat on the tiles, her back arched and her butt pushed back; her cheek or her breasts may press on the wall. He stands close behind her, his chest near her back, his knees bent to come under her, one hand on her hip and the other on her breast or holding her wrist to the wall. His penis goes up and forward into her from behind. His hips drive up and forward and draw back; at the deep end his pelvis presses her butt and she is lifted onto her toes and pushed toward the tiles. Water runs down both bodies; wet hair lies flat on her back.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: the tiled wall at one edge, her body against it, his body behind hers, the join in the middle, the water falling behind them",
+    "portrait": "from the side, in profile, at chest height: both wet bodies from head to feet, her hands on the tiles at the top, the join in the middle, the wet floor at the bottom"
+   }
+  },
+  {
+   "name": "sofa, kneeling from behind",
+   "kind": "position",
+   "summary": "she kneels on the sofa seat facing its back and holds the backrest, he stands on the floor behind her",
+   "detail": "She kneels on the seat of a sofa or an armchair facing the backrest, her knees apart at the front edge of the seat, her feet hanging off it, her hands or forearms on top of the backrest and her chest leaning on it, her back arched and her butt pushed out over the edge of the seat. He stands on the floor behind her, his feet apart, his hips at the height of her butt, his hands on her hips or her shoulders. His hips drive straight forward and back, level; at the deep end his pelvis slaps her butt with a ripple, she is pushed against the backrest and the cushions give under her knees. Her breasts hang and swing behind the backrest or press against it.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: the sofa at one side, her kneeling body leaning on the backrest, his standing body behind her, the join in the middle",
+    "portrait": "behind the sofa, at the height of the backrest: her face and arms over the backrest at the bottom, her breasts behind it, his chest and face above her at the top"
+   }
+  },
+  {
+   "name": "sofa, lying back",
+   "kind": "position",
+   "summary": "she sits slumped low on the sofa with her butt at the seat edge and her knees held up, he kneels on the floor",
+   "detail": "She sits on a sofa slid far down, her butt at the front edge of the seat, her back and head against the backrest, her knees pulled up and apart with her own hands behind them or her feet on the seat edge. He kneels on the floor in front of the sofa between her thighs, upright, his hips at the height of the seat, his hands on her thighs, her waist or the seat beside her. His hips drive forward and back, level; at the deep end his pelvis meets hers and she is pressed back into the cushions, her breasts shaking. She looks down between her knees at the join or up at his face.",
+   "camera": {
+    "landscape": "from the side at seat height, in profile: her slumped body on the sofa, her raised knees, his kneeling body on the floor, the join in the middle at the seat edge",
+    "portrait": "beside him at the height of his shoulder, looking down: the join and his belly at the bottom, her belly and breasts, her face against the backrest at the top"
+   }
+  },
+  {
+   "name": "footjob",
+   "kind": "act",
+   "summary": "she strokes his penis between the soles of her bare feet",
+   "detail": "He sits or lies back with his legs apart, his penis standing up. She sits facing him, leaning back on her hands, her knees bent and turned out, her bare feet at his hips. The arches of her two soles are pressed together around his shaft with her toes curled over it, the head showing between her big toes. She moves her legs from the knees: both feet slide up to the head and down to the base together, slow; or one sole holds his penis flat against his belly while the other rubs along it. Her pussy shows between her open thighs beyond her feet. His hands may hold her ankles and move her feet for her.",
+   "camera": {
+    "landscape": "from the side at the height of his hips: her legs reaching across the frame from her body to his, her feet around his penis in the middle, her face at one end",
+    "portrait": "above, at his head, looking down his body: his belly at the bottom, her soles around his penis in the middle, her legs, her open thighs and her face at the top"
+   }
+  },
+  {
+   "name": "thighjob",
+   "kind": "act",
+   "summary": "his penis slides between her closed thighs, just under her pussy, without going in",
+   "detail": "Her thighs are pressed tight together and his penis lies between them at the very top, its shaft along her pussy lips, not inside her. From behind: she stands or lies on her side or her front with her legs closed, he is behind her, and the head of his penis comes out in front between her thighs, below her belly, on each push. From the front: she lies on her back with her closed legs straight up against his chest, and his penis slides through between her thighs above her butt, its head showing over her belly. His hips move forward and back as in sex; her thighs squeeze the shaft and the flesh of her inner thighs is pushed and pulled with it. Wetness only on his penis and the inside of her thighs.",
+   "camera": {
+    "landscape": "in front of her at the height of her hips: her closed thighs across the middle, the head of his penis coming out between them, his hands on her hips, her belly above",
+    "portrait": "from the side at hip height, in profile: both bodies from head to knees, his hips against her butt, the head of his penis showing in front of her thighs"
+   }
+  },
+  {
+   "name": "rimming",
+   "kind": "act",
+   "summary": "one licks the other's anus: she is on all fours or bent over, his face between the cheeks of her butt",
+   "detail": "She is on her hands and knees, or lies on her front with her hips on a pillow, or stands bent forward, her butt toward him. He kneels behind her with his face between the cheeks of her butt, both hands holding them apart, his nose at the top of the cleft. The flat of his tongue licks up over her anus and its tip circles it and presses at the tight ring; his head makes small nods and turns. His chin is above her pussy; one of his hands may reach under to rub her clit. She pushes her butt back onto his mouth, her back arching, her fingers gripping the sheet. It is the same with her mouth on him: he kneels on all fours and she is behind him. Wetness only on the tongue and the anus.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: her body on all fours across the frame, his face pressed between the cheeks of her butt at one end, her face at the other",
+    "portrait": "in front of her, low on the bed: her face at the bottom, her back rising away, her raised butt and his hands on it, the top of his head behind it at the top"
+   }
+  },
+  {
+   "name": "breast play",
+   "kind": "act",
+   "summary": "a mouth and hands on her breasts: sucking and licking her nipples, squeezing and holding her breasts",
+   "detail": "She lies on her back, sits astride the other's lap or stands, her chest bare. The other's mouth is closed around one nipple, lips sealed on the dark skin around it, the cheeks drawing in as they suck; the tongue circles the nipple and flicks its tip, and when the mouth lets go the nipple stands stiff. One hand holds that breast from below, lifting it to the mouth, fingers sinking into the soft flesh; the other hand squeezes her other breast or rolls its nipple between thumb and finger. The mouth moves from one breast to the other. Her back arches to push her chest forward, her hand holds the back of the other's head. Wetness only on the nipple that was in the mouth.",
+   "camera": {
+    "landscape": "from the side at chest height, close: her two breasts in the middle of the frame, the mouth on one nipple in profile, a hand on the other breast, her face above",
+    "portrait": "in front of her at a three-quarter angle, at chest height: her face with her head tipped back at the top, the mouth on her nipple and the hands on her breasts in the middle, her belly below"
+   }
+  },
+  {
+   "name": "kissing, naked",
+   "kind": "act",
+   "summary": "two naked people kiss and make out, mouths open, bodies pressed together, hands moving over each other",
+   "detail": "They stand, kneel on the bed or lie on their sides facing each other, naked, their bodies pressed together from chest to thighs. Their heads are tilted opposite ways so their noses pass; their mouths are open on each other, lips moving, the tongues meeting between them, their eyes closed. One of his hands holds the back of her head or her jaw, the other slides down her back to her butt and squeezes it; her arms are around his neck or her hands are on his chest. Her breasts are flattened against his chest; his penis is pressed between their bellies. The kiss breaks and starts again, the mouths moving to a neck or a shoulder and back. The two bodies sway a little together.",
+   "camera": {
+    "landscape": "from the side at head height, in profile: both faces in the middle of the frame, the mouths together, their shoulders and chests below",
+    "portrait": "from the side, in profile: both bodies from head to thighs pressed together, the kiss at the top, his hand on her butt in the middle"
+   }
+  },
+  {
+   "name": "grinding on his lap",
+   "kind": "act",
+   "summary": "lap dance or dry humping: she sits on his lap and rubs her pussy or her butt along his penis without it going in",
+   "detail": "He sits on a chair or a sofa, leaning back, his legs apart, his hands on her hips or held at his sides. She sits astride his lap facing him with her knees on the seat beside his hips, or facing away with her feet on the floor and her butt in his lap, her hands on his shoulders, on his knees or in her own hair. His penis lies flat between them, held down along his belly or his thigh under her; it does not go in. She rolls her hips forward and back in a slow wave, so her pussy lips or the cleft of her butt slide along the shaft from base to head and back, her back arching and rounding with each roll. She may still wear panties or he his trousers. Her breasts sway close to his face.",
+   "camera": {
+    "landscape": "from the side at seat height, in profile: his seated body leaning back, her body astride his lap, her hips rolling in the middle, both faces in frame",
+    "portrait": "from behind her at a three-quarter angle, at seat height: her back and her rolling butt on his lap in the middle, his hands on her hips, his face over her shoulder at the top"
+   }
+  },
+  {
+   "name": "masturbation, her fingers",
+   "kind": "act",
+   "summary": "a woman alone touches herself: her fingers rub her clit and slide into her pussy",
+   "detail": "She lies on her back with her knees bent and fallen open, or sits leaning back against the headboard with her thighs apart, her feet flat on the bed. One hand lies between her thighs, palm on the hair above her pussy: the pads of her middle two fingers rub her clit in small fast circles, or those two fingers slide into her pussy to the second knuckle and out while the heel of her hand presses her clit. Her other hand squeezes a breast and pinches its nipple, or holds her pussy lips apart. Her hips lift and roll toward her hand, her belly tightens, her knees fall wider and then close on her wrist as her thighs tremble. Her mouth is open, her head pressed back. Wetness only on her fingers and her pussy lips.",
+   "camera": {
+    "landscape": "from the side at bed height, a three-quarter angle from her feet: her open thighs and her hand between them in the middle, her belly and breasts, her face at the far end",
+    "portrait": "low between her feet, looking up her body: her hand on her pussy at the bottom between her open knees, her belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "masturbation, vibrator or dildo",
+   "kind": "act",
+   "summary": "a woman alone uses a toy: a vibrator held on her clit, or a dildo pushed in and out of her pussy by her hand",
+   "detail": "She lies on her back with her knees bent and open, or kneels with her thighs apart. With a wand vibrator: her fist holds the handle and its round head is pressed on her clit, held still or moved in tiny circles; her pussy lips shiver around it, and her hips jerk toward it. With a dildo: her hand grips its base and pushes the shaft into her pussy and draws it out again along a straight line, her pussy lips stretched around it and pulled out a little on each draw; the strokes are as long as her wrist allows. Her free hand rubs her clit, holds her lips open or squeezes a breast. Her thighs shake and close on her arm. Wetness only on the toy and her pussy lips.",
+   "camera": {
+    "landscape": "from the side at bed height, a three-quarter angle from her feet: her open thighs, her hand and the toy at her pussy in the middle, her body and face beyond",
+    "portrait": "low between her feet, looking up her body: the toy in her hand at her pussy at the bottom, her belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "riding a dildo",
+   "kind": "act",
+   "summary": "a woman alone squats or kneels over a dildo standing on the floor, a chair or the bed, and rides it",
+   "detail": "A dildo stands upright, stuck by its flat base to the floor, a chair seat or a mirror, or held up between pillows. She kneels or squats over it, her knees wide apart, her body upright, her hands on her thighs, on the floor in front of her or holding the edge of a chair. The dildo goes up into her pussy. She rises and sinks on it as on a man: the shaft shows under her as she rises, its head staying inside, and is taken in as she drops, her butt stopping just above the floor or landing on her heels. Or she sits fully down on it and rocks her hips forward and back. Her breasts bounce, her thighs tighten on each rise. Wetness only on the dildo.",
+   "camera": {
+    "landscape": "from the side, low at floor height, in profile: her squatting body, the dildo standing under her in the middle with its shaft showing as she rises",
+    "portrait": "in front of her, low at floor height, looking up: the dildo and her pussy at the bottom between her wide knees, her belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "masturbation, his hand",
+   "kind": "act",
+   "summary": "a man alone strokes his own erect penis with his fist",
+   "detail": "He stands with his feet apart, or sits leaning back with his thighs open, or lies on his back. His penis is erect, pointing up and forward. One fist is closed around the shaft, thumb on top: it slides up until the fingers pass over the rim of the head and down to the base, the loose skin moving with the hand, the head showing above the fist at the bottom of each stroke. The strokes are even and fast. His other hand holds his balls, lies on his belly or is planted behind him. The muscles of his belly and his forearm tighten, his hips push up a little into his fist. Wetness only on the head of his penis.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: his body from chest to knees, his fist on his penis in the middle, the head showing above it",
+    "portrait": "in front of him at hip height, looking a little up: his thighs at the bottom, his fist on his penis in the middle, his belly and chest, his face at the top"
+   }
+  },
+  {
+   "name": "mutual masturbation",
+   "kind": "act",
+   "summary": "a couple side by side or facing each other, her hand on his penis and his fingers on her pussy at the same time",
+   "detail": "They lie on their backs side by side, shoulder to shoulder, or sit facing each other with their legs over each other's thighs, or each touches only their own body while watching the other. Her near hand is wrapped around his shaft and slides up to the head and down to the base. His near arm crosses over hers: his hand lies between her open thighs, two fingers rubbing her clit in circles or sliding in and out of her pussy. Both hands move at once, at their own speeds. Their heads are turned to each other, kissing or looking down at the hands. Her hips lift toward his fingers; his hips push up into her fist. Wetness only on her pussy lips and the head of his penis.",
+   "camera": {
+    "landscape": "above the foot of the bed, looking down along them: both bodies side by side from knees to heads, her hand on his penis and his hand between her thighs across the middle",
+    "portrait": "above, looking straight down the bed: both heads together at the top, their crossed arms in the middle, both hands at work below, their thighs at the bottom"
+   }
+  },
+  {
+   "name": "fingering her ass",
+   "kind": "act",
+   "summary": "a finger slides in and out of her anus, alone or during sex or licking",
+   "detail": "She is on all fours, or lies on her front, or on her back with her knees pulled up, so her butt is open. His one hand holds a cheek of her butt aside. The pad of his thumb or his middle finger presses on her anus, circles it, and slides in to the first knuckle, then the second; the tight ring closes around the finger. It moves in and out slowly along a straight line, or stays in and turns. Her pussy is below it, free, or filled by his penis or licked by his tongue at the same time, the finger moving in time with it. She pushes back onto his hand; the ring tightens and lets go. Wetness only on the finger and the ring.",
+   "camera": {
+    "landscape": "behind her at a three-quarter angle, at the height of her butt: her butt in the middle of the frame, his hand on it and his finger in her anus, her back and her face looking back beyond",
+    "portrait": "behind her, a little above her butt: her butt, his hand and finger at the bottom, her back running up the frame, her face turned back at the top"
+   }
+  },
+  {
+   "name": "double penetration",
+   "kind": "act",
+   "summary": "threesome, two men and one woman: one penis in her pussy from below, one in her ass from behind, at the same time",
+   "detail": "One man lies on his back. She kneels astride his hips facing him and lies forward on his chest, his penis up in her pussy, his hands holding her butt apart. The second man kneels behind her, between the first man's legs, upright or bent over her back, his hands on her hips; his penis goes forward and down into her ass, just above the first. The two shafts are side by side, only a thin wall of her between them, the two pairs of balls close together. The man behind drives forward and back; the man below pushes up in short strokes between them or holds still inside her. She is pressed between the two bodies and rocks forward with each thrust from behind, her face over the lower man's shoulder.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: the three bodies stacked, the man below lying across the bottom, her on him, the man behind kneeling over her butt, the two joins in the middle",
+    "portrait": "low at the foot of the bed between the lower man's feet, looking up: the lower man's balls and penis in her pussy, the second penis in her ass above it, the second man's thighs and belly at the top"
+   }
+  },
+  {
+   "name": "spit-roast",
+   "kind": "act",
+   "summary": "threesome, two men and one woman: she is on all fours with one penis in her mouth and one in her from behind",
+   "detail": "She is on her hands and knees on the bed, her back level. One man kneels upright behind her, his hands on her hips, his penis in her pussy; his hips drive forward and back, level, his pelvis slapping her butt. The second man kneels upright in front of her face, his thighs apart, one hand in her hair; his penis is in her mouth, her lips closed around the shaft. Her body is the line between them: each thrust from behind pushes her forward so her mouth slides down the front man's shaft, and she rocks back onto the man behind as it draws out. Her breasts swing below her. The two men face each other over her back.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: the three bodies in one line across the frame, a kneeling man at each end, her on all fours between them, her mouth on one and her butt against the other",
+    "portrait": "from the side at a three-quarter angle toward her head, a little above: her face and the penis in her mouth at the bottom, her back running up the frame, the man behind and the join at her butt at the top"
+   }
+  },
+  {
+   "name": "threesome, two women and one man",
+   "kind": "act",
+   "summary": "he lies on his back, one woman rides his penis, the other sits on his face, the two women face each other",
+   "detail": "He lies on his back, his legs straight. The first woman kneels astride his hips, facing his head, his penis up in her pussy; she rises and sinks on it, her butt landing on his hips. The second woman kneels astride his head, facing his feet, her knees beside his ears, her pussy on his mouth; she rocks her hips forward and back on his tongue, and his hands hold her thighs. The two women are upright, face to face over his chest, close enough to kiss: their mouths meet, their breasts touch, each holds the other's breasts, waist or neck. His face is hidden under the second woman. The first woman's bounce and the second woman's rocking are not in time.",
+   "camera": {
+    "landscape": "from the side at bed height, in profile: his body lying across the bottom of the frame, one woman upright over his hips and one over his face, facing each other and kissing in the middle",
+    "portrait": "low at the foot of the bed, looking up along his legs: the join at his hips and the first woman's back and butt in the middle, the second woman's face over her shoulder at the top"
+   }
+  },
+  {
+   "name": "shared blowjob, two women",
+   "kind": "act",
+   "summary": "two women kneel side by side in front of one man and use their mouths on his penis together",
+   "detail": "He stands with his feet apart or sits on the bed edge. Two women kneel side by side in front of him, shoulder to shoulder, their faces at the height of his hips, turned toward each other with his penis between them. One has the head in her mouth, her lips closed around it, her head moving forward and back, while the other licks along the side of the shaft or takes his balls in her mouth; then the first lets it go and the second takes the head. Or both press their open lips to opposite sides of the shaft and slide along it together, their mouths meeting over the head in a kiss. One hand of each is on his thighs or around the base. Both look up at him. Wetness only on his penis and their lips.",
+   "camera": {
+    "landscape": "from the side at the height of their heads, a three-quarter angle: his hips at one side, the two faces side by side with his penis between their mouths in the middle",
+    "portrait": "beside him at his chest height, looking down: his belly at the top, his penis in the middle, the two faces looking up on either side of it at the bottom"
+   }
+  },
+  {
+   "name": "scissoring, two women",
+   "kind": "act",
+   "summary": "two women with their legs crossed through each other, rubbing pussy against pussy",
+   "detail": "Both women half sit on the bed facing each other, leaning back on their hands or elbows, their heads at opposite ends. Their legs are crossed through each other: each has one thigh over the other woman's hip and one under her other thigh, so the two pussies are pressed flat together in the middle, lips on lips, clit on clit. Each holds the other's raised leg against her chest or her shoulder to pull closer. Both rock and roll their hips in small circles and short pushes, grinding against each other; their bellies tighten and their breasts shake. Or the woman on top kneels astride one thigh of the woman below, who lies on her back with her other leg raised, and rides down on her the same way. Wetness only where the pussies touch.",
+   "camera": {
+    "landscape": "from the side at bed height: both women leaning back, a head at each end of the frame, the crossed thighs and the pussies pressed together in the middle",
+    "portrait": "above the bed, looking straight down: one woman's head at the top and the other's at the bottom, the crossed legs and the join in the middle"
+   }
+  },
+  {
+   "name": "cunnilingus, two women",
+   "kind": "act",
+   "summary": "one woman lies back with her legs apart, the other woman lies between them and licks her pussy",
+   "detail": "The woman below lies on her back, her head on the pillow, her knees bent and wide apart. The woman on top lies on her stomach between those thighs, her arms hooked under them with her hands on the hips or the belly, her butt and her feet toward the foot of the bed, her long hair falling on the other's thigh or held aside. Her mouth is on the pussy: her tongue licks up between the lips and circles the clit, her lips close on it and suck; her head makes small nods. Two of her fingers may slide in and out below her tongue. The woman below lifts her hips to the mouth, one hand in the other's hair, the other on her own breast; her thighs close around the head. Wetness only on the tongue and the pussy.",
+   "camera": {
+    "landscape": "from the side at bed height: the woman below lying across the frame with her face at one end, the other woman's head between her thighs in the middle, her back and raised butt at the other end",
+    "portrait": "high beside the hip of the woman below, looking down: the licking woman's face between the thighs at the bottom, the other's belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "strap-on, two women",
+   "kind": "act",
+   "summary": "one woman wears a strap-on dildo on a harness at her hips and has sex with the other woman with it",
+   "detail": "The woman who gives wears a harness of straps around her hips and thighs, with a dildo fixed at the front where a penis would be, standing out from her. She uses it as a man would in any position: kneeling behind the other woman on all fours, lying on top of her between her thighs, or lying on her back while the other rides. The dildo goes into the other woman's pussy; the giving woman's hips drive forward and back, her hands on the other's hips; at the deep end the base of the harness meets the other's body and her own thighs slap against her. Both bodies are women's: two pairs of breasts shake with each stroke, and the straps press into the giving woman's butt and hips.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: both women across the frame, the straps on the giving woman's hip and the dildo between them in the middle, both faces in frame",
+    "portrait": "behind them at a three-quarter angle, a little above the giving woman's hips: the harness straps and the join at the bottom, the other woman's back and her face looking back at the top"
+   }
+  },
+  {
+   "name": "pegging",
+   "kind": "act",
+   "summary": "she wears a strap-on dildo and goes into his ass from behind or between his raised legs",
+   "detail": "She wears a harness of straps around her hips with a dildo standing out at the front. He is on his hands and knees with his knees apart, or lies on his back with his knees pulled up to his chest. She kneels upright behind him, or between his raised thighs, her hands on his hips or the backs of his thighs. The dildo goes into his ass, the tight ring of his anus stretched around it. Her hips drive forward and back, level, slow and short at first; at the deep end her thighs and the base of the harness meet his butt. His own penis hangs or stands under his belly and swings with each stroke, his balls below the dildo; her hand or his may stroke it. Her breasts shake as she thrusts.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: his body on all fours across the frame, her upright body behind him with the straps on her hip, the join in the middle, his penis hanging under him",
+    "portrait": "behind them at a three-quarter angle, a little above her hips: her butt and the straps and the join at the bottom, his back running up the frame, his head at the top"
+   }
+  },
+  {
+   "name": "two men, anal",
+   "kind": "act",
+   "summary": "two men: the man behind has his penis in the ass of the man in front, in any position",
+   "detail": "The man in front is on his hands and knees, or lies on his back with his legs raised on the other's shoulders, or stands bent forward with his hands on a wall. The man behind kneels or stands close behind him, or between his raised thighs, his hands on the other's hips or shoulders. His penis goes into the ass of the man in front, the tight ring of the anus stretched around the shaft. His hips drive forward and back along the line of the other's body; at the deep end his pelvis slaps the other's butt and his balls swing against the other's. The front man's own penis stands or swings under his belly with each stroke; his own fist or the other's hand strokes it. Both bodies are men's: flat chests, body hair, hard thighs.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: both men across the frame, the hips of the man behind meeting the butt of the man in front in the middle, the front man's penis under his belly",
+    "portrait": "behind them at a three-quarter angle, a little above the hips of the man behind: the join at the bottom, the front man's back running up the frame, his face turned back at the top"
+   }
+  },
+  {
+   "name": "two men, blowjob",
+   "kind": "act",
+   "summary": "two men: one kneels in front of the other with the other's penis in his mouth",
+   "detail": "One man stands with his feet apart or sits on the bed edge with his thighs open. The kneeling man is on his knees in front of him, upright, his face at the height of the other's hips, one hand around the base of the shaft and the other on the other's thigh or stroking his own penis. The standing man's penis is in his mouth, his lips closed around the shaft, the stubble of his jaw against it. His head moves forward and back along it, forward taking more into his mouth, back drawing his lips to the head, his cheeks hollowing. He looks up; the standing man's hand rests on the back of his head. Wetness only on the penis and the lips.",
+   "camera": {
+    "landscape": "from the side at the kneeling man's head height, in profile: the standing man from chest to knees, the kneeling man's body, his mouth on the penis in the middle",
+    "portrait": "beside the standing man at chest height, a three-quarter angle looking down: the kneeling man's face looking up at the bottom, his mouth on the penis, the standing man's belly above"
+   }
+  },
+  {
+   "name": "spanking",
+   "kind": "act",
+   "summary": "an open hand slaps her bare butt, during sex from behind or with her lying across his lap",
+   "detail": "Her butt is bare and raised: she is on all fours or bent forward during sex from behind, or lies face down across his thighs as he sits, her hips over his lap, her hands and feet toward the floor. His hand is lifted to the height of his shoulder, open, fingers together, and swings down; the flat of the palm lands on one cheek of her butt with a loud slap. The cheek flattens under the hand, a ripple runs out across it, and it springs back. The hand rests there and squeezes, or lifts again. After a few slaps a pink mark the shape of the hand shows on the skin. Her body jerks forward at each slap, her back arches, her head lifts. One slap takes about a second from lift to rest.",
+   "camera": {
+    "landscape": "from the side at the height of her butt, in profile: her raised butt in the middle of the frame, his arm and open hand coming down on it, her back and face beyond",
+    "portrait": "behind her at a three-quarter angle, a little above: her butt and his hand on it at the bottom, her back running up the frame, her face turned back at the top"
+   }
+  },
+  {
+   "name": "cumshot on her face",
+   "kind": "act",
+   "summary": "he comes on her face: she kneels in front of him and a few ropes of cum land on her cheek, lips and tongue",
+   "detail": "She kneels upright in front of him or lies on her back with him kneeling astride her chest, her face tilted up, her mouth open with her tongue laid out over her lower lip, her eyes on him or closed. He holds his penis in his fist, its head a hand's width from her mouth, pointing at her face, and strokes it fast, then slows. His penis jerks: three or four short ropes of thick white cum leave the head one after another, each weaker than the one before. The first lands in a line from her cheek across the bridge of her nose, the next on her upper lip and her tongue, the last falls on her chin. The cum stays where it lands, in thin lines; one drop hangs from her chin. Nothing lands on her hair, her body or the floor.",
+   "camera": {
+    "landscape": "from the side at her head height, in profile: her tilted-up face at one side, his fist and penis pointing at it from the other, the ropes crossing the gap in the middle",
+    "portrait": "beside him at his chest height, looking down: his fist and the head of his penis at the top, her upturned face with her open mouth in the middle, her shoulders and breasts at the bottom"
+   }
+  },
+  {
+   "name": "cumshot on her breasts or belly",
+   "kind": "act",
+   "summary": "he pulls out and comes on her front: a few ropes of cum land on her breasts or her belly",
+   "detail": "She lies on her back, or kneels in front of him holding her breasts up and together in her hands. He kneels upright between her thighs or astride her waist, or stands over her; he has pulled out, and his fist strokes his penis fast with its head pointing at her body. His penis jerks: three or four short ropes of thick white cum leave the head, each weaker than the one before. On her belly: the first reaches the skin between her breasts, the others land in short lines between her navel and the hair above her pussy. On her breasts: the lines land across the tops of both breasts and one nipple, and one runs slowly down into her cleavage. The cum stays where it lands. Her belly rises and falls as she breathes; she looks down at it.",
+   "camera": {
+    "landscape": "from the side at bed height: her body lying across the frame, his fist and penis above her belly in the middle, the ropes landing on her breasts and belly, her face at one end",
+    "portrait": "above, at his shoulder, looking down her body: his fist and the head of his penis at the bottom, her belly and breasts with the lines of cum in the middle, her face at the top"
+   }
+  },
+  {
+   "name": "cumshot on her ass or back",
+   "kind": "act",
+   "summary": "he pulls out from behind and comes on her: a few ropes of cum land on her butt and her lower back",
+   "detail": "She is on all fours, lies flat on her front or stands bent forward, her butt toward him. He has pulled out and kneels or stands close behind her, one hand on her hip or holding a cheek of her butt, the other fist stroking his penis fast with its head pointing down at her, just above her butt. His penis jerks: three or four short ropes of thick white cum leave the head, each weaker than the one before. The first lands in a line up the small of her back, the next ones across one cheek of her butt and into the top of the cleft; one line runs slowly down the curve of the cheek. The cum stays where it lands. He lays his penis on her butt at the end. She looks back over her shoulder.",
+   "camera": {
+    "landscape": "from the side at hip height, a three-quarter angle from behind: her butt and lower back in the middle, his fist and penis above them, the lines of cum on her skin, her face looking back at the far end",
+    "portrait": "behind her, above his hips, looking down: his fist and penis at the bottom, her butt and lower back with the lines of cum in the middle, her back and turned head at the top"
+   }
+  },
+  {
+   "name": "creampie",
+   "kind": "act",
+   "summary": "he comes inside her and pulls out: a little white cum shows at the opening of her pussy or her ass",
+   "detail": "He pushes in deep and holds still, his butt and thighs tight, his hips pressing her in a few short jerks as he comes inside her. Then he draws his penis out slowly, the whole shaft and then the head, and it hangs in front of her, heavy. She stays as she was: on her back with her knees held up and apart, or on all fours with her butt raised. Her pussy stays a little open, its lips parted and pink. A small amount of thick white cum shows at the opening, gathers, and one slow line of it runs out and down: toward her anus when she lies on her back, down over her clit when she is on all fours. Nothing more comes; nothing reaches the sheet. Her pussy tightens once and pushes a last drop out.",
+   "camera": {
+    "landscape": "low between her thighs at bed height, close: her pussy in the middle of the frame with the cum at its opening, her thighs at both sides, her belly and face beyond, out of focus",
+    "portrait": "low between her thighs, looking up her body: her pussy and the line of cum at the bottom, her belly and breasts, her face looking down at the top"
+   }
+  },
+  {
+   "name": "undressing",
+   "kind": "act",
+   "summary": "striptease: she takes her clothes off piece by piece in front of the camera until she is naked",
+   "detail": "She stands facing the camera, her weight on one leg, her hips swaying slowly from side to side. One piece comes off at a time, each in one move. A top: her crossed hands take its hem and pull it up over her belly, her breasts and her head. A bra: both hands go behind her back to the clasp, the band goes loose, the straps slide down her arms and the cups fall away from her breasts. A skirt or trousers: she pushes the waist down over her hips, bending forward, and steps out. Panties: her thumbs hook in the sides at her hips and push them down her thighs to her knees, and they drop to her ankles. Each piece is dropped on the floor beside her. Between pieces her hands run over the skin just bared.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from head to thighs in the middle of the frame, the room on both sides, the dropped clothes at the edge",
+    "portrait": "in front of her at hip height: her whole body from head to feet, the piece of clothing in her hands in the middle, the dropped clothes at her feet"
+   }
+  },
+  {
+   "name": "standing nude, facing the camera",
+   "kind": "pose",
+   "summary": "a naked woman stands facing the camera, weight on one leg, arms at her sides or a hand on her hip",
+   "detail": "She stands upright facing the camera, naked, barefoot. Her weight is on one straight leg, so that hip is pushed out to the side and higher; the other knee is bent a little and turned in, its heel lifted. Her shoulders tilt the opposite way to her hips. One hand rests on the raised hip, the other arm hangs at her side, or both hang. Her breasts hang free with their nipples pointing a little outward, her belly is soft, the hair or the bare skin above her pussy and the line of her pussy lips show between her thighs. She looks into the camera. In a video she breathes, her chest rising and falling, and shifts her weight slowly from one leg to the other.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from head to mid thigh in the middle of the frame, the room on both sides",
+    "portrait": "in front of her at hip height: her whole body from head to feet filling the frame, her face at the top, her feet at the bottom"
+   }
+  },
+  {
+   "name": "standing nude, from behind",
+   "kind": "pose",
+   "summary": "a naked woman stands with her back to the camera and looks back over her shoulder",
+   "detail": "She stands with her back to the camera, naked, her feet a little apart, her weight on one leg so that cheek of her butt is higher and rounder and the other is relaxed. Her back is slightly arched, the groove of her spine running down to the cleft of her butt, two small dimples above it. Her head is turned to one side with her chin over her shoulder, looking back at the camera; her hair hangs down her back or is pulled forward over the other shoulder. Her arms hang, or one hand rests on her butt. The side of one breast shows past her arm. In a video she turns her head slowly, shifts her hips from one side to the other and breathes.",
+   "camera": {
+    "landscape": "behind her at the height of her shoulders: her back from her head to the tops of her thighs in the middle, her face looking back over her shoulder",
+    "portrait": "behind her at hip height: her whole body from head to heels, her butt in the middle of the frame, her face looking back at the top"
+   }
+  },
+  {
+   "name": "kneeling upright on the bed",
+   "kind": "pose",
+   "summary": "a naked woman kneels upright on the bed with her knees apart, facing the camera",
+   "detail": "She kneels on the bed facing the camera, naked, her knees apart to the width of her shoulders, her thighs and her body upright in one line, her shins and the tops of her feet flat on the sheet behind her. Her weight is on her knees. Her back is a little arched so her breasts are pushed forward and her belly is long; her hands rest on the fronts of her thighs, or one is on her breast, or both are in her hair. Her pussy shows between her open thighs. She looks into the camera or down at her own body. In a video she breathes and sways her hips slowly from side to side.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from her head to her knees in the middle of the frame, the bed across the bottom, the headboard or wall behind",
+    "portrait": "in front of her at the height of her belly: her whole kneeling body from head to knees filling the frame, the sheet at the bottom"
+   }
+  },
+  {
+   "name": "kneeling, sitting back on her heels",
+   "kind": "pose",
+   "summary": "a naked woman kneels and sits back on her heels, knees together or apart, hands on her thighs",
+   "detail": "She kneels on the bed or the floor and sits back so her butt rests on her heels, her shins flat under her thighs, her toes pointing back. Her weight is on her shins and heels. Her back is straight, her shoulders back, her hands lie palms down on her thighs or between her knees. With her knees together her thighs press closed and only the hair above her pussy shows; with her knees wide apart her thighs open and her pussy shows between them above her heels. Her breasts hang free above her belly. She looks up into the camera. In a video she breathes, lifts her chin and slowly slides her hands up her thighs.",
+   "camera": {
+    "landscape": "in front of her at the height of her chest: her seated kneeling body in the middle of the frame from her head to her knees, the floor or bed across the bottom",
+    "portrait": "in front of her, a little above her head, looking down: her upturned face at the top, her breasts, her hands on her thighs and her knees at the bottom"
+   }
+  },
+  {
+   "name": "on all fours, presenting from behind",
+   "kind": "pose",
+   "summary": "a naked woman on hands and knees with her butt toward the camera, back arched, looking back",
+   "detail": "She is on her hands and knees on the bed, naked, her butt toward the camera, her knees apart, her thighs upright. Her back is arched deeply so her butt is tilted up and her belly hangs low; or her chest and cheek are down on the sheet with her arms stretched forward. Between the two cheeks of her butt her anus and, below it, her pussy lips show, pushed back between her thighs. Her breasts hang below her and show between her arms. Her head is turned back over her shoulder toward the camera, her hair falling to one side. The soles of her feet face the camera at the bottom. In a video she rocks her hips slowly back and forward and sways her butt from side to side.",
+   "camera": {
+    "landscape": "behind her at the height of her butt, a little to one side: her butt in the middle of the frame, her back sloping away, her face looking back at one side",
+    "portrait": "behind her, a little above her butt: her soles and her butt at the bottom, her arched back running up the frame, her face turned back at the top"
+   }
+  },
+  {
+   "name": "lying on her back, legs apart",
+   "kind": "pose",
+   "summary": "a naked woman lies on her back with her knees bent and her thighs spread open toward the camera",
+   "detail": "She lies on her back on the bed, naked, her head on a pillow so her face shows. Her knees are bent and fallen wide apart, her feet flat on the sheet or lifted with her hands holding the backs of her knees. Her pussy faces the camera between her open thighs, its lips a little parted, her anus below it. Her belly is flat between her hip bones, her breasts rest toward her sides with the nipples up. One hand lies on her belly or on her inner thigh, or two fingers hold her pussy lips apart; the other arm lies above her head. She looks down her body into the camera. In a video she breathes, her belly rising, and her knees slowly open and close a little.",
+   "camera": {
+    "landscape": "at the foot of the bed, low at the height of the mattress, a little to one side: her open thighs and pussy near the middle, her belly and breasts beyond, her face on the pillow at the far side",
+    "portrait": "low between her feet, looking up her body: her pussy at the bottom between her open knees, her belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "lying on her back, one knee up",
+   "kind": "pose",
+   "summary": "a naked woman lies stretched on her back, legs together with one knee raised, arms above her head",
+   "detail": "She lies on her back along the bed, naked, one leg straight and the other bent with its knee up and its foot flat beside the straight knee, the thighs closed so only the hair above her pussy shows. Her arms lie above her head on the pillow, bent, which lifts her breasts and stretches her ribs and belly; or one hand lies on her belly. Her back is a little arched off the sheet at her waist. Her head is turned toward the camera. Her breasts rest on her chest, a little toward her sides. In a video she breathes slowly, stretches, and her raised knee sways from side to side.",
+   "camera": {
+    "landscape": "from the side at bed height: her body lying across the whole frame, her head at one end and her feet at the other, her raised knee and her breasts against the wall behind",
+    "portrait": "above the bed, looking straight down: her head and raised arms at the top, her breasts and belly in the middle, her legs down to her feet at the bottom"
+   }
+  },
+  {
+   "name": "lying on her side",
+   "kind": "pose",
+   "summary": "a naked woman lies on her side facing the camera, propped on one elbow, the curve of her hip high",
+   "detail": "She lies on her side facing the camera, naked, propped on her lower elbow with her head resting in that hand. Her waist dips to the bed and her upper hip rises high, a long curve from her ribs to her thigh. Her lower leg is straight; her upper leg is bent with its knee forward on the bed, hiding her pussy, or lifted with its foot flat behind the lower knee, showing it. Her upper arm lies along her side with the hand on her hip or her thigh. Her breasts fall toward the bed, the upper one resting on the lower. She looks into the camera. In a video she breathes and slowly runs her hand along her hip and thigh.",
+   "camera": {
+    "landscape": "in front of her at bed height: her body lying across the whole frame, her face at one end, the curve of her hip in the middle, her feet at the other end",
+    "portrait": "above her feet, looking along her body toward her head: her legs at the bottom, her hip and waist in the middle, her breasts and face at the top"
+   }
+  },
+  {
+   "name": "lying on her front, feet up",
+   "kind": "pose",
+   "summary": "a naked woman lies on her stomach propped on her elbows, her lower legs raised and crossed, her butt bare",
+   "detail": "She lies on her stomach on the bed, naked, propped on both elbows with her chin in her hands or her forearms flat. Her back dips and her butt rises round behind it. Her knees are bent so her lower legs stand up, her ankles crossed, her feet in the air above her butt. Her breasts are pressed on the sheet or hang between her arms, showing from the front and the side. Her thighs are together. Her face is toward the camera, or turned back toward her feet. In a video she swings her feet slowly forward and back, one after the other, and breathes.",
+   "camera": {
+    "landscape": "from the side at bed height: her body lying across the frame, her face and elbows at one end, her back, her butt and her raised feet at the other",
+    "portrait": "in front of her at bed height: her face and her breasts between her elbows at the bottom, her back, her butt and her raised feet above and behind"
+   }
+  },
+  {
+   "name": "sitting on the bed edge, legs apart",
+   "kind": "pose",
+   "summary": "a naked woman sits on the edge of the bed or a chair facing the camera with her thighs open",
+   "detail": "She sits on the edge of the bed or the front of a chair, naked, facing the camera, her feet on the floor wide apart or one heel up on the edge. Her thighs are open, her pussy showing between them at the front of the seat. She leans back on her straight arms, her hands flat on the bed behind her, which pushes her breasts forward and up; or she leans forward with her elbows on her knees. Her belly makes a soft fold at her waist. She looks into the camera. In a video she breathes, opens and closes her knees slowly and tips her head to one side.",
+   "camera": {
+    "landscape": "in front of her at the height of her chest: her seated body from her head to her knees in the middle, the bed across the frame behind her",
+    "portrait": "in front of her, low at the height of her knees, looking a little up: her feet and open thighs at the bottom, her pussy, her belly and breasts, her face at the top"
+   }
+  },
+  {
+   "name": "squatting",
+   "kind": "pose",
+   "summary": "a naked woman squats low on her feet facing the camera, knees wide apart",
+   "detail": "She squats facing the camera, naked, low, her butt just above her heels, her weight on the balls of her feet with her heels lifted, or on high heels. Her knees are wide apart and point out to the sides, so her thighs open fully and her pussy shows between them, low in the middle, its lips parted by the stretch. Her back is upright. Her hands rest on her knees, or one hand is on the floor between her feet for balance, or her fingers hold her pussy lips apart. Her breasts hang between her arms. She looks up into the camera. In a video she keeps her balance with small moves, bounces a little on her toes and breathes.",
+   "camera": {
+    "landscape": "in front of her, low at the height of her hips: her wide knees at both sides of the frame, her pussy low in the middle, her breasts and face above",
+    "portrait": "in front of her at the height of her chest, looking a little down: her face at the top, her breasts, her open thighs and pussy, her feet at the bottom"
+   }
+  },
+  {
+   "name": "bent over, hands on her knees",
+   "kind": "pose",
+   "summary": "a naked woman stands bent forward at the hips with her hands on her knees, her butt pushed out",
+   "detail": "She stands with her feet apart and her legs straight or a little bent, naked, bent forward at the hips with her back level and arched, her hands on her knees or her shins taking the weight of her upper body. Her butt is pushed out behind her, the highest part of her; between its cheeks, from behind, her pussy lips show pressed together between her thighs. Her breasts hang straight down below her chest and swing free. Her head is lifted, looking forward into the camera, or turned back over her shoulder. In a video she sways her hips from side to side, her breasts swinging the other way, and breathes.",
+   "camera": {
+    "landscape": "from the side at hip height, in profile: her bent body across the frame, her butt at one end, her level back, her hanging breasts and her face at the other",
+    "portrait": "behind her at a three-quarter angle, at the height of her butt: her legs from the floor, her butt in the middle, her back sloping away, her face looking back at the top"
+   }
+  },
+  {
+   "name": "arms raised, hands in her hair",
+   "kind": "pose",
+   "summary": "a naked or topless woman with both arms raised and her hands in her hair, her chest lifted",
+   "detail": "She stands or kneels upright facing the camera with both arms raised, her elbows high and out to the sides, her hands behind her head or gathering her hair on top of it. The raised arms lift her breasts and pull them higher and rounder, the nipples pointing forward; her armpits are bare, her ribs show, her belly is stretched long and her waist narrows. Her back is a little arched and one hip is pushed out to the side. Her chin is lifted or her head tips back, her eyes on the camera or closed. In a video she lifts and lets her hair fall, turns her body slowly a little to each side and breathes.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from her raised elbows to her hips in the middle of the frame",
+    "portrait": "in front of her at the height of her belly, looking a little up: her hips at the bottom, her stretched belly and lifted breasts in the middle, her face and raised arms at the top"
+   }
+  },
+  {
+   "name": "pulling her shirt up",
+   "kind": "pose",
+   "summary": "a woman lifts her shirt or top with both hands and shows her bare breasts",
+   "detail": "She stands or kneels facing the camera in a shirt, T-shirt or sweater and nothing under it. Both hands hold its hem bunched in her fists and have pulled it up above her breasts, to her collarbones, her elbows out to the sides; or she holds the hem in her teeth. Her breasts are bare below the bunched cloth, just dropped free, the nipples pointing forward; her belly and her navel are bare down to the waist of her trousers, skirt or panties. Her shoulders are a little back. She looks into the camera. In a video she lifts the shirt in one move, her breasts drop out from under it and shake once, and she holds it up, breathing.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from her head to her hips, her bare breasts in the middle of the frame under the lifted shirt",
+    "portrait": "in front of her at the height of her belly: her face at the top, the lifted shirt in her fists, her bare breasts in the middle, her belly and hips at the bottom"
+   }
+  },
+  {
+   "name": "pulling her panties down",
+   "kind": "pose",
+   "summary": "a woman pushes her panties down her thighs with her thumbs, or pulls the crotch aside with her fingers",
+   "detail": "She stands with her legs a little apart, naked except for her panties. Down: her thumbs are hooked inside the waistband at both hips and have pushed the panties down to the middle of her thighs, where they stretch in a band between her legs; she bends a little forward at the hips, her breasts hanging, her pussy bare above the cloth. Aside: she sits or lies with her thighs open, and two fingers of one hand hook the narrow strip of cloth between her legs and pull it to one side, over one lip, so her pussy shows beside it while the panties stay on her hips. She looks into the camera. In a video the panties slide slowly down, or the cloth is drawn slowly aside, and she breathes.",
+   "camera": {
+    "landscape": "in front of her at hip height: her hips and thighs in the middle of the frame with the panties between her thighs or drawn aside, her belly and breasts above",
+    "portrait": "in front of her at hip height, looking a little up: her thighs and the panties at the bottom, her pussy, her belly and breasts, her face looking down at the top"
+   }
+  },
+  {
+   "name": "mirror selfie, nude",
+   "kind": "pose",
+   "summary": "a naked woman photographs herself in a mirror, holding a phone in front of her",
+   "detail": "The picture is what a mirror shows. She stands or kneels in front of a wall mirror, naked, in a bedroom or bathroom. One hand holds a phone up at the height of her chest or her face, its back and its lenses toward the mirror, her fingers around its edges; it may hide part of her face. Her other hand rests on her hip, covers one breast or pulls her hair back. Her weight is on one leg with that hip pushed out, or her body is turned a little sideways so one breast and the curve of her butt show at once. Her eyes are on the phone's screen, not on the camera. The room shows behind her in the mirror. In a video she turns her hips slowly from side to side and tilts the phone.",
+   "camera": {
+    "landscape": "the frame is the mirror: her body from her head to her thighs at one side, the phone in her raised hand, the room behind her filling the rest",
+    "portrait": "the frame is the mirror: her whole body from head to knees or feet, the phone at the height of her chest, the room behind her"
+   }
+  },
+  {
+   "name": "covering her breasts",
+   "kind": "pose",
+   "summary": "a naked or topless woman hides her breasts with her hands or one arm across her chest",
+   "detail": "She stands or kneels facing the camera, bare to the waist or naked. With her hands: each hand cups one breast, the fingers spread over the nipple, the soft flesh bulging above and between her fingers. With one arm: her forearm lies across both breasts, pressing them flat and up so they swell above the arm and a deep cleavage shows, her hand holding the opposite shoulder or her side; her other hand hangs, or lies flat over her pussy with her thighs pressed together. Her shoulders are a little raised and turned in. She looks into the camera with her chin down. In a video she breathes, shifts her arm and slowly lets one hand slide down.",
+   "camera": {
+    "landscape": "in front of her at chest height: her body from her head to her hips, her arm or hands over her breasts in the middle of the frame",
+    "portrait": "in front of her at the height of her belly: her face at the top, her covered breasts in the middle, her belly, her hips and her thighs at the bottom"
+   }
+  },
+  {
+   "name": "in the shower or bath",
+   "kind": "pose",
+   "summary": "a naked woman stands under the shower or lies in a bathtub, her skin and hair wet with water",
+   "detail": "In the shower: she stands under the falling water in a tiled stall, naked, her face lifted into it or her head tipped back, both hands pushing her wet hair back from her forehead with her elbows high; water runs in lines down her breasts, her belly and her thighs, her hair lies flat and dark on her neck and back. In the bath: she lies back in a filled tub with her head on its rim, her knees and her breasts rising out of the water, her arms along the edges, the rest of her body seen through the water. Here the water is part of the scene and is on all of her skin. In a video the water keeps running, she turns slowly under it and runs her hands down her body.",
+   "camera": {
+    "landscape": "from the side at chest height: her body from her head to her thighs in the middle, the falling water and the tiled wall behind her; or the tub across the frame with her head at one end",
+    "portrait": "in front of her at the height of her belly: her whole wet body from her raised arms to her knees, the shower head and falling water at the top"
+   }
+  },
+  {
+   "name": "male nude, standing erect",
+   "kind": "pose",
+   "summary": "a naked man stands facing the camera with his penis erect",
+   "detail": "He stands upright facing the camera, naked, his feet apart to the width of his shoulders, his weight even or on one leg. His arms hang at his sides, or one hand holds the base of his penis, or both hands are behind his head. His penis is erect, standing out and up from the hair at the bottom of his belly, its head bare, his balls hanging below it between his thighs. His chest is flat and broad, his belly shows its muscles or is soft, with a line of hair from his navel down. He looks into the camera. In a video he breathes, his penis twitches and lifts a little with his pulse, and he shifts his weight.",
+   "camera": {
+    "landscape": "in front of him at the height of his belly: his body from his head to the middle of his thighs in the middle of the frame, his penis low in the middle",
+    "portrait": "in front of him at hip height: his whole body from head to feet, his penis in the middle of the frame, his face at the top"
+   }
+  },
+  {
+   "name": "couple standing, embracing nude",
+   "kind": "pose",
+   "summary": "a naked man and woman stand pressed together in each other's arms, face to face or he behind her",
+   "detail": "Face to face: they stand close, naked, her arms around his neck, his arms around her waist with his hands on her lower back or her butt; her breasts are pressed flat on his chest, their bellies and thighs touch, his penis lies between their bellies; their foreheads touch or her head lies on his shoulder. He behind her: both face the camera, her back against his chest, his arms around her from behind with one hand on her breast and the other low on her belly or between her thighs, his chin on her shoulder, her head leaning back against him, one of her hands reaching back to his neck; his penis is hidden behind her butt. In a video they breathe together, sway a little, and his hands move slowly over her.",
+   "camera": {
+    "landscape": "from the side at chest height for face to face, in front of them for him behind her: both bodies from their heads to their thighs in the middle of the frame",
+    "portrait": "at hip height, from the side or in front of them: both whole bodies from head to feet, their faces together at the top"
+   }
+  },
+  {
+   "name": "reverse cowgirl, from his eyes",
+   "kind": "position",
+   "summary": "POV reverse cowgirl: the camera is his eyes, he lies on his back and looks at her back and butt as she rides",
+   "detail": "He lies on his back, his head raised on a pillow; she kneels astride his hips facing his feet, upright or leaning forward with her hands on his thighs or his shins. The camera is his eyes looking along his own body: his belly at the bottom of the frame, his penis going up into her pussy under her butt, the two cheeks of her butt filling the middle, her back and her hair above, the room beyond his feet. His hands may come into view on her hips or holding her butt apart. Her face is seen only when she turns it back over her shoulder to look into the camera. She rises and drops: his shaft shows as her butt lifts, its head staying inside her, and goes in as her butt comes down onto his hips with a slap and a ripple. The camera stays at his head, moving only a little.",
+   "pov": "his"
+  },
+  {
+   "name": "standing from behind, from his eyes",
+   "kind": "position",
+   "summary": "POV standing from behind: the camera is his eyes looking down her bent back as he stands behind her",
+   "detail": "She stands bent forward with her feet apart and her hands on a wall, a table or the edge of the bed; he stands close behind her, his hands on her hips. The camera is his eyes, at standing height, looking down: his belly and his penis going into her pussy at the bottom of the frame, her butt against his hips, his hands on her hips at both sides, her back sloping down and away to her shoulders and her hair, her hands on the wall or table at the top, the floor to both sides. She may turn her face back over her shoulder to look up into the camera. His hips drive straight forward and back, level; at the deep end his pelvis slaps her butt and it ripples; the camera rocks forward and back with each stroke.",
+   "pov": "his"
+  },
+  {
+   "name": "handjob, from his eyes",
+   "kind": "act",
+   "summary": "POV handjob: the camera is his eyes looking down at her hand stroking his penis",
+   "detail": "He lies back or sits; she kneels or lies between his thighs, or sits beside his hip. The camera is his eyes looking down his own body: his belly at the bottom of the frame, his penis standing up in the middle with her fist closed around the shaft, the head showing above her fingers, her forearm, and behind it her face looking up into the camera, her shoulders and her breasts. Her fist slides up over the rim of the head and down to the base, steady; her other hand holds his balls or lies flat on his thigh. Her mouth is close to the head, her lips a little open. The camera holds steady; only her hand and her eyes move.",
+   "pov": "his"
+  },
+  {
+   "name": "titjob, from his eyes",
+   "kind": "act",
+   "summary": "POV titjob: the camera is his eyes looking down at his penis between her breasts",
+   "detail": "He stands or sits on the bed edge and she kneels in front of him; or she lies on her back and he kneels astride her ribs. The camera is his eyes looking down: his belly at the bottom of the frame, her two breasts pressed together around his shaft by her own hands, her fingers sunk into their sides, the head of his penis coming up out of her cleavage toward her chin on each stroke and sinking back between the breasts, her face above them looking up into the camera, her mouth open over the head. She moves her breasts up and down along the shaft, or his hips push it through; the camera rocks a little with his hips. Wetness only on his penis and between her breasts.",
+   "pov": "his"
+  },
+  {
+   "name": "missionary, from her eyes",
+   "kind": "position",
+   "summary": "POV missionary: the camera is her eyes, she lies on her back and looks up at him above her",
+   "detail": "She lies on her back with her knees bent and apart; he is on top of her between her thighs, held up on his straight arms with his hands planted on the bed beside her shoulders. The camera is her eyes looking up: his face above, close, looking down into the camera, his shoulders and arms at both sides of the frame, his chest and belly running down the middle to where his hips meet hers at the bottom, the ceiling behind his head. When she looks down her body her own breasts are at the bottom of the frame, shaking, with her belly and his penis going into her pussy beyond them. Her face is never seen; her hands may come into view on his chest or his arms. His hips drive down and forward and back; the camera is pushed a little up the bed and back with each stroke.",
+   "pov": "her"
+  },
+  {
+   "name": "cowgirl, from her eyes",
+   "kind": "position",
+   "summary": "POV cowgirl: the camera is her eyes looking down at him lying under her as she rides",
+   "detail": "He lies on his back with his head on the pillow; she kneels astride his hips facing him, upright or leaning forward on her hands. The camera is her eyes looking down: his face on the pillow at the top of the frame looking up into the camera, his chest with her two hands planted on it, his belly, and at the bottom her own breasts seen from above, her belly and the join, his penis going up into her pussy between her thighs. His hands are on her thighs or reach up to her breasts. Her face is never seen. She rises and sinks: the whole camera lifts and drops with her at the same pace, his body moving down and up in the frame, her breasts bouncing at its bottom edge.",
+   "pov": "her"
+  },
+  {
+   "name": "cunnilingus, from her eyes",
+   "kind": "act",
+   "summary": "POV cunnilingus: the camera is her eyes looking down her own body at his face between her thighs",
+   "detail": "She lies on her back with her head raised on a pillow, or sits leaning back, her knees bent and wide apart; he lies on his stomach between her thighs. The camera is her eyes looking down her own body: her breasts at the bottom of the frame at both sides, her belly running up the middle, the hair above her pussy, and beyond it his face from the nose up, his mouth pressed on her pussy, his eyes looking up into the camera, his hair, his shoulders and his back behind, her raised knees at both edges of the frame. His hands hold her thighs. Her own hand may come into view in his hair. His head makes small nods as his tongue licks up her pussy lips and circles her clit; her belly tightens and her hips lift, tipping the camera a little.",
+   "pov": "her"
+  },
+  {
+   "name": "low angle from the foot of the bed",
+   "kind": "camera",
+   "summary": "the camera sits low at the foot of the bed, looking along the bodies from their feet",
+   "detail": "The camera is at the foot of the bed at the height of the mattress, on the line of the bodies, looking toward the bed head. The feet and legs of whoever lies nearest are large at the bottom of the frame, the join between the bodies is in the middle, and the bodies rise away from it to the faces small at the top. It is the view that shows a penis going in most plainly: his balls and her butt from below in missionary and mating press, the join under her butt when she rides. Up and down strokes read well from here; strokes toward and away from the camera read only as the bodies growing and shrinking."
+  },
+  {
+   "name": "rear view, from behind him",
+   "kind": "camera",
+   "summary": "the camera stands behind the one who thrusts, looking past his back at the other",
+   "detail": "The camera stands behind him at the height of his hips or his shoulders, a step back. His back, his butt and the backs of his thighs fill the middle of the frame, the muscles of his butt tightening on each thrust; her legs show on either side of him, her hands on his back or his butt, and her face shows over his shoulder or beside his arm. The join itself is mostly hidden by his body unless the camera drops low enough to look up between his thighs. Use it when his body is the subject, or to end on her face over his shoulder."
+  },
+  {
+   "name": "front view, her toward the lens",
+   "kind": "camera",
+   "summary": "the camera faces her: her face, breasts and the join all turned toward the lens, him behind or under her",
+   "detail": "The camera stands in front of her at the height of her chest, and her whole front is turned to it: her face at the top, her breasts, her belly, her open thighs and the join between them low in the frame. He is behind her or under her, mostly hidden by her body: his hands on her, his thighs under hers, his face beside her shoulder. It fits every position where she faces away from him: reverse cowgirl, seated on his lap facing away, kneeling upright from behind, full nelson, spooning with her top leg raised. The stroke comes toward the camera, so it shows as her body lifting and her breasts moving, not as a line across the frame."
+  },
+  {
+   "name": "close-up of the join",
+   "kind": "camera",
+   "summary": "the camera is very close on where the bodies join, nothing else in frame",
+   "detail": "The camera is a hand's length from the join, level with it, from the side or from below. The frame holds only the join and what is around it: the shaft of his penis and her pussy lips stretched around it, his balls, the inside of her thighs, the lower curve of her butt, a hand holding her open. No faces. Each stroke fills the frame: the shaft showing as it draws out to the head, and going in until the two bodies meet. For a mouth it is the same: her lips around the shaft, her cheek and her hand at its base. The background is out of focus. Use it for a short clip or as one shot among wider ones, since nothing else of the scene can be shown."
+  },
+  {
+   "name": "close-up of her face",
+   "kind": "camera",
+   "summary": "reaction shot: the camera is close on her face while the sex goes on out of frame",
+   "detail": "The camera is close in front of her face, at the height of her eyes, so her face fills the frame from her hair to her chin, with at most her bare shoulders and the tops of her breasts at the bottom. The sex is out of frame; it shows only in her: her head and shoulders rock with each stroke at its pace, her hair swings or slides on the pillow, her mouth is open, her eyebrows pull together, her eyes close and open and find the camera. A hand of his may come into the frame on her jaw, her neck or in her hair. On her back her face is seen from above against the pillow; on all fours it is seen from in front, level, with her back and his body out of focus behind her."
+  },
+  {
+   "name": "over his shoulder",
+   "kind": "camera",
+   "summary": "the camera looks past his shoulder and the side of his head down at her",
+   "detail": "The camera is just behind and above one of his shoulders, at the height of his ear. The edge of his shoulder, his neck and the back of his head are large and out of focus at one side of the frame; past them the camera looks where he looks, down at her: her face looking up at him, her breasts, her body down to where his hips meet her. It is close to his point of view but he is in the picture, so his face is not seen and hers is. His shoulder moves with his strokes at the edge of the frame. Turned around, over her shoulder, it shows his face and chest past her hair."
+  },
+  {
+   "name": "three-quarter front angle",
+   "kind": "camera",
+   "summary": "the camera stands half in front and half to the side of the bodies, a little above them",
+   "detail": "The camera stands halfway between the front view and the side view, at about forty-five degrees to the line of the bodies, a little above the height of their hips, looking slightly down. Both faces are in frame, the front of her body is turned partly to the camera so her breasts and belly show, and the join is still seen from its side, so a stroke runs across the frame on a slant. It is the angle that shows the most at once: who they are, what they do and how it moves. When in doubt between the side view and the front view, use this."
+  },
+  {
+   "name": "wide shot of the room",
+   "kind": "camera",
+   "summary": "the camera stands far back, the whole bodies small in the room, furniture and light in frame",
+   "detail": "The camera stands at the far wall or in the doorway at the height of a standing person's chest. The whole bed or sofa is in frame with the floor in front of it and the wall, the window or the lamps behind; the two bodies are whole, from heads to feet, and take up no more than a third of the frame. Details of the join and of the faces are too small to read: what shows is the pose, the outline of the bodies against the room and the rhythm of the movement. Use it to open a scene or for a position with a strong outline, such as standing, carrying or bent over a table."
+  },
+  {
+   "name": "mirror shot",
+   "kind": "camera",
+   "summary": "the bodies are seen in a mirror, alone or together with their real backs in front of it",
+   "detail": "A large mirror stands on the wall beside the bed or leans on the floor. The camera looks into it at a slant, so the camera itself is not in the mirror. In the mirror the couple shows from the side that is turned away from the camera: with the camera behind them, the mirror shows their fronts and both faces; the real bodies, seen from behind, may fill one side of the frame out of focus while the mirror fills the other. What is left in the room is right in the mirror. She or both of them look at themselves in the mirror, so their eyes meet the camera through it. The mirror's frame and a strip of wall show around the picture in it."
+  },
+  {
+   "name": "handheld",
+   "kind": "camera",
+   "summary": "the camera is held in a hand: it sways and shifts a little, like a phone video",
+   "detail": "The camera is held in one hand by a third person or by one of the two, at arm's length, at the height of a chest. It is never fully still: the frame drifts a little up, down and sideways, tilts by a degree or two and corrects, and steps closer or to the side to follow what happens, the subject sliding off the middle of the frame and being brought back. The moves are small and slow, not shaking. Held by him it looks down his arm at her; held by her, turned around, it shows her own face and body with him behind her. It reads as a home video made on a phone."
+  },
+  {
+   "name": "slow push in",
+   "kind": "camera",
+   "summary": "the camera moves slowly straight toward the bodies during the clip, from wide to close",
+   "detail": "The camera starts back, with both whole bodies and some of the room in frame, and moves in a straight line toward one point without turning, at one slow even speed for the whole clip, a step or two in all. The point is her face or the join, and it stays in the middle of the frame from start to end while everything around it grows and slides out past the edges. The clip ends with that point filling the frame. The bodies keep their own motion at the same pace throughout. The reverse, a slow pull back, starts close on the face or the join and ends wide."
+  },
+  {
+   "name": "slow orbit",
+   "kind": "camera",
+   "summary": "the camera circles slowly around the bodies at one height, always pointing at them",
+   "detail": "The camera moves sideways along a part of a circle around the bed with the bodies at its middle, keeping the same height and the same distance and always pointing at them, at one slow even speed: about a quarter of the circle in one clip. The bodies stay in the middle of the frame while the view of them turns, from the side view round to the three-quarter view and on to the front or the rear, and the room slides past behind them the other way. The bodies keep their own motion at the same pace throughout. Say where the orbit starts and where it ends."
+  },
+  {
+   "name": "from below, between the legs",
+   "kind": "camera",
+   "summary": "the camera lies low under or between the legs, looking steeply up at the join and the body above it",
+   "detail": "The camera lies on the bed or the floor between the legs of whoever stands, kneels or squats, looking steeply up. The join is right above it, large in the lower middle of the frame: his balls and the shaft going up into her, or her pussy and the cleft of her butt from underneath. The thighs rise at both sides of the frame like two columns, and the belly, the undersides of the breasts and the chin are seen from below, small at the top, with the ceiling behind. It fits standing sex, squatting, riding and facesitting. Up and down strokes come straight toward the camera and away from it."
+  }
+ ]
+}

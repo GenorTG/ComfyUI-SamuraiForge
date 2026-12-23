@@ -1,4 +1,7 @@
-"""An H3 sex clip written in steps instead of in one go.
+"""The agentic prompt writer: a prompt worked out in steps instead of in one go.
+
+This module holds what every step writer shares (the position lorebook, the JSON replies and their checks) and the writer of
+an explicit H3 clip in each of its modes; image_steps and video_steps plan the pictures and the other clips with it.
 
 A small writer that gets every rule at once copies the rules it can quote and drops the geometry it would have to work out:
 hands on thighs while on all fours, a shaft that shows more as she sinks. Here the writer settles the pose, then the motion,
@@ -11,14 +14,14 @@ import re
 from pathlib import Path
 
 # positions, acts and camera setups to reason from; the writer picks the entries a request needs from their summaries
-LOREBOOK = {entry["name"]: entry for entry in json.loads((Path(__file__).parent.parent / "presets" / "sex_lorebook.json").read_text(encoding="utf-8"))["entries"]}
+LOREBOOK = {entry["name"]: entry for entry in json.loads((Path(__file__).parent.parent / "presets" / "position_lorebook.json").read_text(encoding="utf-8"))["entries"]}
 
 SYSTEM = """You plan and write one explicit sex clip for a video model, one step at a time. Every turn asks for one step.
 Answer with only the JSON object that step asks for, on one line, and nothing else: no heading, no comment, no thinking aloud.
 Write plainly and physically, in present tense, with the words of everyday speech."""
 
 PROSE = """You write one explicit sex clip for a video model, one part at a time, from the notes you made for it. Every turn asks for one part.
-Reply with only the sentences of that part: no heading, no label, no comment. Never quote speech: the spoken lines are added for you. Write plainly and physically, in present tense, with the words of everyday speech.
+Reply with only the sentences of that part: no heading, no label, no comment. Write no speech of your own and nothing in quotation marks: a spoken line is only ever a piece like (S1) <d>...</d> that a part hands you, copied as it is. Write plainly and physically, in present tense, with the words of everyday speech.
 Write only what the camera sees: the outside of the bodies. Describe skin only by its tone and how the light falls on it."""
 
 # a fact of the clip the writer reads before every part: light on skin otherwise turns into sweat in a small writer's hands
@@ -27,7 +30,7 @@ SKIN = "# Skin\nEveryone's skin is dry and matte from the first frame to the las
 WORDS = ("Words for the body, the ones the video model knows: penis, the head of his penis, shaft, balls, pussy, pussy lips, clit, ass, butt, "
          "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing: \"his head\" is only ever the head on his shoulders.")
 
-PICK = """Step 1 of 5, the reference. Below is a list of positions, acts and camera setups. Pick every entry this clip needs: its position, its act, and its camera when the request names one (a point of view, a side view).
+PICK = """Step 1 of 5, the reference. Below is a list of positions, acts, poses and camera setups. Pick every entry this request needs: its position, its act or its pose, and its camera when the request names one (a point of view, a side view).
 A "from his eyes" or "pov" entry only when the request asks for a certain person's point of view (Marco's POV, from her eyes, male POV); otherwise the plain entry.
 Reply as {"entries": [], "eyes": ""}: entries are the numbers of one to four entries; an act or pose the list does not have gets the nearest entries, which you adapt.
 eyes is the name of the person whose point of view the request asks for, else "".
@@ -50,6 +53,21 @@ def _asked_eyes(request, eyes):
         elif re.search(rf"\b{re.escape(eyes)}\b", request, re.I):
             return True
     return False
+
+# the pictures an H3 mode is given: what the writer is told about them before every step, and how the prompt cites the first and the last frame
+FRAMES = {"i2va": ("The attached picture is the exact first frame of the clip. The camera, the place, the light and every body start exactly as it shows: read them from it.", "<Picture 1>", ""),
+          "l2va": ("The attached picture is the exact last frame of the clip. The camera, the place, the light and the position are the ones it shows, and the clip ends exactly as it shows: read them from it.",
+                   "", "<Picture 1>"),
+          "fl2va": ("Two pictures are attached: the first is the exact first frame of the clip, the second its exact last frame. The camera, the place, the light and every body start as the first shows "
+                    "and end as the second shows: read them from the pictures.", "Picture 1", "Picture 2")}
+
+SUBJECT = ('\n- subject: the number of the <Subject N> above that this person is, 0 for a person who is in none of them. '
+           "A subject gives that person's face, hair, skin and build only, never clothes, a pose or a place.")
+
+SUMMARY = "Write the summary: one or two sentences that say what the clip shows from its first frame to its last, with every person called by the name of step 2."
+
+# a planner asked what people wear dresses them; in a nude or sex request that contradicts the act
+NAKED = '\n- A person the request gives no clothing is naked: "naked" is one of their facts and no garment is named for them.'
 
 OPENINGS = {"photo": "Live-action, cinematic", "anime": "2D-animated, anime", "3d": "3D CG", "painting": "Painted"}
 
@@ -83,7 +101,7 @@ PARTS = (("camera", 'Write the camera from step 2: how much is in frame, from wh
                     'It follows the words "{opening}," so start in lower case.', 30),
          ("place", "Write the place and the light: where they are, the one or two things around them, where the light comes from and how it falls on the bodies.", 30),
          ("people", "Write each person in one sentence: who they are and what they look like as the request gives it, then their pose from step 2 (what carries their weight, hands, legs, facing). "
-                    "Naked people wear nothing and no garment is named. The contact and the motion come in later parts.{eyes}", 50),
+                    "Naked people wear nothing and no garment is named. The contact and the motion come in later parts.{eyes}{shown}", 50),
          ("contact", "Write the contact as the camera sees it from outside: where the bodies meet (his penis, a mouth, a hand, a tongue), how much of it shows, "
                      "and what closes around it (her pussy lips, her lips, her fingers), in the words above.", 30),
          ("action", "Write the action: the motion of step 3 with its direction, strike and pace in strokes per second, then each beat of step 4 in order, "
@@ -164,24 +182,39 @@ def _beats_problem(beats, speech):
     found = beats["beats"]
     if not isinstance(found, list) or not 1 <= len(found) <= 5 or not all(isinstance(beat, dict) and str(beat.get("what", "")).strip() for beat in found):
         return 'beats is a list of two to five {"what", "speaker", "line"} objects'
-    said = " ".join(str(beat.get("line", "")) for beat in found)
-    missing = [line for line in speech if line not in said]
-    if missing:
-        return "these lines are not given word for word: " + "; ".join(missing)
     if not str(beats["last"]).strip():
         return '"last" is empty'
     return ""
 
 
-def _part_problem(text, cap, needed):
-    if not text.strip():
-        return "the text is empty"
-    if len(text.split()) > cap * 1.3:
-        return f"it is {len(text.split())} words; write it again in at most {cap}"
-    missing = [piece for piece in needed if piece not in text]
-    if missing:
-        return "these are missing, exactly as written: " + ", ".join(missing)
-    return ""
+# moisture a small writer adds to skin on its own; the video model coats the whole body with it
+_MOIST = re.compile(r"(?i)\b(?:sweat\w*|sheen|glisten\w*|damp|dewy|drenched|soaked|dripping|slick with|moist\w*|juices?|wet (?!sl|so|sq))\b")
+_SENTENCES = re.compile(r"(?<=[.!?])\s+(?![^<]*</d>)|(?<=[.!?][\"”])\s+")
+
+
+def _voiced(text, spoken):
+    """The part with each spoken line in its (Sn) <d>...</d> form: a writer likes to quote the line, put the speaker and a colon before it, or curl its apostrophe."""
+    for piece in spoken:
+        if piece in text:
+            continue
+        line = piece.split("<d>")[1][:-len("</d>")].rstrip(" .!?,")
+        words = r"\s+".join(re.escape(word).replace("'", "['’]") for word in line.split())
+        found = re.search(rf"(?:\(S\d+\)\s*(?:\w+:\s*)?)?(?:<d>\s*)?[\"“]?{words}[.!?,]*[\"”]?(?:\s*</d>)?", text, re.I)
+        if found:
+            text = text[:found.start()] + piece + text[found.end():]
+    # the line's own end mark is inside its tags: the sentence around it still ends
+    return re.sub(r"</d>(?=\s+[A-Z])", "</d>.", text)
+
+
+def _fitted(text, cap, needed):
+    """The whole sentences of a part up to its length, so no part is asked for twice; a sentence with a spoken line always stays."""
+    kept, count = [], 0
+    for sentence in _SENTENCES.split(text):
+        words = len(sentence.split())
+        if not kept or count + words <= cap * 1.3 or any(piece in sentence for piece in needed):
+            kept.append(sentence)
+            count += words
+    return " ".join(kept)
 
 
 NAMES = list(LOREBOOK)
@@ -220,16 +253,22 @@ def reference_text(picked, orientation, eyes):
                       for name in picked)
 
 
-def write(ask, request, look, orientation, speech, seconds, pictures):
-    """The integrated_multimodal_description of one sex clip, and the notes it was written from.
-    `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; with a schema the reply is JSON of that shape. Raises ValueError when a step stays unusable."""
+def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t2va", subjects=()):
+    """The description of one explicit clip under its mode's heading (with the summary before it in ref2va), and the notes it was written from.
+    `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; with a schema the reply is JSON of that shape.
+    `pictures` are the first and last frames of the modes that have them; `subjects` are the <Subject N> lines of ref2va. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
+    told, starts, ends = FRAMES[mode] if mode in FRAMES and pictures else ("", "", "")
+    pictures = list(pictures) if told else []
+    subjects = list(subjects) if mode == "ref2va" else []
+    given = (f"# Pictures\n{told}\n\n" if told else "") + ("# People from the reference pictures\n" + "\n".join(subjects) + "\n\n" if subjects else "")
+    request = f"{request}\n\n{given}".rstrip() if given else request
 
-    def step(name, question, fields, problem, temperature, shown=()):
+    def step(name, question, fields, problem, temperature, shown=(), schema=None):
         user = (f"# Request\n{request}\n\n" + (f"# Reference\n{reference}\n\n" if reference else "") + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                 + f"# Step\n{question}")
         for attempt in range(3):
-            found = _json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, SCHEMAS[name]), fields)
+            found = _json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, schema or SCHEMAS[name]), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found
@@ -243,60 +282,107 @@ def write(ask, request, look, orientation, speech, seconds, pictures):
     if eyes:
         # the pose and the motion are worked out knowing whose eyes the camera is
         reference += f"\nThe camera is {eyes}'s eyes."
-    step("pose", POSE, ("camera", "people", "seen"), _pose_problem, .3, pictures)
+    if subjects:
+        person = SCHEMAS["pose"]["properties"]["people"]["items"]
+        tied = {**SCHEMAS["pose"], "properties": {**SCHEMAS["pose"]["properties"], "people": {**SCHEMAS["pose"]["properties"]["people"],
+                                                                                           "items": {**person, "properties": {**person["properties"], "subject": {"type": "integer"}}}}}}
+        step("pose", POSE.replace('"facing": ""', '"facing": "", "subject": 0') + SUBJECT, ("camera", "people", "seen"), _pose_problem, .3, schema=tied)
+    else:
+        step("pose", POSE, ("camera", "people", "seen"), _pose_problem, .3, pictures)
     step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem, .3)
-    step("beats", BEATS, ("beats", "last"), lambda found: _beats_problem(found, speech), .4)
+    step("beats", BEATS + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), .4, pictures[-1:] if ends else ())
+    # a line is the request's, word for word: one the beats changed a little is put right, one they left out is said in the last beat
+    plain = lambda line: re.sub(r"[^\w\s]", "", str(line).replace("’", "'").replace("'", "")).lower().split()
+    for beat in notes["beats"]["beats"]:
+        beat["line"] = next((line for line in speech if plain(line) == plain(beat.get("line", ""))), beat.get("line", ""))
+    for line in speech:
+        if line not in [beat["line"] for beat in notes["beats"]["beats"]]:
+            notes["beats"]["beats"].append({"what": "the line is spoken", "speaker": notes["pose"]["people"][0]["name"], "line": line})
+    # a person is one subject at most, and only one that was given
+    labels = {}
+    for person in notes["pose"]["people"]:
+        number = person.pop("subject", 0)
+        # a subject line that names the person is theirs, whatever number the writer gave
+        named = next((index for index, line in enumerate(subjects, 1) if re.search(rf"\b{re.escape(person['name'])}\b", line, re.I)), 0)
+        number = named or number
+        if subjects and isinstance(number, int) and 1 <= number <= len(subjects) and number not in labels.values():
+            labels[person["name"]] = number
 
-    speakers = {person["name"].lower(): number for number, person in enumerate(notes["pose"]["people"], 1)}
+    # speaker IDs count up from S1 in the order people first speak
+    speakers = {}
+    for beat in notes["beats"]["beats"]:
+        if str(beat.get("line", "")).strip() in speech:
+            speakers.setdefault(str(beat.get("speaker", "")).lower(), len(speakers) + 1)
     # only the request's own lines are spoken: a line the beats made up stays out
-    spoken = [f'(S{speakers.get(str(beat.get("speaker", "")).lower(), 1)}) <d>{beat["line"]}</d>' for beat in notes["beats"]["beats"] if str(beat.get("line", "")).strip() in speech]
+    voices = {f'(S{speakers.get(str(beat.get("speaker", "")).lower(), 1)}) <d>{beat["line"]}</d>': str(beat.get("speaker") or "A voice").strip()
+              for beat in notes["beats"]["beats"] if str(beat.get("line", "")).strip() in speech}
+    spoken = list(voices)
     scale = 1.4 if seconds > 6 else 1.0
     people = len(notes["pose"]["people"])
-    opening, written = OPENINGS.get(look, OPENINGS["photo"]), []
+    opening, written, summary = OPENINGS.get(look, OPENINGS["photo"]), [], ""
+    begins = f"The shot begins from {starts}, keeping the people, the pose, the framing, the place and the light it shows." if starts else ""
     if eyes:
         # whose eyes and how they move the camera are facts of the notes: written out here, so no part can call the camera still
         mover = eyes.lower() in str(notes["motion"]["mover"]).lower()
         opening += f", {eyes}'s point of view, the camera rocking forward and back with each of {eyes}'s strokes" if mover else f", {eyes}'s point of view"
-    for name, question, cap in PARTS:
+    shown = (f' Everyone is in the one picture, {starts or ends}: the first time, name each person as shown in it, "the woman shown in {starts or ends}", "the man shown in {starts or ends}".' if told else
+             " A person with a subject number gets the face, hair, skin and build of that <Subject N> line, in its words." if labels else "")
+    for name, question, cap in PARTS + ((("summary", SUMMARY, 45),) if subjects else ()):
         if name == "camera" and eyes:
             # from someone's eyes the camera is fixed by the notes: whose eyes, how they move it, and what is in frame
-            written.append(f"framing {str(notes['pose']['seen']).strip().rstrip('.')}.")
+            written.append(f"framing {str(notes['pose']['seen']).strip().rstrip('.')}." + (" " + begins if begins else ""))
             continue
         cap = int((25 * people if name == "people" else cap) * scale) + (8 * len(spoken) if name == "action" else 0)
         needed = spoken if name == "action" else ()
         user = (f"# Request\n{request}\n\n# Reference\n{reference}\n\n" + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                 + (f"# Written so far\n{' '.join(written)}\n\n" if written else "") + SKIN + WORDS + "\n\n# Step 5 of 5, part by part\n"
-                + question.format(opening=opening, eyes=f" The camera is {eyes}'s eyes: {eyes} gets no face, hair or looks, only the parts of {eyes} that {eyes} sees, such as hands, forearms, belly and thighs." if eyes else "") + (SPEECH.format(lines="; ".join(needed)) if needed else "")
+                + question.format(opening=opening, shown=shown if name == "people" else "", eyes=f" The camera is {eyes}'s eyes: {eyes} gets no face, hair or looks, only the parts of {eyes} that {eyes} sees, such as hands, forearms, belly and thighs." if eyes else "") + (SPEECH.format(lines="; ".join(needed)) if needed else "")
                 + f" Reply with only the sentences, no JSON and no heading: at most {cap} words, one paragraph, adding to what is written so far without repeating it.")
-        replies = []
+        said = {sentence.lower() for part in written for sentence in _SENTENCES.split(part)}
         for attempt in range(2):
-            text = re.sub(r"\s+", " ", ask(PROSE, user, [], 120 + 4 * cap, .7 + .1 * attempt)).strip().strip('"')
+            # the place and its light are in the given frame
+            text = re.sub(r"\s+", " ", ask(PROSE, user, pictures[:1] if name == "place" else [], 120 + 4 * cap, .7 + .1 * attempt)).replace("’", "'").strip().strip('"')
             # the opening words are added by code; a writer that repeats them would have them twice
             text = re.sub(rf"(?i)^{re.escape(opening)},?\s*", "", text)
             if name == "camera":
                 # it goes on the opening's sentence
                 text = re.sub(r"^[\s.,;:]+", "", text)
                 text = text[:1].lower() + text[1:]
-            wrong = _part_problem(text, cap, needed)
-            if not wrong:
+            # a sentence the writer already wrote, word for word, is said once; one quoting words the request does not have would be voiced, so it goes
+            text = " ".join(sentence for sentence in _SENTENCES.split(_voiced(text, needed)) if sentence.lower() not in said
+                            and (any(piece in sentence for piece in needed) or not set(map(str.lower, _MOIST.findall(sentence))) - set(map(str.lower, _MOIST.findall(request))))
+                            # speech is said once, in the action, in its tags: a quoted line beside them is a second voice
+                            and ("<d>" not in sentence or name == "action") and not re.search(r'["“][^"”]+["”]', sentence))
+            text = _fitted(text, cap, needed)
+            if text:
                 break
-            # a reply that is only too long is kept in case the next one is longer still: length is quality, a missing spoken line is not
-            if _part_problem(text, 10**6, needed) == "":
-                replies.append(text)
-            user += f"\n\nYour last reply could not be used: {wrong}."
-        else:
-            if not replies:
-                raise ValueError(f"the {name} part: {wrong}")
-            text = min(replies, key=lambda reply: len(reply.split()))
-        # a sentence the writer already wrote, word for word, is said once; one quoting words the request does not have would be voiced, so it goes
-        said = {sentence.lower() for part in written for sentence in re.split(r"(?<=[.!?])\s+", part)}
-        text = " ".join(sentence for sentence in re.split(r"(?<=[.!?])\s+|(?<=[.!?][\"”])\s+", text) if sentence.lower() not in said
-                        and all(quoted.strip(" ,.!?") in " ".join(speech) for quoted in re.findall(r'["“]([^"”]+)["”]', sentence)))
-        if text:
-            written.append(text if text[-1] in ".!?\"" else text + ".")
-    text = f"[Shot 1] {opening}, " + " ".join(written)
+        if not text and name == "camera":
+            camera = notes["pose"]["camera"]
+            text = f"{camera['shot']} in frame, the camera at {camera['height']}, {camera['side']}, {camera['moves']}"
+        if not text and name == "action":
+            raise ValueError("the action part came back empty")
+        # a line the writer left out is still said, by the one who says it
+        text = " ".join([text, *(f"{voices[piece]} says {piece}." for piece in needed if piece not in text)])
+        text = text if not text or text[-1] in ".!?\"" else text + "."
+        if name == "summary":
+            summary = text
+        elif text:
+            written.append(text + (" " + begins if begins and name == "camera" else ""))
+    if ends:
+        written.append(f"The shot settles into the exact arrangement, hand positions, camera angle, light and final composition established by {ends}.")
+    # a small writer starts sentences in lower case once its first part did
+    text = f"[Shot 1] {opening}, " + re.sub(r"(?<=[.!?] )[a-z]", lambda found: found.group().upper(), " ".join(written))
     # a name the writer lowercased is written as the request spells it
     for person in notes["pose"]["people"]:
         spelled = re.search(rf"\b{re.escape(person['name'])}\b", request, re.I)
-        text = re.sub(rf"\b{re.escape(person['name'])}\b", spelled.group(0), text, flags=re.I) if spelled else text
+        # a person taken from a reference picture goes by that subject's label
+        name = f"<Subject {labels[person['name']]}>" if person["name"] in labels else spelled.group(0) if spelled else ""
+        if name:
+            text, summary = (re.sub(rf"\b{re.escape(person['name'])}\b", lambda found: name, part, flags=re.I) for part in (text, summary))
+    # a subject the writer only ever called "she" is tied to its label once, after the camera
+    for name, number in labels.items():
+        if f"<Subject {number}>" not in text:
+            text = re.sub(r"(?<=[.!?]) ", f" <Subject {number}> is {name}. ", text, count=1)
+    if subjects:
+        return f"summary:\n[reference generation] {summary or 'The target video shows the requested action.'}\n\ndetailed_description:\n{text}", dict(notes, reference=picked)
     return "integrated_multimodal_description:\n" + text, dict(notes, reference=picked)

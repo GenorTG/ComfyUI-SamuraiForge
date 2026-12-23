@@ -8,7 +8,7 @@ The family template then writes the prompt in its own form from those notes, so 
 
 import json
 
-from . import h3_sex_steps as sex
+from . import agentic_writer as agentic
 
 SYSTEM = """You plan one picture for an image model, one step at a time, before its prompt is written. Every turn asks for one step.
 Answer with only the JSON object that step asks for, on one line, and nothing else: no heading, no comment, no thinking aloud.
@@ -64,14 +64,14 @@ SCHEMAS = {
     "frame": {"type": "object", "properties": {name: _TEXT for name in ("shot", "side", "height", "eyes", "layout", "cropped")}},
     "pose": {"type": "object", "properties": {
         "people": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "object", "properties": {
-            "label": _TEXT, "weight_on": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string", "enum": sorted(sex.WEIGHT)}},
+            "label": _TEXT, "weight_on": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "string", "enum": sorted(agentic.WEIGHT)}},
             **{name: _TEXT for name in ("hands", "legs", "facing", "gaze", "expression")}}}},
         "contact": _TEXT}},
     "scene": {"type": "object", "properties": {name: _TEXT for name in ("place", "near", "far", "light", "colours")}},
     "edit": {"type": "object", "properties": {"base": _TEXT, "changes": {"type": "array", "minItems": 1, "items": _TEXT},
                                               "from_pictures": {"type": "array", "items": {"type": "object", "properties": {"picture": {"type": "integer"}, "gives": _TEXT}}},
                                               "keeps": _TEXTS}},
-    "reference": sex.SCHEMAS["reference"],
+    "reference": agentic.SCHEMAS["reference"],
 }
 
 
@@ -96,8 +96,8 @@ def _pose_problem(found, labels):
             return "every person is an object"
         weight = person.get("weight_on")
         weight = person["weight_on"] = [weight] if isinstance(weight, str) else weight
-        if not isinstance(weight, list) or not weight or not set(weight) <= sex.WEIGHT:
-            return f'{person.get("label")}: weight_on lists parts from {sorted(sex.WEIGHT)}'
+        if not isinstance(weight, list) or not weight or not set(weight) <= agentic.WEIGHT:
+            return f'{person.get("label")}: weight_on lists parts from {sorted(agentic.WEIGHT)}'
         wrong = _filled(person, ("label", "hands", "legs", "facing", "gaze", "expression"))
         if wrong:
             return f'{person.get("label") or "a person"}: {wrong}'
@@ -113,17 +113,17 @@ def _edit_problem(found):
     return _filled(found, ("base",))
 
 
-def plan(ask, request, orientation, explicit_sex, edit, new_scene, pictures):
+def plan(ask, request, orientation, explicit, edit, new_scene, pictures):
     """The notes of one picture as text for the writer that writes its prompt, and the notes themselves.
     `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call. `edit` is an edit of picture 1; `new_scene` an edit that builds a new
-    picture around the people of the pictures, which is planned like a new picture. Raises ValueError when a step stays unusable."""
+    picture around the people of the pictures, which is planned like a new picture. An `explicit` picture, nude or of sex, is planned from the lorebook entries it needs. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
 
     def step(name, question, fields, problem, temperature, shown=()):
         user = (f"# Request\n{request}\n\n" + (f"# Reference\n{reference}\n\n" if reference else "")
                 + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items()) + f"# Step\n{question}")
         for attempt in range(3):
-            found = sex._json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, SCHEMAS[name]), fields)
+            found = agentic._json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, SCHEMAS[name]), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found
@@ -134,15 +134,15 @@ def plan(ask, request, orientation, explicit_sex, edit, new_scene, pictures):
     if edit:
         step("edit", EDIT, ("base", "changes", "from_pictures", "keeps"), _edit_problem, .2, pictures)
     if not edit or new_scene:
-        if explicit_sex:
-            step("reference", sex.PICK + sex.INDEX, ("entries", "eyes"), lambda found: sex.pick_problem(found, request), .2)
-            picked, eyes = sex.picked_entries(notes.pop("reference"), request)
-            reference = sex.reference_text(picked, orientation, eyes) + (f"\nThe camera is {eyes}'s eyes." if eyes else "")
-        step("subject", SUBJECT, ("main", "people", "things"), _subject_problem, .2, pictures)
+        if explicit:
+            step("reference", agentic.PICK + agentic.INDEX, ("entries", "eyes"), lambda found: agentic.pick_problem(found, request), .2)
+            picked, eyes = agentic.picked_entries(notes.pop("reference"), request)
+            reference = agentic.reference_text(picked, orientation, eyes) + (f"\nThe camera is {eyes}'s eyes." if eyes else "")
+        step("subject", SUBJECT + (agentic.NAKED if explicit else ""), ("main", "people", "things"), _subject_problem, .2, pictures)
         step("frame", FRAME.format(orientation=orientation, fill=FILL.get(orientation, FILL["square"])), ("shot", "side", "height", "eyes", "layout", "cropped"),
              lambda found: _filled(found, ("shot", "side", "height", "layout")), .3)
         # a point of view needs the request to name whose
-        if notes["frame"]["eyes"].strip() and not sex._asked_eyes(request, notes["frame"]["eyes"].strip()):
+        if notes["frame"]["eyes"].strip() and not agentic._asked_eyes(request, notes["frame"]["eyes"].strip()):
             notes["frame"]["eyes"] = ""
         labels = [person["label"] for person in notes["subject"]["people"]]
         if labels:
