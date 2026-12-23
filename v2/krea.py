@@ -242,6 +242,7 @@ import torch
 import torch.nn.functional as F
 import comfy.ops
 import comfy.patcher_extension
+import comfy.model_prefetch
 import comfy.utils
 import comfy.ldm.krea2.model as krea2_model
 from comfy.ldm.flux.layers import timestep_embedding
@@ -453,31 +454,45 @@ def _raw_attention(attn, x, freqs, options, mask):
     return out, attn.gate(x)
 
 
+def _nag_block(block, combined, negative_text, vec, pos_len, offset, options, sampling, positive, negative):
+    """One block with NAG; returns the new combined and negative text."""
+    neg_len = negative_text.shape[1]
+    prescale, preshift, pregate, postscale, postshift, postgate = block.mod(vec)
+    negative_combined = torch.cat((negative_text, combined[:, pos_len:]), dim=1)
+    pos_raw, pos_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(combined) + preshift, positive[0], options, positive[1])
+    neg_raw, neg_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(negative_combined) + preshift, negative[0], options, negative[1])
+    start = pos_len + offset
+    guided = normalized_attention_guidance(pos_raw[:, start:], neg_raw[:, neg_len + offset:],
+                                           sampling["nag_phi"], sampling["nag_tau"], sampling["nag_alpha"])
+    raw = torch.cat((pos_raw[:, :start], guided), dim=1)
+    combined = combined + pregate * block.attn.wo(raw * pos_gate.sigmoid())
+    negative_text = negative_text + pregate * block.attn.wo(neg_raw[:, :neg_len] * neg_gate[:, :neg_len].sigmoid())
+    combined = combined + postgate * block.mlp((1 + postscale) * block.postnorm(combined) + postshift)
+    negative_text = negative_text + postgate * block.mlp((1 + postscale) * block.postnorm(negative_text) + postshift)
+    return combined, negative_text
+
+
 def _blocks(model, combined, vec, pos_len, offset, options, sampling, positive, negative):
-    """Runs the transformer blocks. `negative` is (text, freqs, mask) for NAG, else None."""
-    pos_freqs, pos_mask = positive
-    if negative is not None:
-        negative_text, neg_freqs, neg_mask = negative
-        neg_len = negative_text.shape[1]
+    """Runs the transformer blocks. `negative` is (text, freqs, mask) for NAG, else None.
+
+    ComfyUI records the memory a Krea step allocates and expects the loop to mark each block, as its own does. Unmarked, the
+    recording holds every block's LoRA weights at once and the second step runs out of memory. What a block hands on is
+    written in place, so that nothing allocated inside a block outlives it.
+    """
+    queue = comfy.model_prefetch.make_prefetch_queue(list(model.blocks), combined.device, options)
     for index, block in enumerate(model.blocks):
         options["block_index"] = index
-        if negative is None:
-            combined = block(combined, vec, pos_freqs, pos_mask, transformer_options=options)
-            continue
-        prescale, preshift, pregate, postscale, postshift, postgate = block.mod(vec)
-        negative_combined = torch.cat((negative_text, combined[:, pos_len:]), dim=1)
-        pos_raw, pos_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(combined) + preshift,
-                                         pos_freqs, options, pos_mask)
-        neg_raw, neg_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(negative_combined) + preshift,
-                                         neg_freqs, options, neg_mask)
-        start = pos_len + offset
-        guided = normalized_attention_guidance(pos_raw[:, start:], neg_raw[:, neg_len + offset:],
-                                               sampling["nag_phi"], sampling["nag_tau"], sampling["nag_alpha"])
-        raw = torch.cat((pos_raw[:, :start], guided), dim=1)
-        combined = combined + pregate * block.attn.wo(raw * pos_gate.sigmoid())
-        negative_text = negative_text + pregate * block.attn.wo(neg_raw[:, :neg_len] * neg_gate[:, :neg_len].sigmoid())
-        combined = combined + postgate * block.mlp((1 + postscale) * block.postnorm(combined) + postshift)
-        negative_text = negative_text + postgate * block.mlp((1 + postscale) * block.postnorm(negative_text) + postshift)
+
+        def core():
+            if negative is None:
+                combined.copy_(block(combined, vec, *positive, transformer_options=options))
+                return
+            output, text = _nag_block(block, combined, negative[0], vec, pos_len, offset, options, sampling, positive, negative[1:])
+            combined.copy_(output)
+            negative[0].copy_(text)
+
+        comfy.model_prefetch.prefetch_queue_pop(queue, combined.device, block, combined.dtype, core=core, malloc_scope="block")
+    comfy.model_prefetch.prefetch_queue_pop(queue, combined.device, None, malloc_scope="block")
     return combined
 
 
@@ -543,13 +558,14 @@ def _forward(model, x, timesteps, context, sources, negative, edit, sampling, op
     with _biased_blocks() if pos_mask is not None else nullcontext():
         combined = _blocks(model, combined, vec, positive_text.shape[1], offset, options, sampling, (pos_freqs, pos_mask),
                            (negative_text, neg_freqs, neg_mask) if use_nag else None)
-    output = model.last(combined, t)[:, pos_len + offset:]
-    p = model.patch
-    output = output.reshape(batch, gh, gw, model.channels, p, p).permute(0, 3, 1, 4, 2, 5)
-    output = output.reshape(batch, model.channels, gh * p, gw * p)[..., :original_h, :original_w]
-    if temporal_shape:
-        b, _, frames, h, w = temporal_shape
-        output = output.reshape(b, frames, model.channels, h, w).movedim(1, 2)
+    with comfy.model_prefetch.pause_malloc_graph():
+        output = model.last(combined, t)[:, pos_len + offset:]
+        p = model.patch
+        output = output.reshape(batch, gh, gw, model.channels, p, p).permute(0, 3, 1, 4, 2, 5)
+        output = output.reshape(batch, model.channels, gh * p, gw * p)[..., :original_h, :original_w]
+        if temporal_shape:
+            b, _, frames, h, w = temporal_shape
+            output = output.reshape(b, frames, model.channels, h, w).movedim(1, 2)
     return output
 
 
