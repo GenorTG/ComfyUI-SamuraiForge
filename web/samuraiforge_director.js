@@ -877,7 +877,7 @@ function director(node) {
   const asks = [ask("the plan, before anything renders", () => auto().ask_plan ?? false, (value) => set("auto", "ask_plan", value)),
     ask("each prompt, before its part renders", () => auto().ask_prompts ?? false, (value) => set("auto", "ask_prompts", value)),
     ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
-  const skipSingle = ask("One clip: skip the plan", () => auto().skip_single ?? true, (value) => set("auto", "skip_single", value));
+  const skipSingle = ask("One clip: skip the plan", () => auto().skip_single ?? false, (value) => set("auto", "skip_single", value));
   skipSingle.title = "With one clip there is nothing to share out: its prompt is written straight from your words, without a plan first";
   const chatCheck = ask("Chat check", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
   // who checks: the Director's own writer unless another model is picked here
@@ -1554,8 +1554,10 @@ function director(node) {
 
   function videoPage() {
     const notes = (name, placeholder, height) => area(get("notes", name) === "N/A" ? "" : get("notes", name), placeholder, height, (value) => set("notes", name, value || (name === "music" ? "N/A" : "")));
-    return [heading("Story: holds for every part"),
-      area(text("story"), "Who is who, the look, the place. Call references by their names.", 130, (value) => { remember("story"); put("story", value); }),
+    // who is who, the look and the place are worked out by the prompt writer when the video runs; the field below only adds to that
+    return [heading("Story: written by the prompt writer on each run"), note(state.plan?.plan_story || "Not written yet: the writer works it out from your prompt when the video runs."),
+      heading("Your own additions (optional)"),
+      area(text("story"), "Leave empty. Only for something every clip must keep that your prompt does not say.", 60, (value) => { remember("story"); put("story", value); }),
       heading("Soundscape"), notes("soundscape", "The sounds of the place, under every part.", 52),
       heading("Music"), notes("music", "Empty: no score.", 40),
       heading("Negative prompt"), notes("negative", "", 52),
@@ -1749,7 +1751,7 @@ function director(node) {
       flag("Questions during a run", "ask_prompts", "The run waits and asks about each prompt before its clip renders", "auto", false);
       flag("Questions during a run", "review", "The run waits and asks about each finished clip", "run", false);
       flag("Questions during a run", "chat_check", "A model checks the plan and prompts before they are used", "auto", false);
-      flag("Questions during a run", "skip_single", "With one clip no plan is made first", "auto", true);
+      flag("Questions during a run", "skip_single", "With one clip no plan is made first", "auto", false);
       if (fixed) {
         if (["vfx", "style"].includes(editKind())) flag("Edit", "edit_writer", "The writer watches the video and words the full instruction from the idea; off sends the idea as typed", "auto", true);
         list.push({ group: "Edit", name: "auto.edit_clips", tooltip: "Into how many clips the edited video is cut; 0 picks it by length", value: Number(auto().edit_clips) || 0, whole: true, write: (value) => set("auto", "edit_clips", value), options: { min: 0, max: 200 }, shown: true });

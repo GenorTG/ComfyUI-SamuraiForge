@@ -551,9 +551,9 @@ class H3Director(io.ComfyNode):
             about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
             about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
             typed = evolve(pipe, section="parts", settings={"story": story.strip()})
-            # one clip is the whole idea: nothing to share out, so its prompt is written straight from the user's words
+            # one clip is planned too, unless the user has it written straight from their words
             alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-            planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", True) else
+            planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", False) else
                        h3_plan.plan(node_id, typed, auto, about, seed, writer_model))
             plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
             pipe = fill_blanks(pipe, referenced, planned)

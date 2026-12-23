@@ -26,7 +26,7 @@ Sharing out the lines:
 
 Reply in exactly this form and nothing else. CHARACTERS, PLACE and LOOK are added to every clip, so they hold only what never changes: no camera, no actions, no poses, nothing that is put on, taken off, picked up or changed during the video.
 ABOUT: two or three sentences on what happens over the whole video, from beginning to end
-CHARACTERS: one line per person as "name: female or male, then face, hair, body and clothes as the prompt gives them, then their voice". The voice is pitch, timbre, pace and accent, such as "a low, husky voice, slow and teasing"; the prompt's own words when it gives one, else one that fits the person, and two people of the same sex never get the same voice. The name is how every clip will call them: the prompt's own name or a short one such as "the grey-haired baker". The list of who is in the prompt gives the names and the words that have to be there; add only what it leaves open and nothing that goes against it, and leave out what is not known. For a person shown in reference material, use the reference's name and write only what the prompt itself says about them, such as their clothes; their looks are added from the picture
+CHARACTERS: one line per person as "name: female or male, then face, hair, body and clothes as the prompt gives them, then their voice". The voice is pitch, timbre, pace and accent, such as "a low, husky voice, slow and teasing"; the prompt's own words when it gives one, else one that fits the person, and two people of the same sex never get the same voice. The name is how every clip will call them: the prompt's own name or a short one such as "the grey-haired baker". The list of who is in the prompt gives the names and the words that have to be there; add only what it leaves open and nothing that goes against it, and leave out what is not known. In a prompt of sex or nudity, a person it gives no clothes is naked: write "naked" for them and name no garment. For a person shown in reference material, use the reference's name and write only what the prompt itself says about them, such as their clothes; their looks are added from the picture
 PLACE: the place, its fixed objects and where they stand. The background of a person's reference picture is only a backdrop, never the place. With no place in the prompt, choose one that fits what happens
 LOOK: the light, colours and visual style
 SOUNDSCAPE: the background sound that runs under the whole video: the ambience that fits PLACE (weather, nature, the street or the building around it) and the sounds of what goes on, with no device PLACE does not have
@@ -419,6 +419,8 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         story, notes = reviewed(_write, encoder, service, model, described, story, seed + 53,
                                 lambda fixed: bool(_HEADER.search(fixed)) and .6 < len(fixed.split()) / max(1, len(headed().split())) < 1.6, SHEET)
         if notes:
+            # an editor that copies its notes under the sheet has them cut off
+            story = story.split("# Editor's notes")[0]
             read = {name.lower(): text.strip() for name, text in _HEADER.findall(story)}
             planned = with_looks(dict(planned, **{name: read[name] for name in ("characters", "place", "look") if read.get(name)}), looks, cast)
             story = headed()
