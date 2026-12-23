@@ -381,7 +381,6 @@ def _api_reply(job, profile):
             raise ValueError("This API profile has no model saved. Set one in the API tab.")
         kind = service._api_kind(config["api_url"], config["api_type"])
         talk, server = fitted(job.messages, 60000), (config["api_url"], model)
-        refused = lambda error, words: not isinstance(error, (service.ApiBusy, service.ApiUnreachable)) and re.search(words, str(error), re.I)
         sees = api_profiles.saved(profile).get("sees")
         if sees == "text":
             talk = _without_pictures(talk)
@@ -390,12 +389,13 @@ def _api_reply(job, profile):
             try:
                 text = _api_text(service, job, config, kind, model, _with_media(talk, native))
             except ValueError as error:
-                if not (native and _has_video(talk) and refused(error, r"video|content|type|image|media|multimodal")):
+                # servers word it differently, so any refusal of a video is tried once more with its still frames
+                if not (native and _has_video(talk)) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)):
                     raise
                 text = _api_text(service, job, config, kind, model, _with_media(talk, False))
                 NO_VIDEO.add(server)
         except ValueError as error:
-            if not (_has_pictures(talk) and refused(error, r"image|vision|multimodal|mmproj")):
+            if not _has_pictures(talk) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)) or not re.search(r"image|vision|multimodal|mmproj|not an API error", str(error), re.I):
                 raise
             text = _api_text(service, job, config, kind, model, _without_pictures(talk))
         done = ACTION.search(text)

@@ -1701,7 +1701,11 @@ def _api_detail(exc):
         return "the reply is not an API error"
     data = data if isinstance(data, dict) else {}
     error = data.get("error") or data.get("message") or data.get("detail") or "no message"
-    return str(error.get("message") or "no message" if isinstance(error, dict) else error)[:1200]
+    # a validation error says what was wrong in a list beside its title (Venice) or in place of it (FastAPI)
+    listed = error if isinstance(error, list) else data.get("issues")
+    reasons = [str(entry.get("message") or entry.get("msg")) for entry in listed if isinstance(entry, dict) and (entry.get("message") or entry.get("msg"))] if isinstance(listed, list) else []
+    title = [] if isinstance(error, list) else [str(error.get("message") or "no message" if isinstance(error, dict) else error)]
+    return ": ".join(title + ["; ".join(reasons)] if reasons else title or ["no message"])[:1200]
 
 
 def _api_post(url, kind, key, payload, timeout=900):
