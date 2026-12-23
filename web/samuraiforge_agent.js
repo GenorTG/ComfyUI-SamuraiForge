@@ -1,6 +1,7 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { viewUrl } from "./samuraiforge_refs.js";
+import { upload, viewUrl } from "./samuraiforge_refs.js";
+import { createFlow, listFlows, listTemplates, openFlow, saveFlow, showFlow } from "./samuraiforge_flows.js";
 import { h3Size, pictureSize } from "./samuraiforge_format_v2.js";
 import { keptSeconds, keptWords } from "./samuraiforge_trim.js";
 import { applyEditPreset, ROUTE as EDIT_PRESETS } from "./samuraiforge_krea_presets.js";
@@ -14,6 +15,9 @@ const LONG = 1500;
 const ROLES = { source: "the video to edit", identity: "the picture the edit takes from", first: "the first frame", last: "the last frame", continue: "the video to continue" };
 
 const widget = (node, name) => node?.widgets?.find((entry) => entry.name === name);
+// a file of the output folder is written "name.png [output]"
+const OUTPUT = / \[output\]$/;
+const urlOf = (file) => (OUTPUT.test(file) ? viewUrl(String(file).replace(OUTPUT, ""), "output") : viewUrl(String(file)));
 const json = (text, fallback) => { try { return JSON.parse(text); } catch { return fallback; } };
 
 export const packNodes = () => (app.graph?._nodes || []).filter((node) => String(node.type).startsWith(PREFIX));
@@ -45,6 +49,8 @@ const board = () => {
 };
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
 const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
+/** Where the open workflow keeps its named pieces of work: the Director's scenes, or the Workflow Presets node's works. */
+const works = () => director()?.works || packNodes().find((node) => node.samuraiforgeWorks)?.samuraiforgeWorks;
 const off = (node) => node.mode === 2 || node.mode === 4;
 const WRITER_PICTURE = `${PREFIX}PROMPT_WRITER_REFERENCE`;
 // what a Director mode works from; "t2v" reads no reference
@@ -115,6 +121,7 @@ function setupOf() {
 }
 /** What kind of workflow is open, in one line. */
 function kindOf() {
+  if (!packNodes().length) return "No Samurai Forge workflow is open. list_saved shows the user's workflows and the templates; open_workflow opens one and new_workflow makes one.";
   const brief = director()?.brief();
   if (brief) return `This is the Samurai Forge video workflow (MiniMax H3 Director). ${VIDEO_MODES[brief.mode] ? `Mode: ${VIDEO_MODES[brief.mode]}.` : "No mode is picked in it yet."}${brief.mode === "t2v" ? " It has no references and needs none." : ""}`;
   const thing = family() === "minimax_h3" ? "video" : "picture", model = family() ? ` (${family()})` : "";
@@ -132,6 +139,7 @@ function fullIdea(seconds, clips) {
 }
 
 const loraNotes = new Map();
+let templates = [];
 /** Every LoRA of the open workflow with its switch and strength. */
 function lorasNow() {
   const strength = (row) => row.random ? `random ${row.min} to ${row.max}` : row.model_strength ?? row.model ?? 1;
@@ -153,6 +161,7 @@ function loraList() {
 }
 /** Reads what is known about the workflow's LoRAs, once for each; without it the chat goes by their names. */
 export async function learnLoras() {
+  if (!templates.length) templates = await listTemplates().then((list) => list.map((entry) => entry.title), () => []);
   const names = [...new Set(lorasNow().map((row) => row.name))].filter((name) => !loraNotes.has(name));
   if (!names.length) return;
   try {
@@ -163,7 +172,7 @@ export async function learnLoras() {
 
 /** The open workflow as text: every field the chat may set, the references, the LoRAs and the parts of a long video. */
 export function snapshot() {
-  const lines = [kindOf(), ...[...setupOf(), ...(director()?.brief().setup || [])].map((line) => `- ${line}`), "", "Fields of the nodes:"];
+  const name = works()?.name(), lines = [kindOf(), ...(openFlow() ? [`Workflow file: "${openFlow()}".`] : []), ...(works() ? [name ? `Open ${works().kind}: "${name}".` : `No ${works().kind} is open: what is in the nodes is not saved under a name. new_work gives it one.`] : []), ...[...setupOf(), ...(director()?.brief().setup || [])].map((line) => `- ${line}`), ...(packNodes().length ? ["", "Fields of the nodes:"] : [])];
   for (const { node, label } of labels()) {
     // its fields are the mask's fine print; the pictures themselves are listed below
     if (/IMAGE_REFERENCES$/.test(node.type) || (node.type === WRITER_PICTURE && !writerPicture())) continue;
@@ -181,6 +190,9 @@ export function snapshot() {
     if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
   }
   if (writerPicture()) lines.push("", `A picture for the Prompt Writer alone is set (node prompt_writer_reference). The writer takes from it what its instructions say; the image or video model never gets it, so it is not a reference.${writerPicture().file ? ' look_at "writer" shows it.' : " It comes from another node, so you cannot look at it."}`);
+  const placed = director()?.brief().placed || [];
+  if (placed.length) lines.push("", "On the timeline:", ...placed.map((clip) => `- reference ${clip.number} at ${+clip.start.toFixed(2)} s${clip.length ? `, ${+clip.length.toFixed(2)} s long` : ""}${clip.use ? `, ${clip.use}` : ""}`));
+  for (const slot of director()?.brief().slots || []) if (!slot.filled) lines.push(`The slot "${slot.role}" (${slot.label.toLowerCase()}, a ${slot.kind}) is still empty: fill it with add_reference and "slot":"${slot.role}".`);
   if (lorasNow().length || holders("loras").length) lines.push("", loraList() || "LoRAs: none is on", ...(lorasOff().length ? [`Also installed for this model and off, by name (set_lora switches one on): ${lorasOff().slice(0, 120).join(", ")}`] : []));
   const brief = director()?.brief();
   if (brief) {
@@ -223,7 +235,26 @@ function maskOf(node, item) {
 
 /** Keeps what the fields held before, so one click takes a reply's changes back. */
 export class Changes {
-  constructor() { this.before = new Map(); }
+  constructor() { this.before = new Map(); this.made = []; this.flow = ""; }
+  /** Remembers fields of a node before something other than `set` changes them. */
+  hold(node, names = (node.widgets || []).filter((entry) => entry.name && entry.type !== "button" && entry.serialize !== false && entry.value !== undefined).map((entry) => entry.name)) {
+    for (const name of names) if (widget(node, name) && !this.before.has(`${node.id}:${name}`)) this.before.set(`${node.id}:${name}`, { node, name, value: widget(node, name).value });
+  }
+  /** Switches a node on or off, the way Ctrl+B does. */
+  turn(node, on) {
+    if (!this.before.has(`${node.id}/mode`)) this.before.set(`${node.id}/mode`, { node, mode: node.mode });
+    node.mode = on ? 0 : 4;
+    node.setDirtyCanvas?.(true, true);
+  }
+  /** Saves what this reply made: the new scene or work, and the new workflow file. */
+  async keep() {
+    if (this.flow) await saveFlow();
+    for (const made of this.made) {
+      if (made.works.name() !== made.name) continue;
+      await made.works.save();
+      made.saved = (await made.works.list()).find((entry) => entry.name === made.name)?.saved;
+    }
+  }
   set(node, name, value) {
     const target = widget(node, name);
     const key = `${node.id}:${name}`;
@@ -238,18 +269,25 @@ export class Changes {
     if (widget(node, "items")) window.dispatchEvent(new CustomEvent("samuraiforge:references", { detail: { node } }));
     node.setDirtyCanvas?.(true, true);
   }
-  undo() {
-    const touched = new Set();
-    for (const { node, name, value } of this.before.values()) {
+  /** Puts everything back. A scene or work this reply made goes again, unless it was saved since. */
+  async undo() {
+    const touched = new Set(), open = [...this.before.values()].filter((entry) => entry.node.graph?._nodes?.includes(entry.node));
+    for (const { node, name, value, mode } of open) {
+      touched.add(node);
+      if (name === undefined) { node.mode = mode; continue; }
       const target = widget(node, name);
-      if (!target) continue;
+      if (!target || target.value === value) continue;
       target.value = value;
       target.callback?.(value);
-      target.value = value;
-      touched.add(node);
     }
+    // one field may rewrite another while it is set: the old values have the last word
+    for (const { node, name, value } of open) if (widget(node, name)) widget(node, name).value = value;
     for (const node of touched) this.redraw(node);
     this.before.clear();
+    for (const made of this.made.splice(0)) {
+      const now = (await made.works.list()).find((entry) => entry.name === made.name);
+      if (now && now.saved === made.saved && made.works.name() !== made.name) await api.fetchApi(`/samuraiforge/${made.works.folder}?name=${encodeURIComponent(made.name)}`, { method: "DELETE" });
+    }
   }
 }
 
@@ -264,8 +302,8 @@ function fitted(target, value) {
   }
   if (typeof target.value === "boolean") return value === true || /^(true|on|yes|1)$/i.test(String(value));
   if (typeof target.value === "number") {
-    const number = Number(value);
-    if (!Number.isFinite(number)) throw new Error(`${target.name} takes a number.`);
+    const number = target.whole ? Math.round(Number(value)) : Number(value);
+    if (value === "" || value === null || !Number.isFinite(number)) throw new Error(`${target.name} takes a number.`);
     return Math.min(target.options?.max ?? Infinity, Math.max(target.options?.min ?? -Infinity, number));
   }
   return String(value);
@@ -273,8 +311,45 @@ function fitted(target, value) {
 
 function reference(number, items) {
   const index = Number(number) - 1;
-  if (!items[index]) throw new Error(`There is no reference ${number}; there are ${items.length}.`);
+  if (!items[index]) throw new Error(`There is no reference ${number}; there are ${items.length}.${items.length ? "" : " Find a file with find_files and add it with add_reference."}`);
   return index;
+}
+
+const choicesOf = (target) => (typeof target.options?.values === "function" ? target.options.values() : target.options?.values);
+const takes = (target, most) => {
+  const options = choicesOf(target);
+  if (Array.isArray(options)) return `one of ${options.slice(0, most).map((option) => JSON.stringify(option)).join(" | ")}${options.length > most ? ` and ${options.length - most} more` : ""}`;
+  return typeof target.value === "number" ? `number ${target.options?.min ?? ""} to ${target.options?.max ?? ""}` : typeof target.value === "boolean" ? "true or false" : "text";
+};
+const shortly = (value, most = 160) => JSON.stringify(typeof value === "string" && value.length > most ? `${value.slice(0, most)}…` : value);
+/** What a node lets you set, like widgets: the Director's settings live in its panels, every other node's in its fields. */
+const settingsOf = (node) => (node.samuraiforgeDirector ? node.samuraiforgeDirector.options() : (node.widgets || []).filter(editable));
+const ELSEWHERE = { "mode edit": "set_mode", "seconds clips idea script negative length": "set_video", "aspect shape ratio megapixels width height": "set_shape", "references items": "add_reference and set_reference" };
+/** A Director setting by its id, its own name or the words beside it in the panel. */
+function setting(node, name) {
+  const wanted = String(name).toLowerCase().replaceAll("_", " "), all = settingsOf(node), same = (text) => String(text || "").toLowerCase().replaceAll("_", " ") === wanted;
+  const hits = [all.filter((entry) => same(entry.name)), all.filter((entry) => same(entry.label)), all.filter((entry) => same(entry.name.split(".").pop()))].find((found) => found.length) || [];
+  const elsewhere = Object.entries(ELSEWHERE).find(([names]) => names.split(" ").includes(wanted));
+  if (elsewhere && !hits.some((entry) => entry.name === name)) throw new Error(`"${name}" is changed with ${elsewhere[1]}.`);
+  if (hits.length !== 1) throw new Error(hits.length ? `"${name}" could be ${hits.map((entry) => entry.name).join(" or ")}. Name one.` : `The Director has no setting "${name}". field_options with "node":"h3_director" lists them.`);
+  return hits[0];
+}
+function setDirector(changes, node, values, request) {
+  const done = [], failed = [];
+  changes.hold(node, ["settings", "notes", "story", "seed", "items"]);
+  for (const [name, value] of Object.entries(values || {})) {
+    try {
+      const target = setting(node, name);
+      if (target.elsewhere) throw new Error(`${target.name} is set on the node "${target.elsewhere}" in front of the Director.`);
+      if (target.group === "Sampling" && !ASKS_FOR_SAMPLING.test(request)) throw new Error(`${target.name} stays as it is: the sampling is tuned for this model and the request is not about it. Go on.`);
+      const next = fitted(target, value);
+      target.write(next);
+      done.push(`${target.name} = ${shortly(next, 60)}`);
+    } catch (error) { failed.push(error.message); }
+  }
+  changes.redraw(node);
+  node.samuraiforgeDirector.load();
+  return { text: [done.length ? `Set in the Director: ${done.join("; ")}.` : "", ...failed].filter(Boolean).join("\n"), failed: !done.length };
 }
 
 /** A job for two people with one of them switched off invents the other, so the job brings its pictures back. */
@@ -313,10 +388,34 @@ function fillReference(changes, node, item, values) {
   if (words && widget(node, "mask_mode")?.value === "no mask") changes.set(node, "mask_mode", "mask only");
 }
 
+/** Files of a folder by name, tag and description, the newest first. */
+async function findFiles(root, search, kind = "all", most = 6) {
+  const find = async (words) => {
+    const response = await api.fetchApi(`/samuraiforge/browser/list?root=${root}&q=${encodeURIComponent(words)}&kind=${encodeURIComponent(kind)}`), data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    return (data.files || []).sort((a, b) => b.mtime - a.mtime);
+  };
+  const all = await find(search), words = [...new Set(String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])].filter((word) => !COMMON.has(word)).slice(0, most);
+  if (all.length || !words.length) return all;
+  // nothing holds the whole phrase: what holds most of its words comes first
+  const hits = new Map();
+  for (const found of await Promise.all(words.map(find))) for (const file of found) hits.set(file.path, { file, count: (hits.get(file.path)?.count || 0) + 1 });
+  return [...hits.values()].sort((a, b) => b.count - a.count).map((entry) => entry.file);
+}
+
 async function checkFile(file) {
-  const response = await fetch(viewUrl(file), { method: "GET" });
-  response.body?.cancel?.();
-  if (!response.ok) throw new Error(`There is no file "${file}" in the input folder. Use find_files.`);
+  const response = await fetch(urlOf(file), { method: "GET" });
+  if (!response.ok || !OUTPUT.test(file)) response.body?.cancel?.();
+  if (!response.ok) {
+    // a model guesses a name from the request: what is there under its words saves it a search
+    const root = OUTPUT.test(file) ? "output" : "input", near = (await findFiles(root, String(file).replace(OUTPUT, "").replace(/\.\w+$/, "").replace(/[_/-]+/g, " "))).slice(0, 8).map((entry) => entry.path + (root === "output" ? " [output]" : ""));
+    throw new Error(`There is no file "${file}" in the ${root} folder. ${near.length ? `Files with those words: ${near.join("; ")}` : "Use find_files."}`);
+  }
+  if (!OUTPUT.test(file)) return file;
+  // the nodes read references from the input folder, so a result is copied there
+  const blob = await response.blob(), copy = await upload(new File([blob], file.replace(OUTPUT, "").split("/").pop(), { type: blob.type }));
+  if (seen.has(file)) seen.add(copy);
+  return copy;
 }
 
 async function shrunk(url, side = 896) {
@@ -327,6 +426,23 @@ async function shrunk(url, side = 896) {
   const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) });
   canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.88);
+}
+
+// files side by side with their numbers, to choose from
+async function sheet(files, root) {
+  const side = 220, across = Math.min(4, files.length), canvas = Object.assign(document.createElement("canvas"), { width: across * side, height: Math.ceil(files.length / across) * side }), g = canvas.getContext("2d");
+  await Promise.all(files.map((file, index) => new Promise((done) => {
+    const picture = new Image(), x = (index % across) * side, y = Math.floor(index / across) * side;
+    picture.onerror = done;
+    picture.onload = () => {
+      const scale = Math.min(side / picture.width, side / picture.height), w = picture.width * scale, h = picture.height * scale;
+      g.drawImage(picture, x + (side - w) / 2, y + (side - h) / 2, w, h);
+      g.font = "bold 20px sans-serif"; g.fillStyle = "#000c"; g.fillRect(x, y, 34, 28); g.fillStyle = "#fff"; g.fillText(String(index + 1), x + 6, y + 21);
+      done();
+    };
+    picture.src = api.apiURL(`/samuraiforge/browser/thumb?root=${root}&size=256&path=${encodeURIComponent(file.path)}`);
+  })));
+  return canvas.toDataURL("image/jpeg", 0.85);
 }
 
 // a video is shown as four frames spread over it, each with its time
@@ -417,12 +533,10 @@ export function forgetRoles(known) {
 /** An action that writes about what is in the picture, so it has to come after looking. */
 /** An action that writes the words the picture or video is made from; only a reading one is allowed before the user agreed. */
 export const writesPrompt = (action) => (action.tool === "set_video" && (action.idea !== undefined || action.negative !== undefined)) || (action.tool === "set_fields" && action.values?.text !== undefined);
-export const onlyReads = (action) => ["prompt_rules", "look_at", "find_files", "field_options"].includes(action.tool);
+export const onlyReads = (action) => ["prompt_rules", "look_at", "find_files", "field_options", "list_saved"].includes(action.tool);
+/** An action after which other references, another mode or another workflow are open, so what is written next needs a new look. */
+export const turns = (action) => ["new_work", "open_work", "new_workflow", "open_workflow", "set_mode", "add_reference"].includes(action.tool);
 export const writes = (action) => (action.tool === "set_video" && action.idea !== undefined) || (action.tool === "set_fields" && action.values?.text !== undefined) || (action.tool === "set_reference" && action.description !== undefined);
-function mustHaveSeen(values) {
-  const file = values.file;
-  if (values.description && /\.(png|jpe?g|webp|bmp|gif)$/i.test(file) && !seen.has(file)) throw new Error(`Nothing changed: you have not seen this picture. Use look_at first (${JSON.stringify({ tool: "look_at", picture: file })}), then describe what it shows.`);
-}
 
 // the references belong to their own action, but a model also writes them as fields of the node: {"mask":[{"number":2,"mask":"person"}]}
 async function viaReferences(changes, values, request) {
@@ -437,11 +551,77 @@ async function viaReferences(changes, values, request) {
 const SHAPE = ["aspect", "orientation", "width", "height", "sizing", "megapixels", "preset"];
 const asksForRun = (text) => /\b(run|queue|render|start|launch|try) (it|this|that|the|now|again|please)|\b(run|go|render)\b[.! ]*$|^(run|queue|render)\b|\b(and|then) (run|queue|render)\b|\bgenerate (it|this|that|now|again|the (picture|image|video))|\b(odpal|uruchom|puść|wygeneruj)/i.test(text || "");
 
+const shapeOf = (words) => (/square/i.test(words) ? "square" : /portrait|tall|vertical|upright/i.test(words) ? "portrait" : /landscape|wide|horizontal/i.test(words) ? "landscape" : undefined);
+function directorShape(changes, shape, ratio, megapixels) {
+  const target = director(), [wide, high] = (/^(\d+)\s*:\s*(\d+)$/.exec(String(ratio || "").trim()) || []).slice(1).map(Number);
+  const turned = shape || (wide < high ? "portrait" : wide > high ? "landscape" : ""), values = {};
+  if (shape === "square") values["size.aspect"] = "1:1";
+  else if (wide) values["size.aspect"] = `${Math.max(wide, high)}:${Math.min(wide, high)}`;
+  else if (turned && ["1:1", "match input"].includes(setting(target.node, "size.aspect").value)) values["size.aspect"] = "16:9";
+  if (["portrait", "landscape"].includes(turned)) values["format.orientation"] = turned;
+  if (megapixels) {
+    // the pair of passes that ends nearest to it; the single pass keeps being one
+    const passes = setting(target.node, "size.passes"), off = (name) => Math.abs(parseFloat(name.split("->")[1]) - Number(megapixels));
+    if (passes.value === "single pass only") values["size.first_mp"] = megapixels;
+    else values["size.passes"] = passes.options.values.filter((name) => name.includes("->")).reduce((best, name) => (off(name) < off(best) ? name : best));
+  }
+  return setDirector(changes, target.node, values, "");
+}
+const plainly = (text) => String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const slotWords = () => {
+  const slots = director()?.brief().slots || [];
+  return slots.length ? ` This mode takes: ${slots.map((slot) => `"${slot.role}" (${slot.label.toLowerCase()}, a ${slot.kind}${slot.filled ? ", set" : ", still empty"})`).join(", ")}.` : "";
+};
+// a new scene takes over the length and shape of the one before, which the request may not want
+function startWords(changes, request) {
+  const target = director();
+  if (!target || target.brief().edit) return "";
+  // the length and shape the request names in plain words are set at once; a small model forgets them
+  const seconds = secondsIn(request), named = [...new Set(String(request || "").toLowerCase().match(/\b(portrait|vertical|landscape|widescreen|square)\b|\b\d{1,2}:\d{1,2}\b/g) || [])];
+  const ratio = named.find((word) => word.includes(":")), turned = named.filter((word) => !word.includes(":"));
+  if (seconds) target.setIdea({ seconds });
+  if (named.length && turned.length < 2) directorShape(changes, shapeOf(turned[0]), ratio || (turned[0] === "widescreen" ? "16:9" : undefined));
+  const brief = target.brief();
+  const aspect = setting(director().node, "size.aspect").value;
+  return ` It is ${brief.seconds} s long, and its shape is ${aspect === "match input" ? "that of the frame it is given, whatever that is" : `${aspect} ${setting(director().node, "format.orientation").value}`}: where the request says another length or shape, such as portrait, set it (set_video with "seconds", set_shape).`;
+}
+/** The length a request for a new video names, when it names just one. */
+function secondsIn(request) {
+  const named = [...String(request || "").matchAll(/(\bat |\bafter |\bfrom )?\b(\d+(?:\.\d+)?)[ -]?(s|secs?|seconds?|min|minutes?)\b/gi)];
+  return named.length === 1 && !named[0][1] ? Number(named[0][2]) * (/^min/i.test(named[0][3]) ? 60 : 1) : undefined;
+}
+const COMMON = new Set("the and with from that this into over new make create start starts scene video picture pictures image images photo second seconds portrait landscape widescreen square both name named call called save use using reference references then for are was you your his her its one two first last clip shape long".split(" "));
+/** What the open workflow cannot run without and does not have yet, or nothing. A picture it needs comes with the files that hold words of the request. */
+export async function lacking(request) {
+  const brief = director()?.brief(), parts = (brief?.slots || []).filter((slot) => !slot.filled && !(slot.role === "identity" && brief.edit === "style")).map((slot) => `the ${slot.label.toLowerCase()} is not set (find_files, look_at, then add_reference with "slot":"${slot.role}")`);
+  if (brief && !brief.script && !["character", "head"].includes(brief.edit)) parts.push("the video idea is empty (set_video)");
+  const words = holders("text")[0];
+  if (!brief && words && widget(words, "source")?.value !== "advanced" && !widget(words, "text").value) parts.push(`the prompt is empty (set_fields, node "${labels().find((entry) => entry.node === words).label}", "text")`);
+  if (brief && /^ref2v$/.test(brief.mode) && !pictures(director().node).some((item) => item.enabled !== false)) parts.push("no reference is added (find_files, look_at, then add_reference)");
+  if (parts.some((part) => part.includes("add_reference"))) {
+    const words = (String(request).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word)), near = await findFiles("input", [...new Set(words)].slice(0, 12).join(" "), "image", 12).catch(() => []);
+    if (near.length) parts.push(`files in the input folder with words of the request, the best first: ${near.slice(0, 8).map((entry) => entry.path).join(", ")}`);
+  }
+  return parts.join("; ");
+}
+const cleanName = (name) => String(name || "").replace(/[^\p{L}\p{N}_\- ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80).trim();
+function modeOf(mode) {
+  const { modes } = director() || { modes: Object.keys(VIDEO_MODES).map((key) => ({ key, label: key })) }, wanted = String(mode).toLowerCase().trim();
+  const hit = modes.find((entry) => entry.key === wanted || entry.label.toLowerCase() === wanted);
+  if (!hit) throw new Error(`"mode" is one of ${modes.map((entry) => `${entry.key} (${entry.label})`).join(", ")}.`);
+  return hit.key;
+}
+function editOf(edit) {
+  if (!["character", "head", "vfx", "style"].includes(edit)) throw new Error('"edit" is character, head, vfx or style.');
+  return edit;
+}
+
 const TOOLS = {
   set_fields: {
     use: '{"tool":"set_fields","node":"image_prompt","values":{"text":"..."}}', about: "change fields of one node, by the names in the workflow list",
     async run(changes, { node: label, values }, request) {
       const node = find(label);
+      if (node.samuraiforgeDirector) return setDirector(changes, node, values, request);
       if (widget(node, "items") && Object.keys(values || {}).some((name) => ["description", "mask", "file", "name", "enabled", "references", "items"].includes(name))) return viaReferences(changes, values, request);
       if (/SAMPLING_SETTINGS$/.test(node.type) && !ASKS_FOR_SAMPLING.test(request)) return { text: "The sampling settings stay as they are: they are tuned for this model and the request is not about them. Go on.", quiet: true };
       const done = [], failed = [];
@@ -469,10 +649,12 @@ const TOOLS = {
     },
   },
   set_shape: {
-    use: '{"tool":"set_shape","shape":"portrait","ratio":"4:3","megapixels":1}', about: 'the size of the picture: shape "portrait", "landscape" or "square", a ratio such as 4:3, 3:2 or 16:9, and megapixels; leave out what stays',
+    use: '{"tool":"set_shape","shape":"portrait","ratio":"4:3","megapixels":1}', about: 'the size of the picture: shape "portrait", "landscape" or "square", a ratio such as 4:3, 3:2 or 16:9, and megapixels (of the finished picture or video); leave out what stays',
     run(changes, { shape, ratio, megapixels }) {
+      shape = shapeOf(shape);
       const node = packNodes().find((entry) => /_FORMAT$/.test(entry.type));
-      if (!node) throw new Error("This workflow sets its size in the Director, by the user.");
+      if (!node && director()) return directorShape(changes, shape, ratio, megapixels);
+      if (!node) throw new Error("This workflow has no node that sets a size.");
       let [wide, high] = (/^(\d+)\s*:\s*(\d+)$/.exec(String(ratio || "").trim()) || []).slice(1).map(Number);
       const now = widget(node, "aspect").value;
       let turned = shape || (wide < high ? "portrait" : wide > high ? "landscape" : widget(node, "orientation").value);
@@ -487,13 +669,130 @@ const TOOLS = {
     },
   },
   field_options: {
-    use: '{"tool":"field_options","node":"image_format","field":"aspect"}', about: "what a field with fixed choices accepts; not needed for a text field, nor for one you leave as it is",
-    run(changes, { node: label, field }) {
-      const target = widget(find(label), field);
-      if (!target || !editable(target)) throw new Error(`${label} has no field ${field}.`);
-      const options = typeof target.options?.values === "function" ? target.options.values() : target.options?.values;
-      const range = typeof target.value === "number" ? `number from ${target.options?.min} to ${target.options?.max}` : typeof target.value === "boolean" ? "true or false" : "text";
-      return { text: `${field}: ${Array.isArray(options) ? options.slice(0, 120).join(" | ") : range}. ${target.tooltip || target.options?.tooltip || ""}` };
+    use: '{"tool":"field_options","node":"image_format"}', about: 'everything a node lets you set, with its value, what it accepts and what it does. Add "field" for one of them. The Director (h3_director) has many: without more you get its sections, with "section" the settings of one. Read it before you set something you are not sure of',
+    run(changes, { node: label, field, section }) {
+      const node = find(label), all = settingsOf(node), about = (entry) => entry.tooltip || entry.options?.tooltip || "";
+      if (field) {
+        const target = node.samuraiforgeDirector ? setting(node, field) : widget(node, field);
+        if (!target || (!node.samuraiforgeDirector && !editable(target))) throw new Error(`${label} has no field ${field}.`);
+        return { text: `${target.name} = ${shortly(target.value)}: ${takes(target, 200)}. ${about(target)}`, shown: `Read what ${target.label || target.name} accepts.` };
+      }
+      const groups = [...new Set(all.map((entry) => entry.group).filter(Boolean))], wanted = String(section || "").toLowerCase();
+      if (groups.length && !groups.some((name) => name.toLowerCase() === wanted)) {
+        return { text: `Sections of the Director's settings:\n${groups.map((name) => `- ${name}: ${all.filter((entry) => entry.group === name && entry.shown).map((entry) => `${entry.name}=${shortly(entry.value, 40)}`).join(", ")}`).join("\n")}`, shown: "Read the Director's settings." };
+      }
+      const listed = all.filter((entry) => !groups.length || (entry.group.toLowerCase() === wanted && entry.shown));
+      return { text: listed.map((entry) => `- ${entry.name} = ${shortly(entry.value)}: ${takes(entry, 14)}. ${about(entry).slice(0, 260)}`).join("\n") || "Nothing can be set here.", shown: `Read the settings of ${section || label}.` };
+    },
+  },
+  switch_node: {
+    use: '{"tool":"switch_node","node":"frame_interpolate","on":true}', about: "switch a whole node on or off, such as an extra pass or a cleanup step; off lets the picture through unchanged. Only for optional nodes, when the request needs it",
+    run(changes, { node: label, on }) {
+      const node = find(label);
+      if (/_(MODEL|DIRECTOR|PROMPT|FORMAT|SAMPLE|SAMPLING_SETTINGS|ENCODE|DECODE|SAVE|PRESETS)$/.test(node.type)) throw new Error(`${label} is needed for the run and stays on.`);
+      changes.turn(node, on !== false);
+      return { text: `${label} is ${on === false ? "off" : "on"}.` };
+    },
+  },
+  list_saved: {
+    anywhere: true, use: '{"tool":"list_saved"}', about: "the saved scenes or works of the open workflow, the user's workflow files, and the templates a new workflow can start from",
+    async run() {
+      const saved = works() ? await works().list() : [], flows = await listFlows();
+      const some = (names, most) => `${names.slice(0, most).join("; ") || "none"}${names.length > most ? `; and ${names.length - most} more` : ""}`;
+      return { text: [...(works() ? [`Saved ${works().kind}s for open_work: ${some(saved.map((entry) => entry.name), 80)}`] : []), `Workflow files for open_workflow: ${some(flows, 80)}`,
+        `Templates for new_workflow: ${(await listTemplates()).map((entry) => entry.title).join("; ")}`].join("\n"), shown: "Read what is saved." };
+    },
+  },
+  new_work: {
+    use: '{"tool":"new_work","name":"rooftop chase","mode":"i2v"}', needs: () => works(),
+    about: 'save the open scene or work and start a new, empty one under a new name in this workflow; model, LoRAs and settings stay. "keep":true starts it as a copy instead. In the Director, "mode" is what it makes, see set_mode',
+    async run(changes, { name, mode, edit, keep }, request) {
+      const target = works(), wanted = cleanName(name);
+      if (!wanted) throw new Error("new_work needs a short, telling name.");
+      const picked = mode === undefined || !director() ? undefined : modeOf(mode);
+      if ((await target.list()).some((entry) => entry.name.toLowerCase() === wanted.toLowerCase())) throw new Error(`There is already a saved ${target.kind} "${wanted}". Pick another name, or open it with open_work.`);
+      for (const node of packNodes()) changes.hold(node);
+      const kept = await target.start({ name: wanted, mode: picked, keep: keep === true });
+      changes.made.push({ works: target, name: wanted });
+      if (picked === "edit" && edit) director().setMode("edit", editOf(edit));
+      return { text: `Started the ${target.kind} "${wanted}"${keep === true ? " as a copy" : ": its prompt and references are empty"}.${kept ? ` What was open before had no saved name; it is kept as "${kept}".` : ""} Fill it now.${slotWords()}${startWords(changes, request)}` };
+    },
+  },
+  open_work: {
+    use: '{"tool":"open_work","name":"rooftop chase"}', about: "save the open scene or work and open another saved one", needs: () => works(),
+    async run(changes, { name }) {
+      const target = works(), saved = await target.list(), wanted = String(name || "").toLowerCase();
+      const hit = saved.find((entry) => entry.name.toLowerCase() === wanted) || (wanted && saved.filter((entry) => entry.name.toLowerCase().includes(wanted)).length === 1 && saved.find((entry) => entry.name.toLowerCase().includes(wanted)));
+      if (!hit) throw new Error(`There is no saved ${target.kind} "${name}". Saved: ${saved.slice(0, 60).map((entry) => entry.name).join("; ") || "none"}`);
+      for (const node of packNodes()) changes.hold(node);
+      const kept = await target.open(hit.name);
+      return { text: `Opened "${hit.name}".${kept ? ` What was open before is kept as "${kept}".` : ""}` };
+    },
+  },
+  new_workflow: {
+    anywhere: true, use: '{"tool":"new_workflow","name":"Beach portraits","template":"Krea 2: Text to Image"}',
+    about: 'make a new workflow file and open it in a tab of its own: "template" is the title of a template (an Edit one works from pictures the user gives, a Text to Image one from words alone), or "copy" for a copy of the open workflow with its model and settings. A piece of work is started in it under the same name. Only when the user wants another workflow or another kind of picture or video than the open one makes; for a new scene in the open one use new_work',
+    async run(changes, { name, template, mode }, request) {
+      const list = await listTemplates(), copy = plainly(template) === "copy", plain = plainly;
+      const hit = list.find((entry) => plain(entry.title) === plain(template)) || (list.filter((entry) => plain(entry.title).includes(plain(template))).length === 1 && list.find((entry) => plain(entry.title).includes(plain(template))));
+      if (!copy && (!template || !hit)) throw new Error(`"template" is "copy" for the open workflow again, or one of: ${list.map((entry) => entry.title).join("; ")}`);
+      if (copy && !packNodes().length) throw new Error("Nothing is open to copy. Name a template.");
+      const picked = mode === undefined ? undefined : modeOf(mode);
+      // the open work is saved in its own workflow first; the copy then starts a fresh one
+      if (works()?.name()) await works().save();
+      const made = await createFlow(name, hit?.file);
+      changes.before.clear();
+      changes.flow = made;
+      let note = "";
+      const target = works(), own = cleanName(made);
+      if (target && !(await target.list()).some((entry) => entry.name.toLowerCase() === own.toLowerCase())) {
+        await target.start({ name: own, mode: director() ? picked : undefined });
+        changes.made.push({ works: target, name: own });
+        note = ` The ${target.kind} "${own}" is started in it, empty.${slotWords()}${startWords(changes, request)}`;
+      } else if (target) note = ` A ${target.kind} "${own}" is already saved, so start one under another name with new_work.`;
+      const gone = packNodes().flatMap((node) => (node.widgets || []).filter((entry) => editable(entry) && node.type !== WRITER_PICTURE && Array.isArray(choicesOf(entry)) && !choicesOf(entry).includes(entry.value)).map((entry) => `${labels().find((listed) => listed.node === node).label}.${entry.name}`));
+      return { text: `Made and opened the workflow "${made}".${note}${gone.length ? ` These fields name something this machine does not have; pick from field_options: ${gone.join(", ")}.` : ""}` };
+    },
+  },
+  open_workflow: {
+    anywhere: true, use: '{"tool":"open_workflow","name":"Beach portraits"}', about: "open one of the user's workflow files in its own tab; the open one stays in its tab",
+    async run(changes, { name }) {
+      const opened = await showFlow(name);
+      changes.before.clear();
+      return { text: `Opened the workflow "${opened}".${packNodes().length ? "" : " It has no Samurai Forge nodes, so there is nothing in it you can change."}` };
+    },
+  },
+  save_work: {
+    use: '{"tool":"save_work"}', about: "save the open scene or work, and the workflow file it is in. What you start with new_work or new_workflow is saved by itself; use this only when the user asks to save",
+    async run() {
+      const done = [];
+      if (works()?.name()) { await works().save(); done.push(`${works().kind} "${works().name()}"`); }
+      if (openFlow()) done.push(`workflow "${await saveFlow()}"`);
+      if (!done.length) throw new Error("Nothing here has a name yet. Use new_work with \"keep\":true and a name.");
+      return { text: `Saved ${done.join(" and ")}.` };
+    },
+  },
+  set_mode: {
+    use: '{"tool":"set_mode","mode":"fl2v"}', needs: "H3_DIRECTOR",
+    about: 'what the Director makes: t2v (words alone), i2v (starts on a picture), fl2v (first and last picture), l2v (ends on a picture), continue (goes on from a video), ref2v (people, places, voices and clips as references), edit (changes a video; add "edit": character, head, vfx for any change, style)',
+    run(changes, { mode, edit }) {
+      const target = director();
+      changes.hold(target.node, ["settings"]);
+      target.setMode(modeOf(mode), edit === undefined ? undefined : editOf(edit));
+      return { text: `The Director's mode is ${modeOf(mode)}.${slotWords()}` };
+    },
+  },
+  set_timeline: {
+    use: '{"tool":"set_timeline","number":2,"at":4.5,"length":2}', needs: "H3_DIRECTOR",
+    about: 'put a reference on the Director\'s timeline so that it shows or sounds at that second, or move it there. For a video or sound: "length" and "skip" (seconds of its start left out), "use" guide (follow it), continue (a video the whole begins with) or exact (a sound played as it is). "remove":true takes it off the timeline',
+    run(changes, { number, at, length, skip, use, remove }) {
+      const node = director().node, index = reference(number, pictures(node)), item = pictures(node)[index];
+      if (item.role) throw new Error(`Reference ${number} is in the slot "${item.role}"; it needs no place on the timeline.`);
+      const allowed = { video: ["guide", "continue"], audio: ["guide", "exact"] }[item.kind];
+      if (use !== undefined && !allowed?.includes(use)) throw new Error(allowed ? `"use" for a ${item.kind} is ${allowed.join(" or ")}.` : "A picture has no \"use\".");
+      changes.hold(node, ["settings", "items"]);
+      const clip = director().place(index + 1, { at, length, skip, use, off: remove === true });
+      return { text: clip ? `Reference ${number} is on the timeline at ${+clip.start.toFixed(2)} s.` : `Reference ${number} is off the timeline.` };
     },
   },
   set_reference: {
@@ -503,7 +802,7 @@ const TOOLS = {
       const node = board(), items = pictures(node), index = reference(values.number, items);
       const kept = values.mask !== undefined && (items[index].focus || node.samuraiforgeDirector) && request !== undefined && !ASKS_FOR_MASK.test(request);
       if (kept) values = { ...values, mask: undefined };
-      if (values.file) await checkFile(values.file);
+      if (values.file) values = { ...values, file: await checkFile(values.file) };
       const file = values.file || items[index].file;
       if (values.description && items[index].kind === "image" && !seen.has(file)) {
         const picture = await shrunk(viewUrl(file));
@@ -517,19 +816,31 @@ const TOOLS = {
     },
   },
   add_reference: {
-    use: '{"tool":"add_reference","file":"folder/photo.png","description":"...","mask":"whole picture"}', about: "add a picture, video or sound from the input folder as a reference",
+    use: '{"tool":"add_reference","file":"folder/photo.png","description":"...","mask":"whole picture"}', about: 'add a picture, video or sound as a reference: a file from the input folder, or "file.png [output]" from the output folder. In the Director "slot" puts it where the mode needs it: first, last, source, identity or continue; "name" is what the idea calls it',
     async run(changes, values) {
-      const node = board(), items = pictures(node);
+      const node = board(), items = pictures(node), target = node.samuraiforgeDirector;
       if (!values.file) throw new Error("add_reference needs a file. Use find_files.");
-      await checkFile(values.file);
-      mustHaveSeen(values);
-      const kind = /\.(mp4|webm|mov|mkv)$/i.test(values.file) ? "video" : /\.(wav|mp3|flac|ogg|m4a)$/i.test(values.file) ? "audio" : "image";
-      const item = { kind, file: "", name: `${kind} ${items.filter((entry) => entry.kind === kind).length + 1}`, description: "", enabled: true };
-      fillReference(changes, node, item, values);
-      items.push(item);
-      changes.set(node, "items", JSON.stringify(items));
+      if (/^\d+$/.test(String(values.file))) throw new Error("\"file\" is the file's name as find_files lists it, not its number.");
+      const kind = /\.(mp4|webm|mov|mkv)( \[output\])?$/i.test(values.file) ? "video" : /\.(wav|mp3|flac|ogg|m4a)( \[output\])?$/i.test(values.file) ? "audio" : "image";
+      const slots = target?.brief().slots || [], fits = slots.filter((slot) => slot.kind === kind);
+      const slot = values.slot ? slots.find((entry) => entry.role === values.slot) : fits.length === 1 ? fits[0] : undefined;
+      if (values.slot && !slot) throw new Error(`This mode has no slot "${values.slot}"${slots.length ? `; it has ${slots.map((entry) => entry.role).join(", ")}` : ""}. set_mode changes the mode.`);
+      if (slot && slot.kind !== kind) throw new Error(`The slot "${slot.role}" takes a ${slot.kind}, not a ${kind}.`);
+      if (slots.length && !slot) throw new Error(`Name the slot it goes in: ${slots.map((entry) => `${entry.role} (${entry.kind})`).join(", ")}.`);
+      if (target && !slot && items.filter((item) => item.kind === kind && item.ref !== false && !item.role && item.enabled !== false).length >= target.limits[kind]) throw new Error(`The model takes at most ${target.limits[kind]} references of this kind.`);
+      const item = { kind, file: "", name: slot ? slot.label.toLowerCase() : `${kind} ${items.filter((entry) => entry.kind === kind).length + 1}`, description: "", enabled: true, ...(slot ? { ref: false, role: slot.role } : {}) };
+      const file = await checkFile(values.file);
+      if (values.description && kind === "image" && !seen.has(file)) {
+        const picture = await shrunk(viewUrl(file));
+        seen.add(file);
+        return { text: `Not added yet: you described "${file}" without having seen it. Here it is. If it is the right one, add it again with a description of what it shows.`, picture, file, failed: true };
+      }
+      fillReference(changes, node, item, { ...values, file });
+      const next = [...items.filter((entry) => !slot || entry.role !== slot.role), item];
+      changes.set(node, "items", JSON.stringify(next));
       changes.redraw(node);
-      return { text: `Added as reference ${items.length}.` };
+      target?.load();
+      return { text: slot ? `Set as ${slot.label.toLowerCase()} (reference ${next.length}).${next.length <= items.length ? " It took the place of the one that was there; several pictures to appear in one video need the mode ref2v." : ""}` : `Added as reference ${next.length}.${target && target.brief().mode === "t2v" ? " But the mode is t2v, which reads no references: set_mode to ref2v, or to i2v for a first frame." : ""}` };
     },
   },
   remove_reference: {
@@ -553,17 +864,16 @@ const TOOLS = {
     async run() { return { text: await promptRules(), shown: "Read the prompt rules of this workflow." }; },
   },
   find_files: {
-    use: '{"tool":"find_files","search":"beach"}', about: "search the input folder by name, tag and description; an empty search lists the newest",
-    async run(changes, { search = "", kind = "all" }) {
-      const response = await api.fetchApi(`/samuraiforge/browser/list?root=input&q=${encodeURIComponent(search)}&kind=${encodeURIComponent(kind)}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      const files = (data.files || []).sort((a, b) => b.mtime - a.mtime).slice(0, 25);
-      return { text: files.map((file) => `${file.path}${file.meta?.description ? `: ${file.meta.description.slice(0, 120)}` : ""}`).join("\n") || "Nothing found." };
+    anywhere: true, use: '{"tool":"find_files","search":"beach","kind":"image","show":true}', about: 'search the input folder by name, tag and description; an empty search lists the newest. "folder":"output" searches the finished pictures and videos instead. "show":true also gives you small pictures of the first twelve, numbered, to choose by eye; "page":2 gives the next ones. Look at the one you choose with look_at before you use it',
+    async run(changes, { search = "", kind = "all", folder = "input", show = false, page = 1 }) {
+      const root = folder === "output" ? "output" : "input", most = show ? 12 : 25, from = (Math.max(1, Number(page) || 1) - 1) * most;
+      const all = await findFiles(root, search, show ? "image" : kind), files = all.slice(from, from + most);
+      const text = files.map((file, index) => `${show ? `${index + 1}. ` : ""}${file.path}${root === "output" ? " [output]" : ""}${file.meta?.description ? `: ${file.meta.description.slice(0, 120)}` : ""}`).join("\n") || "Nothing found.";
+      return { text: `${text}${all.length > from + most ? `\n(${all.length - from - most} more; "page":${Math.max(1, Number(page) || 1) + 1})` : ""}`, shown: `Found ${all.length} file${all.length === 1 ? "" : "s"}${search ? ` for “${search}”` : ""}.`, ...(show && files.length ? { picture: await sheet(files, root) } : {}) };
     },
   },
   look_at: {
-    use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, "result" for the newest finished picture or video, or "writer" for the picture only the Prompt Writer gets. A video comes whole, or as four frames with their times',
+    anywhere: true, use: '{"tool":"look_at","picture":1}', about: 'see a picture or video yourself: a reference number, a file from the input folder, "result" for the newest finished picture or video, or "writer" for the picture only the Prompt Writer gets. A video comes whole, or as four frames with their times',
     async run(changes, { picture }) {
       if (String(picture) === "result") {
         const { text, picture: still, video } = await lastResult();
@@ -580,11 +890,11 @@ const TOOLS = {
         file = item.file;
       }
       if (/\.(mp4|webm|mov|mkv)$/i.test(String(file))) {
-        const shot = await stills(viewUrl(file));
+        const shot = await stills(urlOf(file));
         seen.add(file);
         return { text: `Video ${picture} (${shot.seconds.toFixed(1)} s) is attached; where you get four frames instead, they run left to right and top to bottom, each with its time.`, picture: shot.picture, video: file, file };
       }
-      const shot = await shrunk(viewUrl(file));
+      const shot = await shrunk(urlOf(file));
       seen.add(file);
       return { text: `Picture ${picture} is attached.`, picture: shot, file };
     },
@@ -622,9 +932,10 @@ const TOOLS = {
     use: '{"tool":"set_video","idea":"...","negative":"...","seconds":30,"clips":4}', about: "write the Director's video idea (the whole video in words; the writer plans the clips from it), its whole length in seconds and into how many clips it is cut (each 3 to 14 s); leave out what stays", needs: "H3_DIRECTOR",
     run(changes, { idea, seconds, clips, negative }, request) {
       const target = director(), now = target.brief();
+      if (idea !== undefined && !now.edit && changes.made.length) seconds ??= secondsIn(request);
       if (idea === undefined && seconds === undefined && clips === undefined && negative === undefined) throw new Error("set_video needs an idea, a negative, seconds or clips.");
       // a small model writes a few lines for a minute of video; it is sent back once, and the user's own words always go in
-      const length = Number(seconds ?? now.seconds), cut = Number(clips) || clipCount(length, now.slice), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
+      const length = Number(seconds ?? now.seconds), cut = Math.min(Math.max(1, Math.floor(length / 3)), Number(clips) || clipCount(length, now.slice)), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
       if (idea !== undefined && !now.edit && !changes.toldLength && words < cut * clipWords(cut)[0] * 0.7 && !String(request || "").includes(String(idea).trim())) {
         changes.toldLength = true;
         return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
@@ -652,12 +963,13 @@ const TOOLS = {
   },
 };
 
-const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (!/_reference$/.test(name) || usesReferences()) && (!tool.needs || packNodes().some((node) => node.type === PREFIX + tool.needs)));
+const available = (request) => Object.entries(TOOLS).filter(([name, tool]) => (name !== "run_workflow" || request === undefined || asksForRun(request)) && (tool.anywhere || packNodes().length) && (!/_reference$/.test(name) || usesReferences() || director())
+  && (!tool.needs || (typeof tool.needs === "function" ? tool.needs() : packNodes().some((node) => node.type === PREFIX + tool.needs))));
 
 /** What the model is told: the guide's part on the nodes, the sections for the open kind of workflow, the actions, and the workflow itself. */
 export function instructions(guide, request, askFirst) {
   const model = family(), edits = model !== "minimax_h3" && (widget(holders("edit_model")[0], "edit_model")?.value === true || usesReferences());
-  const sections = ["work", "prompt", model, model === "minimax_h3" && director() ? `minimax_h3 ${director().brief().mode}` : "", ...(edits ? ["edit", `${model} edit`] : []), "result"].map((name) => guide[name]).filter(Boolean);
+  const sections = ["work", "build", "prompt", model, model === "minimax_h3" && director() ? `minimax_h3 ${director().brief().mode}` : "", ...(edits ? ["edit", `${model} edit`] : []), "result"].map((name) => guide[name]).filter(Boolean);
   return `${sections.join("\n\n")}
 
 # Actions
@@ -665,21 +977,28 @@ To do something, write an action block and stop; the result comes back to you an
 \`\`\`action
 {"tool":"set_fields","node":"image_prompt","values":{"text":"A red fox asleep in fresh snow, close-up, low winter sun."}}
 \`\`\`
-${available(request).map(([name, tool]) => `- ${name}: ${tool.about}. ${tool.use}`).join("\n")}
+${available(request).map(([name, tool]) => `- ${name}: ${tool.about}.${name === "new_workflow" && templates.length ? ` Templates: ${templates.join("; ")}.` : ""} ${tool.use}`).join("\n")}
 ${asksForRun(request) ? "" : "Nothing is running. The user starts the run with the Run button when they are ready; do not say it was started or queued.\n"}An action is valid JSON; a line break inside a text is written \\n.
 
 # The open workflow right now
 ${snapshot()}${askFirst ? `
 
 # Ask first
-The user wants to be asked before you change anything, so the only actions you may write in this answer are the ones that read: prompt_rules, look_at, find_files, field_options. When the message asks for something to be made or changed: say in two to four lines what you would set and write, then ask up to three short questions about what is unclear or could go two ways, each with your own suggestion, so that "yes" is enough of an answer. When nothing is unclear, ask only whether to go ahead. When the message is just a question or talk, answer it.` : ""}`;
+The user wants to be asked before you change anything, so the only actions you may write in this answer are the ones that read: prompt_rules, look_at, find_files, field_options, list_saved. When the message asks for something to be made or changed: say in two to four lines what you would set and write, then ask up to three short questions about what is unclear or could go two ways, each with your own suggestion, so that "yes" is enough of an answer. When nothing is unclear, ask only whether to go ahead. When the message is just a question or talk, answer it.` : ""}`;
 }
 
-// some models fall back to the call format they were trained on: <tool_call><function=look_at><parameter=picture>1</parameter></function></tool_call>, or JSON inside the same tag
-const OWN_CALL = /<tool_call>([\s\S]*?)(?:<\/tool_call>|$)|<function=[\w-]+>[\s\S]*?(?:<\/function>|$)/g;
+// some models fall back to the call format they were trained on: <tool_call><function=look_at><parameter=picture>1</parameter></function></tool_call>, or JSON inside the same tag;
+// Gemma writes <|tool_call>call:look_at{picture:1}<tool_call|>, with <|"|> for its quotes
+const OWN_CALL = /<\|tool_call>[\s\S]*?(?:<tool_call\|>|$)|<tool_call>([\s\S]*?)(?:<\/tool_call>|$)|<function=[\w-]+>[\s\S]*?(?:<\/function>|$)/g;
 export const withoutCalls = (text) => text.replace(OWN_CALL, "").trim();
 function ownCalls(text) {
   return [...text.matchAll(OWN_CALL)].flatMap(([whole, inner]) => {
+    const [, called, given] = /^<\|tool_call>\s*call:([\w-]+)\s*(\{[\s\S]*\})/.exec(whole) || [];
+    if (called) {
+      // the names stand without quotes; text inside quotes is left alone
+      const args = json(given.replaceAll('<|"|>', '"').replace(/"(?:[^"\\]|\\[\s\S])*"|([{,]\s*)([A-Za-z_][\w.-]*)\s*:/g, (part, before, name) => (name ? `${before}"${name}":` : part.replace(/\n/g, "\\n"))), null);
+      return [args ? { tool: called, ...args } : { error: `The call of ${called} could not be read. Write it as an action block with valid JSON.` }];
+    }
     const written = json((inner || "").trim(), null);
     if (written?.name) return [{ tool: written.name, ...(typeof written.arguments === "string" ? json(written.arguments, {}) : written.arguments) }];
     return [...whole.matchAll(/<function=([\w-]+)>([\s\S]*?)(?:<\/function>|$)/g)].map(([, tool, body]) => ({ tool,
@@ -702,12 +1021,13 @@ export async function perform(action, changes, request) {
   if (action.error) return { text: action.error, failed: true };
   const tool = Object.fromEntries(available())[action.tool];
   if (!tool) return { text: `There is no action "${action.tool}". Actions: ${available().map(([name]) => name).join(", ")}.`, failed: true };
-  app.graph?.beforeChange?.();
+  const graph = app.graph;
+  graph?.beforeChange?.();
   try {
     return await tool.run(changes, action, request);
   } catch (error) {
     return { text: error.message, failed: true };
   } finally {
-    app.graph?.afterChange?.();
+    graph?.afterChange?.();
   }
 }

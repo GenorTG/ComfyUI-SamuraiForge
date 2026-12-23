@@ -195,7 +195,7 @@ the model new chats start on.
 
 The **Chat** tab talks to any model from the writer's list or to an API profile, with pictures if the model can see.
 Each chat has a task: **Just talk**, **Work on my workflow** or **Organize LoRAs**.
-With **Work on my workflow**, it can also fill in the Samurai Forge nodes of the open workflow: prompts, size,
+With **Work on my workflow**, it can start new scenes, works and workflows and fill them in by itself (see [docs/V2.md](docs/V2.md)), and change the Samurai Forge nodes of the open workflow: prompts, size,
 references with their descriptions and masks, edit presets, LoRAs and the Director's parts. Every change can be
 undone, and it runs the workflow only when you ask; the model then unloads to free the GPU. Gemma 4 E4B Q8 is the
 default because it follows the workflow best. **Retry** answers your last message again, after a failure or when you

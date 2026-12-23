@@ -44,7 +44,10 @@ def listing(folder="scenes"):
     return sorted(scenes, key=lambda scene: -scene["saved"])
 
 
-def write(name, mode, widgets):
+def write(name, mode, widgets, new=False):
+    """Saves a scene; a new one never takes the place of a scene already saved under that name."""
+    if new and _file(name).exists():
+        raise FileExistsError(f'"{name}" already exists. Pick another name, or open it.')
     scene = {"name": str(name).strip(), "mode": mode, "saved": time.time(), "widgets": {field: widgets.get(field) for field in FIELDS if field in widgets}}
     _file(name).write_text(hide(json.dumps(scene)), encoding="utf-8")
     return scene
@@ -89,7 +92,9 @@ async def scenes_list(request):
 async def scenes_save(request):
     body = await request.json()
     try:
-        return web.json_response(write(body.get("name", ""), body.get("mode", ""), body.get("widgets") or {}))
+        return web.json_response(write(body.get("name", ""), body.get("mode", ""), body.get("widgets") or {}, bool(body.get("new"))))
+    except FileExistsError as error:
+        return web.json_response({"error": str(error)}, status=409)
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
 

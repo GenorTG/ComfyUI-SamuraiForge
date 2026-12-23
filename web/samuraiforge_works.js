@@ -26,6 +26,11 @@ function button(label, title, action) {
 }
 // the sidebar's chat belongs to the work that is open: it hears when another one is opened, started, copied or deleted
 export const tellChat = (detail) => window.dispatchEvent(new CustomEvent("samuraiforge-work", { detail }));
+/** The date and time as part of a file name. */
+export function stampNow() {
+  const now = new Date(), two = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+}
 const when = (seconds) => {
   const date = new Date(seconds * 1000);
   return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString();
@@ -102,9 +107,9 @@ export function worksUI(node) {
     const open = current.value ? contents(captured()) !== savedAs : written();
     return !open || confirm(current.value ? `Leave "${current.value}" without saving its changes?` : "What is on the nodes now is not saved under a name. Replace it?");
   }
-  async function open(name) {
+  async function open(name, leave = keepCurrent) {
     const work = await request(undefined, `?name=${encodeURIComponent(name)}`);
-    if (name !== current.value && !await keepCurrent()) return;
+    if (name !== current.value && !await leave()) return;
     const { missing } = applyWork(node.graph, nodesNow(), work.nodes);
     current.value = work.name;
     savedAs = contents(captured());
@@ -136,19 +141,30 @@ export function worksUI(node) {
     status.textContent = mode === "new" ? "The prompt and pictures start empty; model, LoRAs and settings stay." : "";
     if (mode) nameInput.focus();
   }
+  async function begin(name, empty) {
+    if (empty) applyWork(node.graph, nodesNow(), captured().filter(({ type }) => EMPTY[type]).map((entry) => ({ ...entry, widgets: EMPTY[entry.type] })));
+    await save(name, true);
+    const from = current.value && `works/${current.value}`;
+    current.value = name;
+    tellChat(empty ? { type: "new" } : { type: "copy", from });
+  }
+  // the chat asks nothing in the middle of its work: what nothing keeps yet is saved under a name of its own, which is returned
+  async function keepAside() {
+    if (current.value && autosaves()) { await save(); return ""; }
+    if (!(current.value ? contents(captured()) !== savedAs : written())) return "";
+    const name = `${current.value || "unsaved work"} ${stampNow()}`;
+    await request({ method: "POST", body: JSON.stringify({ name, kind: kindOf(nodesNow()), nodes: captured(), new: true }) });
+    return name;
+  }
   async function finishNaming() {
     const name = nameInput.value.trim();
     if (!name) return nameInput.focus();
     if (naming === "new") {
       if ((await request()).works.some((work) => work.name === name)) throw new Error(`"${name}" already exists. Pick another name, or open it.`);
       if (!await keepCurrent()) return;
-      const blank = captured().filter(({ type }) => EMPTY[type]).map((entry) => ({ ...entry, widgets: EMPTY[entry.type] }));
-      applyWork(node.graph, nodesNow(), blank);
     }
-    await save(name, true);
-    const started = naming === "new", from = current.value && `works/${current.value}`;
-    current.value = name;
-    tellChat(started ? { type: "new" } : { type: "copy", from });
+    const started = naming === "new";
+    await begin(name, started);
     ask(null);
     status.textContent = started ? `Started ${name}.` : `Saved as ${name}.`;
     await refresh();
@@ -213,5 +229,22 @@ export function worksUI(node) {
       for (const item of panels) if (item.node.graph?._nodes?.includes(item.node)) item.autosave();
     });
   }
-  return { element: root, refresh };
+  // the saved works, for the chat
+  const works = {
+    kind: "work", folder: "works", name: () => current.value || "",
+    list: async () => (await request()).works.filter((work) => work.mode === kindOf(nodesNow())),
+    async start({ name, keep }) {
+      const kept = await keepAside();
+      await begin(name, !keep);
+      await refresh();
+      return kept;
+    },
+    async open(name) {
+      let kept = "";
+      await open(name, async () => { kept = await keepAside(); return true; });
+      return kept;
+    },
+    async save() { await save(); await refresh(); },
+  };
+  return { element: root, refresh, works };
 }

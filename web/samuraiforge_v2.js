@@ -58,6 +58,7 @@ function presetsUI(node) {
     if (item.inputEl) item.inputEl.style.display = "none";
   }
   const works = worksUI(node), seeds = seedPanel(node);
+  node.samuraiforgeWorks = works.works;
   root.append(works.element, seeds.element);
   const refresh = () => { works.refresh(); seeds.refresh(); };
   refresh();

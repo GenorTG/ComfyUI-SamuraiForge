@@ -5,7 +5,7 @@ import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
 import { cropImage, openLibrary, openMediaLibrary, previewFocus, upload, viewUrl } from "./samuraiforge_refs.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
-import { tellChat } from "./samuraiforge_works.js";
+import { stampNow, tellChat } from "./samuraiforge_works.js";
 import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 import { writerPresetChooser } from "./samuraiforge_writer_presets.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
@@ -44,6 +44,7 @@ const SECTIONS = [
 // upscale models are made for; "single pass" renders straight at its megapixels, "custom" takes both areas by hand
 const PASSPAIRS = [0.3, 0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5].map((first) => [`${first} -> ${first * 2} MP`, `${first} → ${first * 2} MP`]);
 const PASSES = [...PASSPAIRS, ["single pass only", "Single pass (no upscale)"], ["custom", "Custom: both by hand"]];
+const MATCH = "match input";
 const RATIOS = ["16:9", "3:2", "7:5", "4:3", "1:1"];
 // numbers only some of which mean something, offered as a list
 const CHOICES = {
@@ -185,6 +186,21 @@ function director(node) {
     set("upscale", "enabled", on);
   }
 
+  // which row of the pass list the saved settings stand for
+  const passPicked = () => (get("format", "sizing") === "presets" && PASSES.some(([key]) => key === get("format", "preset")) ? get("format", "preset") : "custom");
+  function setPasses(name) {
+    if (name === "single pass only") return secondPass(false);
+    set("format", "sizing", name === "custom" ? "megapixels" : "presets");
+    if (name !== "custom") set("format", "preset", name);
+    set("upscale", "enabled", true);
+    set("upscale", "mode", name === "custom" ? "megapixels" : "format preset");
+  }
+  function setAspect(aspect) {
+    const match = aspect === MATCH;
+    if (!match) set("format", "aspect", aspect);
+    if (FRAME_SHAPE[mode()]) set("references", "frame_fit", match ? "match first frame" : "crop to workflow aspect");
+  }
+
   // the settings as the run will use them, for the chat: the shape and both sizes first, then each section's fields that count
   function setup() {
     const pair = get("format", "sizing") === "presets" && PASSPAIRS.find(([name]) => name === get("format", "preset")), first = pair ? parseFloat(pair[0]) : get("format", "megapixels");
@@ -202,6 +218,7 @@ function director(node) {
       const shown = part.fields.filter(([key, name]) => !upstream(key) && !/_path$/.test(name) && (SHOWN[`${key}.${name}`]?.(get) ?? true) && !(name.startsWith("refine_") && !two) && !["", undefined, null].includes(get(key, name)));
       if (shown.length) lines.push(`${part.title}: ${shown.map(([key, name]) => `${LABELS[`${key}.${name}`] || name}=${get(key, name)}`).join(", ")}`);
     }
+    lines.push(`Questions the run stops for: ask_plan=${auto().ask_plan ?? false}, ask_prompts=${auto().ask_prompts ?? false}, review (each finished clip)=${section("run").review ?? false}`);
     return lines;
   }
 
@@ -492,11 +509,11 @@ function director(node) {
       return reply.ok ? (await reply.json()).scenes : [];
     } catch { return []; }
   }
-  async function saveScene(quiet = false) {
+  async function saveScene(quiet = false, fresh = false) {
     const name = scene().name;
     if (!name) return;
-    const reply = await api.fetchApi("/samuraiforge/scenes", { method: "POST", body: JSON.stringify({ name, mode: mode(), widgets: widgetsNow() }) });
-    sceneStatus.textContent = reply.ok ? `Saved ${new Date().toLocaleTimeString()}` : "Saving the scene failed.";
+    const reply = await api.fetchApi("/samuraiforge/scenes", { method: "POST", body: JSON.stringify({ name, mode: mode(), widgets: widgetsNow(), new: fresh }) });
+    sceneStatus.textContent = reply.ok ? `Saved ${new Date().toLocaleTimeString()}` : (await reply.json().catch(() => ({}))).error || "Saving the scene failed.";
     if (!quiet) listScenes();
     return reply.ok;
   }
@@ -511,12 +528,12 @@ function director(node) {
     newName.select();
   }
   /** The name typed in, as the server writes it into the file name, or nothing while it is empty or taken. */
-  async function freeName() {
-    const name = newName.value.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().slice(0, 80).trim();
+  async function freeName(input = newName, tell = sceneStatus) {
+    const name = input.value.replace(/[^\p{L}\p{N}_\- ]+/gu, "").trim().slice(0, 80).trim();
     const taken = name && (name === scene().name || (await sceneList()).some((entry) => entry.name === name));
-    if (taken) sceneStatus.textContent = `"${name}" already exists. Pick another name.`;
+    if (taken) tell.textContent = `"${name}" already exists. Pick another name.`;
     if (name && !taken) return name;
-    newName.focus();
+    input.focus();
     return "";
   }
   async function saveSceneAs() {
@@ -566,6 +583,18 @@ function director(node) {
     moveConnection();
     refresh();
   }
+  /** Saves the open scene before another takes its place; one that is not saved by itself is kept under a name of its own, which is returned. */
+  async function keepScene() {
+    const { name, autosave: own } = scene(), now = widgetsNow();
+    if (name && own !== false) { await saveScene(true); return ""; }
+    if (!auto().script && !json("items", []).length) return "";
+    const saved = name && await api.fetchApi(`/samuraiforge/scenes?name=${encodeURIComponent(name)}`).then((reply) => (reply.ok ? reply.json() : null));
+    if (saved && ["settings", "items", "story", "notes"].every((field) => (saved.widgets[field] ?? "") === (now[field] ?? ""))) return "";
+    const kept = `${name || "unsaved scene"} ${stampNow()}`;
+    const reply = await api.fetchApi("/samuraiforge/scenes", { method: "POST", body: JSON.stringify({ name: kept, mode: mode(), widgets: now }) });
+    if (!reply.ok) throw new Error("The open scene could not be saved, so no other was opened.");
+    return kept;
+  }
   function startScene(name, chosen, keep) {
     const from = scene().name ? `scenes/${scene().name}` : "";
     if (keep) {
@@ -584,7 +613,7 @@ function director(node) {
     }
     Object.assign(state, { starting: false, selected: { type: "part", index: 0 }, playhead: 0, result: null, prompts: [], plan: null });
     refresh();
-    const saved = saveScene();
+    const saved = saveScene(false, true);
     tellChat(keep ? { type: "copy", from } : { type: "new" });
     return saved;
   }
@@ -605,15 +634,18 @@ function director(node) {
   const gateCards = element("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;width:100%;max-width:1100px");
   const gateSaved = element("div", "display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:1100px");
   const gateNote = element("div", "color:#ffcf70;min-height:16px");
-  const gateCreate = button("Start the scene", "", () => {
+  const gateCreate = button("Start the scene", "", async () => {
     if (!gateName.value.trim()) { gateNote.textContent = "Give the scene a name."; return gateName.focus(); }
     if (!gateMode) { gateNote.textContent = "Pick what the scene makes."; return; }
     gateNote.textContent = "";
-    startScene(gateName.value.trim(), gateMode, false);
+    const name = await freeName(gateName, gateNote);
+    if (!name) return;
+    try { await keepScene(); } catch (error) { gateNote.textContent = error.message; return; }
+    startScene(name, gateMode, false);
   }, BUTTON + ";background:#2a5d9a;border-color:#78c9ff;font:600 14px sans-serif;padding:9px 22px");
-  const gateKeep = button("Keep what is on the node", "Make a scene of the prompt, inputs and timeline the node holds now", () => {
-    if (!gateName.value.trim()) return gateName.focus();
-    startScene(gateName.value.trim(), gateMode || (json("items", []).some((item) => item.ref !== false && !item.role) ? "ref2v" : "t2v"), true);
+  const gateKeep = button("Keep what is on the node", "Make a scene of the prompt, inputs and timeline the node holds now", async () => {
+    const name = await freeName(gateName, gateNote);
+    if (name) startScene(name, gateMode || (json("items", []).some((item) => item.ref !== false && !item.role) ? "ref2v" : "t2v"), true);
   });
   const gateCancel = button("Back to the scene", "", () => { state.starting = false; refresh(); });
   function paintGate(scenes) {
@@ -1211,15 +1243,14 @@ function director(node) {
     const grid = element("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px");
     const ratioList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
     const passList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
-    const match = button("Match input", "The video takes the shape of the picture, so nothing is cut off. Pick a ratio instead and the picture is cropped to it", () => { set("references", "frame_fit", "match first frame"); refresh(); });
+    const match = button("Match input", "The video takes the shape of the picture, so nothing is cut off. Pick a ratio instead and the picture is cropped to it", () => { setAspect(MATCH); refresh(); });
     painters.push(() => {
       match.style.cssText = `cursor:pointer;flex:none;text-align:left;border:0;padding:4px 8px;font:12px sans-serif;color:#eef5fa;background:${shapeFrom() ? "#24445a" : "transparent"};display:${FRAME_SHAPE[mode()] ? "" : "none"}`;
     });
     ratioList.append(match);
     RATIOS.forEach((aspect) => {
       const row = button(aspect === "1:1" ? "1:1 (square)" : aspect, "", () => {
-        set("format", "aspect", aspect);
-        if (FRAME_SHAPE[mode()]) set("references", "frame_fit", "crop to workflow aspect");
+        setAspect(aspect);
         refresh();
       });
       painters.push(() => {
@@ -1228,21 +1259,9 @@ function director(node) {
       });
       ratioList.append(row);
     });
-    // which row the saved settings stand for
-    const passPicked = () => (get("format", "sizing") === "presets" && PASSES.some(([key]) => key === get("format", "preset")) ? get("format", "preset") : "custom");
     PASSES.forEach(([name, label]) => {
       const row = button(label, "", () => {
-        if (name === "custom") {
-          set("format", "sizing", "megapixels");
-          set("upscale", "mode", "megapixels");
-          set("upscale", "enabled", true);
-        } else if (name === "single pass only") secondPass(false);
-        else {
-          set("format", "sizing", "presets");
-          set("format", "preset", name);
-          set("upscale", "enabled", true);
-          set("upscale", "mode", "format preset");
-        }
+        setPasses(name);
         refresh();
       });
       painters.push(() => {
@@ -1675,7 +1694,91 @@ function director(node) {
     // what the sidebar chat reads and writes: the idea box and the lengths under it
     brief() {
       return { mode: mode() || "auto", edit: mode() === "edit" ? editKind() : "", ...wanted(), template: get("writer", "writer_preset") || "auto", setup: setup(),
-        negative: get("notes", "negative") || "", negativeTo: get("notes", "negative_goes_to") || "writer and encoder" };
+        negative: get("notes", "negative") || "", negativeTo: get("notes", "negative_goes_to") || "writer and encoder",
+        slots: (SLOTS[mode()] || []).filter(([role]) => role !== "identity" || mode() !== "edit" || editKind() !== "vfx").map(([role, kind, label]) => ({ role, kind, label, filled: json("items", []).some((item) => item.role === role && item.enabled !== false) })),
+        placed: (section("timeline").clips || []).map((clip) => ({ ...clip, number: json("items", []).findIndex((item) => item.id === clip.asset) + 1 })) };
+    },
+    /** Every setting the panels offer, as the chat reads and sets them: like a widget, with its section, its id and what it means. */
+    options() {
+      const list = [];
+      const own = (group, name, tooltip, value, write, values) => list.push({ group, name, tooltip, value, write, options: { values }, shown: true });
+      const flag = (group, name, tooltip, key, usual) => own(group, `${key}.${name}`, tooltip, section(key)[name] ?? usual, (value) => set(key, name, value));
+      const picked = passPicked(), fixed = mode() === "edit";
+      if (!fixed) own("Size and length", "size.aspect", "The shape of the video. match input takes the shape of the first or last frame", shapeFrom() ? MATCH : get("format", "aspect"), setAspect, [...(FRAME_SHAPE[mode()] ? [MATCH] : []), ...RATIOS, "custom"]);
+      own("Size and length", "size.passes", "Megapixels of the first pass and of the finished video; more is sharper and slower. single pass only renders straight at size.first_mp, custom takes both by hand", picked, setPasses, PASSES.map(([key]) => key));
+      if (picked === "custom" || picked === "single pass only") list.push({ group: "Size and length", name: "size.first_mp", tooltip: picked === "custom" ? "Megapixels of the first pass" : "Megapixels of the video", value: Number(get("format", "megapixels")), write: (value) => set("format", "megapixels", value), options: { min: 0.05, max: 8 }, shown: true });
+      if (picked === "custom") list.push({ group: "Size and length", name: "size.second_mp", tooltip: "Megapixels of the finished video", value: Number(get("upscale", "megapixels")), write: (value) => set("upscale", "megapixels", value), options: { min: 0.05, max: 16 }, shown: true });
+      for (const part of SECTIONS) {
+        for (const [key, name] of part.fields) {
+          const info = spec(key, name), id = `${key}.${name}`;
+          if (!info || ["format.sizing", "format.megapixels", "format.aspect"].includes(id) || /_path$/.test(name)) continue;
+          const holder = upstream(key), choices = CHOICES[id];
+          list.push({ group: part.title, name: id, label: LABELS[id], whole: info.type === "INT", value: get(key, name), shown: SHOWN[id]?.(get) ?? true, elsewhere: holder?.title,
+            tooltip: [info.tip, choices && choices.map(([value, words]) => `${value}: ${words}`).join(", ")].filter(Boolean).join(" "),
+            options: { values: choices ? choices.map(([value]) => value) : extraOptions[id] || info.options || undefined, min: info.settings.min, max: info.settings.max },
+            write: (value) => { set(key, name, value); afterSet[id]?.(); } });
+        }
+      }
+      own("Story and sound", "story", "Holds for every clip: who is who, the look, the place. Call references by their names", text("story"), (value) => put("story", value));
+      own("Story and sound", "notes.soundscape", "The sounds of the place, under every clip", get("notes", "soundscape") || "", (value) => set("notes", "soundscape", value));
+      own("Story and sound", "notes.music", "Music that is not in the scene; N/A is none", get("notes", "music") || "N/A", (value) => set("notes", "music", value || "N/A"));
+      own("Story and sound", "notes.negative_goes_to", "Who reads the negative", get("notes", "negative_goes_to") || "writer and encoder", (value) => set("notes", "negative_goes_to", value), ["writer and encoder", "encoder only", "writer only"]);
+      list.push({ group: "Run", name: "seed", tooltip: "The first clip's seed; the same seed and idea keep the same plan", value: Number(text("seed")) || 0, whole: true, write: (value) => put("seed", value), options: { min: 0, max: Number.MAX_SAFE_INTEGER }, shown: true });
+      own("Run", "run.run_name", "The finished clips of a run are kept under this name and reused when it runs again; empty keeps none", get("run", "run_name") || "", (value) => set("run", "run_name", value));
+      flag("Questions during a run", "ask_plan", "The run waits and asks the user about the plan before anything renders", "auto", false);
+      flag("Questions during a run", "ask_prompts", "The run waits and asks about each prompt before its clip renders", "auto", false);
+      flag("Questions during a run", "review", "The run waits and asks about each finished clip", "run", false);
+      flag("Questions during a run", "chat_check", "A model checks the plan and prompts before they are used", "auto", false);
+      flag("Questions during a run", "skip_single", "With one clip no plan is made first", "auto", true);
+      if (fixed) {
+        if (["vfx", "style"].includes(editKind())) flag("Edit", "edit_writer", "The writer watches the video and words the full instruction from the idea; off sends the idea as typed", "auto", true);
+        list.push({ group: "Edit", name: "auto.edit_clips", tooltip: "Into how many clips the edited video is cut; 0 picks it by length", value: Number(auto().edit_clips) || 0, whole: true, write: (value) => set("auto", "edit_clips", value), options: { min: 0, max: 200 }, shown: true });
+      }
+      return list;
+    },
+    modes: MODES.map(([key, label, about]) => ({ key, label, about })),
+    limits: LIMITS,
+    setMode(key, kind) {
+      state.plan = null;
+      set("scene", "mode", key);
+      if (kind) set("scene", "swap", kind);
+      refresh();
+    },
+    /** Puts an asset on the timeline, moves or changes it there, or takes it off. */
+    place(number, { at, length: long, skip, use, off }) {
+      const model = read(), item = model.assets[number - 1], old = model.clips.find((clip) => clip.asset === item.id);
+      if (off) {
+        commit({ clips: model.clips.filter((clip) => clip.asset !== item.id) });
+        refresh();
+        return null;
+      }
+      const clip = old && at === undefined ? { ...old } : { ...clipFor(item, Number(at) || 0, model), ...(old ? { id: old.id, use: old.use } : {}) };
+      if (clip.track !== "picture") {
+        if (Number(long) > 0) clip.length = Math.max(0.25, Number(long));
+        if (Number(skip) >= 0) clip.trim = Number(skip);
+        if (use) clip.use = use;
+        if (clip.use === "continue") clip.start = 0;
+      }
+      commit({ clips: [...model.clips.filter((entry) => entry !== old), clip] });
+      refresh();
+      return clip;
+    },
+    // the saved scenes, for the chat
+    works: {
+      kind: "scene", folder: "scenes", name: () => scene().name || "",
+      list: sceneList,
+      async start({ name, mode: chosen, keep }) {
+        const kept = await keepScene();
+        if (keep) set("run", "run_name", "");
+        if (!await startScene(name, chosen || mode() || "t2v", keep)) throw new Error("The new scene could not be saved.");
+        return kept;
+      },
+      async open(name) {
+        const kept = await keepScene();
+        await openScene(name);
+        return kept;
+      },
+      save: () => saveScene(),
     },
     removeAsset(id) {
       const model = read();

@@ -1,6 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { Changes, forgetRoles, instructions, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, unseenReferences, usesReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
+import { Changes, forgetRoles, instructions, lacking, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, turns, unseenReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
 import { upload, uploadPicture, viewUrl } from "./samuraiforge_refs.js";
 import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_profiles.js";
@@ -9,7 +9,7 @@ import { applyPlan, loraInstructions, overlaps, planCard, planProblem, scanLoras
 // The sidebar's Chat tab: talk to the writer's models, let them work on the open Samurai Forge workflow, or sort the LoRA folders.
 const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", TASK_KEY = "samuraiforge.chat.task", THINK_KEY = "samuraiforge.chat.think", ASK_KEY = "samuraiforge.chat.ask", OPEN_KEY = "samuraiforge.chat.open";
 const BOX = "background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:6px;font:12px system-ui,sans-serif;padding:5px 7px;box-sizing:border-box";
-const MAX_STEPS = 14;
+const MAX_STEPS = 24;
 // what a chat is for; each chat keeps its own
 const TASKS = [["talk", "Just talk", "Ideas and rewording; the model sees nothing of your workflows."],
   ["workflow", "Work on my workflow", "The model sees the Samurai Forge nodes of the open workflow, prompts and reference descriptions included, and may change them and run it when you ask."],
@@ -17,12 +17,14 @@ const TASKS = [["talk", "Just talk", "Ideas and rewording; the model sees nothin
 const workName = (work) => (work ? work.slice(work.indexOf("/") + 1).split("#")[0] : "");
 const JUDGE = "Judge the newest result: what came out as asked, what did not, and the new wording or setting for it.";
 // a request that wants something done, not only said
-const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix)\b/i;
+const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix|create|start|open|save|build|pick|choose|new)\b/i;
+// a request for something new has nothing to do with the references that are open now
+const STARTS_NEW = /\b(new|another|fresh|create|start|separate)\b[^.!?\n]{0,60}\b(scene|work|workflow|video|director|project|save|clip|file|picture|image|one)\b/i;
 // a small model says what it will change and then changes nothing: it is asked once, out of sight
 const check = (request) => `[Nothing in the workflow was changed yet. The user's request was: "${request}"
 The workflow now:
 ${state()}
-Make the changes it asks for now, with an action block.]`;
+Make the changes it asks for now, with an action block.${STARTS_NEW.test(request) ? " The user has said enough: do not ask them to confirm, name or find anything, and do not only say what you will do. Something new starts with new_work, or new_workflow for another kind of workflow; its pictures you find yourself with find_files. Answer with the first action block." : ""}]`;
 
 const element = (tag, css = "", props = {}) => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 
@@ -367,7 +369,7 @@ function buildChat() {
     else if (reminder) last.content[0].text += reminder;
     const persona = `${guide.persona}\n- ${EYES[eyes(target)]}`;
     const system = mode === "review" ? `${persona}\n\n${guide.review}` : target.task === "loras" ? `${persona}\n\n${loraInstructions(guide, scan, target.plan)}`
-      : target.task === "workflow" && packNodes().length ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
+      : target.task === "workflow" ? `${persona}\n\n${instructions(guide, asked, mode === "ask")}` : persona;
     return [{ role: "system", content: system }, ...messages];
   }
 
@@ -436,7 +438,7 @@ function buildChat() {
     send.textContent = "Stop";
     // saved along the way, so a reload in the middle keeps what was said and done so far
     save(here);
-    let note = "", nudged = false, last = "";
+    let note = "", nudged = false, told = 0, started = false, last = "";
     // the answer to its questions goes on with the request they were about
     const before = here.messages.slice(0, -1), question = before.findLast((message) => message.role === "assistant"), earlier = before.findLast((message) => message.role === "user" && !message.kind);
     const working = here.task === "workflow", answers = Boolean(question?.asks && earlier), asking = working && askFirst.box.checked && !answers;
@@ -456,7 +458,7 @@ function buildChat() {
         // whatever was shown earlier in the talk may no longer be among the pictures that go along
         seen.clear();
         await lookFirst(here, "The references it was made from, to compare the result with.", keptPictures() - 1, "");
-      } else if (working && WANTS_WORK.test(text)) {
+      } else if (working && WANTS_WORK.test(text) && !STARTS_NEW.test(text)) {
         await lookFirst(here, "The references as they are now, for you to look at before you write.");
         // the rules before the first word, so nothing is written twice
         await rulesFirst(here, undefined, "[How the text is written here, for when you write it.]");
@@ -485,7 +487,16 @@ function buildChat() {
           here.messages.push({ role: "user", kind: "nudge", text: check(text), shown: "" });
           continue;
         }
+        // a new scene without the picture it starts on cannot run, whatever the summary says
+        const missing = !actions.length && ended === "done" && started && told < 3 ? await lacking(text) : "";
+        if (missing) {
+          told += 1;
+          here.messages.push({ role: "user", kind: "nudge", text: `[Not finished: ${missing}. Do that now with an action block, without asking first: the request says enough. If there is nothing that fits, tell the user what is missing.]`, shown: "" });
+          continue;
+        }
         if (!actions.length) { note = ended === "stopped" ? status.textContent : ""; break; }
+        // what comes after a new scene, mode or reference is written once that is in place and was looked at
+        const first = actions.findIndex((action, index) => (writes(action) || writesPrompt(action)) && actions.slice(0, index).some(turns)), late = first < 0 ? [] : actions.splice(first);
         // what was written without looking is written again, in one go, so prompt and descriptions fit the pictures
         const wording = actions.find(writesPrompt), read = wording && await rulesFirst(here, wording.values?.source);
         if ((actions.some(writes) && await lookFirst(here, "Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) || read) { last = ""; continue; }
@@ -495,7 +506,16 @@ function buildChat() {
           // a run waits for whatever was sent back for correction before it
           const done = open && action.tool === "run_workflow" ? tellResult(action, { text: "Not run yet: first correct what was not changed above, then run it.", quiet: true }, here) : await act(action, here, changes, text);
           open ||= Boolean(done.failed);
+          // it was shown a picture and asked to send the same again
+          if (done.failed && done.picture) last = "";
           queued ||= Boolean(done.ends);
+          if (turns(action) && !done.failed) { here.work = openWork(); started ||= /^new_/.test(action.tool); }
+        }
+        if (late.length) tellResult(late[0], { text: `Not done yet: ${late.map((action) => action.tool).join(", ")}. The workflow changed right before; read it as it is now, then write these actions again to fit it.`, quiet: true }, here);
+        if (actions.some(turns)) {
+          paintContext();
+          await lookFirst(here, "The references as they are now, for you to look at before you write.");
+          if (late.length) await rulesFirst(here, undefined, "[How the text is written here, for when you write it.]");
         }
         await save(here);
         if (queued) { awaiting = here; note = "The run is queued; its result shows here."; break; }
@@ -504,6 +524,8 @@ function buildChat() {
     } catch (error) {
       note = error.name === "AbortError" ? "Stopped." : error.name === "Done" ? "" : error.message;
     }
+    // a scene, work or workflow it started is saved with what it put in
+    try { await changes.keep(); } catch (error) { note ||= `Not saved: ${error.message}`; }
     // after changes the answer to the silent check is the summary, and it takes the place of the shorter answer before it
     const said = (message) => message?.role === "assistant" && !readActions(split(message.text).answer).length;
     const at = here.messages.findLastIndex((message) => message.kind === "nudge"), summary = here.messages[at + 1];
@@ -519,9 +541,12 @@ function buildChat() {
       const row = element("div", "display:flex;gap:6px"), run = element("button", `${BOX};cursor:pointer;font-size:11px`, { type: "button", textContent: "Run workflow" });
       run.addEventListener("click", () => { awaiting = here; status.textContent = "The run is queued; its result shows here."; app.queuePrompt(0, 1); });
       const undo = element("button", `${BOX};cursor:pointer;align-self:flex-start;font-size:11px`, { type: "button", textContent: "Undo these workflow changes" });
-      undo.addEventListener("click", () => {
-        changes.undo();
+      undo.addEventListener("click", async () => {
+        undo.disabled = true;
+        await changes.undo();
+        here.work = openWork();
         row.remove();
+        paintContext();
         add({ role: "user", kind: "action", text: "[The user took your last workflow changes back.]", shown: "Workflow changes undone." }, here);
         save(here);
       });
@@ -686,7 +711,8 @@ function buildChat() {
     const index = lastAsk();
     if (busy || index < 0) return;
     const { text, ...rest } = chat.messages[index];
-    altered?.undo();
+    await altered?.undo();
+    if (altered && chat.task === "workflow") chat.work = openWork();
     // a run the old answer queued goes on, but its result is not part of the new one
     if (awaiting?.id === chat.id) awaiting = null;
     // the pictures it was shown go with the old answer
