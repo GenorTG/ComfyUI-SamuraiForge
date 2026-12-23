@@ -2036,8 +2036,11 @@ class SAMURAI_PromptEnhancer:
             # written faster (the 9B on a 3080 Laptop: 49 -> 72 tok/s)
             from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
             llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=2)
+        # a writer kept open for several calls loads its vision file with it: the first picture call then never reloads the model to make room
+        if not images and isinstance(self.resident, dict) and "tokenizer.chat_template" in metadata:
+            mmproj = Path(mmproj_path) if mmproj_path and Path(mmproj_path).is_file() else _find_mmproj(gguf_path, entry)
         vision = None
-        if images:
+        if mmproj is not None:
             from llama_cpp import llama_chat_format
             model_name_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
             handler_name = _gguf_vision_handler(model_name_lower)
@@ -2046,10 +2049,10 @@ class SAMURAI_PromptEnhancer:
             if architecture.startswith("qwen35"):
                 handler_name = "Qwen35ChatHandler"
             handler_cls = getattr(llama_chat_format, handler_name, None)
-            if handler_cls is None:
+            if handler_cls is None and images:
                 raise ValueError(f"[Samurai Forge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
-            vision = (str(mmproj), bool(disable_thinking))
+            vision = (str(mmproj), bool(disable_thinking)) if handler_cls is not None else None
         elif "tokenizer.chat_template" not in metadata:
             chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
             if chat_format:
@@ -2097,7 +2100,7 @@ class SAMURAI_PromptEnhancer:
                         llama_kwargs["n_gpu_layers"] = layers
                         say(f"{gguf_path.name} needs about {required / 2**30:.1f} GB and {free_bytes / 2**30:.1f} GB is free: {layers} of its layers run on the GPU, the rest on the CPU.", "warn")
 
-            say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if images else ''}...")
+            say(f"loading {gguf_path.name} ({gguf_path.stat().st_size / 1024 ** 3:.1f} GB){' with its vision file' if vision else ''}...")
             loading = time.time()
             try:
                 llm = Llama(**llama_kwargs)
@@ -2107,7 +2110,7 @@ class SAMURAI_PromptEnhancer:
             attached = None
             if isinstance(self.resident, dict):
                 self.resident["gguf"] = (key, n_ctx, llm)
-        if images and attached != vision:
+        if vision and (attached != vision if images else attached is None):
             if llm.chat_handler is not None:
                 llm.chat_handler.close()
             llm.chat_handler = handler_cls(mmproj_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)

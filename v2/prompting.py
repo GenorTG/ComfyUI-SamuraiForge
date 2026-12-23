@@ -1864,13 +1864,11 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
-                    *([io.Boolean.Input("sex_steps", default=True, optional=True,
-                                        tooltip="On: a sex clip is written in steps: the fitting entries of the position lorebook, the pose, the motion and the beats first, then the paragraph part by part. "
-                                                "In every mode: a given first or last frame is read for the pose, and people from reference pictures keep their subject labels. Clips without sex are planned by the switch below. Off: no clip is."),
-                       io.Boolean.Input("plan_steps", default=True, optional=True,
-                                        tooltip="On: before writing, the writer plans the clip in steps: the given first and last pictures, the subject and each person's facts, the camera, the action beat by beat "
-                                                "with the spoken lines, and the place and light. The template then writes the prompt from that plan. For every clip the switch above does not write, with or without references. "
-                                                "Off: written in one go.")] if cls.H3 else
+                    *([io.Boolean.Input("plan_steps", default=True, optional=True,
+                                        tooltip="On: the writer works the clip out in steps instead of in one go. An explicit sex clip is written part by part from the position lorebook: "
+                                                "the entries it needs, the pose, the motion and the beats first, then the paragraph, in every mode (a given first or last frame is read for the pose, "
+                                                "people from reference pictures keep their subject labels). Every other clip is planned first: the given pictures, the subject, the camera, "
+                                                "the action beat by beat with the spoken lines, the place and light; the template then writes the prompt from that plan. Off: written in one go.")] if cls.H3 else
                       [io.Boolean.Input("plan_steps", default=True, optional=True,
                                         tooltip="On: before writing, the writer plans the picture in steps: the subject and each person's facts, the framing for this frame's shape, "
                                                 "every pose, and the place and light (for an edit: what changes and what stays). The template then writes the prompt from that plan. "
@@ -1889,7 +1887,7 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, sex_steps=True, plan_steps=True):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, plan_steps=True):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
@@ -2034,10 +2032,7 @@ class ImagePromptWriter(io.ComfyNode):
         if picture_count and (mode == "ref2va" if cls.H3 else pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS):
             user_text += _LIKENESS
             if cls.H3:
-                try:
-                    people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
-                finally:
-                    encoder.release()
+                people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
             if cls.H3:
                 user_text += " They belong in that person's <Subject N> line: the reply starts with the heading subject_definitions: and keeps all its sections."
                 if people:
@@ -2050,7 +2045,7 @@ class ImagePromptWriter(io.ComfyNode):
             user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
                                    context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, sex_steps, plan_steps, video, *images)
+                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, plan_steps, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -2069,7 +2064,7 @@ class ImagePromptWriter(io.ComfyNode):
                 user_text += "\n\n" + planned
             except ValueError as error:
                 say(f"writer: {error}; writing it without a plan.", "warn")
-        if cls.H3 and plan_steps and not (sex_steps and explicit and read["sex"] != "none") and prompt.get("source") == "idea":
+        if cls.H3 and plan_steps and not (explicit and read["sex"] != "none") and prompt.get("source") == "idea":
             say(" H3 writer: the clip planned in steps.")
             known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
             known += [f"What picture {number} shows: {facts}" for number, facts in people.items()]
@@ -2093,7 +2088,7 @@ class ImagePromptWriter(io.ComfyNode):
                 thinking_on = bool(thinking) and index == 0
                 text = ""
                 stepped = False
-                if cls.H3 and sex_steps and index == 0 and explicit and read["sex"] != "none":
+                if cls.H3 and plan_steps and index == 0 and explicit and read["sex"] != "none":
                     say(" H3 writer: the clip written in steps.")
                     defined = _ref_subjects(pipe, people) if mode == "ref2va" else ""
                     try:
@@ -2158,7 +2153,8 @@ class ImagePromptWriter(io.ComfyNode):
                     if sound_sections:
                         # the video model draws every source the sound names: an invented fan or fridge hum shows up in the room
                         sound_user = ("Name the sound for this clip, in layers: the ambience that fits the place (weather, nature, the street or the building around it), the sounds of each action, then breathing and other sounds of the people. Add no device the clip does not show, such as a fan, fridge, TV or radio. Talking and spoken words stay out of it: they are in the shots." + (" The sound and music directions in the brief are binding: write what they ask for in your own words, as concrete layered sound of this clip, never paste them." if directions or prompt.get("soundscape") else "")
-                                      + "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + user_text + sound_brief)
+                                      + # a clip written in steps never used the one-go brief: its request says what there is to hear
+                                      "\n\nClip:\n" + text + "\n\nBrief for reference:\n" + (requested if stepped else user_text) + sound_brief)
                         # the picture call may have written a soundscape of its own: only its description counts as shown
                         shown = {word.lower() for word in _AMBIENT_SOURCE.findall(re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0] + user_text)}
                         for retry in range(2):
@@ -2447,7 +2443,7 @@ def _apply_auto(pipe, chosen):
 
 # writer options the Director passes to its writer; the node keeps them off the Director
 WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier", "sex_steps", "plan_steps")
+                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier", "plan_steps")
 
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]
