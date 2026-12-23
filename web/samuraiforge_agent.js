@@ -821,7 +821,7 @@ const TOOLS = {
   },
   set_reference: {
     use: '{"tool":"set_reference","number":1,"description":"...","mask":"person"}',
-    about: 'change a reference: file, name, description (one short line of what this picture is there to give: the person's face, hair and build, or the place, or the object; never its background or props, never the new clothes), enabled, mask ("whole picture", "face and hair", "face", "person", or words for what to keep)',
+    about: 'change a reference: file, name, description (one short line of what this picture is there to give: face, hair and build of the person, or the place, or the object; never its background or props, never the new clothes), enabled, mask ("whole picture", "face and hair", "face", "person", or words for what to keep)',
     async run(changes, values, request) {
       const node = board(), items = pictures(node), index = reference(values.number, items);
       const kept = values.mask !== undefined && (items[index].focus || node.samuraiforgeDirector) && request !== undefined && !ASKS_FOR_MASK.test(request);
