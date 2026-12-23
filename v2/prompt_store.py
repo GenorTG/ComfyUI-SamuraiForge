@@ -66,10 +66,7 @@ async def _save(request):
         data = body.get("data")
         if not isinstance(data, dict):
             return web.json_response({"error": "data must be an object"}, status=400)
-        path = _folder(kind) / name
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        temporary.replace(path)
+        data_store.write_json(_folder(kind) / name, data)
     except (ValueError, OSError) as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response({"ok": True, "kind": kind, "name": name})

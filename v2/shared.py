@@ -1,3 +1,4 @@
+import asyncio
 import gc
 import json
 import re
@@ -19,7 +20,7 @@ from .. import data_store
 from ..console import say
 
 Pipe = io.Custom(PIPE)
-CATEGORY = "Samurai Forge V2/Shared"
+CATEGORY = "🔮 Samurai Forge/Shared"
 DATE_TOKEN = re.compile(r"%date:([^%]+)%")
 DATE_FORMATS = {"yyyy": "%Y", "MM": "%m", "dd": "%d", "HH": "%H", "mm": "%M", "ss": "%S"}
 
@@ -99,7 +100,7 @@ def expand_tokens(prefix, pipe):
 async def lora_library(request):
     if request.query.get("refresh") == "1":
         lora_loader._index.clear()
-    return web.json_response({**lora_loader.library(), "hidden": _hidden_loras()})
+    return web.json_response({**await asyncio.to_thread(lora_loader.library), "hidden": _hidden_loras()})
 
 
 def _hidden_loras():

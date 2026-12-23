@@ -229,6 +229,19 @@ export function viewUrl(file, type = "input") {
   return api.apiURL(`/view?filename=${encodeURIComponent(file.slice(slash + 1))}&subfolder=${encodeURIComponent(slash < 0 ? "" : file.slice(0, slash))}&type=${type}`);
 }
 
+/** A small still of a picture or video in the input folder; what the server cannot shrink is shown itself. */
+export function still(kind, file, css, root = "input") {
+  const picture = element("img", { src: api.apiURL(`/samuraiforge/browser/thumb?root=${root}&path=${encodeURIComponent(file)}&size=256`), loading: "lazy", draggable: false });
+  picture.style.cssText = css;
+  picture.addEventListener("error", () => {
+    if (kind === "image") { picture.src = viewUrl(file, root); return; }
+    const video = element("video", { src: `${viewUrl(file, root)}#t=0.1`, muted: true, preload: "metadata", playsInline: true });
+    video.style.cssText = css;
+    picture.replaceWith(video);
+  }, { once: true });
+  return picture;
+}
+
 export async function waveform(canvas, url) {
   const g = canvas.getContext("2d");
   try {
@@ -625,15 +638,7 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
 
   const sound = new Audio();
   let playing = null;
-  const lazy = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const video = entry.target;
-      video.src = video.dataset.src;
-      lazy.unobserve(video);
-    }
-  }, { root: grid, rootMargin: "300px" });
-  const cleanup = () => { sound.pause(); lazy.disconnect(); unpaste(); backdrop.remove(); };
+  const cleanup = () => { sound.pause(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
   const unpaste = pasteWindow([kind], async ([file]) => onPick(await upload(file, "", own), status, own));
 
@@ -648,15 +653,21 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
       const label = element("div", { textContent: name.split("/").pop() });
       label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       const below = name.includes("/") ? element("div", { textContent: name.slice(0, name.lastIndexOf("/")) }) : null;
-      if (below) below.style.cssText = "font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      if (below) below.style.cssText = "font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       if (kind === "video") {
-        const video = element("video", { muted: true, loop: true, playsInline: true, preload: "metadata" });
-        video.dataset.src = viewUrl(name, folder.value) + "#t=0.1";
-        video.style.cssText = "width:100%;aspect-ratio:16/10;object-fit:contain;background:#0d1013;border-radius:4px";
-        tile.addEventListener("mouseenter", () => video.play().catch(() => {}));
-        tile.addEventListener("mouseleave", () => { video.pause(); video.currentTime = 0.1; });
-        lazy.observe(video);
-        tile.append(video);
+        const box = element("div");
+        box.style.cssText = "position:relative;width:100%;aspect-ratio:16/10;background:#0d1013;border-radius:4px;overflow:hidden";
+        box.append(still("video", name, "width:100%;height:100%;object-fit:contain", folder.value));
+        // the file itself is fetched only for the tile the pointer is on
+        let video = null;
+        tile.addEventListener("mouseenter", () => {
+          video = element("video", { src: viewUrl(name, folder.value), muted: true, loop: true, playsInline: true });
+          video.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
+          box.append(video);
+          video.play().catch(() => {});
+        });
+        tile.addEventListener("mouseleave", () => { video?.removeAttribute("src"); video?.load(); video?.remove(); });
+        tile.append(box);
       } else {
         const play = element("button", { textContent: "▶", type: "button", title: "Listen" });
         play.style.cssText = "padding:6px 12px;font:13px sans-serif;flex:none";

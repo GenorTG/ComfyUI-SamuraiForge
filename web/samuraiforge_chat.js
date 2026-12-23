@@ -500,7 +500,7 @@ function buildChat() {
         // what was written without looking is written again, in one go, so prompt and descriptions fit the pictures
         const wording = actions.find(writesPrompt), read = wording && await rulesFirst(here, wording.values?.source);
         if ((actions.some(writes) && await lookFirst(here, "Nothing was changed yet: look at the references first, then write all of these actions again, from what the pictures show.")) || read) { last = ""; continue; }
-        let queued = false, open = false;
+        let queued = null, open = false;
         for (const action of actions) {
           status.textContent = `${action.tool || "action"}…`;
           // a run waits for whatever was sent back for correction before it
@@ -508,7 +508,7 @@ function buildChat() {
           open ||= Boolean(done.failed);
           // it was shown a picture and asked to send the same again
           if (done.failed && done.picture) last = "";
-          queued ||= Boolean(done.ends);
+          if (done.ends) queued = done;
           if (turns(action) && !done.failed) { here.work = openWork(); started ||= /^new_/.test(action.tool); }
         }
         if (late.length) tellResult(late[0], { text: `Not done yet: ${late.map((action) => action.tool).join(", ")}. The workflow changed right before; read it as it is now, then write these actions again to fit it.`, quiet: true }, here);
@@ -518,7 +518,7 @@ function buildChat() {
           if (late.length) await rulesFirst(here, undefined, "[How the text is written here, for when you write it.]");
         }
         await save(here);
-        if (queued) { awaiting = here; note = "The run is queued; its result shows here."; break; }
+        if (queued) { if (!queued.note) awaiting = here; note = queued.note || "The run is queued; its result shows here."; break; }
         if (step === MAX_STEPS - 1) note = "Stopped after many steps. Say “go on” to continue.";
       }
     } catch (error) {

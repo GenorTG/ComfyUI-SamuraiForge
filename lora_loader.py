@@ -16,6 +16,7 @@ This file holds the state format, the library index
 * With two or more LoRAs on, the report says how much they overlap and how hard they push together; `balance`
   lowers all strengths by the same factor when together they push harder than the strongest one alone.
 """
+import asyncio
 import json
 import os
 import random
@@ -106,7 +107,7 @@ def library():
 
 @PromptServer.instance.routes.get("/samuraiforge/loras")
 async def _library_route(request):
-    return web.json_response(library())
+    return web.json_response(await asyncio.to_thread(library))
 
 
 VIDEO_SUFFIXES = (".preview.mp4", ".mp4", ".webm")

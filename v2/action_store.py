@@ -69,10 +69,7 @@ def _read(path):
 
 
 def _write(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    temp.replace(path)
+    data_store.write_json(path, data)
     _cache.pop(path, None)
 
 

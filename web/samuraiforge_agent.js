@@ -252,6 +252,8 @@ export class Changes {
     for (const made of this.made) {
       if (made.works.name() !== made.name) continue;
       await made.works.save();
+      // saved as a copy, because another tab had saved over it: that one is not this reply's to take back
+      if (made.works.name() !== made.name) continue;
       made.saved = (await made.works.list()).find((entry) => entry.name === made.name)?.saved;
     }
   }
@@ -395,12 +397,29 @@ async function findFiles(root, search, kind = "all", most = 6) {
     if (!response.ok) throw new Error(data.error);
     return (data.files || []).sort((a, b) => b.mtime - a.mtime);
   };
-  const all = await find(search), words = [...new Set(String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || [])].filter((word) => !COMMON.has(word)).slice(0, most);
-  if (all.length || !words.length) return all;
-  // nothing holds the whole phrase: what holds most of its words comes first
-  const hits = new Map();
-  for (const found of await Promise.all(words.map(find))) for (const file of found) hits.set(file.path, { file, count: (hits.get(file.path)?.count || 0) + 1 });
-  return [...hits.values()].sort((a, b) => b.count - a.count).map((entry) => entry.file);
+  // "foxes" is tagged "fox"
+  const stem = (word) => (word.length > 4 ? word.replace(/(?<=[sxz]|ch|sh)es$|(?<!s)s$/, "") : word);
+  const words = [...new Set((String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word)).map(stem))].slice(0, most);
+  if (!words.length) return find(search);
+  // what matches most of the words comes first; a tag says more than a word in the description or the name, and "man" inside "woman" says nothing
+  const hits = new Map(), whole = (text, word) => (String(text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).some((part) => stem(part) === word);
+  for (const file of (await Promise.all(words.map(find))).flat()) {
+    if (hits.has(file.path)) continue;
+    const tags = (file.meta?.tags || []).join(" "), scores = words.map((word) => (whole(tags, word) ? 1.2 : whole(file.meta?.description, word) || whole(file.path, word) ? 1 : 0));
+    // a part of a word only counts in a file name, such as redfox01.png
+    words.forEach((word, index) => { if (!scores[index] && file.path.split("/").pop().toLowerCase().includes(word)) scores[index] = 0.5; });
+    hits.set(file.path, { file, score: scores.reduce((sum, value) => sum + value, 0) });
+  }
+  return [...hits.values()].filter((entry) => entry.score).sort((a, b) => b.score - a.score || b.file.mtime - a.file.mtime).map((entry) => entry.file);
+}
+
+/** What the vision model or the user wrote about a file, on one line. */
+const noted = ({ meta }) => [meta?.description?.slice(0, 160), meta?.tags?.length ? `tags: ${meta.tags.slice(0, 15).join(", ")}` : "", meta?.nsfw ? "nsfw" : ""].filter(Boolean).join(" | ");
+
+/** The pictures of the input folder that no vision model has looked at: a search by content cannot find them. */
+async function untagged() {
+  const response = await api.fetchApi("/samuraiforge/browser/list?root=input&q=&kind=image");
+  return response.ok ? ((await response.json()).files || []).filter((file) => !file.meta?.tags?.length && !file.meta?.description) : [];
 }
 
 async function checkFile(file) {
@@ -864,12 +883,14 @@ const TOOLS = {
     async run() { return { text: await promptRules(), shown: "Read the prompt rules of this workflow." }; },
   },
   find_files: {
-    anywhere: true, use: '{"tool":"find_files","search":"beach","kind":"image","show":true}', about: 'search the input folder by name, tag and description; an empty search lists the newest. "folder":"output" searches the finished pictures and videos instead. "show":true also gives you small pictures of the first twelve, numbered, to choose by eye; "page":2 gives the next ones. Look at the one you choose with look_at before you use it',
+    anywhere: true, use: '{"tool":"find_files","search":"beach","kind":"image","show":true}', about: 'search the input folder by what is in the pictures: the tags and descriptions a vision model or the user gave them, and the file names. Use plain words for what must be visible ("woman red dress beach"); the best matches come first, an empty search lists the newest. "folder":"output" searches the finished pictures and videos instead. "show":true also gives you small pictures of the first twelve, numbered, to choose by eye; "page":2 gives the next ones. Look at the one you choose with look_at before you use it',
     async run(changes, { search = "", kind = "all", folder = "input", show = false, page = 1 }) {
       const root = folder === "output" ? "output" : "input", most = show ? 12 : 25, from = (Math.max(1, Number(page) || 1) - 1) * most;
       const all = await findFiles(root, search, show ? "image" : kind), files = all.slice(from, from + most);
-      const text = files.map((file, index) => `${show ? `${index + 1}. ` : ""}${file.path}${root === "output" ? " [output]" : ""}${file.meta?.description ? `: ${file.meta.description.slice(0, 120)}` : ""}`).join("\n") || "Nothing found.";
-      return { text: `${text}${all.length > from + most ? `\n(${all.length - from - most} more; "page":${Math.max(1, Number(page) || 1) + 1})` : ""}`, shown: `Found ${all.length} file${all.length === 1 ? "" : "s"}${search ? ` for “${search}”` : ""}.`, ...(show && files.length ? { picture: await sheet(files, root) } : {}) };
+      const text = files.map((file, index) => `${show ? `${index + 1}. ` : ""}${file.path}${root === "output" ? " [output]" : ""}${noted(file) ? `: ${noted(file)}` : ""}`).join("\n") || "Nothing found.";
+      const blind = search && root === "input" && kind !== "video" && kind !== "audio" ? (await untagged()).length : 0;
+      const hint = blind ? `\n(${blind} picture${blind === 1 ? " has" : "s have"} no tags yet and can only be found by file name: look through the newest with an empty search and "show":true${files.length ? " if none of these fit" : ""}, or tell the user that you can tag them with tag_files.)` : "";
+      return { text: `${text}${all.length > from + most ? `\n(${all.length - from - most} more; "page":${Math.max(1, Number(page) || 1) + 1})` : ""}${hint}`, shown: `Found ${all.length} file${all.length === 1 ? "" : "s"}${search ? ` for “${search}”` : ""}.`, ...(show && files.length ? { picture: await sheet(files, root) } : {}) };
     },
   },
   look_at: {
@@ -950,6 +971,19 @@ const TOOLS = {
         ...(negative !== undefined ? [`the negative is ${brief.negative ? JSON.stringify(brief.negative) : "empty"}`] : []),
         ...(seconds !== undefined || clips !== undefined || idea !== undefined ? [share(brief.seconds, brief.count)] : [])];
       return { text: done.join("; ").replace(/^./, (first) => first.toUpperCase()) + "." };
+    },
+  },
+  tag_files: {
+    anywhere: true, use: '{"tool":"tag_files"}', about: "have the vision model look at every picture of the input folder that has no tags yet and write its tags and description, so that find_files finds it by what it shows. Only when the user asks for it. It ends your turn: you leave the GPU for it",
+    async run(changes, action, request) {
+      if (!/\b(tag|tags|tagging|analy[sz]e|index|catalog|catalogue|otaguj|opisz)/i.test(request || "")) return { text: "Not started: the user did not ask for tagging. Tell them you can do it.", quiet: true };
+      const names = (await untagged()).map((file) => file.path), { models } = await (await api.fetchApi("/samuraiforge/library/models")).json();
+      if (!names.length) return { text: "Every picture has its tags already." };
+      if (!models?.length) throw new Error("There is no local vision model with its mmproj file to tag with.");
+      await api.fetchApi("/samuraiforge/chat/unload", { method: "POST" });
+      const reply = await (await api.fetchApi("/samuraiforge/library/tag", { method: "POST", body: JSON.stringify({ model: models[0].id, names }) })).json();
+      if (!reply.started) throw new Error(reply.message || "Tagging did not start.");
+      return { text: `Tagging ${reply.count} picture${reply.count === 1 ? "" : "s"} in the background with ${models[0].label}.`, ends: true, note: `Tagging ${reply.count} picture${reply.count === 1 ? "" : "s"} in the background; the sidebar's Inputs tab shows how far it is.` };
     },
   },
   run_workflow: {

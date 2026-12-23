@@ -62,12 +62,18 @@ NODE_DESCRIPTIONS = {
 }
 
 
+def _display_name(title, label):
+    """What the node does first, then its family when the title does not name it: a narrow list cuts the end off."""
+    plain = label in ("Shared", "Performance", "Prompts") or set(label.split()) & set(title.split())
+    return title if plain else f"{title} · {label}"
+
+
 def schema(family, key, title, inputs, outputs=None, output=False, **extra):
     """One node schema shape: keyed id, consistent display name and category."""
     label = FAMILIES.get(family, "Shared")
     node_id = "_".join(part for part in ("SAMURAI_V2", family, key) if part)
-    return io.Schema(node_id=node_id, display_name=f"Samurai Forge V2 · {label} · {title}",
-                     category=f"Samurai Forge V2/{label}", inputs=inputs,
+    return io.Schema(node_id=node_id, display_name=_display_name(title, label),
+                     category=f"🔮 Samurai Forge/{label}", inputs=inputs, search_aliases=["SamuraiForge", f"Samurai Forge V2 {label} {title}"],
                      outputs=outputs or [io.Custom(PIPE).Output()], is_output_node=output,
                      description=extra.pop("description", NODE_DESCRIPTIONS.get(node_id, "")), **extra)
 

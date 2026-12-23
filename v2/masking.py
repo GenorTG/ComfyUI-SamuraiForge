@@ -185,4 +185,4 @@ def clear_disconnected(mask, min_fraction=0.005):
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_SUBJECT_MASK": SubjectMask}
-NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_SUBJECT_MASK": "Samurai Forge V2 · Subject Mask"}
+NODE_DISPLAY_NAME_MAPPINGS = {key: node.define_schema().display_name for key, node in NODE_CLASS_MAPPINGS.items()}

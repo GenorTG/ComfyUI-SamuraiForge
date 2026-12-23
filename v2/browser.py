@@ -16,6 +16,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import quote
 
 import av
 
@@ -29,6 +30,7 @@ from .. import data_store
 import node_helpers
 
 from .. import image_library
+from . import video_frame
 
 ROOT_NAMES = {"output": folder_paths.get_output_directory, "input": folder_paths.get_input_directory}
 TEMPLATES = Path(__file__).resolve().parents[1] / "example_workflows"
@@ -72,15 +74,11 @@ def _store():
 
 
 def _read():
-    try:
-        return json.loads(_store().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return data_store.read_json(_store())
 
 
 def _write(store):
-    _store().parent.mkdir(parents=True, exist_ok=True)
-    _store().write_text(json.dumps(store, indent=1, ensure_ascii=False), encoding="utf-8")
+    data_store.write_json(_store(), store)
 
 
 def _legacy_note(legacy):
@@ -170,8 +168,22 @@ async def _file(request):
         return web.Response(status=400, text=str(error))
     if not path.is_file():
         return web.Response(status=404, text="File not found.")
-    headers = {"Cache-Control": "private, max-age=300"}
+    headers = {"Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff"}
+    if _kind(path) == "other":
+        # a web page or an SVG would run its scripts as if it were ComfyUI
+        headers.update({"Content-Type": "application/octet-stream", "Content-Disposition": f"attachment; filename*=UTF-8''{quote(path.name)}"})
     return web.FileResponse(path, headers=headers)
+
+
+def _poster(path):
+    """The first frame of a video, or one a second in when it opens on black."""
+    picture = video_frame.still(path, 0)
+    if max(high for _, high in picture.getextrema()) < 32:
+        try:
+            return video_frame.still(path, 24)
+        except ValueError:  # shorter than that
+            pass
+    return picture
 
 
 def _thumbnail(path, size):
@@ -180,7 +192,7 @@ def _thumbnail(path, size):
     cached = image_library.store_dir() / "browser_thumbs" / f"{digest}.jpg"
     if not cached.exists():
         cached.parent.mkdir(parents=True, exist_ok=True)
-        with node_helpers.pillow(Image.open, str(path)) as image:
+        with _poster(path) if _kind(path) == "video" else node_helpers.pillow(Image.open, str(path)) as image:
             image.draft("RGB", (size, size))
             image = node_helpers.pillow(ImageOps.exif_transpose, image)
             if image.mode in ("RGBA", "LA", "P"):
@@ -188,7 +200,10 @@ def _thumbnail(path, size):
                 image = Image.alpha_composite(Image.new("RGBA", image.size, (24, 24, 24, 255)), image)
             image = image.convert("RGB")
             image.thumbnail((size, size))
-            image.save(cached, "JPEG", quality=82)
+            # two pages may ask for the same one at once
+            partial = cached.with_name(f"{digest}.{threading.get_ident()}.part")
+            image.save(partial, "JPEG", quality=82)
+            partial.replace(cached)
     return cached
 
 
@@ -199,12 +214,12 @@ async def _thumb(request):
         size = min(512, max(48, int(request.query.get("size", 192))))
     except ValueError:
         return web.Response(status=400, text="Use root=output|input, a path and a size.")
-    if not path.is_file() or path.suffix.lower() not in KINDS["image"]:
+    if not path.is_file() or _kind(path) not in ("image", "video"):
         return web.Response(status=404, text="No thumbnail for that file.")
     try:
         cached = await asyncio.get_running_loop().run_in_executor(_thumb_pool, _thumbnail, path, size)
-    except OSError:
-        return web.Response(status=422, text="The image could not be decoded.")
+    except video_frame.ERRORS:
+        return web.Response(status=422, text="The file could not be decoded.")
     return web.FileResponse(cached, headers={"Cache-Control": "private, max-age=86400"})
 
 
@@ -248,10 +263,7 @@ _took_lock = threading.Lock()
 
 
 def _took():
-    try:
-        return json.loads(_TOOK.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return data_store.read_json(_TOOK)
 
 
 def _remember_run_time(history_result, status):
@@ -271,8 +283,7 @@ def _remember_run_time(history_result, status):
             took[os.path.realpath(os.path.join(root, item.get("subfolder", ""), item["filename"]))] = seconds
         # the newest 20000 are kept
         took = dict(list(took.items())[-20000:])
-        _TOOK.parent.mkdir(parents=True, exist_ok=True)
-        _TOOK.write_text(json.dumps(took), encoding="utf-8")
+        data_store.write_json(_TOOK, took)
 
 
 _task_done = execution.PromptQueue.task_done
@@ -326,6 +337,25 @@ async def _play(request):
     return web.FileResponse(cached, headers={"Cache-Control": "private, max-age=3600"})
 
 
+def _move_notes(name, moves):
+    with _store_lock:
+        store = _read()
+        held = {new: store.pop(f"{name}:{old}") for old, new in moves if f"{name}:{old}" in store}
+        if held:
+            store.update({f"{name}:{new}": note for new, note in held.items()})
+            _write(store)
+
+
+# the library's theme folders move pictures too
+image_library.moved.append(lambda moves: _move_notes("input", moves))
+
+
+def _carry_notes(name, old_rel, new_rel):
+    _move_notes(name, [(old_rel, new_rel)])
+    if name == "input":
+        image_library.carry({old_rel: new_rel})
+
+
 @routes.post("/samuraiforge/browser/rename")
 async def _rename(request):
     body = await request.json()
@@ -344,15 +374,9 @@ async def _rename(request):
     target = path.with_name(new_name)
     if target != path and target.exists():
         return web.json_response({"error": "A file with that name already exists."}, status=409)
-    old_rel = path.relative_to(root).as_posix()
+    old_rel, new_rel = path.relative_to(root).as_posix(), target.relative_to(root).as_posix()
     path.rename(target)
-    new_rel = target.relative_to(root).as_posix()
-    with _store_lock:
-        store = _read()
-        key, new_key = f"{name}:{old_rel}", f"{name}:{new_rel}"
-        if key in store:
-            store[new_key] = store.pop(key)
-            _write(store)
+    await asyncio.to_thread(_carry_notes, name, old_rel, new_rel)
     return web.json_response({"path": new_rel, "name": new_name})
 
 
@@ -374,11 +398,7 @@ def _delete_files(name, paths):
         if any(note is not None for note in dropped):
             _write(store)
     if name == "input" and deleted:
-        for load, save in ((image_library.tags, image_library.save_tags), (image_library.descriptions, image_library.save_descriptions)):
-            data = load()
-            dropped = [data.pop(rel, None) for rel in deleted]
-            if any(note is not None for note in dropped):
-                save(data)
+        image_library.carry(dict.fromkeys(deleted))
     return deleted, failed
 
 
@@ -405,7 +425,7 @@ def _delete_view(name, rel, query, kind, before, dry_run):
 @routes.post("/samuraiforge/browser/delete")
 async def _delete(request):
     body = await request.json()
-    deleted, failed = _delete_files(str(body.get("root", "")), [body.get("path", "")])
+    deleted, failed = await asyncio.to_thread(_delete_files, str(body.get("root", "")), [body.get("path", "")])
     if failed:
         return web.json_response({"error": failed[0]["error"]}, status=404)
     return web.json_response({"deleted": deleted[0]})

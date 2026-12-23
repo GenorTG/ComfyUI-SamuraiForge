@@ -420,7 +420,7 @@ def save_first_pass(working, node_id, index):
         "quality", 20, 40, "8", True, False, False, audio=first["audio"], audio_bitrate_kbps=192)["ui"]["images"][0]
     say(f"Part {index + 1}: first pass saved as {saved['filename']}.", "done")
     if node_id is not None and PromptServer.instance.client_id is not None:
-        PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": saved}, PromptServer.instance.client_id)
+        PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": saved, "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
 
 
 def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0, first_pass_file=False):
@@ -519,7 +519,7 @@ def ask_prompt(node_id, working, index, total, beat, prompted, can_rewrite, ask_
 
 
 def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model, run_name, review, review_prompts=False, progress_text=True, chat_check="", joined=None,
-                 first_pass_files=False):
+                 first_pass_files=False, first_pass_decoder=None):
     """Renders, reviews and joins the parts planned on the pipe, for the node `node_id`.
 
     `chat_check` is the video idea the page's chat compares each prompt with; empty leaves the chat out.
@@ -612,7 +612,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                         picked = [{"name": entry["name"], "strength": entry["strength"], "why": entry.get("why", "")} for entry in prompted["artifacts"]["writer"].get("auto_loras") or []]
                         status(f"Part {index + 1}/{len(plan)}: auto LoRAs: " + (", ".join(f"{entry['name']} {entry['strength']}" for entry in picked) or "none fit this part"))
                         if node_id is not None and PromptServer.instance.client_id is not None:
-                            PromptServer.instance.send_sync("samuraiforge.v2.loras", {"node": str(node_id), "index": index, "loras": picked}, PromptServer.instance.client_id)
+                            PromptServer.instance.send_sync("samuraiforge.v2.loras", {"node": str(node_id), "index": index, "loras": picked, "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
                     if linked and part.get("source", "raw") != "raw" and not part.get("music"):
                         prompted = evolve(prompted, artifacts={"text": same_music(prompted["artifacts"]["text"], previous["artifacts"]["text"])})
                     if review_prompts or chat_check:
@@ -634,7 +634,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                                       artifacts={"text": edited[0], "writer": edited[1]})
                 # the prompt as it goes to the model, readable on the page while the part renders, whoever approved it
                 if node_id is not None and PromptServer.instance.client_id is not None:
-                    PromptServer.instance.send_sync("samuraiforge.v2.prompt", {"node": str(node_id), "index": index, "text": prompted["artifacts"]["text"]},
+                    PromptServer.instance.send_sync("samuraiforge.v2.prompt", {"node": str(node_id), "index": index, "text": prompted["artifacts"]["text"], "prompt_id": PromptServer.instance.last_prompt_id},
                                                     PromptServer.instance.client_id)
                 sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index, first_pass_file=first_pass_files)
                 record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
@@ -666,7 +666,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             # a finished part is shown as it decodes: the user watches the clip while the next one is written and sampled
             if node_id is not None and PromptServer.instance.client_id is not None:
                 video = preview_file(None, decoded, 0, "cut", False)
-                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video},
+                PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": video, "prompt_id": PromptServer.instance.last_prompt_id},
                                                 PromptServer.instance.client_id)
             # a new scene is a plain cut: nothing overlaps and its colours are its own
             join_overlap = 0 if cut else overlap or continuity.get("overlap_frames", 0)
@@ -720,7 +720,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             break
         rendered += fresh
         if keep_first and "first_video" in tensors and (index == 0 or first_pass is not None):
-            first = h3.decode(restore(working, record, tensors, "first_video"), **pipe["settings"].get("decode", {}))
+            first = h3.decode(restore(working, record, tensors, "first_video"), **{**pipe["settings"].get("decode", {}), **({"decode_with": first_pass_decoder} if first_pass_decoder else {})})
             first = {**first, "artifacts": {"images": first["artifacts"]["images"].to("cpu"), "audio": first["artifacts"]["audio"]}}
             if first_pass is not None and first_out is None:
                 first_out = frame_buffer.on_disk((capacity, *first_pass["artifacts"]["images"].shape[1:]), first_pass["artifacts"]["images"].dtype)

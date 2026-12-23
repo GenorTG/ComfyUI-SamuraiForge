@@ -283,35 +283,6 @@ def _dedupe_repeats(text):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
-_VIDEO_FIELD_RE = re.compile(
-    r"^(?:integrated_multimodal_description|overall_soundscape|non_diegetic_music|soundscape|audio(?:_design)?|sound_effects?|music)\s*:",
-    re.I,
-)
-_VIDEO_SENTENCE_RE = re.compile(
-    r"\b(?:non-diegetic music|soundscape|sound effects?|audio cue|voice-?over|background music|diegetic sound)\b",
-    re.I,
-)
-_SHOT_LINE_RE = re.compile(r"^\s*(?:\[\s*)?shot\s+\d+", re.I)
-
-
-def _strip_video_meta(text):
-    """Remove video/audio fields from image-only presets."""
-    lines = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if not stripped:
-            lines.append("")
-            continue
-        if _VIDEO_FIELD_RE.match(stripped) or _SHOT_LINE_RE.match(stripped):
-            continue
-        sentences = re.split(r"(?<=[.!?])\s+", stripped)
-        kept = [sentence for sentence in sentences if not _VIDEO_SENTENCE_RE.search(sentence)]
-        if kept:
-            lines.append(" ".join(kept))
-    cleaned = "\n".join(lines)
-    return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
-
-
 def _next_seed(seed):
     return (int(seed) + 1) % (2 ** 32 - 1) or 1
 
@@ -380,186 +351,6 @@ def _CAMERAS(h3=False):
     return h3_actions.CAMERAS if h3 else image_actions.CAMERAS
 
 
-_MINIMAX_FALLBACK = {
-    "subject_definitions": "<Subject 1> is the referenced person.",
-    "summary": "The clip shows the requested action.",
-    "retention_analysis": "<Subject 1>: fully_preserved - appearance retained.",
-    "detailed_description": "The requested action runs from the first frame to the last.",
-    "integrated_multimodal_description": "[Shot 1] The requested action runs from the first frame to the last.",
-    "overall_soundscape": "Breathing, skin contact and movement sounds throughout.",
-    "non_diegetic_music": "N/A",
-}
-
-
-def _ensure_minimax_sections(text, mode):
-    """Append any section the model left out, so the prompt keeps the whole contract."""
-    for name in _MINIMAX_SECTIONS.get(mode, ()):
-        if not re.search(rf"(?im)^{name}:", text):
-            text = text.rstrip() + f"\n\n{name}:\n{_MINIMAX_FALLBACK[name]}"
-    return text
-
-
-def _normalize_minimax_sections(text, mode):
-    """Rewrite the section labels to the exact lowercase contract, one per line."""
-    for name in _MINIMAX_SECTIONS.get(mode, ()):
-        text = re.sub(rf"(?im)^{name}:\s*", name + ":\n", text, count=1)
-    return text
-
-
-def _strip_inner_timestamps(text, mode="ref2va"):
-    """Fold timestamps inside a single-shot action prompt into plain prose and drop repeated [Shot 1] labels."""
-    marker = "detailed_description:" if mode == "ref2va" else "integrated_multimodal_description:"
-    cut = text.find(marker)
-    head, body = (text[:cut], text[cut:]) if cut >= 0 else ("", text)
-    body = body.replace(marker, marker + "\n", 1)
-    start = body.find("\n") + 1
-    segment = body[start:]
-    first = segment.find("[Shot 1]")
-    if first >= 0:
-        segment = segment[:first + 8] + re.sub(r"\[Shot 1\]", "", segment[first + 8:])
-    else:
-        segment = "[Shot 1] " + segment.lstrip()
-    body = body[:start] + segment
-    body = re.sub(r"\b(?:From|Between)\s+\d{2}:\d{2}\.\d{3}\s+(?:to|and)\s+\d{2}:\d{2}\.\d{3}\s*,?\s*", "Then ", body)
-    body = re.sub(r"\b(?:[Aa]t|[Bb]y|[Uu]ntil|[Bb]efore|[Aa]fter)\s+\d{2}:\d{2}\.\d{3}\s*,?\s*", "", body)
-    body = re.sub(r"\b(?:[Aa]t|[Aa]round|[Bb]y|[Aa]fter|[Bb]efore|[Uu]ntil|[Ff]rom)\s+\d{1,2}(?:\.\d+)?\s*(?:seconds?|s)\b\s*,?\s*", "", body)
-    body = re.sub(r"\b(?:[Aa]pproximately|[Rr]oughly|[Aa]bout)\s+\d{1,2}(?:\.\d+)?\s*seconds?\b\s*,?\s*", "", body)
-    body = re.sub(r"\b(?:[Aa]t|[Aa]round|[Bb]y|[Uu]ntil|[Bb]efore|[Aa]fter)\s*,", "", body)
-    body = re.sub(r"\(\s*[–-]?\s*\)", "", body)
-    body = re.sub(r"\d{2}:\d{2}\.\d{3}", "", body)
-    body = re.sub(r"((?:^|[.!?]\s+|\n)|\[Shot 1\]\s+)([a-z])", lambda match: match.group(1) + match.group(2).upper(), body)
-    return head + re.sub(r"[ \t]{2,}", " ", body)
-
-
-def _inject_reference_labels(text, user_text):
-    """Attach the source picture/video to every subject line that forgot to cite it."""
-    sources = {}
-    for match in re.finditer(r"(?im)^Subject (\d+)\b[^:\n]*:\s*.*?(<Picture\s+\d+>|<Video\s+\d+>)", user_text):
-        sources[int(match.group(1))] = match.group(2)
-    if not sources:
-        return text
-    start = re.search(r"(?im)^subject_definitions:", text)
-    if not start:
-        return text
-    end = re.search(r"(?im)^summary:", text[start.end():])
-    body = text[start.end():start.end() + end.start()] if end else text[start.end():]
-
-    def fix(match):
-        number = int(match.group(1))
-        line = match.group(0)
-        if number in sources and not re.search(r"<(?:Picture|Video)\s+\d+>", line):
-            line = line.rstrip(" .") + f" from {sources[number]}."
-        return line
-
-    body = re.sub(r"(?im)^<Subject (\d+)>[^\n]*", fix, body)
-    return text[:start.end()] + body + (text[start.end() + end.start():] if end else "")
-
-
-def _normalize_first_shot(text):
-    """The first shot carries no timestamp (the official guide); drop one if the writer added it."""
-    return re.sub(r"(\[Shot 1\])\s*At\s+\d{1,2}:\d{2}\.\d{3}\s*,?\s*", r"\1 ", text)
-
-
-def _ensure_alignment_line(text, mode_key, picture_count, seconds):
-    """The frame modes must open on their fixed alignment line, before the blank line and fields."""
-    line = _minimax_alignment_line(mode_key, picture_count, seconds)
-    if not line:
-        return text
-    first = text.split("\n", 1)[0].lower()
-    if "align" in first or "fully referenced" in first:
-        return text
-    shots = [int(number) for number in re.findall(r"\[Shot (\d+)\]", text)]
-    if shots:
-        line = line.replace("Shot N", f"Shot {max(shots)}")
-    return line + "\n\n" + text.lstrip()
-
-
-def _minimax_format_problem(text, mode, one_shot, hint="", picture_count=0):
-    """Return what breaks the H3 output contract, or '' when the prompt is usable."""
-    sections = _MINIMAX_SECTIONS.get(mode)
-    if not sections:
-        return ""
-    positions = []
-    for name in sections:
-        match = re.search(rf"^{name}:", text, re.M | re.I)
-        if not match:
-            return f"missing section {name}"
-        positions.append(match.start())
-    if positions != sorted(positions):
-        return "sections out of order"
-    if mode == "ref2va" and picture_count:
-        block = text[positions[0]:positions[1]] if len(positions) > 1 else text[positions[0]:]
-        first = re.search(r"(?im)^<Subject 1>.*$", block)
-        if first and not re.search(r"<(?:Picture|Video)\s+\d+>", first.group(0)):
-            return "Subject 1 does not cite its reference picture"
-        if not re.search(r"<Picture\s+\d+>", block):
-            return "subject_definitions cites no reference picture"
-    body = text[positions[sections.index("detailed_description")]:] if "detailed_description" in sections else text[positions[0]:]
-    body = body.split("overall_soundscape:")[0]
-    shots = [int(number) for number in re.findall(r"\[Shot (\d+)\]", body)]
-    if not shots:
-        return "no [Shot 1] label in the description"
-    if shots[0] != 1:
-        return "the description must open with [Shot 1]"
-    if one_shot:
-        if shots != [1]:
-            return "the action must be a single [Shot 1]"
-        if re.search(r"\d{2}:\d{2}\.\d{3}", text):
-            return "timestamps inside the single shot"
-    elif shots != list(range(1, len(shots) + 1)):
-        return "shot numbers must start at 1 and rise by one without repeats"
-    elif len(shots) < 2 and re.search(r"\d{2}:\d{2}\.\d{3}", body):
-        return "timestamps without a new shot label"
-    if one_shot and "striptease" not in hint.lower():
-        opening = " ".join(re.findall(r"\w+", text.split("[Shot 1]", 1)[-1])[:150]).lower()
-        if not any(word in opening for word in ("penis", "vagina", "vulva", "clitoris", "shaft", "glans", "genitals", "tongue", "mouth")):
-            return "the act starts too late (contact must be in the opening sentences)"
-    words = len(re.findall(r"\w+", body))
-    if words < 450:
-        return f"body too short ({words} words, 500-800 required)"
-    if words > 950:
-        return f"body too long ({words} words, 500-800 required)"
-    return ""
-
-
-def _land_text(text):
-    """End on a complete sentence, so a token cap never leaves a half word or clause."""
-    text = text.rstrip()
-    if not text or text[-1] in '.!?…"\')]':
-        return text
-    for index in range(len(text) - 1, 0, -1):
-        if text[index] in '.!?':
-            return text[:index + 1].rstrip()
-    return text + "."
-
-
-OUTPUT_CAPS = {  # preset -> hard cap, in words (tags for Anima); MiniMax scales with video_seconds
-    "enhance": 300,
-    "krea 2 t2i": 460,
-    "krea 2 edit": 440,
-    "krea 2 edit - two people": 400,
-    "moss image t2i": 580,
-    "moss image edit": 240,
-    "qwen image t2i": 440,
-    "qwen image edit": 240,
-    "anima tags": 200,
-    "pony→natural": 600,
-    "refine": 600,
-    "technical specs": 600,
-    "artistic style": 700,
-    "creative rewrite": 700,
-    "detailed visual": 700,
-}
-
-
-def _output_cap(preset, video_seconds=5):
-    """Hard output cap for a preset, so a compact family does not get a 2000-word prompt."""
-    key = (preset or "").lower()
-    if "minimax" in key or "h3" in key:
-        return 1800 if video_seconds > 10 else 1400  # the action brief asks for at least 900 words
-    return OUTPUT_CAPS.get(key, 0)
-
-
 def _generate_checked(attempt, seed, min_chars, auto_retry, tries=3):
     """Run attempt(seed) until the output passes the checks, up to `tries` seeds; keep the best on failure."""
     texts = []
@@ -626,97 +417,6 @@ def _read_reply(reply, schema):
     return data if data and _fits_schema(data, schema) else None
 
 
-# MiniMax H3 modes: how many images the mode can use, whether a reference video is allowed, and each image's role.
-# Labels follow the H3 text encoder: <Picture i> / <Video k> are 1-based per type in connection order, gaps closed up.
-_MINIMAX_MODES = {
-    "fl2va": (2, False, ("the exact first frame", "the exact last frame")),
-    "i2va": (1, False, ("the exact first frame",)),
-    "l2va": (1, False, ("the exact last frame",)),
-    "ref2va": (None, True, ()),
-    "t2va": (0, False, ()),
-}
-_MINIMAX_MODE_RE = re.compile(r"minimax h3 (" + "|".join(_MINIMAX_MODES) + r")\b", re.I)
-
-
-# languages a video family speaks reliably (third-party model cards; other languages work partially)
-DIALOGUE_LANGUAGES = ("Arabic", "Chinese", "English", "French", "German", "Italian", "Japanese", "Korean", "Portuguese", "Russian", "Spanish")
-DIALOGUE_AUTO = "auto (from the instructions)"
-DIALOGUE_OTHER = "other (type below)"
-# these are counted in characters; every other language in words
-CHARACTER_LANGUAGES = {"Chinese", "Japanese", "Korean"}
-
-
-def _dialogue_language(language, other):
-    """The language name to write in, or '' when it is left to the instructions."""
-    if language == DIALOGUE_OTHER:
-        return (other or "").strip()
-    return "" if language == DIALOGUE_AUTO else language
-
-
-_NO_DIALOGUE_RE = re.compile(
-    r"\b(?:no|without)\s+(?:spoken\s+|audible\s+)?(?:dialogue|dialog|speech|talking|words|lines|voices?)\b"
-    r"|\b(?:wordless|non-?verbal only|sounds? only|only sounds?|just sounds?)\b"
-    r"|\b(?:just|only)\s+(?:moans?|breaths?|breath sounds?|gasps?|noise|noises)\b", re.I)
-
-
-def _dialogue_disabled(instructions):
-    """The user wrote that the video has no spoken dialogue."""
-    return bool(_NO_DIALOGUE_RE.search(instructions or ""))
-
-
-def _dialogue_block(instructions, language, other, seconds):
-    """System prompt section asking for dialogue in the video prompt, sized to what fits in `seconds`; '' when off."""
-    instructions = (instructions or "").strip()
-    chosen = _dialogue_language(language, other)
-    if not instructions and not chosen:
-        return ""
-    if _dialogue_disabled(instructions):
-        return f"""# Dialogue (none)
-The user says this video has no spoken dialogue. Do not write any <d> line, language tags or speaker IDs. Voices exist only as breath, gasps, sighs and moans inside the action and in overall_soundscape.
-Dialogue instructions from the user: {instructions}"""
-    unit, rate = ("characters", 4.0) if chosen in CHARACTER_LANGUAGES else ("words", 2.3)
-    budget = max(3, round(max(seconds - 1.0, 1.0) * rate))
-    name = chosen or "LANGUAGE"
-    where = f"in {chosen}" if chosen else "in the language the dialogue instructions imply (English when they do not say)"
-    topic = f"Dialogue instructions from the user: {instructions}" if instructions else "The user gave no dialogue instructions, so dialogue is optional: write spoken lines only when the scene calls for them. A video without speech is fine."
-    return f"""# Dialogue ({"required in this video" if instructions else "optional, only the language is set"})
-{topic}
-Write every spoken line {where}. Only the spoken words are in that language; the rest of the prompt stays in English. The words are what a native speaker would really say, never a translation.
-
-Exact shape of every spoken line, copy it:
-the female with a quiet, breathy voice (S1) says: <d>[{name}] the spoken words in {name}</d>
-
-Rules, all mandatory:
-1. The words are wrapped in <d> and </d>. The closing </d> is never left out.
-2. Directly after <d> comes the language tag in square brackets, [{name}], then a space, then the words. The tag always holds the English name of the language, spelled the same way every time, even when the words are not English.
-3. Between the tags there is only speech in {name}: no quotation marks, no stage directions, no translation, no English words, no emoji.
-4. Name the speaker before every line with the ID: first appearance with a short voice description ("the tired baker with a low, gravelly voice (S1) says:"), then "(S1) says:" or "(S2) answers:". People who do not speak get no ID.
-5. Write each line inside the shot where it is spoken, at its timestamp.
-6. Timing: the video lasts {seconds:g} seconds and people speak about {rate:g} {unit} per second. Leave a second before the first line and a short pause between speakers, so all speakers together say at most {budget} {unit}. Every line ends before the video does. Short natural exchanges beat speeches; say less when the topic needs more than fits.
-
-Wrong, never write: She says "<words>"   |   <d><words></d> (no language tag)   |   <d>[{name}] <words> (no closing tag)   |   <d>[{name}] <words in English></d> (words in the wrong language)   |   [{name}] <d><words></d> (tag outside)
-Before you answer, check every <d>: it has [{name}] right after it, the words are {name}, and </d> closes it."""
-
-
-DIALOGUE_TAG = re.compile(r"<d>\s*\[([^\]]*)\]\s*(.+?)\s*</d>", re.S)
-
-
-def _dialogue_problem(text, language, disabled=False):
-    """What is wrong with the dialogue tags in `text`, or '' when they are right. `language` '' skips the language check."""
-    if disabled:
-        return ""
-    tags = DIALOGUE_TAG.findall(text)
-    if not tags:
-        return "no <d>[Language] words</d> dialogue line was written" if "<d>" not in text and "</d>" not in text else "the <d> tags are incomplete: every line needs <d>[Language] words</d>"
-    if text.count("<d>") != text.count("</d>") or text.count("<d>") != len(tags):
-        return "some <d> tags are missing their [Language] tag or their closing </d>"
-    if language:
-        wrong = next((tag for tag, _ in tags if tag.strip().lower() != language.lower()), None)
-        if wrong is not None:
-            return f"a language tag says [{wrong}] but it must be [{language}]"
-    return ""
-
-
 FAMILY_PRESETS = {  # family -> (text-to-image preset, edit preset when an image is connected)
     "krea2": ("Krea 2 T2I", "Krea 2 Edit"),
     "moss_image": ("MOSS Image T2I", "MOSS Image Edit"),
@@ -733,93 +433,6 @@ def _family_preset(family, has_images, has_video):
         return "MiniMax H3 Ref2VA" if has_images or has_video else "MiniMax H3 T2VA"
     text, edit = FAMILY_PRESETS.get(family, (DEFAULT_PRESET, None))
     return edit if edit and has_images else text
-
-
-def _minimax_mode(preset_name):
-    match = _MINIMAX_MODE_RE.search(preset_name or "")
-    return match.group(1).lower() if match else None
-
-
-def _minimax_alignment_line(mode_key, picture_count, seconds):
-    """The frame-alignment line the frame modes open with, limited to the pictures that are attached ('' = omit it)."""
-    if not picture_count:
-        return ""
-    head = "How the reference pictures align with the target video — "
-    if mode_key == "i2va":
-        return "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced."
-    if mode_key == "l2va":
-        return head + f"<Picture 1> (from [Shot N]) aligns with the {seconds}-second mark of the target video."
-    if mode_key == "fl2va":
-        first = "Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video"
-        if picture_count == 1:
-            return head + first + "."
-        return head + first + f"; Picture 2 (from Shot N) aligns with the {seconds}-second mark of the target video."
-    return ""
-
-
-_MINIMAX_REF_RE = re.compile(r"\b(Picture|Video|Audio)\s+(\d+)\b")
-
-
-def _drop_absent_references(text, picture_count, has_video, user_text):
-    """Remove sentences citing a picture, video or audio label that is not attached (audio the user's own text names is allowed)."""
-    def absent(match):
-        kind, number = match.group(1), int(match.group(2))
-        if kind == "Picture":
-            return number > picture_count
-        if kind == "Video":
-            return number > (1 if has_video else 0)
-        return not re.search(rf"\bAudio\s+{number}\b", user_text)
-
-    removed = 0
-    lines = []
-    for line in text.splitlines():
-        kept = []
-        for sentence in re.split(r"(?<=[.!?])\s+", line):
-            if any(absent(m) for m in _MINIMAX_REF_RE.finditer(sentence)):
-                removed += 1
-            else:
-                kept.append(sentence)
-        lines.append(" ".join(kept))
-    if removed:
-        say(f"removed {removed} sentence(s) that cited media which is not connected.")
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-
-
-def _minimax_inputs_block(mode_key, picture_count, video_frames, dropped, seconds):
-    """Authoritative list of what exists for this MiniMax mode; everything else must never be mentioned."""
-    max_images, allows_video, roles = _MINIMAX_MODES[mode_key]
-    lines = ["# MiniMax inputs (authoritative)", f"Mode: {mode_key.upper()}."]
-    present = []
-    for index in range(picture_count):
-        role = f" ({roles[index]})" if index < len(roles) else ""
-        present.append(f"<Picture {index + 1}>{role}")
-    if video_frames:
-        present.append(f"<Video 1> (one reference video, {video_frames} frames sampled in time order)")
-    lines.append("Attached: " + (", ".join(present) if present else "nothing") + ".")
-    absent = []
-    if max_images is None:
-        absent.append(f"<Picture {picture_count + 1}> and any higher picture number")
-    else:
-        absent.extend(f"<Picture {index + 1}> ({roles[index]})" for index in range(picture_count, max_images))
-        if max_images == 0 or picture_count >= max_images:
-            absent.append(f"<Picture {max(picture_count, max_images) + 1}> and any higher picture number")
-    if not video_frames:
-        absent.append("<Video 1> and any other video")
-    absent.append("any <Audio N> that the user's text does not itself describe (this node attaches no audio)")
-    lines.append("Not attached, so never mention, cite or invent: " + "; ".join(absent) + ".")
-    lines.append(
-        "Where the instructions above refer to something that is not attached, ignore that part and work only from the user's text. "
-        "Use each attached label exactly as written and never renumber it."
-    )
-    if mode_key in ("fl2va", "i2va", "l2va"):
-        alignment = _minimax_alignment_line(mode_key, picture_count, seconds)
-        if alignment:
-            lines.append(f"Alignment line: write exactly this, replacing N with the number of the last shot, and name no other picture in it: {alignment}")
-        else:
-            lines.append("Alignment line: nothing is attached, so omit the alignment line entirely and start with the first field.")
-    if dropped:
-        lines.append("Connected but unused by this mode (do not mention): " + ", ".join(dropped) + ".")
-    return "\n".join(lines)
 
 
 def _tokens_text(clip, tokens):
@@ -1087,28 +700,8 @@ def _source_options(kind):
 LOCAL_SAFETENSORS_OPTIONS, REMOTE_SAFETENSORS_OPTIONS = _source_options("hf")
 LOCAL_GGUF_OPTIONS, REMOTE_GGUF_OPTIONS = _source_options("gguf")
 
-# names saved by older workflows; the presets no longer duplicate SFW/NSFW
-LEGACY_PRESETS = {
-    "Krea 2 Identity Edit": "Krea 2 Edit",
-    "MOSS Image I2I": "MOSS Image Edit",
-}
 
 
-def modern_preset(name):
-    if not name:
-        return name
-    if name.startswith("NSFW › "):
-        name = name[len("NSFW › "):]
-    return LEGACY_PRESETS.get(name, name)
-
-
-_PRESETS = sorted(
-    k for k, v in SAMURAI_PRESETS.items()
-    if isinstance(v, dict) and (v.get("text") or v.get("system_prompt"))
-)
-PRESET_OPTIONS = ["auto"] + _PRESETS
-
-MODE_OPTIONS = ["text_only", "inputs"]
 # safetensors only: fp16 loads in full, q8 / q4 are converted on load to save VRAM; a GGUF file is its own quant
 QUANT_OPTIONS = ["auto", "fp16", "q8", "q4"]
 _STATUS_PREFIX_RE = re.compile(r"^\[(?:AVAILABLE|LOCAL|DOWNLOAD)[^\]]*\]\s*", re.I)
@@ -1918,31 +1511,6 @@ class SAMURAI_Model:
         return (settings, report)
 
 
-class SAMURAI_ConfigFinder:
-    CATEGORY = "🔮 Samurai Forge/Prompts"
-    RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("REPORT",)
-    FUNCTION = "scan"
-    OUTPUT_NODE = True
-    DESCRIPTION = "Scan local models and compute the best Samurai Forge settings for this GPU. Runs on its own; no generation."
-
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {
-            "required": {
-                "scope": (["all local", "selected"], {"default": "all local", "tooltip": "Scan every locally available model, or only the selected one."}),
-                "model": (MODEL_OPTIONS, {"default": _DEFAULT_MODEL, "tooltip": "Model to plan for when scope is 'selected'."}),
-                "quantization": (QUANT_OPTIONS, {"default": "auto", "tooltip": "Quantization to plan for; auto picks the best local quant."}),
-            },
-        }
-
-    def scan(self, scope, model, quantization, **kwargs):
-        result = _scan_configs({"scope": scope, "model": model, "quantization": quantization})
-        for line in result["report"].splitlines():
-            say(f"{line}")
-        return {"ui": {"text": [result["report"]]}, "result": (result["report"],)}
-
-
 try:
     import asyncio
     from aiohttp import web
@@ -2018,11 +1586,6 @@ def _add_user_model(repo, file, mmproj):
     return next(option for option in MODEL_OPTIONS if _bare_option(option.split("] ", 1)[-1]) == item["label"])
 
 
-# ---------------- external writer API ----------------
-API_BACKENDS = ["local", "api"]
-API_TYPES = ["auto", "chat completions", "anthropic"]
-
-
 _REASONING_OPENER = re.compile(r"(?i)^(?:the user|let me|we need|we should|okay|hmm|wait|first,|key facts|request:|"
                                r"this is|the request|so,|alright|breakdown|analy[sz]e|looking at)")
 
@@ -2040,28 +1603,6 @@ def _drop_reasoning(text):
         sentences.pop(0)
     out = " ".join(sentences).strip()
     return out if out != text else text
-
-
-def _api_config(backend="local", url="", key="", kind="auto", model="auto", custom="", sampling="node", profile="", fallback=True):
-    # a profile holds the address, key, kind and model: the workflow only names it and keeps a mask
-    from .v2 import api_profiles as _profiles
-    picked = profile or _profiles.only_name()
-    stored = _profiles.saved(picked) if picked else {}
-    if not (url or "").strip():
-        url = stored.get("url", "")
-    # the key only travels to the address it was saved for
-    if not (key or "").strip() or not (key or "").strip("*"):
-        key = _profiles.key_for_url(picked, url) or key
-    if (model or "").strip() in ("", "auto") and not (custom or "").strip():
-        custom = stored.get("model", "")
-    if kind in ("", None, "auto") and stored.get("type"):
-        kind = stored["type"]
-    profile = picked if stored else profile
-    return {"llm_backend": backend if backend in API_BACKENDS else "local", "api_url": (url or "").strip(),
-            "api_key": (key or "").strip(), "api_type": kind if kind in API_TYPES else "auto",
-            "api_model": (model or "auto").strip() or "auto", "api_model_custom": (custom or "").strip(),
-            "api_sampling": sampling if sampling in ("node", "provider") else "node", "api_profile": profile or "",
-            "api_fallback": bool(fallback)}
 
 
 def _api_kind(url, kind):
@@ -2096,6 +1637,21 @@ class ApiBusy(ValueError):
 
 class ApiUnreachable(ValueError):
     """The endpoint did not answer at all: refused, reset, timed out, dropped mid-answer."""
+
+
+class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect, but the key only goes on to the server it was given for."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        request = super().redirect_request(req, fp, code, msg, headers, newurl)
+        old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        if request is not None and (old.hostname != new.hostname or (old.scheme, new.scheme) == ("https", "http")):
+            for name in ("Authorization", "X-api-key"):
+                request.remove_header(name)
+        return request
+
+
+_api_open = urllib.request.build_opener(_SameHostRedirects).open
 
 
 def _https_address(url, timeout=10):
@@ -2144,7 +1700,7 @@ def _api_post(url, kind, key, payload, timeout=900):
     require_secure_url(url, key)
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with _api_open(request, timeout=timeout) as response:
             if payload.get("stream") and "text/event-stream" in (response.headers.get("Content-Type") or ""):
                 data = _streamed(response)
                 if data.get("error"):
@@ -2232,7 +1788,7 @@ def _api_models(url, key, kind):
     endpoint = _api_endpoint(url, kind, "models")
     request = urllib.request.Request(endpoint, headers=_api_headers(kind, key), method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with _api_open(request, timeout=60) as response:
             data = json.loads(response.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", "replace")[:1200]
@@ -2267,360 +1823,9 @@ class SAMURAI_PromptEnhancer:
     # a dict keeps the loaded writer between calls (one writer run makes several); None unloads it after every call
     resident = None
 
-    CATEGORY = "🔮 Samurai Forge/Prompts"
-    RETURN_TYPES = ("STRING", "STRING", "STRING")
-    RETURN_NAMES = ("ENHANCED_PROMPT", "THINKING", "REQUEST")
-    FUNCTION = "enhance"
-    DESCRIPTION = ("Writes the prompt for the selected model family, with a hard output-length cap chosen "
-                   "automatically per family (Krea 460 / 440 edit, MOSS 580 / 240 edit, Qwen 440 / 240 edit, Anima "
-                   "200 tags, H3 by clip length). Set length_words to override the cap. REQUEST returns the exact text sent to the writer.")
 
-    @classmethod
-    def VALIDATE_INPUTS(cls, enhancement_preset=None, **kwargs):
-        if enhancement_preset in (None, "auto"):
-            return True
-        if modern_preset(enhancement_preset) in _PRESETS:
-            return True
-        return f"preset {enhancement_preset!r} not found"
 
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {
-            "required": {
-                "model": ("SAMURAI_MODEL", {"tooltip": "MODEL output from a Samurai Forge Model node (source, model, quant and runtime settings)."}),
-                "prompt_text": ("STRING", {"default": "", "multiline": True, "tooltip": "Raw user request / media-derived text to enhance. Can be loose natural language, random idea, detailed description, keyword pile, anything."}),
-                "mode": (MODE_OPTIONS, {"default": "text_only", "tooltip": "text_only ignores all media; inputs uses every connected image (image / image2 / image3) and the sampled video frames."}),
-                "enhancement_preset": (PRESET_OPTIONS, {"default": "auto", "tooltip": "Preset system prompt: auto, or one of the Samurai Forge presets (Krea 2 T2I/Edit, MOSS Image T2I/Edit, Qwen Image T2I/Edit, Anima, MiniMax H3, generic styles...)."}),
-                "seed": ("INT", {"default": 1, "min": 1, "max": 2 ** 32 - 1, "tooltip": "Sampling seed."}),
-                "max_tokens": ("INT", {"default": 3072, "min": 32, "max": 65536, "tooltip": "Sampling token budget. Presets raise it to a safe minimum, and the length cap lowers it to that family's ceiling; length_words raises it again when you override."}),
-                "temperature": ("FLOAT", {"default": 0.7, "min": 0.1, "max": 1.0, "step": 0.01, "tooltip": "Sampling temperature. 0.7 tested best on this writer: below 0.6 it goes plain, above 0.85 it rambles."}),
-                "top_p": ("FLOAT", {"default": 0.9, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": "Nucleus cutoff. 0.9 keeps the phrasing varied without letting the tail in."}),
-                "top_k": ("INT", {"default": 30, "min": 0, "max": 100, "tooltip": "30 keeps words plausible; 40+ starts drifting at high temperature."}),
-                "min_p": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": "Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."}),
-                "num_beams": ("INT", {"default": 1, "min": 1, "max": 8, "tooltip": "Beam search width. 1 = fast sampling; >1 trades speed for stability."}),
-                "repetition_penalty": ("FLOAT", {"default": 1.0, "min": 0.5, "max": 2.0, "step": 0.01, "tooltip": "Qwen3-VL is tuned for 1.0; raise to 1.05-1.1 only if a model still loops."}),
-                "presence_penalty": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 2.0, "step": 0.05, "tooltip": "Discourages tokens already seen. 0.5 keeps a scene from repeating its own words; above 1 it starts straining for synonyms. 0 = off."}),
-                "system_prompt_override": ("STRING", {"default": "", "multiline": True, "tooltip": "Custom system prompt override. Leave empty to use the selected preset."}),
-            },
-            "optional": {
-                "video_seconds": ("INT", {"default": 5, "min": 1, "max": 60, "tooltip": "Target video duration in seconds."}),
-                "image": ("IMAGE", {"tooltip": "First reference image."}),
-                "image2": ("IMAGE", {"tooltip": "Second reference image / edit source."}),
-                "image3": ("IMAGE", {"tooltip": "Third reference image / edit source."}),
-                "video": ("IMAGE", {"tooltip": "Video frames input. Use frame_count to control how many frames are sampled."}),
-                "frame_count": ("INT", {"default": 16, "min": 1, "max": 64, "tooltip": "Frames sampled from video input."}),
-                "negative_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "What the generated prompt/scene must not contain."}),
-                "pipe": ("SAMURAI_PIPE", {"tooltip": "From a Samurai Forge Loader. With enhancement_preset on auto, the preset for that model family is used."}),
-                "dialogue": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). What the dialogue should be about and how it should sound, in your own words. Write 'no dialogue' for sounds only; then no lines, tags or speaker IDs are required. Empty (with language on auto) = no dialogue instructions."}),
-                "dialogue_language": ([DIALOGUE_AUTO, *DIALOGUE_LANGUAGES, DIALOGUE_OTHER], {"default": DIALOGUE_AUTO, "tooltip": "Language of the spoken lines. The list is what MiniMax H3 speaks reliably."}),
-                "dialogue_language_other": ("STRING", {"default": "", "tooltip": "Used when dialogue_language is 'other', for example Polish. Languages outside the list are only partially supported by the video model."}),
-                "auto_retry": ("BOOLEAN", {"default": True, "tooltip": "Regenerate with a new seed (up to 3 tries) when the output looks empty, repetitive, leaked reasoning or a refusal. Turn off to always keep the first output."}),
-                "continuation": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). A continuation brief added to the system prompt; the Endless Video node fills this in."}),
-                "context_video": ("IMAGE", {"tooltip": "Video presets only (MiniMax H3). Frames the generator will start from. The model looks at them to continue the action, but they are never cited as <Video 1>."}),
-                "rules": ("STRING", {"default": "", "multiline": True, "tooltip": "Video presets only (MiniMax H3). Extra binding rules appended to the system prompt, for example the one-shot action rules of the H3 Generate node."}),
-                "frame_info": ("STRING", {"default": "", "tooltip": "FRAME_INFO from the Empty Latent node. Tells the writer the target aspect ratio so it plans a composition that fits the frame."}),
-                "length_words": ("INT", {"default": 0, "min": 0, "max": 10000, "tooltip": "Hard output cap in words (tags for Anima). 0 = automatic for the preset: Krea 460, Krea edit 440, MOSS 580, MOSS edit 240, Qwen 440, Qwen edit 240, Anima 200 tags, H3 750-900. Set a number to override."}),
-                "llm_backend": ("BOOLEAN", {"default": False, "display_name": "api writer", "tooltip": "local runs the model picked on the Model node. api sends the same request to an external chat-completions or Anthropic endpoint and loads no local model."}),
-                "api_url": ("STRING", {"default": "", "tooltip": "Base URL of the external endpoint, for example https://api.openai.com/v1. A full /chat/completions or /messages URL also works."}),
-                "api_key": ("STRING", {"default": "", "tooltip": "API key for the endpoint. Leave empty for a local server that needs none."}),
-                "api_type": (API_TYPES, {"default": "auto", "tooltip": "auto picks Anthropic when the URL contains 'anthropic', otherwise an OpenAI-style chat-completions endpoint."}),
-                "api_model": (["auto"], {"default": "auto", "tooltip": "Model loaded from the endpoint with the button on the node. Pick one here, or type a custom name in the field below."}),
-                "api_model_custom": ("STRING", {"default": "", "tooltip": "A model name typed by hand; wins over the loaded list when it is not empty."}),
-                "api_sampling": (["node", "provider"], {"default": "provider", "tooltip": "provider sends no sampling and lets the API model use its own settings, which usually suit it better. node sends this node's temperature, top_p, top_k and penalties. The answer limit and thinking are always the server's own."}),
-                "api_profile": ("STRING", {"default": "", "tooltip": "Saved endpoint profile name; its key is used while api_key holds only asterisks."}),
-                "api_fallback": ("BOOLEAN", {"default": True, "tooltip": "on: when the endpoint does not answer at all (refused, reset, timeout), the same request is written on the local model instead. off: fail. A reachable endpoint that returns an error (401, 404, 429, bad model) always fails."}),
-            },
-        }
 
-    # ------------------------------------------------------------------ #
-    # Node entry point
-    # ------------------------------------------------------------------ #
-    def enhance(
-        self,
-        model,
-        prompt_text,
-        mode,
-        enhancement_preset,
-        seed,
-        max_tokens,
-        temperature,
-        top_p,
-        top_k,
-        num_beams,
-        repetition_penalty,
-        presence_penalty,
-        system_prompt_override,
-        min_p=0.0,
-        video_seconds=5,
-        image=None,
-        image2=None,
-        image3=None,
-        video=None,
-        frame_count=16,
-        negative_prompt="",
-        auto_retry=True,
-        pipe=None,
-        dialogue="",
-        dialogue_language=DIALOGUE_AUTO,
-        dialogue_language_other="",
-        continuation="",
-        context_video=None,
-        rules="",
-        frame_info="",
-        action=None,
-        use_action=True,
-        length_words=0,
-        llm_backend=False,
-        api_url="",
-        api_key="",
-        api_type="auto",
-        api_model="auto",
-        api_model_custom="",
-        api_sampling="provider",
-        api_profile="",
-        api_fallback=True,
-        **kwargs,
-    ):
-        if enhancement_preset == "auto" and pipe:
-            enhancement_preset = _family_preset(pipe.get("family"), any(value is not None for value in (image, image2, image3)), video is not None)
-        say("request received.")
-        cfg = model if isinstance(model, dict) else {}
-        api = _api_config("api" if llm_backend else "local", api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
-        if api["llm_backend"] != "api" and cfg.get("llm_backend") == "api":
-            api = _api_config(cfg.get("llm_backend"), cfg.get("api_url"), cfg.get("api_key"), cfg.get("api_type"),
-                              cfg.get("api_model"), cfg.get("api_model_custom"), cfg.get("api_sampling"), cfg.get("api_profile"),
-                              cfg.get("api_fallback"))
-        enhancement_preset = modern_preset(enhancement_preset)
-        source = cfg.get("source", "safetensors")
-        safetensors_model = cfg.get("safetensors_model", "auto")
-        gguf_model = cfg.get("gguf_model", "auto")
-        quantization = cfg.get("quantization", "auto")
-        context_size = cfg.get("context_size", 16384)
-        gpu_layers = cfg.get("gpu_layers", -1)
-        batch_size = cfg.get("batch_size", 2048)
-        ubatch_size = cfg.get("ubatch_size", 512)
-        kv_cache_type = cfg.get("kv_cache_type", "f16")
-        offload_kqv = cfg.get("offload_kqv", True)
-        swa_full = cfg.get("swa_full", False)
-        flash_attn = cfg.get("flash_attn", "auto")
-        local_model_path = cfg.get("local_model_path", "")
-        mmproj_path = cfg.get("mmproj_path", "")
-        clip = cfg.get("clip")
-        override_text = (system_prompt_override or "").strip()
-        sys_text = override_text
-        if not sys_text:
-            key = enhancement_preset if enhancement_preset and enhancement_preset in SAMURAI_PRESETS else DEFAULT_PRESET
-            if enhancement_preset and enhancement_preset not in PRESET_OPTIONS:
-                say(f"preset '{enhancement_preset}' not found; using {DEFAULT_PRESET}.", "warn")
-            entry = SAMURAI_PRESETS.get(key) or {}
-            sys_text = entry.get("text") or entry.get("system_prompt") or (SAMURAI_PRESETS.get(DEFAULT_PRESET) or {}).get("text") or ""
-
-        user_text = (prompt_text or "").strip()
-        duration_text = f"{float(video_seconds):.2f}"
-        duration_line = ""
-        if sys_text and "{video_seconds}" in sys_text:
-            sys_text = sys_text.replace("{video_seconds}", duration_text)
-        elif "minimax" in (enhancement_preset or "").lower():
-            duration_line = f"Target video duration: {duration_text} seconds."
-        guard = OUTPUT_GUARD
-        guard += " Do not output chain-of-thought or reasoning; start with the final prompt."
-        minimax_key = None if override_text else _minimax_mode(enhancement_preset)
-        minimax_block = ""
-        if minimax_key:
-            image, image2, image3, video, minimax_block = self._minimax_inputs(minimax_key, mode, image, image2, image3, video, frame_count, duration_text)
-        media_line = self._media_inventory(mode, image, image2, image3, video, frame_count)
-        labelled_video = video is not None
-        if minimax_key and mode != "text_only" and self._has_media(context_video):
-            video = context_video
-        dialogue_block = _dialogue_block(dialogue, dialogue_language, dialogue_language_other, float(video_seconds)) if minimax_key else ""
-        negative_text = (negative_prompt or "").strip()
-        negative_line = ""
-        if negative_text:
-            negative_line = (
-                "# Negative constraints\n"
-                "The generated prompt and the scene it describes must NOT contain any of the following: "
-                + negative_text +
-                ". Write the scene so they are absent, converting each exclusion into a positive description "
-                "of the desired state; never name them inside the prompt itself."
-            )
-        continuation_block = (continuation or "").strip() if minimax_key else ""
-        frame_info = (frame_info or "").strip()
-        frame_line = ""
-        if frame_info:
-            frame_line = ("# Target frame\n" + frame_info + ". Plan the bodies for this shape: a portrait frame fits standing, sitting, kneeling, stacked or POV bodies; "
-                          "a landscape frame fits lying side by side, horizontal or wide arrangements. Turn the arrangement if it cannot fit, and keep heads, faces and feet inside the frame.")
-        is_tags = "tags" in (enhancement_preset or "").lower()
-        length_cap = _output_cap(DEFAULT_PRESET if enhancement_preset == "auto" else enhancement_preset, video_seconds)
-        length_auto = int(length_words or 0) <= 0
-        if not length_auto:
-            length_cap = int(length_words)
-        length_line = ""
-        if length_cap:
-            unit = "tags" if is_tags else "words"
-            say(f"output capped at {length_cap} {unit}{'' if length_auto else ' (length_words override)'}; trim detail instead of dropping content.")
-            length_line = (f"# Output length\nHard limit: at most {length_cap} {unit}. "
-                           + ("Set by the user; " if not length_auto else "Chosen for this model family; ")
-                           + "aim for the range in the output section and compress detail to fit. Never drop a requested element.")
-        system_parts = [p for p in (sys_text, length_line, frame_line, media_line, minimax_block, continuation_block, dialogue_block, rules, negative_line, guard) if p and p.strip()]
-        user_parts = [p for p in (user_text, duration_line) if p and p.strip()]
-        system_prompt = "\n\n".join(system_parts)
-        user_prompt = "\n\n".join(user_parts)
-        full_prompt = "\n\n".join(p for p in (system_prompt, user_prompt) if p)
-        self.last_request = {
-            "preset": enhancement_preset, "mode": mode, "images": sum(value is not None for value in (image, image2, image3)), "video": video is not None, "user": user_prompt,
-            "sections": [(name, text) for name, text in (("media", media_line), ("frame", frame_line), ("MiniMax mode", minimax_block), ("continuation", continuation_block), ("dialogue", dialogue_block), ("rules", rules), ("negative prompt", negative_line),
-                                                          ("output rules", guard), ("template", sys_text)) if text and text.strip()],
-        }
-
-        eff_local = (local_model_path or "").strip()
-        if api["llm_backend"] == "api":
-            # an external endpoint needs no local model, so the Model node's source checks do not apply
-            engine, model_name, clip_for_generate = "api", "", None
-        elif source == "connected clip":
-            if clip is None:
-                raise ValueError("[Samurai Forge] Source is 'connected clip' but no CLIP input is connected.")
-            engine = "text_encoder"
-            model_name = "auto"
-            clip_for_generate = clip
-        else:
-            engine = "gguf" if source == "GGUF" else "text_encoder"
-            model_name = gguf_model if source == "GGUF" else safetensors_model
-            clip_for_generate = None
-            if eff_local:
-                is_gguf = eff_local.lower().endswith(".gguf")
-                if source == "GGUF" and not is_gguf:
-                    raise ValueError("[Samurai Forge] Source is GGUF but local_model_path is not a .gguf file.")
-                if source != "GGUF" and is_gguf:
-                    raise ValueError("[Samurai Forge] Source is safetensors but local_model_path points to a .gguf file; select the GGUF source.")
-            elif source == "safetensors" and model_name == "none":
-                raise ValueError("[Samurai Forge] No safetensors model available; add one to the model dirs or set local_model_path.")
-            elif source == "GGUF" and model_name == "none":
-                raise ValueError("[Samurai Forge] No GGUF model available; add a .gguf to the model dirs or set local_model_path.")
-
-        preset_l = (enhancement_preset or "").lower()
-        anima = "anima" in preset_l
-        short_form = any(word in preset_l for word in ("tags", "refine", "technical")) and not anima
-        if anima:
-            minimum = 900
-        elif short_form:
-            minimum = 220
-        elif any(word in preset_l for word in ("minimax", "h3")):
-            minimum = 1600
-        elif "edit" in preset_l:
-            minimum = 350
-        elif any(word in preset_l for word in ("moss", "krea", "qwen", "anima", "pony", "illustrious", "flux", "image")):
-            minimum = 700
-        else:
-            minimum = 900
-        if max_tokens < minimum:
-            say(f"max_tokens {max_tokens} is below the {minimum} this preset needs; using {minimum}.")
-            max_tokens = minimum
-        if length_cap:
-            per = 8 if is_tags else 2.2 if minimax_key else 1.8
-            hard = int(length_cap * per) + 100
-            max_tokens = min(65536, max(hard, minimum)) if length_auto else min(65536, max(64, hard))
-        min_chars = 400 if anima else 40 if short_form else (400 if max_tokens >= 192 else 120)
-        if length_cap and not minimax_key:
-            min_chars = min(min_chars, max(40, int(length_cap * 2)))
-        def run(attempt_seed, attempt_system):
-            return self._generate(
-                full_prompt=full_prompt,
-                system_prompt=attempt_system,
-                user_prompt=user_prompt,
-                mode=mode,
-                engine=engine,
-                model_name=model_name,
-                quantization=quantization,
-                context_size=context_size,
-                gpu_layers=gpu_layers,
-                batch_size=batch_size,
-                ubatch_size=ubatch_size,
-                kv_cache_type=kv_cache_type,
-                offload_kqv=offload_kqv,
-                swa_full=swa_full,
-                flash_attn=flash_attn,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                top_p=top_p,
-                top_k=top_k,
-                min_p=min_p,
-                num_beams=num_beams,
-                repetition_penalty=repetition_penalty,
-                presence_penalty=presence_penalty,
-                image=image,
-                image2=image2,
-                image3=image3,
-                video=video,
-                frame_count=frame_count,
-                seed=attempt_seed,
-                clip=clip_for_generate,
-                local_model_path=local_model_path,
-                mmproj_path=mmproj_path,
-                disable_thinking=True,
-                auto_retry=auto_retry,
-                min_chars=min_chars,
-                api=api,
-            )
-        answer, thinking, best_answer = "", "", ""
-        best_words = best_complete = 0
-        for attempt in range(3 if auto_retry else 1):
-            enhanced = run(seed, system_prompt)
-            answer, thinking = _split_thinking(enhanced)
-            if minimax_key:
-                answer = _normalize_first_shot(answer)
-                answer = _normalize_minimax_sections(answer, minimax_key)
-            if minimax_key and rules.strip():
-                answer = _strip_inner_timestamps(answer, minimax_key)
-            if minimax_key == "ref2va":
-                answer = _inject_reference_labels(answer, user_text)
-            problem = _minimax_format_problem(answer, minimax_key, bool(rules.strip()), user_text,
-                                               sum(value is not None for value in (image, image2, image3)))
-            words = len(re.findall(r"\w+", answer))
-            complete = len(re.findall(r"(?im)^(?:" + "|".join(_MINIMAX_SECTIONS.get(minimax_key, ())) + r"):", answer))
-            if (complete, words) > (best_complete, best_words):
-                best_answer, best_words, best_complete = answer, words, complete
-            if not problem or not auto_retry or attempt == 2:
-                break
-            say(f"output rejected ({problem}); retrying with a new seed.")
-            seed = _next_seed(seed)
-            system_prompt += (f"\n\n# Correction\nYour previous answer broke the required format: {problem}. "
-                              "Write the whole prompt again and follow the output contract and the action rules exactly.")
-        if problem.startswith("body too short") and best_answer:
-            answer = best_answer
-        if minimax_key:
-            answer = _ensure_minimax_sections(answer, minimax_key)
-            answer = _normalize_minimax_sections(answer, minimax_key)
-            answer = _normalize_first_shot(answer)
-            if minimax_key == "ref2va":
-                answer = _inject_reference_labels(answer, user_text)
-        if dialogue_block and auto_retry and (dialogue or "").strip() and not _dialogue_disabled(dialogue):
-            language = _dialogue_language(dialogue_language, dialogue_language_other)
-            for attempt in range(1, 2):
-                problem = _dialogue_problem(answer, language)
-                if not problem:
-                    break
-                say(f"dialogue rejected ({problem}); retrying once.")
-                seed = _next_seed(seed)
-                enhanced = run(seed, system_prompt + f"\n\n# Correction\nYour previous answer broke the dialogue format: {problem}. Write the whole prompt again and follow the Dialogue section exactly.")
-                answer, thinking = _split_thinking(enhanced)
-                if minimax_key:
-                    answer = _normalize_first_shot(answer)
-        answer = _clean_prompt_output(answer)
-        answer = _land_text(answer)
-        if minimax_key:
-            answer = _drop_absent_references(answer, sum(value is not None for value in (image, image2, image3)), labelled_video, user_text)
-        preset_lower = (enhancement_preset or "").lower()
-        if minimax_key:
-            answer = _ensure_alignment_line(answer, minimax_key, sum(value is not None for value in (image, image2, image3)), duration_text)
-        if not any(marker in preset_lower for marker in ("minimax", "wan", "ltx", "ace-step")):
-            answer = _strip_video_meta(answer)
-        if not answer.strip():
-            detail = "only reasoning/thinking" if thinking.strip() else "no usable text"
-            raise ValueError(
-                f"[Samurai Forge] the model returned {detail} and no final prompt. "
-                "Use a non-thinking model (Qwen3-VL for vision), raise max_tokens, or change the preset."
-            )
-        return (answer, thinking, full_prompt)
 
     # ------------------------------------------------------------------ #
     # Model lifecycle: unload after the prompt has been generated
@@ -2815,6 +2020,7 @@ class SAMURAI_PromptEnhancer:
             # written faster (the 9B on a 3080 Laptop: 49 -> 72 tok/s)
             from llama_cpp.llama_speculative import SpecConfig, SpeculativeType
             llama_kwargs["speculative"] = SpecConfig(spec_type=SpeculativeType.DRAFT_MTP, draft_n_max=2)
+        vision = None
         if images:
             from llama_cpp import llama_chat_format
             model_name_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
@@ -2827,17 +2033,21 @@ class SAMURAI_PromptEnhancer:
             if handler_cls is None:
                 raise ValueError(f"[Samurai Forge] this llama-cpp-python build has no {handler_name}; upgrade llama-cpp-python for this vision architecture.")
             switch = {"enable_thinking": not disable_thinking} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}
-            llama_kwargs["chat_handler"] = handler_cls(mmproj_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)
-        else:
-            if "tokenizer.chat_template" not in metadata:
-                chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
-                if chat_format:
-                    llama_kwargs["chat_format"] = chat_format
-        # one writer job (a plan, a part's prompt) asks several times: the same model with the same settings stays open between its calls
+            vision = (str(mmproj), bool(disable_thinking))
+        elif "tokenizer.chat_template" not in metadata:
+            chat_format = _gguf_chat_format(f"{gguf_path.name} {(entry or {}).get('name', '')}")
+            if chat_format:
+                llama_kwargs["chat_format"] = chat_format
+        # one writer job (a plan, a part's prompt) asks several times: the same model with the same settings stays open between its calls.
+        # A model with its own chat template answers text calls without the vision file, so that one is added when the first pictures come.
         kept = self.resident.get("gguf") if isinstance(self.resident, dict) else None
         key = (str(gguf_path), int(gpu_layers), bool(offload_kqv), bool(swa_full), kv_type, flash_type, n_batch, n_ubatch,
-               str(mmproj) if images else "", bool(disable_thinking) if images else None, llama_kwargs.get("chat_format"))
+               None if "tokenizer.chat_template" in metadata else bool(images), llama_kwargs.get("chat_format"))
         llm = kept[2] if kept and kept[0] == key and kept[1] >= n_ctx else None
+        attached = getattr(llm, "samuraiforge_vision", None)
+        if images and llm is not None and (attached or ("",))[0] != vision[0] and llama_kwargs["n_gpu_layers"] != 0 and torch.cuda.is_available() \
+                and torch.cuda.mem_get_info()[0] < mmproj.stat().st_size + _VISION_COMPUTE:
+            llm = None
         if kept and llm is None:
             self._release(llm=self.resident.pop("gguf")[2])
         if llm is None:
@@ -2878,8 +2088,18 @@ class SAMURAI_PromptEnhancer:
             except (RuntimeError, ValueError) as exc:
                 _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
             say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+            attached = None
             if isinstance(self.resident, dict):
                 self.resident["gguf"] = (key, n_ctx, llm)
+        if images and attached != vision:
+            if llm.chat_handler is not None:
+                llm.chat_handler.close()
+            llm.chat_handler = handler_cls(mmproj_path=str(mmproj), verbose=False, **_vision_options(handler_name), **switch)
+            llm.samuraiforge_vision = vision
+        if bool(images) != getattr(llm, "samuraiforge_pictures", bool(images)):
+            # what the last call left in the context holds pictures and this one does not, or the other way round
+            llm.reset()
+        llm.samuraiforge_pictures = bool(images)
 
         model_label_lower = f"{gguf_path.name} {(entry or {}).get('name', '')}".lower()
         gemma4 = "gemma-4" in model_label_lower or "gemma4" in model_label_lower
@@ -3394,75 +2614,8 @@ class SAMURAI_PromptEnhancer:
             fitted.append(t)
         return fitted
 
-    def _media_inventory(self, mode, image, image2, image3, video, frame_count):
-        """Describe only the media that actually reached the node."""
-        if mode == "text_only":
-            return (
-                "# Provided inputs (what is attached)\n"
-                "No media is used in text_only mode. Write a text-only prompt. "
-                "Do not mention images, references, video, or frames."
-            )
-        images = sum(1 for value in (image, image2, image3) if self._has_media(value))
-        frames = 0
-        if self._has_media(video):
-            if torch.is_tensor(video) and video.ndim == 4:
-                frames = min(max(1, int(frame_count)), int(video.shape[0]))
-            elif isinstance(video, (list, tuple)):
-                frames = min(max(1, int(frame_count)), len(video))
-            else:
-                frames = 1
-        media = []
-        if images == 1:
-            media.append("1 image")
-        elif images > 1:
-            media.append(f"{images} images")
-        if frames:
-            media.append(f"1 video ({frames} sampled frame{'s' if frames != 1 else ''})")
-        if not media:
-            return (
-                "# Provided inputs (what is attached)\n"
-                "No image or video is connected. Write a text-only prompt. "
-                "Do not mention images, references, video, or frames."
-            )
-        return (
-            "# Provided inputs (what is attached)\n"
-            f"The only media connected to this node: {' and '.join(media)}. "
-            "Nothing else is connected: no additional images, references, video, or frames. "
-            "Write the prompt for exactly these inputs. Never mention, imply, reference, or invent "
-            "any other image, reference, video, frame, or media. The user's text still wins on "
-            "body size, proportions, pose, act and camera; use the media for identity, face, hair and detail."
-        )
 
-    def _minimax_inputs(self, mode_key, mode, image, image2, image3, video, frame_count, seconds):
-        """Trim the connected media to what the MiniMax mode can use and describe it with the H3 labels."""
-        max_images, allows_video, _ = _MINIMAX_MODES[mode_key]
-        pictures = [value for value in (image, image2, image3) if mode != "text_only" and self._has_media(value)]
-        has_video = mode != "text_only" and self._has_media(video)
-        dropped = []
-        if max_images is not None and len(pictures) > max_images:
-            dropped.extend(f"image {index + 1}" for index in range(max_images, len(pictures)))
-            pictures = pictures[:max_images]
-        if has_video and not allows_video:
-            dropped.append("video")
-            has_video = False
-        if dropped:
-            say(f"MiniMax {mode_key.upper()} cannot use: {', '.join(dropped)}; ignoring.", "warn")
-        pictures += [None] * (3 - len(pictures))
-        video = video if has_video else None
-        frames = 0
-        if has_video:
-            frames = min(max(1, int(frame_count)), int(video.shape[0])) if torch.is_tensor(video) and video.ndim == 4 else 1
-        block = _minimax_inputs_block(mode_key, sum(value is not None for value in pictures), frames, dropped, seconds)
-        return pictures[0], pictures[1], pictures[2], video, block
 
-    def _has_media(self, value):
-        if value is None:
-            return False
-        if torch.is_tensor(value):
-            return value.numel() > 0
-        if isinstance(value, (list, tuple)):
-            return len(value) > 0
-        return True
 
     def _mode_images(self, mode, image, image2, image3, video, frame_count):
         if mode == "text_only":
@@ -3530,8 +2683,6 @@ class SAMURAI_PromptEnhancer:
 
 NODE_CLASS_MAPPINGS = {
     "SAMURAI_Model": SAMURAI_Model,
-    "SAMURAI_PromptEnhancer": SAMURAI_PromptEnhancer,
-    "SAMURAI_ConfigFinder": SAMURAI_ConfigFinder,
     **VFI_CLASS_MAPPINGS,
     **SAVE_CLASS_MAPPINGS,
     **LORA_CLASS_MAPPINGS,
@@ -3543,8 +2694,6 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "SAMURAI_Model": "Samurai Forge Prompt Model",
-    "SAMURAI_PromptEnhancer": "Samurai Forge Prompt Enhancer",
-    "SAMURAI_ConfigFinder": "Samurai Forge Config Finder",
     **VFI_DISPLAY_NAMES,
     **SAVE_DISPLAY_NAMES,
     **LORA_DISPLAY_NAMES,
@@ -3563,7 +2712,6 @@ NODE_DISPLAY_NAME_MAPPINGS.update(V2_DISPLAY_NAMES)
 # the picker only offers what the pack's pipelines actually build. The classes stay importable for the
 # code paths that use them internally (the LoRA loader, the mask helper, the writer model).
 _UNUSED_NODES = {
-    "SAMURAI_ConfigFinder",
     "SAMURAI_EditLora",
     "SAMURAI_EmptyLatent",
     "SAMURAI_FrameInterpolate",
@@ -3594,7 +2742,6 @@ _UNUSED_NODES = {
     "SAMURAI_Model",
     "SAMURAI_MossEditEncode",
     "SAMURAI_PreviewOverride",
-    "SAMURAI_PromptEnhancer",
     "SAMURAI_PromptLibrary",
     "SAMURAI_QuantizeModel",
     "SAMURAI_QuantizeTextEncoder",

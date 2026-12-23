@@ -1,5 +1,7 @@
 import { api } from "../../scripts/api.js";
 import { applyPreset, capturePreset, parsePresets, typeOf, upstreamNodes } from "./samuraiforge_v2_presets.js";
+import { inGraph, queuedFrom } from "./samuraiforge_runs.js";
+import { BUTTON, C, pressable } from "./samuraiforge_theme.js";
 
 // A work is everything the pack nodes before this one hold: prompt, pictures, LoRAs, settings and seeds. It is saved under a
 // name in models/SamuraiForge/works, like the Director's scenes, so you can switch between pieces of work or start an empty one.
@@ -10,7 +12,6 @@ const EMPTY = {
   SAMURAI_V2_PROMPT_WRITER_REFERENCE: { enabled: false, instructions: "" },
 };
 EMPTY.SAMURAI_V2_H3_PROMPT = EMPTY.SAMURAI_V2_IMAGE_PROMPT;
-const BUTTON = "cursor:pointer;font:12px sans-serif;padding:4px 10px;border-radius:5px;color:#eef5fa;border:1px solid #65717c;background:#252b31;white-space:nowrap";
 const BAR = "display:flex;gap:4px;flex-wrap:wrap;align-items:center";
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 
@@ -39,7 +40,7 @@ const when = (seconds) => {
 async function request(options, query = "") {
   const reply = await api.fetchApi(`/samuraiforge/works${query}`, options);
   const data = await reply.json().catch(() => ({}));
-  if (!reply.ok) throw new Error(data.error || "The works could not be reached.");
+  if (!reply.ok) throw Object.assign(new Error(data.error || "The works could not be reached."), { outdated: Boolean(data.newer || data.gone), gone: data.gone });
   return data;
 }
 
@@ -73,6 +74,30 @@ export function applyWork(graph, nodes, saved) {
   return { applied: pairs.length, missing: saved.length - pairs.length };
 }
 
+/** When each scene or work was last read or written by this node: the server refuses to put it over a save made after that.
+ *  The open one's time is kept in the workflow file (a property, so it is no input that would render again). */
+export class Stamps extends Map {
+  constructor(node) { super(); this.node = node; }
+  set(name, saved) {
+    if (this.node) (this.node.properties ||= {}).samuraiforgeSaved = { name, saved };
+    return super.set(name, saved);
+  }
+  get(name) {
+    const known = this.node.properties?.samuraiforgeSaved;
+    return super.get(name) ?? (known?.name === name ? known.saved : undefined);
+  }
+  delete(name) {
+    if (this.node.properties?.samuraiforgeSaved?.name === name) delete this.node.properties.samuraiforgeSaved;
+    return super.delete(name);
+  }
+  /** For a workflow just loaded: one that holds an older copy than the saved one keeps its old time, so it cannot replace it unasked. */
+  async meet({ name, saved }, same) {
+    const known = this.node.properties?.samuraiforgeSaved;
+    const older = known?.name === name && known.saved < saved && !await same();
+    if (!this.has(name)) this.set(name, older ? known.saved : saved);
+  }
+}
+
 const panels = new Set();
 let listening = false;
 
@@ -93,17 +118,33 @@ export function worksUI(node) {
   const contents = (nodes) => JSON.stringify(nodes.map(({ type, widgets }) => [type, Object.entries(widgets).filter(([name]) => !/(^|_)seed$/.test(name))]));
   const written = () => captured().some(({ type, widgets }) => Object.entries(EMPTY[type] || {}).some(([name, blank]) => widgets[name] !== undefined && widgets[name] !== blank));
   let savedAs = null, naming = null;
-  const guarded = (action) => async () => { try { await action(); } catch (error) { status.textContent = error.message; } };
+  const guarded = (action) => async () => { try { await action(); } catch (error) { if (error.outdated) sayOutdated(error); else status.textContent = error.message; } };
+  const stamps = new Stamps(node);
+  let saving = Promise.resolve();
+  function sayOutdated({ gone }) {
+    const name = current.value;
+    status.replaceChildren(element("b", `color:${C.warn}`, { textContent: `Not saved: "${name}" was ${gone ? "deleted" : "saved"} somewhere else. ` }),
+      gone ? button("Save it again", "Saves what is here under the same name", guarded(async () => { stamps.delete(name); await save(); await refresh(); }))
+        : button("Open the saved one", "Replaces what is on the nodes with the saved work", guarded(() => open(name))),
+      " ", button("Save mine as a copy", "Saves what is here under a name of its own and goes on with that one", guarded(saveCopy)));
+  }
+  async function saveCopy() {
+    await begin(`${current.value.slice(0, 60)} ${stampNow()}`, false);
+    await refresh();
+  }
 
-  async function save(name = current.value, fresh = false) {
-    const nodes = captured();
-    await request({ method: "POST", body: JSON.stringify({ name, kind: kindOf(nodesNow()), nodes, new: fresh }) });
-    savedAs = contents(nodes);
-    status.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+  function save(name = current.value, fresh = false) {
+    const nodes = captured(), body = { name, kind: kindOf(nodesNow()), nodes, new: fresh };
+    saving = saving.catch(() => {}).then(async () => {
+      stamps.set(name, (await request({ method: "POST", body: JSON.stringify({ ...body, base: fresh ? undefined : stamps.get(name) }) })).saved);
+      savedAs = contents(nodes);
+      status.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+    });
+    return saving;
   }
   // what is on the nodes is about to be replaced: keep it in its work, or ask when nothing keeps it
   async function keepCurrent() {
-    if (current.value && autosaves()) { await save(); return true; }
+    if (current.value && autosaves()) { await keepAside(); return true; }
     const open = current.value ? contents(captured()) !== savedAs : written();
     return !open || confirm(current.value ? `Leave "${current.value}" without saving its changes?` : "What is on the nodes now is not saved under a name. Replace it?");
   }
@@ -112,6 +153,7 @@ export function worksUI(node) {
     if (name !== current.value && !await leave()) return;
     const { missing } = applyWork(node.graph, nodesNow(), work.nodes);
     current.value = work.name;
+    stamps.set(work.name, work.saved);
     savedAs = contents(captured());
     tellChat({ type: "open" });
     status.textContent = `Opened ${work.name}.${missing ? ` ${missing} of its nodes are not in this workflow.` : ""}`;
@@ -150,9 +192,11 @@ export function worksUI(node) {
   }
   // the chat asks nothing in the middle of its work: what nothing keeps yet is saved under a name of its own, which is returned
   async function keepAside() {
-    if (current.value && autosaves()) { await save(); return ""; }
+    if (current.value && autosaves()) {
+      try { await save(); return ""; } catch (error) { if (!error.outdated) throw error; }
+    }
     if (!(current.value ? contents(captured()) !== savedAs : written())) return "";
-    const name = `${current.value || "unsaved work"} ${stampNow()}`;
+    const name = `${(current.value || "unsaved work").slice(0, 60)} ${stampNow()}`;
     await request({ method: "POST", body: JSON.stringify({ name, kind: kindOf(nodesNow()), nodes: captured(), new: true }) });
     return name;
   }
@@ -172,6 +216,7 @@ export function worksUI(node) {
   async function remove(name) {
     if (!confirm(`Delete the saved work "${name}"? What is on the nodes stays.`)) return;
     await request({ method: "DELETE" }, `?name=${encodeURIComponent(name)}`);
+    stamps.delete(name);
     if (current.value === name) current.value = "";
     tellChat({ type: "gone", from: `works/${name}` });
     status.textContent = `Deleted ${name}.`;
@@ -190,8 +235,9 @@ export function worksUI(node) {
 
   function row(label, detail, active, action, erase) {
     const line = element("div", `display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${active ? "#78c9ff" : "#ffffff1f"};background:${active ? "#24445a" : "#ffffff08"}`, { title: active ? "Open now. Click to go back to how it was last saved" : "Open this work" });
-    line.append(element("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: label }), element("span", "opacity:.6;font-size:11px", { textContent: detail }));
+    line.append(element("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: label }), element("span", "opacity:.7", { textContent: detail }));
     line.addEventListener("click", action);
+    pressable(line, label);
     if (erase) {
       const cross = button("×", "Delete this saved work", (event) => { event.stopPropagation(); erase(); });
       line.append(cross);
@@ -209,13 +255,15 @@ export function worksUI(node) {
     let works;
     try { works = (await request()).works.filter((work) => work.mode === kindOf(nodes)); }
     catch (error) { status.textContent = error.message; return; }
+    const here = works.find((work) => work.name === current.value);
+    if (here && !stamps.has(here.name)) await stamps.meet(here, async () => contents((await request(undefined, `?name=${encodeURIComponent(here.name)}`)).nodes) === contents(captured()));
     const back = (work) => guarded(async () => {
       if (work.name !== current.value || confirm(`Go back to "${work.name}" as it was last saved?`)) await open(work.name);
     });
     list.replaceChildren(
       ...works.map((work) => row(work.name, when(work.saved), work.name === current.value, back(work), guarded(() => remove(work.name)))),
       ...Object.keys(embedded()).map((name) => row(name, "in this workflow", false, guarded(() => openEmbedded(name)))));
-    if (!list.childElementCount) list.append(element("div", "opacity:.6", { textContent: "No saved works for this kind of workflow yet. Press Save to keep what is on the nodes." }));
+    if (!list.childElementCount) list.append(element("div", "opacity:.7", { textContent: "No saved works for this kind of workflow yet. Press Save to keep what is on the nodes." }));
   }
 
   const entry = { node, async autosave() { if (current.value && autosaves()) { await guarded(save.bind(null, undefined, false))(); await refresh(); } } };
@@ -224,9 +272,10 @@ export function worksUI(node) {
   node.onRemoved = function () { panels.delete(entry); return removed?.apply(this, arguments); };
   if (!listening) {
     listening = true;
-    api.addEventListener("execution_start", () => {
-      // the panel of a workflow that was closed or switched away from must not save its old state over newer work
-      for (const item of panels) if (item.node.graph?._nodes?.includes(item.node)) item.autosave();
+    api.addEventListener("execution_start", async ({ detail }) => {
+      // only the workflow that runs saves its work: another tab may hold an older copy of it
+      const graph = await queuedFrom(detail?.prompt_id);
+      for (const item of panels) if (inGraph(item.node, graph)) item.autosave();
     });
   }
   // the saved works, for the chat
@@ -244,7 +293,10 @@ export function worksUI(node) {
       await open(name, async () => { kept = await keepAside(); return true; });
       return kept;
     },
-    async save() { await save(); await refresh(); },
+    async save() {
+      try { await save(); } catch (error) { if (!error.outdated) throw error; await saveCopy(); }
+      await refresh();
+    },
   };
   return { element: root, refresh, works };
 }

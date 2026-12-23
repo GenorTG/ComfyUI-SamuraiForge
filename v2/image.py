@@ -699,5 +699,4 @@ class ImageSave(io.ComfyNode):
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_" + key: node for key, node in (
     ("MODEL", ImageModel), ("FORMAT", ImageFormat), ("SAMPLING_SETTINGS", ImageSamplingSettings),
     ("ENCODE", ImageEncode), ("SAMPLE", ImageSample), ("DECODE", ImageDecode), ("SAVE", ImageSave))}
-NODE_DISPLAY_NAME_MAPPINGS = {key: "Samurai Forge V2 · Image · " + key.removeprefix("SAMURAI_V2_IMAGE_").replace("_", " ").title()
-                              for key in NODE_CLASS_MAPPINGS}
+NODE_DISPLAY_NAME_MAPPINGS = {key: node.define_schema().display_name for key, node in NODE_CLASS_MAPPINGS.items()}

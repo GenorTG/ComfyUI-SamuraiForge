@@ -6,7 +6,6 @@ its profile: a key typed into an older workflow is moved into a profile before a
 `.env.katannaapi` in the pack can provide a key and endpoint for the "from .env" button.
 """
 import json
-import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -38,9 +37,7 @@ def _fernet():
     if Fernet is None:
         return None
     if not SECRET.is_file():
-        SECRET.parent.mkdir(parents=True, exist_ok=True)
-        SECRET.write_bytes(Fernet.generate_key())
-        os.chmod(SECRET, 0o600)
+        data_store.write_text(SECRET, Fernet.generate_key().decode())
     return Fernet(SECRET.read_bytes().strip())
 
 
@@ -70,7 +67,15 @@ def show(value):
 def _read():
     data = data_store.read_json(STORE)
     profiles = data.get("profiles") if isinstance(data, dict) else None
-    return profiles if isinstance(profiles, dict) else {}
+    profiles = profiles if isinstance(profiles, dict) else {}
+    plain = [entry for entry in profiles.values() if isinstance(entry, dict) and "key" in entry]
+    for entry in plain:  # an older profile holds its key as typed
+        key = entry.pop("key")
+        if key:
+            entry["key_enc"] = hide(key)
+    if plain and Fernet is not None:
+        _write(profiles)
+    return profiles
 
 
 def _write(profiles):
@@ -96,19 +101,12 @@ def env_defaults():
 
 def listing():
     profiles = {}
-    dirty = False
     for name, entry in _read().items():
-        entry = dict(entry) if isinstance(entry, dict) else {}
-        plain = entry.pop("key", "")
-        if plain:  # the first read of an older profile encrypts what it holds
-            entry["key_enc"] = hide(plain)
-            dirty = True
+        entry = entry if isinstance(entry, dict) else {}
         # the key never leaves the server: the page only needs to know that one is stored
         profiles[name] = {"url": entry.get("url", ""), "has_key": bool(entry.get("key_enc")),
                           "type": entry.get("type", "auto"), "model": entry.get("model", ""),
                           "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node", "sees": _sees(entry)}
-    if dirty:
-        _write(profiles)
     # the env file's key is served only by the loopback-only /env route
     env = env_defaults()
     env["has_key"] = bool(env.pop("key", ""))
@@ -125,9 +123,6 @@ def save(body):
     kind = str(body.get("type") or "auto").strip()
     sampling = str(body.get("sampling") or "node").strip()
     profiles = _read()
-    for entry in profiles.values():  # fold anything still plaintext
-        if isinstance(entry, dict) and (plain := entry.pop("key", "")):
-            entry["key_enc"] = hide(plain)
     before = str(body.get("rename_from") or "").strip()
     if name[:60] != before and name[:60] in profiles and "rename_from" in body:
         raise ValueError(f'"{name[:60]}" already exists. Pick another name, or edit that one.')

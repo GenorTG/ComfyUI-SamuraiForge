@@ -438,35 +438,41 @@ def encode_grounded(clip, text, images, grounding_px=768):
     return clip.encode_from_tokens_scheduled(clip.tokenize(text, images=prepared, llama_template=template))
 
 
-def _raw_attention(attn, x, freqs, options, mask):
+def _qkv(attn, x):
     b, length, _ = x.shape
     q = attn.wq(x).reshape(b, length, attn.heads, attn.headdim).transpose(1, 2)
     k = attn.wk(x).reshape(b, length, attn.kvheads, attn.headdim).transpose(1, 2)
     v = attn.wv(x).reshape(b, length, attn.kvheads, attn.headdim).transpose(1, 2)
-    q, k = attn.qknorm(q, k)
+    return (*attn.qknorm(q, k), v)
+
+
+def _raw_attention(attn, q, k, v, freqs, options, mask):
     q, k = apply_rope(q, k, freqs)
     repeat = attn.heads // attn.kvheads
     if repeat != 1:
         k, v = k.repeat_interleave(repeat, 1), v.repeat_interleave(repeat, 1)
-    out = krea2_model.optimized_attention_masked(AttentionTensorContainer(q), AttentionTensorContainer(k), AttentionTensorContainer(v),
+    return krea2_model.optimized_attention_masked(AttentionTensorContainer(q), AttentionTensorContainer(k), AttentionTensorContainer(v),
                                      attn.heads, mask=mask, skip_reshape=True,
                                      preferred_attention=attn.comfy_attention, transformer_options=options)
-    return out, attn.gate(x)
 
 
 def _nag_block(block, combined, negative_text, vec, pos_len, offset, options, sampling, positive, negative):
     """One block with NAG; returns the new combined and negative text."""
     neg_len = negative_text.shape[1]
     prescale, preshift, pregate, postscale, postshift, postgate = block.mod(vec)
-    negative_combined = torch.cat((negative_text, combined[:, pos_len:]), dim=1)
-    pos_raw, pos_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(combined) + preshift, positive[0], options, positive[1])
-    neg_raw, neg_gate = _raw_attention(block.attn, (1 + prescale) * block.prenorm(negative_combined) + preshift, negative[0], options, negative[1])
+    # both passes hold the same image tokens: they go through the layers once, as [negative text, positive text, image]
+    tokens = (1 + prescale) * block.prenorm(torch.cat((negative_text, combined), dim=1)) + preshift
+    qkv, gate = _qkv(block.attn, tokens), block.attn.gate(tokens).sigmoid()
+    del tokens
+    neg_raw = _raw_attention(block.attn, *(torch.cat((part[:, :, :neg_len], part[:, :, neg_len + pos_len:]), dim=2) for part in qkv), negative[0], options, negative[1])
+    pos_raw = _raw_attention(block.attn, *(part[:, :, neg_len:] for part in qkv), positive[0], options, positive[1])
+    del qkv
     start = pos_len + offset
     guided = normalized_attention_guidance(pos_raw[:, start:], neg_raw[:, neg_len + offset:],
                                            sampling["nag_phi"], sampling["nag_tau"], sampling["nag_alpha"])
     raw = torch.cat((pos_raw[:, :start], guided), dim=1)
-    combined = combined + pregate * block.attn.wo(raw * pos_gate.sigmoid())
-    negative_text = negative_text + pregate * block.attn.wo(neg_raw[:, :neg_len] * neg_gate[:, :neg_len].sigmoid())
+    combined = combined + pregate * block.attn.wo(raw * gate[:, neg_len:])
+    negative_text = negative_text + pregate * block.attn.wo(neg_raw[:, :neg_len] * gate[:, :neg_len])
     combined = combined + postgate * block.mlp((1 + postscale) * block.postnorm(combined) + postshift)
     negative_text = negative_text + postgate * block.mlp((1 + postscale) * block.postnorm(negative_text) + postshift)
     return combined, negative_text
@@ -710,4 +716,4 @@ def _apply_edit_lora(pipe, mode, choice):
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_KREA_EDIT_PREPARE": KreaEditPrepare}
-NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_KREA_EDIT_PREPARE": "Samurai Forge V2 · Krea 2 · Edit Prepare"}
+NODE_DISPLAY_NAME_MAPPINGS = {key: node.define_schema().display_name for key, node in NODE_CLASS_MAPPINGS.items()}

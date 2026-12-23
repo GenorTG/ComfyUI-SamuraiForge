@@ -4,11 +4,12 @@ The first read takes over the older single ideas list (ideas.json, still used by
 """
 import importlib
 import json
-import os
 import threading
 
 from aiohttp import web
 from server import PromptServer
+
+from .. import data_store
 
 POOLS = ("raw", "idea", "advanced", "action")
 _library = importlib.import_module(f"{__package__.rsplit('.', 1)[0]}.image_library")
@@ -48,10 +49,7 @@ def change(pool, name, data=None):
             pools[pool].pop(name, None)
         else:
             pools[pool][name] = data
-        _path().parent.mkdir(parents=True, exist_ok=True)
-        temporary = _path("prompt_presets.json.tmp")
-        temporary.write_text(json.dumps(pools, indent=1, ensure_ascii=False), encoding="utf-8")
-        os.replace(temporary, _path())
+        data_store.write_json(_path(), pools)
     return pools[pool]
 
 

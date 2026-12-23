@@ -8,14 +8,14 @@ the next. Core ComfyUI types (`MODEL`, `CLIP`, `VAE`, `LATENT`, `IMAGE`, `MASK`,
 
 ## Image pipeline
 
-### `SAMURAI_V2_IMAGE_DECODE` — Samurai Forge V2 · Image · Decode
+### `SAMURAI_V2_IMAGE_DECODE` — Decode · Image
 
 Decodes the latent to images with the workflow VAE.
 
 **Optional:** `pipe`, `vae`, `latent`, `output_scale`  
 **Outputs:** `pipe`, `images`
 
-### `SAMURAI_V2_IMAGE_ENCODE` — Samurai Forge V2 · Image · Encode
+### `SAMURAI_V2_IMAGE_ENCODE` — Encode · Image
 
 Encodes prompt text and reference images into positive/negative conditioning and the latent.
 
@@ -23,7 +23,7 @@ Encodes prompt text and reference images into positive/negative conditioning and
 **Optional:** `pipe`, `model`, `text`, `clip`, `vae`, `latent`, `moss_edit_format`  
 **Outputs:** `pipe`, `positive`, `negative`, `latent`
 
-### `SAMURAI_V2_IMAGE_FORMAT` — Samurai Forge V2 · Image · Format
+### `SAMURAI_V2_IMAGE_FORMAT` — Format · Image
 
 Chooses the latent size from a preset, aspect and megapixels and makes the empty latent.
 
@@ -31,7 +31,7 @@ Chooses the latent size from a preset, aspect and megapixels and makes the empty
 **Optional:** `pipe`, `model`, `seconds`, `image`, `mask`, `seed`, `divisible_by`  
 **Outputs:** `pipe`, `latent`
 
-### `SAMURAI_V2_IMAGE_LATENT_UPSCALE` — Samurai Forge V2 · Image · Latent Upscale
+### `SAMURAI_V2_IMAGE_LATENT_UPSCALE` — Latent Upscale · Image
 
 Upscales an image latent before decoding, by scale, percent or target megapixels.
 
@@ -39,7 +39,7 @@ Upscales an image latent before decoding, by scale, percent or target megapixels
 **Optional:** `pipe`, `latent`, `mode`, `percent`, `megapixels`  
 **Outputs:** `pipe`, `latent`
 
-### `SAMURAI_V2_IMAGE_MODEL` — Samurai Forge V2 · Image · Model
+### `SAMURAI_V2_IMAGE_MODEL` — Model · Image
 
 Loads the image model family (Krea 2, MOSS, MiniMax image) and its clip/VAE, with dtype and optimization controls.
 
@@ -47,7 +47,7 @@ Loads the image model family (Krea 2, MOSS, MiniMax image) and its clip/VAE, wit
 **Optional:** `second_model`, `edit_model`, `edit_mode`  
 **Outputs:** `pipe`, `model`, `clip`, `vae`, `info`
 
-### `SAMURAI_V2_IMAGE_PROMPT` — Samurai Forge V2 · Image · Image Prompt
+### `SAMURAI_V2_IMAGE_PROMPT` — Image Prompt
 
 Builds the prompt for image workflows from idea, subjects, camera, style and optional references.
 
@@ -55,7 +55,7 @@ Builds the prompt for image workflows from idea, subjects, camera, style and opt
 **Optional:** `pipe`, `text_in`, `idea_advanced`, `style`  
 **Outputs:** `pipe`, `text`
 
-### `SAMURAI_V2_IMAGE_PROMPT_WRITER` — Samurai Forge V2 · Image · Image Prompt Writer
+### `SAMURAI_V2_IMAGE_PROMPT_WRITER` — Image Prompt Writer
 
 Writes or rewrites the image prompt locally or through an external API, with preset, sampling and retry controls.
 
@@ -63,7 +63,7 @@ Writes or rewrites the image prompt locally or through an external API, with pre
 **Optional:** `pipe`, `writer_model`, `text`, `min_p`, `dynatemp_range`, `dry_multiplier`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`, `chat_check`  
 **Outputs:** `pipe`, `text`
 
-### `SAMURAI_V2_IMAGE_REFERENCES` — Samurai Forge V2 · Image · Image References
+### `SAMURAI_V2_IMAGE_REFERENCES` — Image References
 
 Pictures for an image edit, in order, each with a name and a description: one for a single edit, two for Krea 2 multi-reference, more for MOSS Image and MiniMax H3 Image. Focus (SAM3) and the mask settings are optional; the pictures and their descriptions also go into the pipe, so the writer and the encoder see them.
 
@@ -71,21 +71,21 @@ Pictures for an image edit, in order, each with a name and a description: one fo
 **Optional:** `pipe`, `extra_images`, `sam3_checkpoint`  
 **Outputs:** `SAMURAI_V2_PIPE`, `image`, `image_b`, `image_c`, `image_d`, `mask`, `mask_b`, `mask_c`, `mask_d`
 
-### `SAMURAI_V2_IMAGE_REFINE` — Samurai Forge V2 · Image · Refine
+### `SAMURAI_V2_IMAGE_REFINE` — Refine · Image
 
 Runs a second-pass refine on the latent with a refine model for more detail.
 
 **Optional:** `pipe`, `model`, `refine_model`, `latent`  
 **Outputs:** `pipe`, `latent`
 
-### `SAMURAI_V2_IMAGE_SAMPLE` — Samurai Forge V2 · Image · Sample
+### `SAMURAI_V2_IMAGE_SAMPLE` — Sample · Image
 
 Runs the sampler on the conditioning and latent to produce the image latent.
 
 **Optional:** `pipe`, `positive`, `negative`, `latent`, `model`  
 **Outputs:** `pipe`, `latent`
 
-### `SAMURAI_V2_IMAGE_SAMPLING_SETTINGS` — Samurai Forge V2 · Image · Sampling Settings
+### `SAMURAI_V2_IMAGE_SAMPLING_SETTINGS` — Sampling Settings · Image
 
 Collects the sampling settings for the image pipeline: seed, steps, cfg, sampler, refine stage and caches.
 
@@ -93,7 +93,7 @@ Collects the sampling settings for the image pipeline: seed, steps, cfg, sampler
 **Optional:** `pipe`, `model`, `easycache`, `easycache_threshold`, `second_stage`, `refine_sampler`, `refine_scheduler`, `refine_cfg`, `refine_seed_mode`, `refine_seed`, `refine_mode`, `stage2_start`, `refine_noise_correct`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_IMAGE_SAVE` — Samurai Forge V2 · Image · Save
+### `SAMURAI_V2_IMAGE_SAVE` — Save · Image
 
 Saves images with a filename prefix and optional metadata.
 
@@ -103,7 +103,7 @@ Saves images with a filename prefix and optional metadata.
 
 ## Krea 2 edit
 
-### `SAMURAI_V2_KREA_EDIT_PREPARE` — Samurai Forge V2 · Krea 2 · Edit Prepare
+### `SAMURAI_V2_KREA_EDIT_PREPARE` — Edit Prepare · Krea 2
 
 Prepares Krea 2 edit inputs: grounding crop, fit mode, reference boost and masks.
 
@@ -113,7 +113,7 @@ Prepares Krea 2 edit inputs: grounding crop, fit mode, reference boost and masks
 
 ## MiniMax H3 video
 
-### `SAMURAI_V2_H3_DIRECTOR` — Samurai Forge V2 · MiniMax H3 · Director
+### `SAMURAI_V2_H3_DIRECTOR` — Director · MiniMax H3
 
 A long MiniMax H3 video on a timeline: parts with their prompts, reference assets, pictures, videos and sounds pinned to moments, and every setting for rendering, joining, writing and review.
 
@@ -121,7 +121,7 @@ A long MiniMax H3 video on a timeline: parts with their prompts, reference asset
 **Optional:** `pipe`, `writer_model`, `first_frame`, `last_frame`, `source_video`, `source_audio`, `resume`  
 **Outputs:** `pipe`, `images`, `audio`, `report`
 
-### `SAMURAI_V2_H3_FIRST_PASS_PREVIEW` — Samurai Forge V2 · MiniMax H3 · First Pass Preview
+### `SAMURAI_V2_H3_FIRST_PASS_PREVIEW` — First Pass Preview · MiniMax H3
 
 Optionally decodes and saves the first pass before the refine pass.
 
@@ -129,7 +129,7 @@ Optionally decodes and saves the first pass before the refine pass.
 **Optional:** `pipe`, `decode_with`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_H3_MODEL` — Samurai Forge V2 · MiniMax H3 · Video Model
+### `SAMURAI_V2_H3_MODEL` — Video Model · MiniMax H3
 
 Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode VAE.
 
@@ -137,7 +137,7 @@ Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode 
 **Optional:** `pipe`, `family`  
 **Outputs:** `pipe`, `model`, `clip`, `vae`, `audio_vae`, `decode_vae`
 
-### `SAMURAI_V2_H3_PREVIEW_SAVE` — Samurai Forge V2 · MiniMax H3 · Preview / Save
+### `SAMURAI_V2_H3_PREVIEW_SAVE` — Preview / Save · MiniMax H3
 
 Encodes and saves the video, with codec, quality, grain, ping-pong and preview controls. After a second pass, the preview also offers the same video with the other pass's soundtrack. Switch to it in the preview. `save_other_sound` saves that copy too.
 
@@ -145,7 +145,7 @@ Encodes and saves the video, with codec, quality, grain, ping-pong and preview c
 **Optional:** `pipe`, `images`, `audio`, `playback`, `audio_preset`, `downscaled_copy`, `downscaled_megapixels`, `downscaled_sharpen`, `save_downscaled`, `downscale_method`, `downscale_model`, `save_other_sound`  
 **Outputs:** `pipe`, `video`
 
-### `SAMURAI_V2_H3_SAMPLING_SETTINGS` — Samurai Forge V2 · MiniMax H3 · Sampling Settings
+### `SAMURAI_V2_H3_SAMPLING_SETTINGS` — Sampling Settings · MiniMax H3
 
 Collects the H3 sampling settings, including the first-pass/refine split and sigma start.
 
@@ -153,7 +153,7 @@ Collects the H3 sampling settings, including the first-pass/refine split and sig
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_H3_SPEEDUP` — Samurai Forge V2 · MiniMax H3 · Experimental Speedup
+### `SAMURAI_V2_H3_SPEEDUP` — Experimental Speedup · MiniMax H3
 
 Optional MiniMax H3 speedups, all off by default. Place it after Performance and Live Preview and before Encode, with no model wire into Encode, Sample or Refine. Compare the same seed with it bypassed. Sol is put on each pass when it samples, on top of that pass's LoRAs and preview.
 
@@ -161,7 +161,7 @@ Optional MiniMax H3 speedups, all off by default. Place it after Performance and
 **Optional:** `pipe`, `model`  
 **Outputs:** `SAMURAI_V2_PIPE`, `model`
 
-### `SAMURAI_V2_H3_UPSCALE_SETTINGS` — Samurai Forge V2 · MiniMax H3 · Upscale Settings
+### `SAMURAI_V2_H3_UPSCALE_SETTINGS` — Upscale Settings · MiniMax H3
 
 Chooses the H3 second-pass upscale model and size (percent or megapixels).
 
@@ -171,14 +171,14 @@ Chooses the H3 second-pass upscale model and size (percent or megapixels).
 
 ## Prompts
 
-### `SAMURAI_V2_PROMPT_INSPECT` — Samurai Forge V2 · Prompts · Prompt Inspect
+### `SAMURAI_V2_PROMPT_INSPECT` — Prompt Inspect
 
 Prints the prompt text travelling on the pipe and reports its length and structure.
 
 **Optional:** `pipe`, `text`  
 **Outputs:** `pipe`, `report`
 
-### `SAMURAI_V2_PROMPT_WRITER_REFERENCE` — Samurai Forge V2 · Prompts · Writer Reference
+### `SAMURAI_V2_PROMPT_WRITER_REFERENCE` — Writer Reference
 
 A picture for the prompt writer alone. Wire it in front of the Prompt node: the writer looks at it while it writes, and nothing else in the workflow ever sees it. Say in the instructions what to take from it, for example the framing, the positions of the people or the mood.
 
@@ -188,7 +188,7 @@ A picture for the prompt writer alone. Wire it in front of the Prompt node: the 
 
 ## Shared
 
-### `SAMURAI_V2_FRAME_INTERPOLATE` — Samurai Forge V2 · Shared · Frame Interpolate
+### `SAMURAI_V2_FRAME_INTERPOLATE` — Frame Interpolate
 
 Interpolates frames to a higher frame rate, optionally with a frame-interpolation model.
 
@@ -196,7 +196,7 @@ Interpolates frames to a higher frame rate, optionally with a frame-interpolatio
 **Optional:** `pipe`, `auto`  
 **Outputs:** `SAMURAI_V2_PIPE`, `frames`, `fps`
 
-### `SAMURAI_V2_LOAD_IMAGE` — Samurai Forge V2 · Shared · Load Reference Image
+### `SAMURAI_V2_LOAD_IMAGE` — Load Reference Image
 
 Loads a reference image from the input folder, with an optional role/description and SAM3 focus masking.
 
@@ -204,7 +204,7 @@ Loads a reference image from the input folder, with an optional role/description
 **Optional:** `pipe`, `focus`, `focus_crop`, `focus_background`, `focus_padding`, `focus_threshold`, `focus_grow`, `focus_feather`, `sam3_checkpoint`  
 **Outputs:** `SAMURAI_V2_PIPE`, `IMAGE`, `MASK`
 
-### `SAMURAI_V2_LOAD_VIDEO` — Samurai Forge V2 · Shared · Load Reference Video
+### `SAMURAI_V2_LOAD_VIDEO` — Load Reference Video
 
 Loads a reference video as frames plus its audio, with start/duration trim.
 
@@ -212,7 +212,7 @@ Loads a reference video as frames plus its audio, with start/duration trim.
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`, `frames`, `AUDIO`, `fps`
 
-### `SAMURAI_V2_LORA_STACK` — Samurai Forge V2 · Shared · LoRA Stack
+### `SAMURAI_V2_LORA_STACK` — LoRA Stack
 
 Loads a stack of LoRAs onto the model/clip from the pipe, with per-LoRA strength, per-layer targeting and optional rank limits.
 
@@ -220,7 +220,7 @@ Loads a stack of LoRAs onto the model/clip from the pipe, with per-LoRA strength
 **Optional:** `pipe`, `model`, `clip`  
 **Outputs:** `SAMURAI_V2_PIPE`, `model`, `clip`, `triggers`, `report`
 
-### `SAMURAI_V2_PRESETS` — Samurai Forge V2 · Shared · Workflow Presets
+### `SAMURAI_V2_PRESETS` — Workflow Presets
 
 Capture and restore upstream pipe-node settings before queueing. Execution passes the pipe unchanged.
 
@@ -228,14 +228,14 @@ Capture and restore upstream pipe-node settings before queueing. Execution passe
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_PREVIEW` — Samurai Forge V2 · Shared · Preview
+### `SAMURAI_V2_PREVIEW` — Preview
 
 The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.
 
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_PREVIEW_SETTINGS` — Samurai Forge V2 · Shared · Live Preview
+### `SAMURAI_V2_PREVIEW_SETTINGS` — Live Preview
 
 Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_approx to watch a decoded video preview while sampling.
 
@@ -243,14 +243,14 @@ Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_app
 **Optional:** `pipe`, `model`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
-### `SAMURAI_V2_RUN_INSPECT` — Samurai Forge V2 · Shared · Run Inspect
+### `SAMURAI_V2_RUN_INSPECT` — Run Inspect
 
 Reports the prompt, LoRAs and settings of the run, and keeps the whole workflow as a version for the sidebar.
 
 **Optional:** `pipe`  
 **Outputs:** `SAMURAI_V2_PIPE`, `report`
 
-### `SAMURAI_V2_SINGLE_LORA` — Samurai Forge V2 · Shared · Single LoRA
+### `SAMURAI_V2_SINGLE_LORA` — Single LoRA
 
 Loads one LoRA with separate model and clip strengths, optional MLP-only and max-rank handling.
 
@@ -258,7 +258,7 @@ Loads one LoRA with separate model and clip strengths, optional MLP-only and max
 **Optional:** `pipe`, `model`, `clip`, `mlp_only`, `max_rank`  
 **Outputs:** `SAMURAI_V2_PIPE`, `model`, `clip`
 
-### `SAMURAI_V2_VIDEO_CLEANUP` — Samurai Forge V2 · Shared · Video Cleanup
+### `SAMURAI_V2_VIDEO_CLEANUP` — Video Cleanup
 
 Optional same-size NVIDIA RTX passes for the finished clip: deblur restores skin and contact detail, denoise removes decode grain. Run it after interpolation.
 
@@ -268,7 +268,7 @@ Optional same-size NVIDIA RTX passes for the finished clip: deblur restores skin
 
 ## Performance
 
-### `SAMURAI_V2_PERFORMANCE` — Samurai Forge V2 · Performance · Performance
+### `SAMURAI_V2_PERFORMANCE` — Performance
 
 Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.
 

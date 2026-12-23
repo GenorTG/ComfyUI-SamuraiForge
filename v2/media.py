@@ -1,4 +1,6 @@
 """Pipe-aware reference loading and time-preserving video postprocessing."""
+import asyncio
+import os
 from pathlib import Path
 
 import torch
@@ -19,13 +21,28 @@ from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, prompt
 from . import focus as reference_focus, rtx
 
 Pipe = io.Custom(PIPE)
-CATEGORY = "Samurai Forge V2/References"
+CATEGORY = "🔮 Samurai Forge/References"
 INVALIDATE = ("positive", "negative", "latent", "images", "audio")
 
 
 def _invalid(pipe):
     """A changed reference rewrites a written prompt; typed text stays."""
     return (*prompt_reset(pipe), *INVALIDATE)
+
+
+def _found(root, extensions):
+    """[(path below the root, time)] of the files with these extensions; a link that leaves the root is left out."""
+    found, inside = [], root.resolve()
+    for folder, _, names in os.walk(root):
+        for name in names:
+            path = os.path.join(folder, name)
+            if os.path.splitext(name)[1].lower() not in extensions or os.path.islink(path) and inside not in Path(path).resolve().parents:
+                continue
+            try:
+                found.append((Path(path).relative_to(root).as_posix(), os.stat(path).st_mtime))
+            except OSError:  # deleted meanwhile
+                continue
+    return found
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/media")
@@ -37,9 +54,8 @@ async def media_files(request):
     kind = request.query.get("kind", "image")
     if kind not in extensions:
         raise web.HTTPBadRequest(text="Unknown media kind")
-    found = [path for path in root.rglob("*") if path.is_file() and path.suffix.lower() in extensions[kind] and root.resolve() in path.resolve().parents]
-    names = lambda paths: [path.relative_to(root).as_posix() for path in paths]
-    return web.json_response({"files": sorted(names(found)), "newest": names(sorted(found, key=lambda path: path.stat().st_mtime, reverse=True))})
+    found = await asyncio.to_thread(_found, root, extensions[kind])
+    return web.json_response({"files": sorted(name for name, _ in found), "newest": [name for name, _ in sorted(found, key=lambda entry: entry[1], reverse=True)]})
 
 
 def input_path(filename):

@@ -12,6 +12,7 @@ import re
 import shutil
 import struct
 import time
+import zlib
 from collections import Counter
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from aiohttp import web
 from server import PromptServer
 
 from .. import data_store, lora_loader
-from . import auto_loras, edit_loras
+from . import auto_loras, edit_loras, versions
 from .api_profiles import hide, show
 
 FOLDERS = {"krea2": "Krea 2", "minimax_h3": "MiniMax H3", "minimax_image": "MiniMax H3 Image", "moss_image": "MOSS Image", "anima": "Anima", "ace": "ACE Audio"}
@@ -233,10 +234,10 @@ def move_by_hand(source, target):
         shutil.move(origin, destination)
 
 
-async def move(source, target):
-    """Move and rename through the LoRA Manager, by hand for whatever it did not do; returns the places the file passed."""
+async def move(passed, target):
+    """Move and rename through the LoRA Manager, by hand for whatever it did not do; every place the file lands is added to `passed`."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    current, passed = source, [source]
+    source = current = passed[-1]
     if source.parent != target.parent:
         result = await _manager("move_model", {"file_path": str(source), "target_path": str(target.parent)})
         landed = Path(result.get("new_file_path") or target.parent / source.name)
@@ -251,7 +252,6 @@ async def move(source, target):
             passed.append(landed)
     if current != target:
         await asyncio.to_thread(move_by_hand, current, target)
-    return passed
 
 
 def _write_note(target, old_note, note):
@@ -280,8 +280,8 @@ def remove(file):
     return str(target)
 
 
-async def apply_one(item, names):
-    """Place one LoRA and write its note; returns (old name, new name, the folder it was in)."""
+async def apply_one(item, names, moved, left):
+    """Place one LoRA and write its note; returns its new name. `moved` and `left` get what was moved, also when a later step fails."""
     file = str(item.get("file") or "")
     path = folder_paths.get_full_path("loras", file)
     if path is None:
@@ -296,17 +296,25 @@ async def apply_one(item, names):
     old_note = auto_loras._read_sidecar(auto_loras.sidecar(path))
     note = item.get("note") if isinstance(item.get("note"), dict) else None
     if target != file:
-        for passed in await move(Path(path), root / target):
-            stale = auto_loras.sidecar(passed)
-            if passed != root / target and stale.is_file():
+        passed = [Path(path)]
+        try:
+            await move(passed, root / target)
+        finally:
+            landed = next((place for place in (root / target, *reversed(passed)) if place.is_file()), Path(path))
+            if landed != Path(path):
+                moved[file] = landed.relative_to(root).as_posix()
+                left.add(Path(path).parent)
+                lora_loader._index.pop(file, None)
+                stems = names.setdefault(family, {})
+                stems.get(Path(file).stem.casefold(), set()).discard(file)
+                stems.setdefault(landed.stem.casefold(), set()).add(moved[file])
+        for place in passed:
+            stale = auto_loras.sidecar(place)
+            if place != root / target and stale.is_file():
                 stale.unlink()
-        lora_loader._index.pop(file, None)
-        stems = names.setdefault(family, {})
-        stems.get(Path(file).stem.casefold(), set()).discard(file)
-        stems.setdefault(Path(target).stem.casefold(), set()).add(target)
     if note or old_note:
         await asyncio.to_thread(_write_note, target, old_note, note)
-    return file, target, Path(path).parent
+    return target
 
 
 def _variants(old, new):
@@ -351,14 +359,21 @@ def rewrite(moved):
             raw = path.read_bytes().decode("utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        sealed = raw.startswith("enc:")
-        text = show(raw) if sealed else raw
+        sealed, version = raw.startswith("enc:"), path.suffix == ".version"
+        try:
+            # a version is packed below its encryption
+            text = json.dumps(versions._read(path)) if version else show(raw) if sealed else raw
+        except (ValueError, zlib.error):
+            continue
         new = pattern.sub(lambda found: mapping[found.group(0)], text)
         if not text or new == text:
             continue
         (backups / backup).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, backups / backup)
-        path.write_bytes((hide(new) if sealed else new).encode("utf-8"))
+        if version:
+            versions._write(path, json.loads(new))
+        else:
+            data_store.write_text(path, hide(new) if sealed else new, path.stat().st_mode & 0o777)
         changed += 1
     return changed
 
@@ -386,14 +401,11 @@ async def apply(items):
             if item.get("remove") is True:
                 results.append({"file": file, "to": await asyncio.to_thread(remove, file), "ok": True, "error": "", "removed": True})
                 continue
-            old, new, folder = await apply_one(item, names)
+            new = await apply_one(item, names, moved, left)
         except (ValueError, OSError) as error:
-            results.append({"file": file, "to": file, "ok": False, "error": str(error)})
+            results.append({"file": file, "to": moved.get(file, file), "ok": False, "error": str(error)})
             continue
-        if new != old:
-            moved[old] = new
-            left.add(folder)
-        results.append({"file": old, "to": new, "ok": True, "error": ""})
+        results.append({"file": file, "to": new, "ok": True, "error": ""})
     rewritten = await asyncio.to_thread(rewrite, moved)
     await asyncio.to_thread(prune, left)
     return {"results": results, "rewritten": rewritten}

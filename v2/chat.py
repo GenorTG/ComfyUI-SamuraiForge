@@ -18,6 +18,7 @@ import time
 
 import av
 import comfy.model_management
+import execution
 import torch
 from aiohttp import web
 from server import PromptServer
@@ -33,6 +34,8 @@ GUIDE = DIR / "chat_guide.md"
 # keeps to the actions and to what the pictures show far better than the writer's default does
 DEFAULT_MODEL = "Gemma 4 E4B Ultra Heretic Q8"
 IDLE_SECONDS = 300
+# the longest a run waits for the chat model to leave the GPU; one that is still loading cannot be stopped before it is loaded
+LEAVE_SECONDS = 180
 CONTEXT = 16384
 STOPS = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
 IMAGE_TOKENS = 1100
@@ -99,7 +102,7 @@ class Engine:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.thread, self.key, self.jobs, self.current = None, None, None, None
+        self.thread, self.key, self.jobs, self.current, self.leaving = None, None, None, None, None
 
     def submit(self, job, model):
         vision = _has_pictures(job.messages)
@@ -108,15 +111,30 @@ class Engine:
             if not (self.thread and self.thread.is_alive() and self.key and self.key[0] == model and (self.key[1] or not vision)):
                 self._close()
                 self.key, self.jobs = (model, vision), queue.Queue()
-                self.thread = threading.Thread(target=self._run, args=(model, vision, self.jobs), daemon=True, name="samuraiforge-chat")
+                self.thread = threading.Thread(target=self._run, args=(model, vision, self.jobs, self.leaving), daemon=True, name="samuraiforge-chat")
                 self.thread.start()
             self.jobs.put(job)
 
-    def release(self):
+    def stop(self):
+        """Tells the model to leave, without waiting for it."""
         with self.lock:
             self._close()
 
+    def release(self):
+        """Returns once the model has left the GPU. Never called on the server's event loop: a loading model takes its time."""
+        with self.lock:
+            self._close()
+            leaving = self.leaving
+        if leaving:
+            leaving.join(LEAVE_SECONDS)
+            if leaving.is_alive():
+                say("the chat model has not left the GPU yet; going on without waiting longer.", "warn")
+
     def _close(self):
+        if self.thread and self.thread.is_alive():
+            self.leaving = self.thread
+        # before `current` is read: a job taken up right now sees it and cancels itself
+        self.thread = self.key = None
         if self.current:
             self.current.cancelled.set()
         while self.jobs and not self.jobs.empty():
@@ -124,12 +142,15 @@ class Engine:
             waiting = self.jobs.get_nowait()
             if waiting:
                 waiting.send(type="stopped")
-        if self.thread and self.thread.is_alive():
+        if self.jobs:
             self.jobs.put(None)
-            self.thread.join(30)
-        self.thread = self.key = None
 
-    def _run(self, model, vision, jobs):
+    def _run(self, model, vision, jobs, before):
+        if before:
+            before.join(LEAVE_SECONDS)
+        with self.lock:
+            if self.thread is not threading.current_thread():
+                return
         service = _services()
         try:
             config, _ = service.SAMURAI_Model().build(model, "auto", 0, "", "")
@@ -152,13 +173,13 @@ class Engine:
                     auto_retry=False, converse=lambda turn: self._serve(turn, jobs, model))
         except Exception as error:  # noqa: BLE001 - whatever stopped the model is the answer the page shows
             say(f"chat model: {error}", "warn")
-            while True:
-                try:
+            with self.lock:
+                if self.thread is threading.current_thread():
+                    self.thread = self.key = None
+                while not jobs.empty():
                     job = jobs.get_nowait()
-                except queue.Empty:
-                    break
-                if job:
-                    job.send(type="error", text=str(error))
+                    if job:
+                        job.send(type="error", text=str(error))
 
     def _serve(self, turn, jobs, model):
         while True:
@@ -179,6 +200,8 @@ class Engine:
             if job is None:
                 return
             self.current = job
+            if self.thread is not threading.current_thread():
+                job.cancelled.set()
             try:
                 self._answer(turn, job, model)
             except Exception as error:
@@ -228,12 +251,25 @@ ENGINE = Engine()
 
 
 def _leave_for_run(prompt):
-    ENGINE.release()
+    ENGINE.stop()
     return prompt
 
 
-# a queued run needs the whole GPU: the chat model goes before the run starts
+# a queued run needs the whole GPU: the chat model is told to go as soon as it is queued
 PromptServer.instance.add_on_prompt_handler(_leave_for_run)
+
+_queue_get = execution.PromptQueue.get
+
+
+def _get_after_chat(self, timeout=None):
+    """The next run, handed to the executor's thread once the chat model has left the GPU."""
+    item = _queue_get(self, timeout)
+    if item is not None:
+        ENGINE.release()
+    return item
+
+
+execution.PromptQueue.get = _get_after_chat
 
 
 def _without_pictures(messages):
@@ -489,15 +525,25 @@ def _file(key):
     return data_store.folder("chats") / f"{key}.chat"
 
 
+_index = {}  # chat file -> ((mtime, size), its line in the list): a chat holds its pictures, so reading all of them takes a while
+_chats_lock = threading.Lock()
+
+
 def _listing():
-    chats = []
+    chats = {}
     for target in data_store.folder("chats").glob("*.chat"):
         try:
-            chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
-        except ValueError:
+            stat = target.stat()
+            key, known = (stat.st_mtime_ns, stat.st_size), _index.get(target)
+            if known is None or known[0] != key:
+                chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
+                known = (key, {"id": target.stem, "title": chat.get("title", ""), "work": chat.get("work", ""), "task": chat.get("task", ""), "saved": chat.get("saved", 0)})
+        except (ValueError, FileNotFoundError):
             continue
-        chats.append({"id": target.stem, "title": chat.get("title", ""), "work": chat.get("work", ""), "task": chat.get("task", ""), "saved": chat.get("saved", 0)})
-    return sorted(chats, key=lambda chat: -chat["saved"])
+        chats[target] = _index[target] = known
+    for target in set(_index) - set(chats):
+        _index.pop(target, None)
+    return sorted((dict(entry) for _, entry in chats.values()), key=lambda chat: -chat["saved"])
 
 
 def unlink(work, now=""):
@@ -505,15 +551,16 @@ def unlink(work, now=""):
     for entry in _listing():
         if entry["work"] == work:
             target = _file(entry["id"])
-            chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
-            target.write_text(api_profiles.hide(json.dumps({**chat, "work": now})), encoding="utf-8")
+            with _chats_lock:
+                chat = json.loads(api_profiles.show(target.read_text(encoding="utf-8")))
+                data_store.write_text(target, api_profiles.hide(json.dumps({**chat, "work": now})))
 
 
 @routes.get("/samuraiforge/chat/chats")
 async def chats_list(request):
     key = request.query.get("id")
     if not key:
-        return web.json_response({"chats": _listing()})
+        return web.json_response({"chats": await asyncio.to_thread(_listing)})
     try:
         return web.json_response(json.loads(api_profiles.show(_file(key).read_text(encoding="utf-8"))))
     except (ValueError, FileNotFoundError):
@@ -529,7 +576,8 @@ async def chats_save(request):
         return web.json_response({"error": str(error)}, status=400)
     chat = {"title": str(body.get("title") or "")[:120], "saved": time.time(), "model": str(body.get("model") or ""), "work": str(body.get("work") or ""),
             "task": str(body.get("task") or ""), "plan": body.get("plan") or [], "messages": body.get("messages") or []}
-    target.write_text(api_profiles.hide(json.dumps(chat)), encoding="utf-8")
+    with _chats_lock:
+        data_store.write_text(target, api_profiles.hide(json.dumps(chat)))
     return web.json_response({"ok": True})
 
 

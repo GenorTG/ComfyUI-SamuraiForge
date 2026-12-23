@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
+import { onScreen } from "./samuraiforge_runs.js";
 
 const NODE = "SAMURAI_V2_IMAGE_FORMAT";
 const MODEL = "SAMURAI_V2_IMAGE_MODEL";
@@ -310,7 +311,7 @@ function sizeLine(node, text, repaint) {
     if (line.textContent !== next) line.textContent = next;
     repaint?.();
   };
-  const timer = setInterval(update, 500);
+  const timer = setInterval(() => { if (onScreen(node)) update(); }, 500);
   const removed = node.onRemoved;
   node.onRemoved = function () { clearInterval(timer); return removed?.apply(this, arguments); };
   return { line, update };

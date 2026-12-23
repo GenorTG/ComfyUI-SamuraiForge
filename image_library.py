@@ -46,15 +46,11 @@ def store_dir():
 
 
 def _read(name):
-    try:
-        return json.loads((store_dir() / name).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return data_store.read_json(store_dir() / name)
 
 
 def _write(name, data):
-    store_dir().mkdir(parents=True, exist_ok=True)
-    (store_dir() / name).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    data_store.write_json(store_dir() / name, data)
 
 
 descriptions = lambda: _read("image_descriptions.json")
@@ -62,6 +58,18 @@ save_descriptions = lambda data: _write("image_descriptions.json", data)
 tags = lambda: _read("image_tags.json")
 save_tags = lambda data: _write("image_tags.json", data)
 _store_lock = threading.Lock()
+moved = []  # called with [(old name, new name)] after pictures were moved
+
+
+def carry(moves):
+    """Tags and descriptions follow their pictures: {old name: new name, or None for a deleted one}."""
+    with _store_lock:
+        for load, save in ((tags, save_tags), (descriptions, save_descriptions)):
+            data = load()
+            held = {old: data.pop(old) for old in moves if old in data}
+            if held:
+                data.update({moves[old]: value for old, value in held.items() if moves[old]})
+                save(data)
 
 
 def input_root():
@@ -321,13 +329,15 @@ def _organize(plan):
         save_tags(store)
         save_descriptions(notes)
         _write("organize_log.json", {"moves": moves, "time": int(time.time())})
+    for follow in moved:
+        follow(moves)
     return moves
 
 
 def _undo():
     log = _read("organize_log.json").get("moves", [])
     root = input_root()
-    restored = 0
+    restored = []
     with _store_lock:
         store, notes = tags(), descriptions()
         for old, new in reversed(log):
@@ -339,7 +349,7 @@ def _undo():
             for table in (store, notes):
                 if new in table:
                     table[old] = table.pop(new)
-            restored += 1
+            restored.append((new, old))
             try:
                 source.parent.rmdir()
             except OSError:
@@ -347,7 +357,9 @@ def _undo():
         save_tags(store)
         save_descriptions(notes)
         _write("organize_log.json", {"moves": [], "time": int(time.time())})
-    return restored
+    for follow in moved:
+        follow(restored)
+    return len(restored)
 
 
 # ---------------------------------------------------------------- routes

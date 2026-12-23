@@ -175,7 +175,7 @@ def ask(node_id, payload, unattended=None):
     if "check" in payload:
         payload = dict(payload, check=dict(payload["check"], model=checkers.get(str(node_id), "")))
     slot = {"event": threading.Event(), "reply": None, "client": PromptServer.instance.client_id,
-            "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex)}
+            "payload": dict(payload, node=str(node_id), token=uuid.uuid4().hex, prompt_id=getattr(PromptServer.instance, "last_prompt_id", None))}
     _waiting[str(node_id)] = slot
     PromptServer.instance.send_sync("samuraiforge.v2.review", slot["payload"], PromptServer.instance.client_id)
     stage = payload.get("stage")

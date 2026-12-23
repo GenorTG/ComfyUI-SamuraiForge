@@ -130,4 +130,4 @@ class CharacterSwap(io.ComfyNode):
 
 
 NODE_CLASS_MAPPINGS = {"SAMURAI_V2_IMAGE_CHARACTER_SWAP": CharacterSwap}
-NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_IMAGE_CHARACTER_SWAP": "Samurai Forge V2 · Image · Character Swap (MiniMax)"}
+NODE_DISPLAY_NAME_MAPPINGS = {key: node.define_schema().display_name for key, node in NODE_CLASS_MAPPINGS.items()}

@@ -176,7 +176,7 @@ writer a picture that nothing else in the workflow sees; **Clear** takes it away
 
 ## Nodes
 
-All nodes are under **Samurai Forge V2** in the node menu. Every input is described in [docs/NODES.md](docs/NODES.md).
+All nodes are under **🔮 Samurai Forge** in the node menu. Every input is described in [docs/NODES.md](docs/NODES.md).
 
 - **Image:** Model, Image References, Format, Image Prompt, Image Prompt Writer, Sampling Settings, Encode,
   Sample, Latent Upscale, Refine, Decode, Save; **Krea 2:** Edit Prepare.

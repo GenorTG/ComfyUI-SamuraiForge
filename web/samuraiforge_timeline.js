@@ -1,5 +1,6 @@
 // The H3 Director's timeline: the prompt track (one block per rendered part) over picture, video, audio and sound tracks.
-import { viewUrl, waveform } from "./samuraiforge_refs.js";
+import { still, viewUrl, waveform } from "./samuraiforge_refs.js";
+import { C, keepFocus, pressable } from "./samuraiforge_theme.js";
 
 export const FPS = 24;
 export const ASSET = "application/x-samuraiforge-asset"; // the drag type of an asset card
@@ -11,7 +12,7 @@ export const TRACKS = [
   { id: "sound", label: "Soundscape", height: 40 },
 ];
 export const TRACK_OF = { image: "picture", video: "video", audio: "audio" };
-const LABEL = 92, PICTURE = 84;
+const LABEL = 96, PICTURE = 84;
 const PART_COLOURS = ["#2d5f86", "#2f6e63"];
 
 export function element(tag, style = "", props = {}) {
@@ -116,7 +117,7 @@ export function timeline(actions) {
     const bar = element("div", "position:relative;height:24px;background:#1b2128;border-bottom:1px solid #fff2;cursor:ew-resize");
     const step = [0.5, 1, 2, 5, 10, 15, 30, 60].find((value) => value * pps >= 54) || 120;
     for (let at = -Math.floor(lead / step) * step; at <= total() + 0.001; at += step) {
-      bar.append(element("div", `position:absolute;left:${x(at)}px;top:0;bottom:0;border-left:1px solid #fff3;padding:5px 0 0 4px;font:10px monospace;color:#9fb0bf;pointer-events:none`,
+      bar.append(element("div", `position:absolute;left:${x(at)}px;top:0;bottom:0;border-left:1px solid #fff3;padding:5px 0 0 4px;font:12px monospace;color:#9fb0bf;pointer-events:none`,
         { textContent: `${Math.round(at * 10) / 10}s` }));
     }
     bar.addEventListener("pointerdown", (event) => {
@@ -135,10 +136,10 @@ export function timeline(actions) {
   function partBlock(part, index, lane) {
     const span = model.spans[index];
     const box = block(x(span.start / FPS), (span.frames / FPS) * pps, PART_COLOURS[index % 2], model.selected?.type === "part" && model.selected.index === index);
-    const title = element("div", "display:flex;gap:6px;align-items:center;padding:4px 14px 2px 8px;font:600 11px sans-serif;white-space:nowrap;overflow:hidden");
+    const title = element("div", "display:flex;gap:6px;align-items:center;padding:4px 8px 2px;font:600 12px sans-serif;white-space:nowrap;overflow:hidden");
     title.append(element("span", "", { textContent: `Part ${index + 1}` }), element("span", "opacity:.75;font-weight:400", { textContent: `${(span.frames / FPS).toFixed(1)} s` }),
-      element("span", "background:#0006;border-radius:3px;padding:1px 5px;font-weight:400;font-size:10px", { textContent: partMode(model, index) }));
-    if (part.source && part.source !== "raw") title.append(element("span", "background:#7a4fb0;border-radius:3px;padding:1px 5px;font-size:10px", { textContent: "writer" }));
+      element("span", "background:#0006;border-radius:3px;padding:1px 5px;font-weight:400;min-width:0;overflow:hidden;text-overflow:ellipsis", { textContent: partMode(model, index) }));
+    if (part.source && part.source !== "raw") title.append(element("span", "background:#7a4fb0;border-radius:3px;padding:1px 5px;font-size:12px", { textContent: "writer" }));
     const text = element("div", "padding:2px 14px 4px 8px;font:12px/1.35 sans-serif;overflow:hidden;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;white-space:pre-wrap",
       { textContent: part.text || "Planned from your video prompt when the video runs." });
     if (!part.text) text.style.opacity = ".55";
@@ -148,7 +149,7 @@ export function timeline(actions) {
       box.title = "Cuts to a new scene";
     }
     box.addEventListener("pointerdown", () => actions.select({ type: "part", index }));
-    lane.append(box);
+    lane.append(pressable(box, `part${index}`, () => actions.select({ type: "part", index })));
   }
 
   function clipBlock(clip, lane) {
@@ -159,10 +160,10 @@ export function timeline(actions) {
     const box = block(left, picture ? PICTURE : clip.length * pps, picture ? "#222a33" : clip.track === "video" ? "#4b3f72" : "#235c41",
       model.selected?.type === "clip" && model.selected.id === clip.id);
     if (item.enabled === false) box.style.filter = "grayscale(1) brightness(.6)";
-    const name = element("div", "position:absolute;left:0;right:0;bottom:0;padding:1px 9px;font:10px sans-serif;background:#000a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none",
+    const name = element("div", "position:absolute;left:0;right:0;bottom:0;padding:1px 9px;font:12px sans-serif;background:#000a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none",
       { textContent: `${item.name}${leading ? " · go on from this" : clip.use === "exact" ? " · plays as is" : ""}` });
     if (picture) {
-      box.append(cached(clip.id + item.file, () => element("img", "width:100%;height:100%;object-fit:cover;pointer-events:none", { src: viewUrl(item.file), draggable: false })));
+      box.append(cached(clip.id + item.file, () => still("image", item.file, "width:100%;height:100%;object-fit:cover;pointer-events:none")));
       box.style.borderLeft = "3px solid #ffd45e";
     } else if (clip.track === "video") {
       const count = Math.max(1, Math.min(12, Math.floor((clip.length * pps) / 80)));
@@ -219,7 +220,7 @@ export function timeline(actions) {
         box.append(edge);
       }
     }
-    lane.append(box);
+    lane.append(pressable(box, clip.id, () => actions.select({ type: "clip", id: clip.id })));
   }
 
   function soundBlock(part, index, lane) {
@@ -227,7 +228,7 @@ export function timeline(actions) {
     const box = block(x(span.start / FPS), (span.frames / FPS) * pps, "#3a3f2a", false);
     box.style.cursor = "pointer";
     const words = [part.sound, part.music && `music: ${part.music}`].filter(Boolean).join(" · ");
-    box.append(element("div", "padding:7px 8px;font:11px sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: words || "as the whole video" }));
+    box.append(element("div", "padding:7px 8px;font:12px sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: words || "as the whole video" }));
     if (!words) box.style.opacity = ".5";
     box.addEventListener("pointerdown", () => actions.select({ type: "part", index }));
     lane.append(box);
@@ -242,7 +243,7 @@ export function timeline(actions) {
     else if (track.id === "sound") model.parts.forEach((part, index) => soundBlock(part, index, row));
     else {
       const clips = model.clips.filter((clip) => clip.track === track.id);
-      if (!clips.length) row.append(element("div", `position:absolute;left:${x(0) + 10}px;top:50%;transform:translateY(-50%);font:11px sans-serif;opacity:.35;pointer-events:none`, { textContent: track.hint }));
+      if (!clips.length) row.append(element("div", `position:absolute;left:${x(0) + 10}px;top:50%;transform:translateY(-50%);font:12px sans-serif;color:${C.muted};pointer-events:none`, { textContent: track.hint }));
       for (const clip of clips) clipBlock(clip, row);
       row.addEventListener("dragover", (event) => {
         if (![...event.dataTransfer.types].some((type) => type === ASSET || type === "Files")) return;
@@ -272,17 +273,17 @@ export function timeline(actions) {
     pps = model.zoom || (wide - 70) / (total() + lead);
     const keep = scroll.scrollLeft;
     labels.replaceChildren(element("div", "height:24px;border-bottom:1px solid #fff2"), ...TRACKS.map((track) => {
-      const cell = element("div", `height:${track.height}px;box-sizing:border-box;border-bottom:1px solid #ffffff14;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:0 8px;font:600 11px sans-serif`);
+      const cell = element("div", `height:${track.height}px;box-sizing:border-box;border-bottom:1px solid #ffffff14;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:0 8px;font:600 12px sans-serif`);
       cell.append(element("span", "", { textContent: track.label }));
       if (track.kind) {
-        const add = element("button", "font:11px sans-serif;cursor:pointer;background:#ffffff14;color:inherit;border:1px solid #fff3;border-radius:4px;padding:1px 7px", { type: "button", textContent: "+ add", title: "Pick a file and put it at the playhead" });
+        const add = element("button", "font:12px sans-serif;cursor:pointer;background:#ffffff14;color:inherit;border:1px solid #fff3;border-radius:4px;padding:1px 7px", { type: "button", textContent: "+ add", title: "Pick a file and put it at the playhead" });
         add.addEventListener("click", () => actions.pick(track.kind, model.playhead));
         cell.append(add);
       }
       return cell;
     }));
     canvas.style.width = `${x(total()) + 60}px`;
-    canvas.replaceChildren(ruler(), ...TRACKS.map(lane), head);
+    keepFocus(canvas, () => canvas.replaceChildren(ruler(), ...TRACKS.map(lane), head));
     scroll.scrollLeft = keep;
     cursor(model.playhead);
   }

@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { graphOf, inGraph, onScreen } from "./samuraiforge_runs.js";
 
 // The Preview node: one viewer for the passes of a run. Each saved pass (first pass, final, full size when the final is downscaled) is a button;
 // a second one can be laid over it and the mouse wipes between the two, videos playing in step.
@@ -9,10 +10,10 @@ const LIVE = "live";
 const BUTTON = "padding:3px 9px;border-radius:4px;border:1px solid #555;background:#222;color:#ddd;font-size:12px;cursor:pointer";
 const PICKED = "padding:3px 9px;border-radius:4px;border:1px solid #9bd4ff;background:#2d6da3;color:#fff;font-size:12px;cursor:pointer;font-weight:600";
 const LAYER = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
-const TAG = "position:absolute;top:6px;padding:1px 6px;font-size:11px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff;pointer-events:none;z-index:3";
+const TAG = "position:absolute;top:6px;padding:1px 6px;font-size:12px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff;pointer-events:none;z-index:3";
 
-// the prompts this page queued: live frames of anyone else's run are not shown here
-const ownRuns = new Set();
+// the run of this page that is going on: live frames of anyone else's run are not shown here
+let current = "", watching = [];
 const viewers = new Set();
 
 const fileURL = (view) => api.apiURL(`/view?filename=${encodeURIComponent(view.filename)}&type=${view.type}&subfolder=${encodeURIComponent(view.subfolder || "")}`);
@@ -212,32 +213,36 @@ async function poll() {
   if (polling) return;
   polling = true;
   let stamp = "";
-  while (polling) {
-    try {
+  while (current) {
+    const shown = watching.filter((viewer) => onScreen(viewer.node));
+    if (shown.length) try {
       const reply = await api.fetchApi(`/samuraiforge/live.webp?t=${Date.now()}`, { cache: "no-store" });
       const time = reply.headers.get("X-Preview-Time") || "";
-      if (reply.status === 200 && ownRuns.has(reply.headers.get("X-Preview-Prompt")) && time !== stamp) {
+      if (reply.status === 200 && reply.headers.get("X-Preview-Prompt") === current && time !== stamp) {
         stamp = time;
         const blob = await reply.blob();
-        for (const viewer of viewers) viewer.frame(URL.createObjectURL(blob));
+        for (const viewer of shown) viewer.frame(URL.createObjectURL(blob));
       } else {
         reply.body?.cancel?.();
       }
     } catch { /* the server is restarting */ }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
+  polling = false;
 }
 
 app.registerExtension({
   name: "Samurai Forge.Viewer",
   setup() {
-    api.addEventListener("execution_start", ({ detail }) => {
-      ownRuns.add(detail.prompt_id);
-      const watching = [...viewers].filter((viewer) => app.graph.getNodeById(viewer.node.id) === viewer.node);
+    api.addEventListener("execution_start", async ({ detail }) => {
+      current = detail.prompt_id;
+      const graph = await graphOf(current);
+      if (current !== detail.prompt_id) return;
+      watching = [...viewers].filter((viewer) => inGraph(viewer.node, graph));
       for (const viewer of watching) viewer.started();
       if (watching.length) poll();
     });
-    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => { polling = false; });
+    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => { current = ""; });
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData.name !== PREVIEW) return;

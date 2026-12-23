@@ -5,6 +5,7 @@ import { createLibrary, thumb, nsfwShown, setNsfwShown, BLUR } from "./samuraifo
 import { PREFIX, ensureRole, upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { worksUI } from "./samuraiforge_works.js";
 import { chooseFrame, upload, uploadPicture } from "./samuraiforge_refs.js";
+import { onScreen } from "./samuraiforge_runs.js";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 function element(tag, props = {}) {
@@ -166,7 +167,7 @@ function seedPanel(node) {
   }
   box.append(head, list, used);
   // values change after a queue and nodes come and go without telling this one
-  const timer = setInterval(() => { if (node.graph) refresh(); }, 700);
+  const timer = setInterval(() => { if (onScreen(node)) refresh(); }, 700);
   const removed = node.onRemoved;
   node.onRemoved = function () { clearInterval(timer); return removed?.apply(this, arguments); };
   refresh();

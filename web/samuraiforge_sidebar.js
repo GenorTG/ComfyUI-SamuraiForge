@@ -144,7 +144,7 @@ function preview(root, files, start, onDeleted) {
     index = Math.min(index, files.length - 1);
     render();
   });
-  del.style.background = "#7a2a2a";
+  Object.assign(del.style, { background: "#7a2a2a", color: "#fff" });
   footer.append(caption, del, button("Close", close));
   backdrop.append(stage, footer);
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop || event.target === stage) close(); });
@@ -163,7 +163,7 @@ async function tagEditor(root, file, state, refresh) {
   const nsfwLabel = el("label", { display: "flex", gap: "6px", alignItems: "center" });
   nsfwLabel.append(nsfw, "NSFW");
   const row = el("div", { display: "flex", gap: "8px", justifyContent: "flex-end" });
-  const status = el("div", { fontSize: "11px", color: "#c88" });
+  const status = el("div", { fontSize: "12px", color: "#c88" });
   const close = () => backdrop.remove();
   const save = button("Save", async () => {
     try {
@@ -349,10 +349,10 @@ export function createPanel() {
         await finish(() => post("/samuraiforge/browser/delete-view", { ...view, dry_run: false, before: count.before }));
       } catch (error) { alert(error.message); }
     });
-    everything.style.background = "#a32020";
+    Object.assign(everything.style, { background: "#a32020", color: "#fff" });
     everything.style.fontWeight = "700";
     if (statePart.bulk) {
-      chosen.style.background = "#7a2a2a";
+      Object.assign(chosen.style, { background: "#7a2a2a", color: "#fff" });
       bar.append(chosen,
         button("Select all shown", () => { for (const file of data.files) statePart.selected.add(file.path); paint(); }),
         button("Clear", () => { statePart.selected.clear(); paint(); }),
@@ -383,9 +383,9 @@ export function createPanel() {
       thumb = el("img", { width: "100%", height: "100%", objectFit: "contain", display: "block" }, { src: thumbUrl(root, file.path), loading: "lazy", decoding: "async", fetchPriority: "low", alt: file.name });
       thumb.addEventListener("error", () => { if (!thumb.dataset.fallback) { thumb.dataset.fallback = "1"; thumb.src = fileUrl(root, file.path); } });
     } else if (file.kind === "video") {
-      // a video tile that fetched its file on load made a folder of large clips fill every browser connection; the first frame is fetched when the pointer reaches the tile
-      thumb = el("video", { width: "100%", height: "100%", objectFit: "contain", display: "block" }, { preload: "none", muted: true, playsInline: true });
-      thumbBox.addEventListener("mouseenter", () => { if (!thumb.src) { thumb.preload = "metadata"; thumb.src = `${fileUrl(root, file.path)}#t=0.1`; } }, { once: true });
+      thumb = el("img", { width: "100%", height: "100%", objectFit: "contain", display: "block" }, { src: thumbUrl(root, file.path), loading: "lazy", decoding: "async", fetchPriority: "low", alt: file.name });
+      // a video the server cannot read keeps the plain play sign
+      thumb.addEventListener("error", () => { thumb.style.visibility = "hidden"; });
     } else thumb = el("div", { fontSize: "26px" }, { textContent: file.kind === "audio" ? "🎵" : "📄" });
     if (file.meta?.nsfw) thumb.dataset.nsfw = "1";
     blur(thumb, file.meta, state[name]);
@@ -399,8 +399,8 @@ export function createPanel() {
       thumbBox.append(check);
       bulk.mark(file.path, (on) => { check.checked = on; card.style.outline = on ? "2px solid #e06060" : "none"; });
     }
-    if (file.kind === "video") thumbBox.append(el("span", { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "26px", pointerEvents: "none", textShadow: "0 1px 4px #000" }, { textContent: "▶" }));
-    if (file.meta?.nsfw) thumbBox.append(el("span", { position: "absolute", left: "3px", top: "3px", padding: "1px 4px", borderRadius: "3px", background: "#a33", color: "#fff", fontSize: "10px" }, { textContent: "NSFW" }));
+    if (file.kind === "video") thumbBox.append(el("span", { position: "absolute", inset: "0", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "26px", color: "#fff", pointerEvents: "none", textShadow: "0 1px 4px #000" }, { textContent: "▶" }));
+    if (file.meta?.nsfw) thumbBox.append(el("span", { position: "absolute", left: "3px", top: "3px", padding: "1px 4px", borderRadius: "3px", background: "#a33", color: "#fff", fontSize: "12px" }, { textContent: "NSFW" }));
     // hover: the facts about the file, measured from the media itself when it loads
     const hoverInfo = async () => {
       const lines = [file.name, `${size(file.size)} · ${date(file.mtime)}`];
@@ -435,7 +435,7 @@ export function createPanel() {
     };
     thumbBox.addEventListener("mouseenter", async () => {
       dropHover();
-      const hover = el("div", { position: "fixed", zIndex: 10020, maxWidth: "260px", padding: "6px 8px", borderRadius: "5px", background: "#10161b", border: "1px solid #46545f", color: "#dbe6ee", font: "11px sans-serif", lineHeight: "1.45", pointerEvents: "none", whiteSpace: "pre-wrap", overflowWrap: "anywhere", boxShadow: "0 6px 18px #000a" });
+      const hover = el("div", { position: "fixed", zIndex: 10020, maxWidth: "260px", padding: "6px 8px", borderRadius: "5px", background: "#10161b", border: "1px solid #46545f", color: "#dbe6ee", font: "12px sans-serif", lineHeight: "1.45", pointerEvents: "none", whiteSpace: "pre-wrap", overflowWrap: "anywhere", boxShadow: "0 6px 18px #000a" });
       assetHover = hover;
       document.body.append(hover);
       const area = thumbBox.getBoundingClientRect();
@@ -447,17 +447,17 @@ export function createPanel() {
     });
     thumbBox.addEventListener("pointerleave", dropHover);
     card.append(thumbBox, el("div", { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: "600" }, { textContent: file.name, title: file.path }));
-    card.append(el("div", { opacity: ".6", fontSize: "10px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: `${size(file.size)} · ${date(file.mtime)}` }));
-    if (file.meta?.tags?.length) card.append(el("div", { opacity: ".8", fontSize: "10px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#8bc" }, { textContent: file.meta.tags.join(", "), title: file.meta.tags.join(", ") }));
+    card.append(el("div", { opacity: ".6", fontSize: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: `${size(file.size)} · ${date(file.mtime)}` }));
+    if (file.meta?.tags?.length) card.append(el("div", { opacity: ".8", fontSize: "12px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#8bc" }, { textContent: file.meta.tags.join(", "), title: file.meta.tags.join(", ") }));
     if (inputs && (file.meta?.description || file.meta?.tags?.length)) {
-      const note = el("div", { opacity: ".75", fontSize: "10px", maxHeight: "40px", overflow: "hidden" }, { textContent: file.meta.description || "", title: file.meta.description || "" });
+      const note = el("div", { opacity: ".75", fontSize: "12px", maxHeight: "40px", overflow: "hidden" }, { textContent: file.meta.description || "", title: file.meta.description || "" });
       card.append(note);
     }
     const del = button("Delete", async () => { if (await remove(root, file)) refresh(name); });
-    del.style.background = "#7a2a2a";
+    Object.assign(del.style, { background: "#7a2a2a", color: "#fff" });
     if (!inputs) card.append(del);
     if (inputs) {
-      const status = el("div", { fontSize: "10px", opacity: ".75", overflowWrap: "anywhere" });
+      const status = el("div", { fontSize: "12px", opacity: ".75", overflowWrap: "anywhere" });
       const tools = el("div", { display: "flex", gap: "3px", flexWrap: "wrap" });
       tools.append(button("Rename", async () => {
         const nameValue = prompt("New file name", file.name);
@@ -476,7 +476,7 @@ export function createPanel() {
   function templateView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
     const note = el("div", { opacity: ".65" }, { textContent: "Dry starting graphs: pick a model file and enter your own prompt." });
-    const status = el("div", { fontSize: "11px", color: "#8bc" });
+    const status = el("div", { fontSize: "12px", color: "#8bc" });
     const groups = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
     const pick = async (template) => {
       status.textContent = `Loading ${template.title}…`;
@@ -506,11 +506,11 @@ export function createPanel() {
 
   function previewView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
-    const status = el("div", { fontSize: "11px", color: "#8bc", whiteSpace: "pre-wrap", textContent: livePreview.status });
+    const status = el("div", { fontSize: "12px", color: "#8bc", whiteSpace: "pre-wrap" }, { textContent: livePreview.status });
     const stage = el("div", { flex: "1", minHeight: "260px", display: "flex", alignItems: "center", justifyContent: "center", background: "#000", border: "1px solid var(--border-color, #444)", borderRadius: "5px", overflow: "hidden" });
     const frame = el("img", { width: "100%", height: "auto", maxHeight: `${livePreview.height}px`, objectFit: "contain", display: "none", background: "#000" }, { alt: "Live preview of the running generation" });
     stage.append(frame);
-    const heightRow = el("label", { display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", opacity: ".8", flex: "none" });
+    const heightRow = el("label", { display: "flex", gap: "6px", alignItems: "center", fontSize: "12px", opacity: ".8", flex: "none" });
     const height = el("input", { flex: "1" }, { type: "range", min: 200, max: 900, step: 50, value: livePreview.height, title: "Preview height" });
     height.addEventListener("input", () => {
       livePreview.height = Number(height.value);
@@ -518,7 +518,7 @@ export function createPanel() {
       frame.style.maxHeight = `${livePreview.height}px`;
     });
     heightRow.append("Preview height", height);
-    view.append(el("div", { opacity: ".65", textContent: "The running generation as it samples, also when another browser or a test script queued it. Frames play at the preview fps from the Live preview node." }), status, stage, heightRow);
+    view.append(el("div", { opacity: ".75" }, { textContent: "The running generation as it samples, also when another browser or a test script queued it. Frames play at the preview fps from the Live preview node." }), status, stage, heightRow);
     view.dataset.replace = "1";
     view.status = status;
     view.frame = frame;
@@ -528,8 +528,8 @@ export function createPanel() {
 
   function lorasView() {
     const view = el("div", { display: "flex", flexDirection: "column", gap: "8px" });
-    const status = el("div", { fontSize: "11px", color: "#e0a", whiteSpace: "pre-wrap" });
-    const note = el("div", { opacity: ".6", fontSize: "11px" }, { textContent: "LoRAs the writer may add by itself when the scene fits. The name is the file, the entry lives next to it, and nothing is offered unless the switch is on." });
+    const status = el("div", { fontSize: "12px", color: "#e0a", whiteSpace: "pre-wrap" });
+    const note = el("div", { opacity: ".6", fontSize: "12px" }, { textContent: "LoRAs the writer may add by itself when the scene fits. The name is the file, the entry lives next to it, and nothing is offered unless the switch is on." });
     const bar = el("div", { display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" });
     const family = el("select", FIELD);
     const search = el("input", { ...FIELD, flex: "1 1 90px", minWidth: "0" }, { type: "search", placeholder: "filter these" });
@@ -546,13 +546,13 @@ export function createPanel() {
     picker.append(pickerBar, pickList);
 
     const bulk = el("div", { display: "none", gap: "6px", alignItems: "center", flexWrap: "wrap", padding: "5px 7px", borderRadius: "7px", background: "#26405a", border: "1px solid #3f6383" });
-    const count = el("div", { fontSize: "11px", opacity: ".8", flex: "1 1 auto" });
+    const count = el("div", { fontSize: "12px", opacity: ".8", flex: "1 1 auto" });
     const bulkOn = button("Offer", () => bulkAction("enable"));
     const bulkOff = button("Withdraw", () => bulkAction("disable"));
     const bulkDel = button("Delete", () => bulkAction("delete"));
     bulk.append(count, bulkOn, bulkOff, bulkDel);
 
-    const line = el("div", { display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", opacity: ".75" });
+    const line = el("div", { display: "flex", gap: "6px", alignItems: "center", fontSize: "12px", opacity: ".75" });
     const all = el("input", {}, { type: "checkbox", title: "Select every shown entry" });
     const totals = el("div", { flex: "1 1 auto" });
     line.append(all, totals);
@@ -610,7 +610,7 @@ export function createPanel() {
         const chip = el("span", { font: "10px sans-serif", padding: "1px 6px", borderRadius: "10px", background: "#2b3f52", color: "#bfe0f8", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: word });
         row.append(chip);
       }
-      if (words.length > 8) row.append(el("span", { opacity: ".6", fontSize: "10px" }, { textContent: `+${words.length - 8}` }));
+      if (words.length > 8) row.append(el("span", { opacity: ".6", fontSize: "12px" }, { textContent: `+${words.length - 8}` }));
       return row;
     }
 
@@ -625,12 +625,12 @@ export function createPanel() {
       const numbers = el("div", { display: "flex", gap: "6px", alignItems: "center" });
       const strength = el("input", FIELD, { type: "number", step: "0.05", min: "-2", max: "2", value: entry.strength ?? 0.8, style: "width:64px" });
       const clip = el("input", FIELD, { type: "number", step: "0.05", min: "-2", max: "2", value: entry.clip ?? entry.strength ?? 0.8, style: "width:64px" });
-      numbers.append(el("span", { fontSize: "10px", opacity: ".7" }, { textContent: "strength" }), strength, el("span", { fontSize: "10px", opacity: ".7" }, { textContent: "clip" }), clip);
+      numbers.append(el("span", { fontSize: "12px", opacity: ".7" }, { textContent: "strength" }), strength, el("span", { fontSize: "12px", opacity: ".7" }, { textContent: "clip" }), clip);
       const actions = el("div", { display: "flex", gap: "4px", justifyContent: "flex-end" });
       actions.append(button("Cancel", () => { open = ""; load(); }),
                      button("Save", () => save({ file: entry.file, does: does.value, triggers: triggers.value, triggers_source: source.value,
                                                   when: when.value, strength: Number(strength.value), clip: Number(clip.value), enabled: entry.enabled === true })));
-      form.append(el("div", { fontSize: "10px", opacity: ".7", overflowWrap: "anywhere" }, { textContent: entry.file }),
+      form.append(el("div", { fontSize: "12px", opacity: ".7", overflowWrap: "anywhere" }, { textContent: entry.file }),
                   does, triggers, source, when, numbers, actions);
       return form;
     }
@@ -644,15 +644,15 @@ export function createPanel() {
       head.append(pick, title, switchButton(entry));
       box.append(head);
       if (open === entry.file) { box.append(editorFor(entry)); return box; }
-      if (entry.does) box.append(el("div", { fontSize: "11px", lineHeight: "1.35", opacity: ".85", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "3", WebkitBoxOrient: "vertical" }, { textContent: entry.does }));
+      if (entry.does) box.append(el("div", { fontSize: "12px", lineHeight: "1.35", opacity: ".85", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "3", WebkitBoxOrient: "vertical" }, { textContent: entry.does }));
       const chips = chipRow(entry);
       if (chips) box.append(chips);
-      if (entry.when) box.append(el("div", { fontSize: "10px", opacity: ".7", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical" }, { textContent: `When ${entry.when}` }));
+      if (entry.when) box.append(el("div", { fontSize: "12px", opacity: ".7", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: "2", WebkitBoxOrient: "vertical" }, { textContent: `When ${entry.when}` }));
       const foot = el("div", { display: "flex", gap: "4px", alignItems: "center", marginTop: "auto" });
       const where = el("div", { flex: "1 1 auto", minWidth: "0", font: "9px monospace", opacity: ".45", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }, { textContent: entry.folder || entry.file, title: entry.file });
-      const edit = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "10px" }, { type: "button", textContent: "Edit" });
+      const edit = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "12px" }, { type: "button", textContent: "Edit" });
       edit.addEventListener("click", () => { open = entry.file; load(); });
-      const del = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "10px" }, { type: "button", textContent: "✕", title: "Delete this entry" });
+      const del = el("button", { ...BUTTON, padding: "2px 7px", fontSize: "12px" }, { type: "button", textContent: "✕", title: "Delete this entry" });
       del.addEventListener("click", () => { chosen.clear(); chosen.add(entry.file); bulkAction("delete"); });
       foot.append(where, edit, del);
       box.append(foot);
@@ -669,9 +669,9 @@ export function createPanel() {
       pickList.replaceChildren();
       const needle = pickQuery.trim().toLowerCase();
       const rows = (data.available || []).filter((item) => !needle || `${item.name} ${item.folder}`.toLowerCase().includes(needle));
-      if (!rows.length) pickList.append(el("div", { fontSize: "11px", opacity: ".6" }, { textContent: data.available.length ? "Nothing matches." : "Every LoRA in this family already has an entry." }));
+      if (!rows.length) pickList.append(el("div", { fontSize: "12px", opacity: ".6" }, { textContent: data.available.length ? "Nothing matches." : "Every LoRA in this family already has an entry." }));
       for (const item of rows) {
-        const label = el("label", { display: "flex", gap: "6px", alignItems: "center", fontSize: "11px", padding: "2px 3px", borderRadius: "5px", cursor: "pointer" });
+        const label = el("label", { display: "flex", gap: "6px", alignItems: "center", fontSize: "12px", padding: "2px 3px", borderRadius: "5px", cursor: "pointer" });
         const box = el("input", {}, { type: "checkbox", checked: picked.has(item.file) });
         box.addEventListener("change", () => { if (box.checked) picked.add(item.file); else picked.delete(item.file); pickAdd.textContent = picked.size ? `Add ${picked.size}` : "Add selected"; });
         label.append(box, el("span", { flex: "1 1 auto", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, { textContent: item.name, title: item.file }),
@@ -709,7 +709,7 @@ export function createPanel() {
         shown = data.entries.filter((entry) => !query || `${entry.name} ${entry.file} ${entry.does} ${entry.when} ${entry.triggers}`.toLowerCase().includes(query));
         totals.textContent = `${data.entries.length} entr${data.entries.length === 1 ? "y" : "ies"}, ${data.entries.filter((entry) => entry.enabled).length} offered`;
         list.replaceChildren();
-        if (!shown.length) list.append(el("div", { gridColumn: "1/-1", fontSize: "11px", opacity: ".6" }, { textContent: data.entries.length ? "Nothing matches the filter." : "No entries for this family yet. Use + Add LoRAs." }));
+        if (!shown.length) list.append(el("div", { gridColumn: "1/-1", fontSize: "12px", opacity: ".6" }, { textContent: data.entries.length ? "Nothing matches the filter." : "No entries for this family yet. Use + Add LoRAs." }));
         for (const entry of shown) list.append(card(entry));
         paintBulk();
         paintPicker();
@@ -740,7 +740,7 @@ export function createPanel() {
   views.api = profilesView();
   views.settings = settingsView();
   for (const view of [views.outputs, views.inputs]) {
-    view.status = el("div", { fontSize: "11px", color: "#c88" });
+    view.status = el("div", { fontSize: "12px", color: "#c88" });
     body.append(view);
   }
   views.loras = lorasView();
@@ -781,9 +781,12 @@ function clearLiveFrame() {
   view.frame.style.display = "none";
 }
 
+// the panel leaves the page when the sidebar closes
+const liveShown = () => Boolean(liveView?.isConnected) && liveView.style.display !== "none" && !document.hidden;
+
 async function pullLive() {
   const view = liveView;
-  if (!view || view.style.display === "none" || livePreview.busy) return;
+  if (!liveShown() || livePreview.busy) return;
   if (!livePreview.active) { clearLiveFrame(); return; }
   livePreview.busy = true;
   liveAbort = new AbortController();
@@ -827,6 +830,7 @@ function registerLive() {
   // the status events above reach the page that queued the run; the queue is public, so poll it
   // for the same state when someone else started the run
   const poll = async () => {
+    if (!liveShown()) return;
     try {
       const queue = await (await api.fetchApi("/queue")).json();
       const running = queue.queue_running?.length || 0, pending = queue.queue_pending?.length || 0;

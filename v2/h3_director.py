@@ -558,7 +558,7 @@ class H3Director(io.ComfyNode):
             plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
             pipe = fill_blanks(pipe, referenced, planned)
             if node_id is not None:
-                PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story}, PromptServer.instance.client_id)
+                PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story, "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:
@@ -586,12 +586,13 @@ class H3Director(io.ComfyNode):
             return io.NodeOutput(evolve(pipe, artifacts={"sequence_report": report}), None, None, "\n\n".join(report),
                                  ui={"samuraiforge_prompts": [entry["artifacts"]["text"] for entry in prompts]})
         # the first pass is decoded and kept only when a First Pass Preview node is there to show it
-        keep_first = any(entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)
-                         for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values())
-        result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], keep_first, resume, writer_model, run["run_name"],
+        shown = next((entry["inputs"] for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values()
+                      if entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)), None)
+        result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], shown is not None, resume, writer_model, run["run_name"],
                                                      run["review"], automatic and auto.get("ask_prompts", False), progress_text=False,
                                                      chat_check=auto["script"].strip() if automatic and auto.get("chat_check") else "", joined=clips,
-                                                     first_pass_files=run.get("first_pass_files", False)).args
+                                                     first_pass_files=run.get("first_pass_files", False),
+                                                     first_pass_decoder=shown and shown.get("decode_with")).args
         audio = lay_over(audio, clips, load, replayed)
         result = evolve(result, artifacts={"audio": audio})
         if edit_source is not None and edit_source.get("keep"):

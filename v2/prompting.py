@@ -2434,7 +2434,5 @@ NODE_CLASS_MAPPINGS = {
     "SAMURAI_V2_H3_PROMPT": H3Prompt,
     "SAMURAI_V2_H3_PROMPT_WRITER": H3PromptWriter,
 }
-NODE_DISPLAY_NAME_MAPPINGS = {
-    key: "Samurai Forge V2 · " + name for key, name in zip(NODE_CLASS_MAPPINGS,
-        ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer"), strict=True)
-}
+NODE_DISPLAY_NAME_MAPPINGS = dict(zip(NODE_CLASS_MAPPINGS,
+    ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer"), strict=True))

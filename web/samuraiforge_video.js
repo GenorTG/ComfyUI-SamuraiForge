@@ -1,4 +1,5 @@
 import { app } from "../../scripts/app.js";
+import { onScreen } from "./samuraiforge_runs.js";
 
 // Save Video: ComfyUI shows the saved video itself; here are its facts (size, frames, codec) under it and the show / loop / autoplay switches
 const NODES = ["SAMURAI_SaveVideo"];
@@ -96,7 +97,7 @@ app.registerExtension({
         widget.callback = function () { const answer = callback?.apply(this, arguments); apply(node); return answer; };
       }
       // the player appears some time after the result, with no event of its own
-      const timer = setInterval(() => apply(node), 300);
+      const timer = setInterval(() => { if (onScreen(node)) apply(node); }, 300);
       const removed = node.onRemoved;
       node.onRemoved = function () { clearInterval(timer); return removed?.apply(this, arguments); };
       return result;

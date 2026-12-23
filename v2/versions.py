@@ -3,6 +3,7 @@
 Run Inspect records them. They live in `models/SamuraiForge/versions`, encrypted like works and chats, as two files each: a
 small card for the list (thumbnail, model, LoRAs, seed) and the workflow with its run report.
 """
+import asyncio
 import base64
 import io as streams
 import json
@@ -32,7 +33,7 @@ def _file(key, kind):
 
 
 def _write(target, data):
-    target.write_text(hide(base64.b64encode(zlib.compress(json.dumps(data).encode())).decode()), encoding="utf-8")
+    data_store.write_text(target, hide(base64.b64encode(zlib.compress(json.dumps(data).encode())).decode()))
 
 
 def _read(target):
@@ -99,7 +100,7 @@ routes = PromptServer.instance.routes
 async def versions_list(request):
     key = request.query.get("id")
     try:
-        return web.json_response(_read(_file(key, "version")) if key else {"versions": listing()})
+        return web.json_response(await asyncio.to_thread(_read, _file(key, "version")) if key else {"versions": await asyncio.to_thread(listing)})
     except (ValueError, FileNotFoundError):
         return web.json_response({"error": "That version is gone."}, status=404)
 

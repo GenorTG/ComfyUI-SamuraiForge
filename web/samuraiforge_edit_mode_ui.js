@@ -1,6 +1,8 @@
 // The edit picks belong inside the Prompt node's own panel: native widgets would sit under it and overlap.
 import { app } from "../../scripts/app.js";
 import { watchDescription } from "./samuraiforge_refs.js";
+import { onScreen } from "./samuraiforge_runs.js";
+import { FIELD as BASE } from "./samuraiforge_theme.js";
 
 const PROMPT_NODES = ["SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_H3_PROMPT"];
 const MODEL_NODES = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_H3_MODEL"];
@@ -11,7 +13,7 @@ const MODES = {
 };
 // the stored value stays stable; the menu says what the mode really does
 const MODE_LABELS = { "two people": "two people into new scene" };
-const FIELD = "flex:1 1 110px;min-width:0;background:var(--comfy-input-bg,#0f1419);color:var(--input-text,#e7eef5);border:1px solid #3b4a56;border-radius:4px;padding:3px 5px;font:11px sans-serif";
+const FIELD = `${BASE};flex:1 1 110px`;
 
 // how many pictures a job uses; the others take all. Same numbers as EDIT_REFS in v2/contracts.py
 const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
@@ -85,7 +87,7 @@ function upstreamReferences(node) {
 
 function attachReferences(node, row) {
   const box = element("div", {}, "display:none;flex-direction:column;gap:3px;padding:2px 0");
-  const title = element("span", { textContent: "What each picture is for" }, "font-size:11px;opacity:.7");
+  const title = element("span", { textContent: "What each picture is for" }, "font-size:12px;opacity:.7");
   box.append(title);
   const lines = element("div", {}, "display:flex;flex-direction:column;gap:3px");
   box.append(lines);
@@ -117,7 +119,7 @@ function attachReferences(node, row) {
     box.dataset.count = String(images.length);
     lines.replaceChildren();
     images.forEach((item, index) => {
-      const line = element("label", {}, "display:flex;gap:5px;align-items:flex-start;font-size:11px");
+      const line = element("label", {}, "display:flex;gap:5px;align-items:flex-start;font-size:12px");
       const slot = String(item.slot || "").toLowerCase();
       const tag = family === "krea2"
         ? (slot === "b" ? "Picture B" : slot === "a" ? "Picture A" : index === 0 ? "Picture A" : "Picture B")
@@ -146,7 +148,6 @@ function attachReferences(node, row) {
     node.samuraiforgeRefit?.();
   };
   node.samuraiforgeReferencePaint = paint;
-  setInterval(paint, 1500);
   if (!window.samuraiforgeReferenceHook) {
     window.samuraiforgeReferenceHook = true;
     window.addEventListener("samuraiforge:references", () => {
@@ -167,7 +168,7 @@ function attachPrompt(node) {
   const column = host.element.querySelector("div") || host.element;
   node.samuraiforgeEditPanel = true;
   const row = element("div", {}, "display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:2px 0");
-  const label = element("span", { textContent: "Edit" }, "font-size:11px;opacity:.7;flex:0 0 auto");
+  const label = element("span", { textContent: "Edit" }, "font-size:12px;opacity:.7;flex:0 0 auto");
   // the job is stored on the Model node, which runs first; this menu is only its handle where you write the prompt
   const mode = element("select", { title: "What this edit does (kept on the Model node). The output frame is set on Format: 'closest to input' fits picture A." }, FIELD);
   row.append(label, mode);
@@ -204,7 +205,10 @@ function attachPrompt(node) {
     return result;
   };
   setTimeout(() => node.samuraiforgeEditPaint?.(), 300);
-  setInterval(() => node.samuraiforgeEditPaint?.(), 1500);
+  // paints the references too
+  const timer = setInterval(() => { if (onScreen(node)) node.samuraiforgeEditPaint(); }, 1500);
+  const removed = node.onRemoved;
+  node.onRemoved = function () { clearInterval(timer); return removed?.apply(this, arguments); };
 }
 
 app.registerExtension({
