@@ -891,11 +891,16 @@ const TOOLS = {
     anywhere: true, use: '{"tool":"find_files","search":"beach","kind":"image","show":true}', about: 'search the input folder by what is in the pictures: the tags and descriptions a vision model or the user gave them, and the file names. Use plain words for what must be visible ("woman red dress beach"); the best matches come first, an empty search lists the newest. "folder":"output" searches the finished pictures and videos instead. "show":true also gives you small pictures of the first twelve, numbered, to choose by eye; "page":2 gives the next ones. Look at the one you choose with look_at before you use it',
     async run(changes, { search = "", kind = "all", folder = "input", show = false, page = 1 }) {
       const root = folder === "output" ? "output" : "input", most = show ? 12 : 25, from = (Math.max(1, Number(page) || 1) - 1) * most;
-      const all = await findFiles(root, search, show ? "image" : kind), files = all.slice(from, from + most);
+      const found = await findFiles(root, search, show ? "image" : kind);
+      // a name only one file is tagged with is that file: it comes first and is said to be the one
+      const named = (String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word))
+        .map((word) => [word, found.filter((file) => (file.meta?.tags || []).some((tag) => String(tag).toLowerCase() === word))]).filter(([, tagged]) => tagged.length === 1);
+      const all = [...new Set([...named.map(([, tagged]) => tagged[0]), ...found])], files = all.slice(from, from + most);
+      const sure = named.map(([word, tagged]) => `\nOnly ${tagged[0].path} has the tag "${word}": it is the one meant by that name. Take it without looking through the others.`).join("");
       const text = files.map((file, index) => `${show ? `${index + 1}. ` : ""}${file.path}${root === "output" ? " [output]" : ""}${noted(file) ? `: ${noted(file)}` : ""}`).join("\n") || "Nothing found.";
       const blind = search && root === "input" && kind !== "video" && kind !== "audio" ? (await untagged()).length : 0;
       const hint = blind ? `\n(${blind} picture${blind === 1 ? " has" : "s have"} no tags yet and can only be found by file name: look through the newest with an empty search and "show":true${files.length ? " if none of these fit" : ""}, or tell the user that you can tag them with tag_files.)` : "";
-      return { text: `${text}${all.length > from + most ? `\n(${all.length - from - most} more; "page":${Math.max(1, Number(page) || 1) + 1})` : ""}${hint}`, shown: `Found ${all.length} file${all.length === 1 ? "" : "s"}${search ? ` for “${search}”` : ""}.`, ...(show && files.length ? { picture: await sheet(files, root) } : {}) };
+      return { text: `${text}${sure}${all.length > from + most ? `\n(${all.length - from - most} more; "page":${Math.max(1, Number(page) || 1) + 1})` : ""}${hint}`, shown: `Found ${all.length} file${all.length === 1 ? "" : "s"}${search ? ` for “${search}”` : ""}.`, ...(show && files.length ? { picture: await sheet(files, root) } : {}) };
     },
   },
   look_at: {

@@ -120,7 +120,8 @@ function buildChat() {
   const status = element("div", "font-size:11px;color:#9fc7e4;min-height:14px;flex:1;min-width:0;overflow-wrap:anywhere"), foot = element("div", "display:flex;gap:6px;align-items:flex-start");
   const again = small("↻ Retry", "Answer your last message again, with the model and switches set now. The old answer goes, and what it changed in the workflow is taken back first.", "display:none;font-size:11px;padding:3px 8px");
   const judge = small("Check result", "On: your next message takes this workflow's newest finished picture or video along, with the prompt it was made from and the references, and asks what came out well and what to change. Write what you want looked at, or send it empty.", "font-size:11px;padding:3px 8px");
-  foot.append(status, judge, again);
+  const go = small("▶ Resume", "Go on with the work you stopped, from where it was. What it already changed stays.", "display:none;font-size:11px;padding:3px 8px");
+  foot.append(status, judge, go, again);
   const tray = element("div", "display:none;gap:4px;flex-wrap:wrap");
   const input = element("textarea", `${BOX};flex:1;min-width:0;resize:vertical;min-height:58px`, { placeholder: "Ask anything. Enter sends, Shift+Enter makes a new line.", rows: 3 });
   const picker = element("input", "display:none", { type: "file", accept: "image/*,video/*", multiple: true });
@@ -144,7 +145,7 @@ function buildChat() {
   new ResizeObserver(() => { if (stick) list.scrollTop = list.scrollHeight; }).observe(list);
 
   const lastAsk = () => chat.messages.findLastIndex((message) => message.role === "user" && !message.kind);
-  const offerRetry = () => { judge.style.display = busy || chat.task === "loras" ? "none" : ""; again.style.display = !busy && chat.task !== "loras" && lastAsk() >= 0 ? "" : "none"; };
+  const offerRetry = () => { judge.style.display = busy || chat.task === "loras" ? "none" : ""; again.style.display = !busy && chat.task !== "loras" && lastAsk() >= 0 ? "" : "none"; go.style.display = !busy && chat.paused && lastAsk() >= 0 ? "" : "none"; };
 
   function bubble(message) {
     const mine = message.role === "user" && !message.kind;
@@ -443,7 +444,7 @@ function buildChat() {
   }
 
   /** Answers a message. `judged` marks one that shows a finished result; what it was made from is not a request. */
-  async function ask(text, { pictures = [], videos, shown, judged } = {}) {
+  async function ask(text, { pictures = [], videos, shown, judged, resumed } = {}) {
     await line;
     if (busy) return;
     // a word to the checker starts a chat of its own: the next check writes the old one anew
@@ -452,7 +453,9 @@ function buildChat() {
     if (!here.messages.length) list.replaceChildren();
     if (here.task === "workflow") here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
-    add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
+    if (resumed) add({ role: "user", kind: "action", text: "[The user stopped you in the middle and now has you go on. Everything above was done and stays as it is; read the workflow as it is now, then do only what the request still lacks.]", shown: "▶ Resumed" }, here);
+    else add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
+    here.paused = false;
     busy = controller;
     if (judged) text = JUDGE;
     altered = changes;
@@ -463,7 +466,7 @@ function buildChat() {
     let note = "", nudged = false, told = 0, started = false, last = "";
     // the answer to its questions goes on with the request they were about
     const before = here.messages.slice(0, -1), question = before.findLast((message) => message.role === "assistant"), earlier = before.findLast((message) => message.role === "user" && !message.kind);
-    const working = here.task === "workflow", answers = Boolean(question?.asks && earlier), asking = working && askFirst.box.checked && !answers;
+    const working = here.task === "workflow", answers = Boolean(question?.asks && earlier) && !resumed, asking = working && askFirst.box.checked && !answers;
     // "yes, go" means the changes here, not the run
     if (answers) text = `${earlier.text}\n${text.replace(/\bgo\b( ahead| on| for it)?[.! ]*$/i, "").trim() || "yes"}`;
     try {
@@ -541,10 +544,16 @@ function buildChat() {
         }
         await save(here);
         if (queued) { if (!queued.note) awaiting = here; note = queued.note || "The run is queued; its result shows here."; break; }
-        if (step === MAX_STEPS - 1) note = "Stopped after many steps. Say “go on” to continue.";
+        if (step === MAX_STEPS - 1) { note = "Paused after many steps. Resume goes on."; here.paused = true; }
       }
     } catch (error) {
       note = error.name === "AbortError" ? "Stopped." : error.name === "Done" ? "" : error.message;
+      if (error.name === "AbortError" && here.task !== "loras") {
+        // the half-written answer goes; what was done before it stays, and Resume goes on from there
+        if (here.messages[here.messages.length - 1]?.role === "assistant") here.messages.pop();
+        here.paused = true;
+        note = "Paused. Resume goes on from here; a new message starts something else.";
+      }
     }
     // a scene, work or workflow it started is saved with what it put in
     try { await changes.keep(); } catch (error) { note ||= `Not saved: ${error.message}`; }
@@ -817,6 +826,11 @@ function buildChat() {
 
   send.addEventListener("click", submit);
   again.addEventListener("click", retry);
+  go.addEventListener("click", async () => {
+    await line;
+    const asked = chat.messages[lastAsk()];
+    if (!busy && asked) await ask(asked.text, { judged: asked.judged, resumed: true });
+  });
   judge.addEventListener("click", toggleJudge);
   input.addEventListener("keydown", (event) => {
     event.stopPropagation();
