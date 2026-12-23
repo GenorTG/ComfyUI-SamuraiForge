@@ -102,7 +102,7 @@ Anima: anime and illustration, prompted with lowercase Danbooru tags, separated 
 A good idea for it: name the character type or the known character and series, then hair, eyes, outfit piece by piece, expression, pose, hands, framing, place, light, and the anime look wanted. Short concrete things that can each become a tag; no story and no feelings that cannot be seen.
 
 === moss_image
-MOSS Image: follows long, ordered descriptions closely. Size about 1 megapixel.
+MOSS Image: follows long, ordered descriptions closely. Size 2 megapixels; 1 megapixel for an anime model such as Hassaku MOSS.
 A good idea for it: the order counts, so give the subject, then pose and hands, clothes, place, light, camera. It can hold many exact details, who stands left or right of what, and lettering in quotes.
 
 === moss_image edit

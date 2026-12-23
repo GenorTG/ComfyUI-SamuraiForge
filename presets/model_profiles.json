@@ -66,6 +66,32 @@
   },
   "second_stage": "tested: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
  },
+ "snofsmossv1 1a sft": {
+  "label": "SNOFS Moss 1.1a SFT",
+  "source": "maker's Civitai page: ER SDE + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the maker's showcase pictures",
+  "settings": {
+   "steps": 50,
+   "cfg": 3.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+ },
+ "hassakumoss3": {
+  "label": "Hassaku MOSS v0.3 (anime)",
+  "source": "maker's Civitai page: 40-50 steps, CFG 3-5, 832x1216, prompt starts with masterpiece, negative worst quality, jpeg artifacts, blurry; euler + sgm_uniform, 48 steps and CFG 5 are from the maker's showcase pictures",
+  "settings": {
+   "steps": 48,
+   "cfg": 5.0,
+   "sampler_name": "euler",
+   "scheduler": "sgm_uniform",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+ },
  "animaika v51": {
   "label": "AnimaIka v51",
   "source": "v4.7 page (v51 not found): ER SDE + simple, 24 steps, CFG 3.5; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",

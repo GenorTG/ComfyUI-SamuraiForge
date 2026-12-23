@@ -97,12 +97,14 @@ for two people in a new scene, and keeps your own presets. Same models as Krea 2
 
 ### MOSS Image: text to image and edit (`V2_moss_t2i.json`, `V2_moss_edit.json`)
 
-Detailed pictures with strong prompt following. 25 steps, CFG 2.5, `er_sde` / `simple`, one sampling run
+Detailed pictures with strong prompt following. 50 steps, CFG 3.5, `er_sde` / `simple`, one sampling run
 straight at full size (2 MP): MOSS does worse with a split low-size run and refine, so the template has **Sampling
 Settings** `second stage` off. For edits, put the picture on **References** and say what changes; the MOSS edit LoRA downloads by
 itself.
 
-Models: a MOSS Image model such as Dirty-MossV3 (`diffusion_models`, [Civitai](https://civitai.com/models/3015644?modelVersionId=3511181)),
+Models: SNOFS Moss 1.1a SFT for photos (`diffusion_models`, [Civitai](https://civitai.com/models/3057904?modelVersionId=3517531))
+or Hassaku MOSS v0.3 for anime ([Civitai](https://civitai.com/models/3042737?modelVersionId=3519053): 48 steps, CFG 5, `euler` /
+`sgm_uniform`, 1 MP, prompt starting with `masterpiece`; picking it on **Model** sets the sampler values),
 Qwen3.5 9B text encoder (`text_encoders`, [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8)),
 `flux2-vae` (`vae`, [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors)).
 
