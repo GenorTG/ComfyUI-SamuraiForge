@@ -1640,15 +1640,13 @@ class ApiUnreachable(ValueError):
 
 
 class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
-    """Follows a redirect, but the key only goes on to the server it was given for."""
+    """Follows a redirect on the same host only: another server gets neither the key nor a request."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        request = super().redirect_request(req, fp, code, msg, headers, newurl)
         old, new = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
-        if request is not None and (old.hostname != new.hostname or (old.scheme, new.scheme) == ("https", "http")):
-            for name in ("Authorization", "X-api-key"):
-                request.remove_header(name)
-        return request
+        if old.hostname != new.hostname or (old.scheme, new.scheme) == ("https", "http"):
+            raise ValueError("[Samurai Forge] the API endpoint redirects to another address; enter that address itself if you trust it.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 _api_open = urllib.request.build_opener(_SameHostRedirects).open
@@ -1695,6 +1693,17 @@ def _streamed(response):
     return {"choices": [{"finish_reason": ended, "message": {"content": "".join(content), "reasoning_content": "".join(reasoning), "refusal": "".join(refusal)}}]}
 
 
+def _api_detail(exc):
+    """The API's own error message; any other reply is not repeated, so the endpoint cannot be used to read pages."""
+    try:
+        data = json.loads(exc.read().decode("utf-8", "replace"))
+    except ValueError:
+        return "the reply is not an API error"
+    data = data if isinstance(data, dict) else {}
+    error = data.get("error") or data.get("message") or data.get("detail") or "no message"
+    return str(error.get("message") or "no message" if isinstance(error, dict) else error)[:1200]
+
+
 def _api_post(url, kind, key, payload, timeout=900):
     """The endpoint's answer. A streamed request gives up after `timeout` seconds without a byte; a whole one only gets its answer at the end."""
     require_secure_url(url, key)
@@ -1714,7 +1723,7 @@ def _api_post(url, kind, key, payload, timeout=900):
         if target:
             return _api_post(target, kind, key, payload, timeout)
         # the server answered, so the endpoint is alive: the request or the key is wrong
-        detail = exc.read().decode("utf-8", "replace")[:1200]
+        detail = _api_detail(exc)
         raise (ApiBusy if exc.code in (429, 502, 503, 504) else ValueError)(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
         # a server that redirects hangs up on a large request before its answer can be read
@@ -1727,7 +1736,7 @@ def _api_post(url, kind, key, payload, timeout=900):
     try:
         data = json.loads(body)
     except ValueError as exc:
-        raise ValueError(f"[Samurai Forge] the API did not return JSON: {body[:500]}") from exc
+        raise ValueError("[Samurai Forge] the endpoint did not return JSON; check the address.") from exc
     if isinstance(data, dict) and data.get("error"):
         error = data["error"]
         message = error.get("message") if isinstance(error, dict) else error
@@ -1791,7 +1800,7 @@ def _api_models(url, key, kind):
         with _api_open(request, timeout=60) as response:
             data = json.loads(response.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", "replace")[:1200]
+        detail = _api_detail(exc)
         raise ValueError(f"[Samurai Forge] could not load models ({exc.code}): {detail}") from exc
     except urllib.error.URLError as exc:
         raise ValueError(f"[Samurai Forge] cannot reach the API endpoint: {exc.reason}") from exc

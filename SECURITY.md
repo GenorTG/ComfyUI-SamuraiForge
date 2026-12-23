@@ -21,7 +21,9 @@ Tailscale network. The pack is built so that the powerful parts stay on the mach
 
 The writer calls an HTTP endpoint only when the Prompt Writer's backend is set to `api`, and the sidebar
 chat only when an API profile is picked as its model. The address comes from the node or from the profile;
-the key comes from the profile. There is no telemetry, no usage reporting and no update check.
+the key comes from the profile. Addresses on this machine and the local network are allowed, because local model
+servers run there; link-local and cloud metadata addresses are refused. A redirect is followed on the same host
+only, and of a failed request only the API's own error message is shown, never the page that came back. There is no telemetry, no usage reporting and no update check.
 Models download from Hugging Face on first use.
 
 ## Chats

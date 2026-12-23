@@ -6,3 +6,5 @@ scripts/
 tests/
 tools/registry.py
 tools/workflows.py
+docs/REGISTRY.md
+docs/RELEASING.md

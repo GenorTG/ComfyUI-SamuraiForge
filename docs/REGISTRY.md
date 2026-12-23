@@ -94,6 +94,7 @@ the GitHub Action). Reading status needs nothing.
 3. **Ask for review.** Automated `any-network-requests` flags need a human: open an issue at
    `https://github.com/Comfy-Org/registry-backend/issues` or ask in the Comfy Org Discord
    `#security-review-council`. Include the node id, the versions, and what the network path is for.
+   Then leave that version up: every new release starts as Pending again and makes the request out of date.
 4. **Watch it.** `python tools/registry.py watch <node> --version <version>` prints the status when it
    changes.
 
