@@ -30,7 +30,37 @@ SKIN = "# Skin\nEveryone's skin is dry and matte from the first frame to the las
 WORDS = ("Words for the body, the ones the video model knows: penis, the head of his penis, shaft, balls, pussy, pussy lips, clit, ass, butt, "
          "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing: \"his head\" is only ever the head on his shoulders.")
 
-PICK = """Step 1 of 5, the reference. Below is a list of positions, acts, poses and camera setups. Pick every entry this request needs: its position, its act or its pose, and its camera when the request names one (a point of view, a side view).
+SHOT = """Before the steps, the shot. Say what this clip is there to show, so every step after it serves that.
+Reply as {"shows": "", "framing": "", "event": "", "stages": []}
+Most requests are sex that simply goes on, seen whole. For those the reply is {"shows": "the bodies in their position", "framing": "medium", "event": "repeated", "stages": []}.
+Only the request's own words change a field:
+- shows: when the request singles one thing out to be seen (a certain part, a certain moment, a face), that thing, in the request's body words.
+- framing: "extreme close-up" or "close-up" only when the request says so (close-up, close on, tight, macro, detail, zoomed in, only this in frame) or a given picture is one; "wide" when it asks for the whole room or full bodies from afar.
+- event: "once" only when the request says that something happens one time and makes it the point of the clip: he enters her for the first time, he slides in slowly, he pulls out, she takes it into her mouth, a first lick, he cums.
+  Sex that is already under way, however slow or fast, is "repeated".
+- stages: for "once", three to six stages in order, each one small change the camera can see at this framing, slow enough to watch; what the request has after the event is the last stage. For "repeated": []."""
+
+# the words a request asks for a close framing with; a writer told about close-ups otherwise finds one in every request
+_NEAR = re.compile(r"(?i)\bclose|\btight|\bmacro|\bdetail|\bzoom|\bfills? the frame|\bin frame\b")
+
+CLOSE = ("extreme close-up", "close-up")
+
+MOMENT = """Step 3 of 5, the event. This clip is one event that happens once, not a loop of strokes. Work out how it moves.
+Reply as {"mover": "", "part": "", "direction": "", "speed": "", "stages": [], "answer": []}
+- mover: who moves. part: the body part that moves. direction: its line of travel, in this position's terms.
+- speed: how slowly it happens, in plain words with seconds (the head takes two seconds to go in).
+- stages: the stages of the shot, each made exact for this pose and camera: what moves how far, and what the camera sees change
+  (how much of the shaft still shows, how her lips part and close around it, what a hand, her thighs or her belly do).
+- answer: two to four things the other body does while it happens (her thighs open wider, her hand grips the sheet, her belly tightens)."""
+
+CHECK = """A check of the action you just wrote, against the shot and the steps. Reply as {"faults": []}: at most three short faults, each quoting the words that are wrong and saying why; [] when there are none.
+Only these are faults:
+- a stage or a beat is missing or out of order, or a stage happens all at once instead of slowly;
+- an event that happens once is turned into ordinary thrusting before its last stage;
+- the sentences leave the framing of the shot: the camera is farther back or somewhere else, or they describe what that frame cannot hold (a face in a close-up of the join);
+- what the shot shows is passed over in a few words while something else gets the sentences."""
+
+PICK = """Step 1 of 5, the reference. Below is a list of positions, acts, poses and camera setups. Pick every entry this request needs: its position, its act or its pose, its moment when it is about one event (a first penetration, pulling out), and its camera when the request names one (a point of view, a side view, a close-up).
 A "from his eyes" or "pov" entry only when the request asks for a certain person's point of view (Marco's POV, from her eyes, male POV); otherwise the plain entry.
 Reply as {"entries": [], "eyes": ""}: entries are the numbers of one to four entries; an act or pose the list does not have gets the nearest entries, which you adapt.
 eyes is the name of the person whose point of view the request asks for, else "".
@@ -108,6 +138,10 @@ PARTS = (("camera", 'Write the camera from step 2: how much is in frame, from wh
                     "with the motion still running under every beat. Gasps and moans are described, never written as words.", 130),
          ("last", "Write the last instant from step 4: where every body is, still in the motion.", 30))
 
+ONCE = ("action", "Write the event: every stage of step 3 in order, one or two sentences each, saying what the camera sees change in that stage and how slowly, with what the other body does; "
+                  "each beat of step 4 goes with the stage it falls on. It happens once: no stroke is repeated before the last stage and nothing is counted in strokes per second. "
+                  "Gasps and moans are described, never written as words.", 150)
+
 SPEECH = ' Put this in the sentence of the beat where it is said, exactly as written, with the voice of the speaker described just before it: {lines}.'
 
 
@@ -124,6 +158,10 @@ SCHEMAS = {
         "seen": _TEXT}},
     "motion": {"type": "object", "properties": {"mover": _TEXT, "part": _TEXT, "direction": _TEXT, "strike": _TEXT,
                                                 "pace_start": {"type": "number"}, "pace_end": {"type": "number"}, "out": _TEXT, "answer": _TEXTS}},
+    "shot": {"type": "object", "properties": {"shows": _TEXT, "framing": {"type": "string", "enum": ["extreme close-up", "close-up", "medium", "wide"]},
+                                              "event": {"type": "string", "enum": ["once", "repeated"]}, "stages": {"type": "array", "items": _TEXT, "maxItems": 6}}},
+    "moment": {"type": "object", "properties": {"mover": _TEXT, "part": _TEXT, "direction": _TEXT, "speed": _TEXT, "stages": {"type": "array", "items": _TEXT, "minItems": 2, "maxItems": 6}, "answer": _TEXTS}},
+    "check": {"type": "object", "properties": {"faults": {"type": "array", "items": _TEXT, "maxItems": 3}}},
     "beats": {"type": "object", "properties": {
         "beats": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "object", "properties": {"what": _TEXT, "speaker": _TEXT, "line": _TEXT}}},
         "last": _TEXT}},
@@ -176,6 +214,32 @@ def _motion_problem(motion):
     if not isinstance(motion["answer"], list) or not motion["answer"]:
         return "answer lists what the other body does on every stroke"
     return ""
+
+
+def _shot_problem(shot, near):
+    if not str(shot["shows"]).strip():
+        return '"shows" is empty'
+    framing = str(shot["framing"]).lower().strip()
+    # "close up" and "macro" are close-ups
+    shot["framing"] = next((name for name in ("extreme close-up", "close-up", "medium", "wide") if name in framing.replace("close up", "close-up").replace("macro", "extreme close-up")), "")
+    if shot["framing"] in CLOSE and not near:
+        shot["framing"] = "medium"
+    if not shot["framing"]:
+        return 'framing is "extreme close-up", "close-up", "medium" or "wide"'
+    stages = shot["stages"] = [str(stage) for stage in shot["stages"] if str(stage).strip()] if isinstance(shot["stages"], list) else []
+    shot["event"] = "once" if str(shot["event"]).lower().strip() == "once" and len(stages) > 1 else "repeated"
+    if shot["event"] == "repeated":
+        shot["stages"] = []
+    return ""
+
+
+def _moment_problem(moment):
+    for name in ("mover", "part", "direction", "speed"):
+        if not isinstance(moment[name], str) or not moment[name].strip():
+            return f'"{name}" is empty'
+    if not isinstance(moment["stages"], list) or len(moment["stages"]) < 2:
+        return "stages lists the stages of the event in order"
+    return "" if isinstance(moment["answer"], list) and moment["answer"] else "answer lists what the other body does while it happens"
 
 
 def _beats_problem(beats, speech):
@@ -282,21 +346,31 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
             user += f"\n\nYour last reply could not be used: {wrong}. Answer this step again."
         raise ValueError(f"the {name} step: {wrong}")
 
+    step("shot", SHOT, ("shows", "framing", "event", "stages"), lambda found: _shot_problem(found, bool(pictures or _NEAR.search(request))), .2, pictures)
+    shot = notes["shot"]
+    close, once = shot["framing"] in CLOSE, shot["event"] == "once"
     step("reference", PICK + INDEX, ("entries", "eyes"), lambda found: pick_problem(found, request), .2)
     picked, eyes = picked_entries(notes.pop("reference"), request)
     reference = reference_text(picked, orientation, eyes)
     if eyes:
         # the pose and the motion are worked out knowing whose eyes the camera is
         reference += f"\nThe camera is {eyes}'s eyes."
+    framed = (f' The shot is settled above: camera.shot is "{shot["framing"]} on" what it shows, and height and side are where that is seen plainly with nothing in the way.'
+              + (' "seen" names only what fits in that frame.' if close else ""))
     if subjects:
         person = SCHEMAS["pose"]["properties"]["people"]["items"]
         tied = {**SCHEMAS["pose"], "properties": {**SCHEMAS["pose"]["properties"], "people": {**SCHEMAS["pose"]["properties"]["people"],
                                                                                            "items": {**person, "properties": {**person["properties"], "subject": {"type": "integer"}}}}}}
-        step("pose", POSE.replace('"facing": ""', '"facing": "", "subject": 0') + SUBJECT, ("camera", "people", "seen"), _pose_problem, .3, schema=tied)
+        step("pose", POSE.replace('"facing": ""', '"facing": "", "subject": 0') + framed + SUBJECT, ("camera", "people", "seen"), _pose_problem, .3, schema=tied)
     else:
-        step("pose", POSE, ("camera", "people", "seen"), _pose_problem, .3, pictures)
-    step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem, .3)
-    step("beats", BEATS + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), .4, pictures[-1:] if ends else ())
+        step("pose", POSE + framed, ("camera", "people", "seen"), _pose_problem, .3, pictures)
+    if close and "close" not in notes["pose"]["camera"]["shot"].lower() and not eyes:
+        notes["pose"]["camera"]["shot"] = f'{shot["framing"]} on {shot["shows"].rstrip(".")}'
+    if once:
+        step("motion", MOMENT, ("mover", "part", "direction", "speed", "stages", "answer"), _moment_problem, .3, schema=SCHEMAS["moment"])
+    else:
+        step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem, .3)
+    step("beats", (BEATS.replace("while the motion of step 3 runs under all of it", "beside the stages of step 3, which are the clip: a look, a sound, a spoken line, each at the stage it falls on") if once else BEATS) + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), .4, pictures[-1:] if ends else ())
     # a line is the request's, word for word: one the beats changed a little is put right, one they left out is said in the last beat
     plain = lambda line: re.sub(r"[^\w\s]", "", str(line).replace("’", "'").replace("'", "")).lower().split()
     for beat in notes["beats"]["beats"]:
@@ -325,26 +399,29 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
     spoken = list(voices)
     scale = 1.4 if seconds > 6 else 1.0
     people = len(notes["pose"]["people"])
-    opening, written, summary = OPENINGS.get(look, OPENINGS["photo"]), [], ""
+    opening, written, summary, mended = OPENINGS.get(look, OPENINGS["photo"]), [], "", []
     begins = f"The shot begins from {starts}, keeping the people, the pose, the framing, the place and the light it shows." if starts else ""
     if eyes:
         # whose eyes and how they move the camera are facts of the notes: written out here, so no part can call the camera still
-        mover = eyes.lower() in str(notes["motion"]["mover"]).lower()
+        mover = not once and eyes.lower() in str(notes["motion"]["mover"]).lower()
         opening += f", {eyes}'s point of view, the camera rocking forward and back with each of {eyes}'s strokes" if mover else f", {eyes}'s point of view"
     shown = (f' Everyone is in the one picture, {starts or ends}: the first time, name each person as shown in it, "the woman shown in {starts or ends}", "the man shown in {starts or ends}".' if told else
              " Start each person's sentence with their name exactly as step 2 has it. A person with a subject number gets the face, hair, skin and build of that <Subject N> line, in its words." if labels else "")
-    for name, question, cap in PARTS + ((("summary", SUMMARY, 45),) if subjects else ()):
-        if name == "camera" and eyes:
-            # from someone's eyes the camera is fixed by the notes: whose eyes, how they move it, and what is in frame
-            written.append(f"framing {str(notes['pose']['seen']).strip().rstrip('.')}." + (" " + begins if begins else ""))
-            continue
-        cap = int((25 * people if name == "people" else cap) * scale) + (8 * len(spoken) if name == "action" else 0)
-        needed = spoken if name == "action" else ()
+    # a close-up is about what fills its frame: the camera says so, the people are brief and the contact gets the words
+    # before an event that happens once, the contact is how things stand at its start
+    before = " The event of step 3 has not begun: write only how things stand at its first stage, and leave every later stage to the next part." if once else ""
+    near = {"camera": f' The shot is a {shot["framing"]}: say that first, then what fills the frame from edge to edge, and that everything behind it is out of focus.',
+            "people": " This is a close-up: each person in one short clause of who they are, then only the parts of them that are in the frame and where; no face and no hair unless the frame holds them.",
+            "contact": " This is what the shot is about, so make it exact as seen from this near: the shapes and edges, what parts, stretches, presses and closes around what."} if close else {}
+
+    def prose(name, question, cap, needed, faults=""):
         user = (f"# Request\n{request}\n\n# Reference\n{reference}\n\n" + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                 + (f"# Written so far\n{' '.join(written)}\n\n" if written else "") + SKIN + WORDS + "\n\n# Step 5 of 5, part by part\n"
-                + question.format(opening=opening, shown=shown if name == "people" else "", eyes=f" The camera is {eyes}'s eyes: {eyes} gets no face, hair or looks, only the parts of {eyes} that {eyes} sees, such as hands, forearms, belly and thighs." if eyes else "") + (SPEECH.format(lines="; ".join(needed)) if needed else "")
-                + f" Reply with only the sentences, no JSON and no heading: at most {cap} words, one paragraph, adding to what is written so far without repeating it.")
-        said = {sentence.lower() for part in written for sentence in _SENTENCES.split(part)}
+                + (question + near.get(name, "") + (before if name == "contact" else "")).format(opening=opening, shown=shown if name == "people" else "", eyes=f" The camera is {eyes}'s eyes: {eyes} gets no face, hair or looks, only the parts of {eyes} that {eyes} sees, such as hands, forearms, belly and thighs." if eyes else "") + (SPEECH.format(lines="; ".join(needed)) if needed else "")
+                + f" Reply with only the sentences, no JSON and no heading: at most {cap} words, one paragraph, adding to what is written so far without repeating it." + faults)
+        # a sentence said before, word for word or nearly, is said once
+        said = [set(re.findall(r"\w+", sentence.lower())) for part in written for sentence in _SENTENCES.split(part)]
+        fresh = lambda sentence: not any(len(words) > 4 and len(words & told) > .7 * len(words | told) for words in [set(re.findall(r"\w+", sentence.lower()))] for told in said)
         for attempt in range(2):
             # the place and its light are in the given frame
             text = re.sub(r"\s+", " ", ask(PROSE, user, pictures[:1] if name == "place" else [], 120 + 4 * cap, .7 + .1 * attempt)).replace("’", "'").strip().strip('"')
@@ -356,14 +433,40 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
                 text = text[:1].lower() + text[1:]
             # a sentence the writer already wrote, word for word, is said once; one quoting words the request does not have would be voiced, so it goes
             if name == "summary":
-                break
-            text = " ".join(sentence for sentence in _SENTENCES.split(_voiced(text, needed)) if sentence.lower() not in said
+                return text
+            text = " ".join(sentence for sentence in _SENTENCES.split(_voiced(text, needed)) if fresh(sentence)
                             and (any(piece in sentence for piece in needed) or not set(map(str.lower, _MOIST.findall(sentence))) - set(map(str.lower, _MOIST.findall(request))))
                             # speech is said once, in the action, in its tags: a quoted line beside them is a second voice
-                            and ("<d>" not in sentence or name == "action") and not re.search(r'["“][^"”]+["”]', sentence))
+                            and ("<d>" not in sentence or name == "action") and not re.search(r'["“][^"”]+["”]', sentence)
+                            and (name == "action" or not re.search(r"(?i)\b(?:says?|asks?|whispers?|tells?|murmurs?|calls?)\b", sentence) or not speech))
+            # the same sentence twice in one part is said once
+            kept = []
+            for sentence in _SENTENCES.split(text):
+                if fresh(sentence):
+                    kept.append(sentence)
+                    said.append(set(re.findall(r"\w+", sentence.lower())))
+            text = " ".join(kept)
             text = _fitted(text, cap, needed)
             if text:
                 break
+        return text
+
+    for name, question, cap in (PARTS[:4] + (ONCE,) + PARTS[5:] if once else PARTS) + ((("summary", SUMMARY, 45),) if subjects else ()):
+        if name == "camera" and eyes:
+            # from someone's eyes the camera is fixed by the notes: whose eyes, how they move it, and what is in frame
+            written.append(f"framing {str(notes['pose']['seen']).strip().rstrip('.')}." + (" " + begins if begins else ""))
+            continue
+        cap = int((25 * people * (.6 if close else 1) if name == "people" else cap * 2 if close and name == "contact" else cap) * scale) + (8 * len(spoken) if name == "action" else 0)
+        needed = spoken if name == "action" else ()
+        text = prose(name, question, cap, needed)
+        if text and name == "action":
+            # the writer reads its own action against the shot and the steps, and writes it once more where it left them
+            found = _json(ask(SYSTEM, f"# Request\n{request}\n\n" + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
+                              + f"# The action as written\n{text}\n\n# Step\n{CHECK}", [], 300, .1, SCHEMAS["check"]), ("faults",))
+            faults = [str(fault) for fault in found["faults"] if str(fault).strip()][:3] if found and isinstance(found["faults"], list) else []
+            if faults:
+                mended = faults
+                text = prose(name, question, cap, needed, "\n\nA first version had these faults, which this one does not have:\n" + "\n".join(f"- {fault}" for fault in faults)) or text
         if not text and name == "camera":
             camera = notes["pose"]["camera"]
             text = f"{camera['shot']} in frame, the camera at {camera['height']}, {camera['side']}, {camera['moves']}"
@@ -398,5 +501,5 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         if f"<Subject {number}>" not in text:
             text = re.sub(r"(?<=[.!?]) ", f" <Subject {number}> is {name if name[:1].isupper() or name.lower().startswith('the ') else 'the ' + name}. ", text, count=1)
     if subjects:
-        return f"summary:\n[reference generation] {summary or 'The target video shows the requested action.'}\n\ndetailed_description:\n{text}", dict(notes, reference=picked)
-    return "integrated_multimodal_description:\n" + text, dict(notes, reference=picked)
+        return f"summary:\n[reference generation] {summary or 'The target video shows the requested action.'}\n\ndetailed_description:\n{text}", dict(notes, reference=picked, faults=mended)
+    return "integrated_multimodal_description:\n" + text, dict(notes, reference=picked, faults=mended)
