@@ -1739,7 +1739,7 @@ function director(node) {
             write: (value) => { set(key, name, value); afterSet[id]?.(); } });
         }
       }
-      own("Story and sound", "story", "Holds for every clip: who is who, the look, the place. Call references by their names", text("story"), (value) => put("story", value));
+      own("Story and sound", "story", "Holds for every clip: who is who, the look, the place. Call references by their names", text("story"), () => { throw new Error("The story field is the user's own and is not written by the chat. Who is who, the look and the place go into the video idea, with set_video."); });
       own("Story and sound", "notes.soundscape", "The sounds of the place, under every clip", get("notes", "soundscape") || "", (value) => set("notes", "soundscape", value));
       own("Story and sound", "notes.music", "Music that is not in the scene; N/A is none", get("notes", "music") || "N/A", (value) => set("notes", "music", value || "N/A"));
       own("Story and sound", "notes.negative_goes_to", "Who reads the negative", get("notes", "negative_goes_to") || "writer and encoder", (value) => set("notes", "negative_goes_to", value), ["writer and encoder", "encoder only", "writer only"]);
