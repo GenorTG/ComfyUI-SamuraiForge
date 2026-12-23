@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { Changes, forgetRoles, instructions, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, unseenReferences, usesReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
-import { upload } from "./samuraiforge_refs.js";
+import { upload, uploadPicture, viewUrl } from "./samuraiforge_refs.js";
 import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_profiles.js";
 import { applyPlan, loraInstructions, overlaps, planCard, planProblem, scanLoras, setRow, sortOne } from "./samuraiforge_lora_task.js";
 
@@ -121,8 +121,8 @@ function buildChat() {
   foot.append(status, judge, again);
   const tray = element("div", "display:none;gap:4px;flex-wrap:wrap");
   const input = element("textarea", `${BOX};flex:1;min-width:0;resize:vertical;min-height:58px`, { placeholder: "Ask anything. Enter sends, Shift+Enter makes a new line.", rows: 3 });
-  const picker = element("input", "display:none", { type: "file", accept: "image/*", multiple: true });
-  const attach = small("Picture", "Attach a picture. You can also paste or drop one.");
+  const picker = element("input", "display:none", { type: "file", accept: "image/*,video/*", multiple: true });
+  const attach = small("Picture", "Attach a picture, or a video to take one frame from. You can also paste or drop one.");
   const send = small("Send", "", "background:#2d6da3;color:#fff;border-color:#4a8cc4");
 
   const row = (css = "") => element("div", `display:flex;gap:4px;align-items:center;${css}`);
@@ -720,6 +720,14 @@ function buildChat() {
 
   async function take(files) {
     for (const file of files) {
+      if (file.type.startsWith("video/")) {
+        // the picked frame is in the input folder already
+        try {
+          const name = await uploadPicture(file);
+          if (name) attached.push({ name, url: await shrunk(viewUrl(name)) });
+        } catch (error) { status.textContent = error.message; }
+        continue;
+      }
       if (!file.type.startsWith("image/")) continue;
       const local = URL.createObjectURL(file);
       try { attached.push({ file, url: await shrunk(local) }); } catch (error) { status.textContent = error.message; }
@@ -745,7 +753,7 @@ function buildChat() {
     if (chat.task === "workflow") {
       // in the input folder, so the model can use the picture as a reference
       const names = [];
-      for (const entry of pictures) names.push(await upload(entry.file));
+      for (const entry of pictures) names.push(entry.name || await upload(entry.file));
       for (const name of names) seen.add(name);
       if (names.length) told = `${text}\n\n[Attached, in the input folder as: ${names.join(", ")}]`;
     }

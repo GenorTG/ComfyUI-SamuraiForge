@@ -1,11 +1,12 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { pickFrame } from "./samuraiforge_frame.js";
 import { createLibrary } from "./samuraiforge_library.js";
 import { pasteNode, pasteWindow, readClipboard } from "./samuraiforge_paste.js";
 
 const NODE = "SAMURAI_V2_REFERENCES_MANAGER";
 const CARD = "application/x-samuraiforge-reference"; // the drag type of a card being reordered
-const LANES = [["image", "Pictures", ".png,.jpg,.jpeg,.webp", "picture"], ["video", "Videos", "video/*", "video"], ["audio", "Voices", "audio/*", "voice"]];
+const LANES = [["image", "Pictures", ".png,.jpg,.jpeg,.webp,video/*", "picture"], ["video", "Videos", "video/*", "video"], ["audio", "Voices", "audio/*", "voice"]];
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const element = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
@@ -61,10 +62,10 @@ function uploadCard(file) {
   };
 }
 
-export function upload(file, subfolder = "") {
+export function upload(file, subfolder = "", type = "input") {
   const body = new FormData();
   body.append("image", file, file.name);
-  body.append("type", "input");
+  body.append("type", type);
   if (subfolder) body.append("subfolder", subfolder);
   const card = uploadCard(file);
   return new Promise((resolve, reject) => {
@@ -81,6 +82,21 @@ export function upload(file, subfolder = "") {
     request.onerror = () => { card.done("connection lost"); reject(new Error("Upload failed: connection lost")); };
     request.send(body);
   });
+}
+
+const isVideo = (file) => file.type.startsWith("video/");
+
+// A file for a place that takes a picture: of a video one frame is picked, and only that frame is kept. Null when cancelled.
+export const uploadPicture = async (file) => (isVideo(file) ? pickFrame(await upload(file, "", "temp"), "temp") : upload(file));
+
+// a frame of a video in the input or output folder, or of one from this computer
+export function chooseFrame(take) {
+  const close = openMediaLibrary("video", "Click the video to take a frame from.", async (name, status, root) => {
+    const picture = await pickFrame(name, root);
+    if (!picture) return;
+    close();
+    await take(picture);
+  }, true);
 }
 
 const ASPECTS = [["free", 0], ["1:1", 1], ["4:3", 4 / 3], ["3:4", 3 / 4], ["3:2", 3 / 2], ["2:3", 2 / 3], ["16:9", 16 / 9], ["9:16", 9 / 16]];
@@ -208,9 +224,9 @@ export function cropImage(file) {
   });
 }
 
-export function viewUrl(file) {
+export function viewUrl(file, type = "input") {
   const slash = file.lastIndexOf("/");
-  return api.apiURL(`/view?filename=${encodeURIComponent(file.slice(slash + 1))}&subfolder=${encodeURIComponent(slash < 0 ? "" : file.slice(0, slash))}&type=input`);
+  return api.apiURL(`/view?filename=${encodeURIComponent(file.slice(slash + 1))}&subfolder=${encodeURIComponent(slash < 0 ? "" : file.slice(0, slash))}&type=${type}`);
 }
 
 export async function waveform(canvas, url) {
@@ -582,7 +598,8 @@ function fileButtons(kinds, accept, take, status) {
 }
 
 // the videos or voices already in the input folder: search, hover a video to preview it, press ▶ to hear a voice
-export function openMediaLibrary(kind, hint, onPick) {
+// for a frame the output folder is offered too, and a video from this computer goes to the temp folder
+export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
@@ -595,8 +612,12 @@ export function openMediaLibrary(kind, hint, onPick) {
   search.style.cssText = "flex:1 1 220px;min-width:140px;padding:7px;font:13px sans-serif;background:var(--comfy-input-bg,#333);color:inherit;border:1px solid var(--border-color,#555);border-radius:4px";
   const status = element("span", { textContent: hint });
   status.style.cssText = "opacity:.75";
-  const files = fileButtons([kind], `${kind}/*`, async (chosen) => { for (const file of chosen) onPick(await upload(file), status); }, status);
-  bar.append(close, search, ...files, status);
+  const folder = element("select");
+  folder.style.cssText = "padding:7px;font:13px sans-serif";
+  folder.append(new Option("Input folder", "input"), new Option("Output folder", "output"));
+  const own = forFrame ? "temp" : "input";
+  const files = fileButtons([kind], `${kind}/*`, async (chosen) => { for (const file of chosen) await onPick(await upload(file, "", own), status, own); }, status);
+  bar.append(close, ...(forFrame ? [folder] : []), search, ...files, status);
   const grid = element("div");
   grid.style.cssText = `flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(${kind === "video" ? 240 : 320}px,1fr))`;
   card.append(bar, grid);
@@ -614,7 +635,7 @@ export function openMediaLibrary(kind, hint, onPick) {
   }, { root: grid, rootMargin: "300px" });
   const cleanup = () => { sound.pause(); lazy.disconnect(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
-  const unpaste = pasteWindow([kind], async ([file]) => onPick(await upload(file), status));
+  const unpaste = pasteWindow([kind], async ([file]) => onPick(await upload(file, "", own), status, own));
 
   let names = [];
   const draw = () => {
@@ -626,11 +647,11 @@ export function openMediaLibrary(kind, hint, onPick) {
       tile.style.cssText = "display:flex;flex-direction:column;gap:4px;padding:5px;border:1px solid var(--border-color,#555);border-radius:6px;cursor:pointer;min-width:0";
       const label = element("div", { textContent: name.split("/").pop() });
       label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
-      const folder = name.includes("/") ? element("div", { textContent: name.slice(0, name.lastIndexOf("/")) }) : null;
-      if (folder) folder.style.cssText = "font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      const below = name.includes("/") ? element("div", { textContent: name.slice(0, name.lastIndexOf("/")) }) : null;
+      if (below) below.style.cssText = "font-size:10px;opacity:.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       if (kind === "video") {
         const video = element("video", { muted: true, loop: true, playsInline: true, preload: "metadata" });
-        video.dataset.src = viewUrl(name) + "#t=0.1";
+        video.dataset.src = viewUrl(name, folder.value) + "#t=0.1";
         video.style.cssText = "width:100%;aspect-ratio:16/10;object-fit:contain;background:#0d1013;border-radius:4px";
         tile.addEventListener("mouseenter", () => video.play().catch(() => {}));
         tile.addEventListener("mouseleave", () => { video.pause(); video.currentTime = 0.1; });
@@ -656,28 +677,33 @@ export function openMediaLibrary(kind, hint, onPick) {
         row.style.cssText = "display:flex;gap:8px;align-items:center;min-width:0";
         const text = element("div");
         text.style.cssText = "min-width:0;flex:1";
-        text.append(label, ...(folder ? [folder] : []));
+        text.append(label, ...(below ? [below] : []));
         row.append(play, text);
         tile.append(row);
         tile.addEventListener("click", () => onPick(name, status));
         return tile;
       }
-      tile.append(label, ...(folder ? [folder] : []));
-      tile.addEventListener("click", () => onPick(name, status));
+      tile.append(label, ...(below ? [below] : []));
+      tile.addEventListener("click", () => onPick(name, status, folder.value));
       return tile;
     }));
-    if (!shown.length) grid.textContent = names.length ? "Nothing matches that search." : `No ${kind === "video" ? "video" : "audio"} files in the input folder yet; use Upload.`;
+    if (!shown.length) grid.textContent = names.length ? "Nothing matches that search." : `No ${kind === "video" ? "video" : "audio"} files in the ${folder.value} folder yet; use Upload.`;
   };
   search.addEventListener("input", draw);
-  api.fetchApi(`/samuraiforge/v2/media?kind=${kind}`).then((response) => response.json()).then((data) => { names = data.newest || data.files || []; draw(); })
-    .catch(() => { grid.textContent = "The file list could not be loaded."; });
+  const list = () => {
+    const root = folder.value;
+    api.fetchApi(`/samuraiforge/v2/media?kind=${kind}&root=${root}`).then((response) => response.json()).then((data) => { if (root === folder.value) { names = data.newest || data.files || []; draw(); } })
+      .catch(() => { grid.textContent = "The file list could not be loaded."; });
+  };
+  folder.addEventListener("change", list);
+  list();
   backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
   document.body.append(backdrop);
   return cleanup;
 }
 
-// pictures in the input folder; onFiles takes uploaded or pasted files
+// pictures in the input folder; onFiles takes uploaded or pasted pictures. A frame of a video is saved there first and picked like any other
 export function openLibrary(hint, onPick, onFiles) {
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
@@ -692,10 +718,21 @@ export function openLibrary(hint, onPick, onFiles) {
   card.append(bar);
   backdrop.append(card);
   let library;
-  const unpaste = pasteWindow(["image"], (files) => onFiles(files, count));
+  const take = async (files) => {
+    const pictures = files.filter((file) => !isVideo(file));
+    if (pictures.length) await onFiles(pictures, count);
+    for (const file of files.filter(isVideo)) {
+      const name = await uploadPicture(file);
+      if (name) await onPick(name, count);
+    }
+  };
+  const unpaste = pasteWindow(["image", "video"], take);
   const cleanup = () => { library?.destroy(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
-  const extraControls = fileButtons(["image"], "image/*", (files) => onFiles(files, count), count);
+  const frame = element("button", { textContent: "Frame from a video…", type: "button", title: "Pick one frame of a video and use it as the picture" });
+  frame.style.cssText = "padding:7px 14px;font:13px sans-serif";
+  frame.addEventListener("click", () => chooseFrame((name) => onPick(name, count)));
+  const extraControls = [...fileButtons(["image", "video"], "image/*,video/*", take, count), frame];
   library = createLibrary(card, { current: "", extraControls, onPick: (name) => onPick(name, count) });
   backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
@@ -709,13 +746,18 @@ function append(node, kind, file) {
   write(node, items);
 }
 
-// dropped and pasted files go to the lane of their own type
+function laneOf(file, kinds) {
+  if (file.type.startsWith("video")) return kinds.includes("video") ? "video" : "image";
+  return file.type.startsWith("audio") ? "audio" : "image";
+}
+
+// dropped and pasted files go to the lane of their own type; where only pictures are taken, a video gives one frame
 async function addFiles(node, files, redraw, kinds = LANES.map(([name]) => name)) {
   for (const file of files) {
-    const kind = file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image";
+    const kind = laneOf(file, kinds);
     if (!kinds.includes(kind)) continue;
-    const path = await upload(file);
-    append(node, kind, path);
+    const path = kind === "image" ? await uploadPicture(file) : await upload(file);
+    if (path) append(node, kind, path);
   }
   redraw();
 }
@@ -755,12 +797,12 @@ export function referenceBoard(node, options = {}) {
     event.preventDefault();
     await addFiles(node, event.dataTransfer.files, redraw, kinds);
   });
-  pasteNode(node, root, kinds, async (files) => {
+  pasteNode(node, root, kinds.includes("video") ? kinds : [...kinds, "video"], async (files) => {
     const items = read(node), index = node.samuraiforgeRefSelected, held = items[index];
-    const kindOf = (file) => (file.type.startsWith("video") ? "video" : file.type.startsWith("audio") ? "audio" : "image");
     // with a card selected one pasted file of its kind replaces its file; name, description and focus settings stay
-    if (held && files.length === 1 && kindOf(files[0]) === held.kind) {
-      const path = await upload(files[0]);
+    if (held && files.length === 1 && laneOf(files[0], kinds) === held.kind) {
+      const path = held.kind === "image" ? await uploadPicture(files[0]) : await upload(files[0]);
+      if (!path) return;
       const fresh = read(node);
       fresh[index].file = path;
       write(node, fresh);
@@ -781,12 +823,15 @@ export function referenceBoard(node, options = {}) {
       head.append(element("span", { textContent: `${lane} · ${items.filter((item) => item.kind === kind).length}` }));
       const picker = element("input", { type: "file", accept, multiple: true });
       picker.style.display = "none";
-      const add = iconButton("＋ " + lane.slice(0, -1), `Add ${lane}`, () => picker.click());
+      const add = iconButton("＋ " + lane.slice(0, -1), kind === "image" ? "Add pictures, or a video to take one frame from" : `Add ${lane}`, () => picker.click());
       add.style.width = "auto";
       add.style.padding = "0 8px";
       add.textContent = `+ ${lane.slice(0, -1)}`;
       picker.addEventListener("change", async () => {
-        for (const file of picker.files || []) append(node, kind, await upload(file));
+        for (const file of picker.files || []) {
+          const path = kind === "image" ? await uploadPicture(file) : await upload(file);
+          if (path) append(node, kind, path);
+        }
         redraw();
       });
       head.append(add, picker);
@@ -799,7 +844,7 @@ export function referenceBoard(node, options = {}) {
       grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--pfr-card,260px),1fr));gap:6px";
       const entries = items.map((item, index) => ({ item, index })).filter(({ item }) => item.kind === kind);
       for (const entry of entries) grid.append(card(node, entry.item, entry.index, redraw));
-      const hint = element("div", { textContent: "drop files here or paste with Ctrl+V" });
+      const hint = element("div", { textContent: kinds.includes("video") ? "drop files here or paste with Ctrl+V" : "drop pictures, or a video to take a frame from, or paste with Ctrl+V" });
       hint.style.cssText = "grid-column:1/-1;text-align:center;font:11px sans-serif;opacity:.45;border:1px dashed #fff3;border-radius:6px;padding:8px";
       group.append(grid, entries.length ? hint : hint);
       list.append(group);

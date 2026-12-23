@@ -1,6 +1,6 @@
 // Writer Reference: the picture is picked like the pack's other loaders — preview, library modal, upload or paste.
 import { app } from "../../scripts/app.js";
-import { openLibrary, upload, viewUrl } from "./samuraiforge_refs.js";
+import { chooseFrame, openLibrary, upload, uploadPicture, viewUrl } from "./samuraiforge_refs.js";
 import { pasteNode, readClipboard } from "./samuraiforge_paste.js";
 
 const NODE = "SAMURAI_V2_PROMPT_WRITER_REFERENCE";
@@ -38,9 +38,10 @@ function picker(node) {
   const browse = element("button", { type: "button", textContent: "Choose / browse images…" });
   const uploadButton = element("button", { type: "button", textContent: "Upload…" });
   const paste = element("button", { type: "button", textContent: "Paste clipboard image" });
+  const frame = element("button", { type: "button", textContent: "Frame from a video…", title: "Pick one frame of a video and use it as the picture" });
   const clear = element("button", { type: "button", textContent: "Clear", title: "No picture: the writer writes from your text alone" });
-  for (const control of [browse, uploadButton, paste, clear]) control.style.cssText = style;
-  row.append(browse, uploadButton, paste, clear);
+  for (const control of [browse, uploadButton, paste, frame, clear]) control.style.cssText = style;
+  row.append(browse, uploadButton, paste, frame, clear);
   root.append(picture, row, status);
 
   const name = () => {
@@ -63,7 +64,9 @@ function picker(node) {
   }
   async function chooseFile(file) {
     try {
-      apply(await upload(file));
+      const saved = await uploadPicture(file);
+      if (!saved) return;
+      apply(saved);
       refresh();
     } catch (error) { status.textContent = error.message; }
   }
@@ -76,14 +79,15 @@ function picker(node) {
   clear.addEventListener("click", () => { apply(NONE); refresh(); });
   browse.addEventListener("click", modal);
   picture.addEventListener("click", modal);
-  const file = element("input", { type: "file", accept: "image/*" });
-  file.addEventListener("change", () => { if (file.files[0]) chooseFile(file.files[0]); });
+  const file = element("input", { type: "file", accept: "image/*,video/*" });
+  file.addEventListener("change", () => { if (file.files[0]) chooseFile(file.files[0]); file.value = ""; });
+  frame.addEventListener("click", () => chooseFrame((saved) => { apply(saved); refresh(); }));
   uploadButton.addEventListener("click", () => file.click());
   paste.addEventListener("click", async () => {
-    try { await chooseFile(await readClipboard(["image"])); }
+    try { await chooseFile(await readClipboard(["image", "video"])); }
     catch (error) { status.textContent = error.message; }
   });
-  pasteNode(node, root, ["image"], ([image]) => chooseFile(image));
+  pasteNode(node, root, ["image", "video"], ([image]) => chooseFile(image));
   return { root, refresh };
 }
 

@@ -4,7 +4,7 @@ import { api } from "../../scripts/api.js";
 import { createLibrary, thumb, nsfwShown, setNsfwShown, BLUR } from "./samuraiforge_library.js";
 import { PREFIX, ensureRole, upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { worksUI } from "./samuraiforge_works.js";
-import { upload } from "./samuraiforge_refs.js";
+import { chooseFrame, upload, uploadPicture } from "./samuraiforge_refs.js";
 
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 function element(tag, props = {}) {
@@ -234,9 +234,11 @@ function imagePickerUI(node) {
   const row = element("div"); row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;align-items:center";
   const choose = big(button("Choose / browse images…", () => openPicker()));
   const paste = big(button("Paste clipboard image", async () => {
-    try { await uploadImage(await readClipboard(["image"])); }
+    try { await uploadImage(await readClipboard(["image", "video"])); }
     catch (error) { status.textContent = error.message; }
   }));
+  const usePicture = (name) => { change(node, () => { filename.value = name; filename.callback?.(name); }); status.textContent = ""; refresh(); };
+  const frame = big(button("Frame from a video…", () => chooseFrame(usePicture)));
   const showNsfw = element("input", { type: "checkbox", checked: nsfwShown() });
   const nsfwLabel = element("label", { textContent: "Show NSFW", title: "NSFW images are blurred unless enabled" });
   nsfwLabel.prepend(showNsfw); nsfwLabel.style.cssText = "display:flex;align-items:center;gap:4px";
@@ -260,7 +262,7 @@ function imagePickerUI(node) {
       setTimeout(refresh, 4000);
     } catch (error) { status.textContent = error.message; }
   }));
-  row.append(choose, paste, analyze, nsfwLabel, saveDescription);
+  row.append(choose, paste, frame, analyze, nsfwLabel, saveDescription);
   root.append(preview, row, status);
   let info = {};
   async function refresh() {
@@ -280,9 +282,9 @@ function imagePickerUI(node) {
   }
   showNsfw.onchange = () => { setNsfwShown(showNsfw.checked); refresh(); };
   async function uploadImage(file) {
-    const name = await upload(file);
-    change(node, () => { filename.value = name; filename.callback?.(filename.value); });
-    status.textContent = ""; refresh();
+    const name = await uploadPicture(file);
+    if (name) usePicture(name);
+    return name;
   }
   function openPicker() {
     const backdrop = element("div");
@@ -293,14 +295,14 @@ function imagePickerUI(node) {
     let library;
     let unpaste;
     const cleanup = () => { library?.destroy(); unpaste(); backdrop.remove(); };
-    const upload = button("Upload…", () => { const picker = element("input", { type: "file", accept: "image/*" }); picker.onchange = async () => { if (picker.files[0]) try { await uploadImage(picker.files[0]); cleanup(); } catch (error) { status.textContent = error.message; } }; picker.click(); });
+    const upload = button("Upload…", () => { const picker = element("input", { type: "file", accept: "image/*,video/*" }); picker.onchange = async () => { if (picker.files[0]) try { if (await uploadImage(picker.files[0])) cleanup(); } catch (error) { status.textContent = error.message; } }; picker.click(); });
     const pasteButton = button("Paste clipboard image", async () => {
-      try { await uploadImage(await readClipboard(["image"])); cleanup(); }
+      try { if (await uploadImage(await readClipboard(["image", "video"]))) cleanup(); }
       catch (error) { status.textContent = error.message; }
     });
-    const close = button("Close", cleanup); toolbar.append(upload, pasteButton, close); card.append(toolbar);
+    const close = button("Close", cleanup); toolbar.append(upload, pasteButton, button("Frame from a video…", () => chooseFrame((name) => { usePicture(name); cleanup(); })), close); card.append(toolbar);
     library = createLibrary(card, { current: filename.value, onPick: (name) => { change(node, () => { filename.value = name; filename.callback?.(name); }); cleanup(); refresh(); } });
-    unpaste = pasteWindow(["image"], async ([file]) => { await uploadImage(file); cleanup(); });
+    unpaste = pasteWindow(["image", "video"], async ([file]) => { if (await uploadImage(file)) cleanup(); });
     backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
     backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
     document.body.append(backdrop); backdrop.tabIndex = 0; backdrop.focus();
@@ -308,7 +310,7 @@ function imagePickerUI(node) {
   const callback = filename.callback;
   filename.callback = function () { const result = callback?.apply(this, arguments); refresh(); return result; };
   image.onclick = openPicker;
-  pasteNode(node, root, ["image"], ([file]) => uploadImage(file));
+  pasteNode(node, root, ["image", "video"], ([file]) => uploadImage(file));
   refresh();
   return refresh;
 }

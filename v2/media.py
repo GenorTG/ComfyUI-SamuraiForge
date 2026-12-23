@@ -30,7 +30,7 @@ def _invalid(pipe):
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/media")
 async def media_files(request):
-    root = Path(folder_paths.get_input_directory())
+    root = Path(folder_paths.get_output_directory() if request.query.get("root") == "output" else folder_paths.get_input_directory())
     extensions = {"image": {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"},
                   "video": {".mp4", ".mkv", ".webm", ".mov", ".avi"},
                   "audio": {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".mp4", ".mkv", ".webm"}}
