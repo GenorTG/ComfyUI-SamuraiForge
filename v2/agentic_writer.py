@@ -39,7 +39,7 @@ eyes is the name of the person whose point of view the request asks for, else ""
 # a request asks for someone's point of view only by naming whose: "Marco's POV", "POV of Lena", "from his eyes", "male POV".
 # A bare "POV" or "point of view" names no one, and the clip is filmed from outside.
 _VIEW = r"(?:pov|point[- ]of[- ]view|perspective)"
-POV = re.compile(rf"\b(?P<name>[\w-]+)'s (?:own )?{_VIEW}|\b(?:from|through) (?P<eyes>[\w-]+)'s (?:own )?eyes|\b{_VIEW} (?:of|from) (?P<after>[\w-]+)\b"
+POV = re.compile(rf"\b(?P<name>[\w-]+)'s (?:own )?{_VIEW}|\b(?:from|through) (?P<eyes>[\w-]+)'s (?:own )?eyes|\b{_VIEW} (?:of|from) (?:the )?(?P<after>[\w-]+)\b"
                  rf"|\b(?:his|her|male|female|man's|woman's|guy's|girl's) (?:own )?{_VIEW}|\b(?:from|through) (?:his|her) (?:own )?eyes", re.I)
 
 
@@ -64,7 +64,7 @@ FRAMES = {"i2va": ("The attached picture is the exact first frame of the clip. T
 SUBJECT = ('\n- subject: the number of the <Subject N> above that this person is, 0 for a person who is in none of them. '
            "A subject gives that person's face, hair, skin and build only, never clothes, a pose or a place.")
 
-SUMMARY = "Write the summary: one or two sentences that say what the clip shows from its first frame to its last, with every person called by the name of step 2."
+SUMMARY = "Write the summary, one sentence: who has which kind of sex with whom, in which position and where, with every person called by the name of step 2. No camera and no light in it."
 
 # a planner asked what people wear dresses them; in a nude or sex request that contradicts the act
 NAKED = '\n- A person the request gives no clothing is naked: "naked" is one of their facts and no garment is named for them.'
@@ -188,7 +188,7 @@ def _beats_problem(beats, speech):
 
 
 # moisture a small writer adds to skin on its own; the video model coats the whole body with it
-_MOIST = re.compile(r"(?i)\b(?:sweat\w*|sheen|glisten\w*|damp|dewy|drenched|soaked|dripping|slick with|moist\w*|juices?|wet (?!sl|so|sq))\b")
+_MOIST = re.compile(r"(?i)\b(?:sweat\w*|sheen|glisten\w*|damp|dewy|drenched|soaked|dripping|slick with|moist\w*|juices?|wet (?:and|with|skin|body|bodies|hair|face|chest|back|thighs|sheen|heat|walls))\b")
 _SENTENCES = re.compile(r"(?<=[.!?])\s+(?![^<]*</d>)|(?<=[.!?][\"”])\s+")
 
 
@@ -230,6 +230,12 @@ def pick_problem(found, request):
         return "entries lists the numbers of one to four entries"
     # no point of view unless the request names whose it is: a point of view entry picked without one is dropped
     eyes = str(found["eyes"] or "").strip()
+    if not eyes:
+        # the request names whose point of view it is and the writer left it out
+        asked = POV.search(request)
+        named = asked and (asked.group("name") or asked.group("eyes") or asked.group("after"))
+        if named and named.lower() not in ("his", "her", "their"):
+            eyes = found["eyes"] = f"the {named}" if named.lower() in ("man", "woman", "guy", "girl") else named
     if not eyes or not _asked_eyes(request, eyes):
         found["eyes"] = ""
         found["entries"] = [number for number in entries if not LOREBOOK[NAMES[number - 1]].get("pov")] or entries
@@ -326,7 +332,7 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         mover = eyes.lower() in str(notes["motion"]["mover"]).lower()
         opening += f", {eyes}'s point of view, the camera rocking forward and back with each of {eyes}'s strokes" if mover else f", {eyes}'s point of view"
     shown = (f' Everyone is in the one picture, {starts or ends}: the first time, name each person as shown in it, "the woman shown in {starts or ends}", "the man shown in {starts or ends}".' if told else
-             " A person with a subject number gets the face, hair, skin and build of that <Subject N> line, in its words." if labels else "")
+             " Start each person's sentence with their name exactly as step 2 has it. A person with a subject number gets the face, hair, skin and build of that <Subject N> line, in its words." if labels else "")
     for name, question, cap in PARTS + ((("summary", SUMMARY, 45),) if subjects else ()):
         if name == "camera" and eyes:
             # from someone's eyes the camera is fixed by the notes: whose eyes, how they move it, and what is in frame
@@ -349,6 +355,8 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
                 text = re.sub(r"^[\s.,;:]+", "", text)
                 text = text[:1].lower() + text[1:]
             # a sentence the writer already wrote, word for word, is said once; one quoting words the request does not have would be voiced, so it goes
+            if name == "summary":
+                break
             text = " ".join(sentence for sentence in _SENTENCES.split(_voiced(text, needed)) if sentence.lower() not in said
                             and (any(piece in sentence for piece in needed) or not set(map(str.lower, _MOIST.findall(sentence))) - set(map(str.lower, _MOIST.findall(request))))
                             # speech is said once, in the action, in its tags: a quoted line beside them is a second voice
@@ -365,7 +373,8 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         text = " ".join([text, *(f"{voices[piece]} says {piece}." for piece in needed if piece not in text)])
         text = text if not text or text[-1] in ".!?\"" else text + "."
         if name == "summary":
-            summary = text
+            # one sentence that names the people; anything less is said by code
+            summary = _SENTENCES.split(text)[0] if len(text.split()) > 5 else " and ".join(person["name"] for person in notes["pose"]["people"]) + f" have sex: {picked[0]}."
         elif text:
             written.append(text + (" " + begins if begins and name == "camera" else ""))
     if ends:
@@ -378,11 +387,16 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         # a person taken from a reference picture goes by that subject's label
         name = f"<Subject {labels[person['name']]}>" if person["name"] in labels else spelled.group(0) if spelled else ""
         if name:
-            text, summary = (re.sub(rf"\b{re.escape(person['name'])}\b", lambda found: name, part, flags=re.I) for part in (text, summary))
+            # a label takes no article: "the woman" becomes <Subject 1>, never "the <Subject 1>"
+            article = r"(?:\b(?:the|a)\s+)?" if person["name"] in labels else ""
+            text, summary = (re.sub(rf"{article}\b{re.escape(person['name'])}\b", lambda found: name, part, flags=re.I) for part in (text, summary))
+    if subjects:
+        # a label the writer wrote without its brackets is still that label
+        text, summary = (re.sub(r"(?<!<)\bSubject (\d+)\b(?!>)", r"<Subject \1>", part) for part in (text, summary))
     # a subject the writer only ever called "she" is tied to its label once, after the camera
     for name, number in labels.items():
         if f"<Subject {number}>" not in text:
-            text = re.sub(r"(?<=[.!?]) ", f" <Subject {number}> is {name}. ", text, count=1)
+            text = re.sub(r"(?<=[.!?]) ", f" <Subject {number}> is {name if name[:1].isupper() or name.lower().startswith('the ') else 'the ' + name}. ", text, count=1)
     if subjects:
         return f"summary:\n[reference generation] {summary or 'The target video shows the requested action.'}\n\ndetailed_description:\n{text}", dict(notes, reference=picked)
     return "integrated_multimodal_description:\n" + text, dict(notes, reference=picked)
