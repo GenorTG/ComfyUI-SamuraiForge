@@ -52,6 +52,24 @@ class Job:
         self.messages, self.options = messages, options
         self.out = queue.Queue()
         self.cancelled = threading.Event()
+        self.written, self.thinking = "", False
+
+    def hear(self, thinking, text):
+        """A piece of an API model's answer, on to the page as it comes; True once the answer holds a whole action or nobody waits for it."""
+        if thinking:
+            self.send(type="text", text=thinking if self.thinking else "<think>" + thinking)
+            self.thinking = True
+        if text:
+            before = len(self.written)
+            self.written += text
+            done = ACTION.search(self.written)
+            if done:
+                self.written = self.written[:done.end()]
+            self.send(type="text", text=("</think>" if self.thinking else "") + self.written[before:])
+            self.thinking = False
+            if done:
+                return True
+        return self.cancelled.is_set()
 
     def send(self, **event):
         self.out.put(event)
@@ -342,11 +360,11 @@ def _api_send(service, job, config, kind, payload):
         job.send(type="status", text="The model is thinking…")
 
     job.send(type="status", text="The model is thinking…")
-    return service._api_ask(url, kind, config["api_key"], payload, pause)
+    return service._api_ask(url, kind, config["api_key"], payload, pause, heard=job.hear)
 
 
 def _api_text(service, job, config, kind, model, messages):
-    payload = {"model": model, "stream": False}
+    payload = {"model": model, "stream": kind != "anthropic"}
     # an OpenAI-style server keeps its own answer limit and the model its own way of thinking: a limit sent from here counts
     # the thinking too, and a reasoning model spends all of it before it writes a word. Anthropic needs one and thinks only when asked.
     if kind == "anthropic":
@@ -363,7 +381,10 @@ def _api_text(service, job, config, kind, model, messages):
         full = data.get("stop_reason") == "max_tokens"
     else:
         choice = (data.get("choices") or [{}])[0]
-        text, full = (choice.get("message") or {}).get("content") or "", choice.get("finish_reason") == "length"
+        message = choice.get("message") or {}
+        text, full = message.get("content") or "", choice.get("finish_reason") == "length"
+        if not job.written and not job.thinking:  # a server that does not stream
+            job.hear(message.get("reasoning_content") or message.get("reasoning") or "", "")
     if full and not text.strip():
         raise ValueError("The API server stopped the model before it wrote anything: its answer limit was used up, by thinking or the "
                          "length. Raise the model's maximum output tokens on the server, or lower its reasoning effort there.")
@@ -390,16 +411,16 @@ def _api_reply(job, profile):
                 text = _api_text(service, job, config, kind, model, _with_media(talk, native))
             except ValueError as error:
                 # servers word it differently, so any refusal of a video is tried once more with its still frames
-                if not (native and _has_video(talk)) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)):
+                if job.written or not (native and _has_video(talk)) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)):
                     raise
                 text = _api_text(service, job, config, kind, model, _with_media(talk, False))
                 NO_VIDEO.add(server)
         except ValueError as error:
-            if not _has_pictures(talk) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)) or not re.search(r"image|vision|multimodal|mmproj|not an API error", str(error), re.I):
+            if job.written or not _has_pictures(talk) or isinstance(error, (service.ApiBusy, service.ApiUnreachable)) or not re.search(r"image|vision|multimodal|mmproj|not an API error", str(error), re.I):
                 raise
             text = _api_text(service, job, config, kind, model, _without_pictures(talk))
-        done = ACTION.search(text)
-        job.send(type="text", text=text[:done.end()] if done else text)
+        if not job.written:
+            job.hear("", text)
         job.send(type="done")
     except Exception as error:  # noqa: BLE001 - shown on the page
         job.send(type="error", text=str(error))

@@ -1670,12 +1670,13 @@ def _https_address(url, timeout=10):
     return target if moved.scheme == "https" and moved.hostname == parts.hostname else ""
 
 
-def _streamed(response):
-    """A streamed chat completion put together into the shape of a whole one; how much has come in is told as it grows, never what."""
+def _streamed(response, heard=None):
+    """A streamed chat completion put together into the shape of a whole one; the console is told how much has come in, never what.
+    `heard(thinking, text)` gets each piece as it comes and ends the answer by returning True."""
     content, reasoning, refusal, ended = [], [], [], None
     told = time.monotonic()
     for raw in response:
-        if time.monotonic() - told >= 15:
+        if heard is None and time.monotonic() - told >= 15:
             told = time.monotonic()
             say(f"API writer: {len(''.join(reasoning).split())} words of thinking and {len(''.join(content).split())} of answer so far.")
         line = raw.decode("utf-8", "replace").strip()
@@ -1690,6 +1691,8 @@ def _streamed(response):
         reasoning.append(delta.get("reasoning_content") or delta.get("reasoning") or "")
         refusal.append(delta.get("refusal") or "")
         ended = choice.get("finish_reason") or ended
+        if heard and (reasoning[-1] or content[-1]) and heard(reasoning[-1], content[-1]):
+            break
     return {"choices": [{"finish_reason": ended, "message": {"content": "".join(content), "reasoning_content": "".join(reasoning), "refusal": "".join(refusal)}}]}
 
 
@@ -1708,14 +1711,14 @@ def _api_detail(exc):
     return ": ".join(title + ["; ".join(reasons)] if reasons else title or ["no message"])[:1200]
 
 
-def _api_post(url, kind, key, payload, timeout=900):
+def _api_post(url, kind, key, payload, timeout=900, heard=None):
     """The endpoint's answer. A streamed request gives up after `timeout` seconds without a byte; a whole one only gets its answer at the end."""
     require_secure_url(url, key)
     request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=_api_headers(kind, key), method="POST")
     try:
         with _api_open(request, timeout=timeout) as response:
             if payload.get("stream") and "text/event-stream" in (response.headers.get("Content-Type") or ""):
-                data = _streamed(response)
+                data = _streamed(response, heard)
                 if data.get("error"):
                     error = data["error"]
                     raise ValueError(f"[Samurai Forge] API error: {error.get('message') if isinstance(error, dict) else error}")
@@ -1725,7 +1728,7 @@ def _api_post(url, kind, key, payload, timeout=900):
         # urllib follows a redirect for a GET only
         target = _https_address(url) if exc.code in (301, 302, 307, 308) else ""
         if target:
-            return _api_post(target, kind, key, payload, timeout)
+            return _api_post(target, kind, key, payload, timeout, heard)
         # the server answered, so the endpoint is alive: the request or the key is wrong
         detail = _api_detail(exc)
         raise (ApiBusy if exc.code in (429, 502, 503, 504) else ValueError)(f"[Samurai Forge] API request failed ({exc.code}): {detail}") from exc
@@ -1733,7 +1736,7 @@ def _api_post(url, kind, key, payload, timeout=900):
         # a server that redirects hangs up on a large request before its answer can be read
         target = _https_address(url) if isinstance(exc.reason, ConnectionError) else ""
         if target:
-            return _api_post(target, kind, key, payload, timeout)
+            return _api_post(target, kind, key, payload, timeout, heard)
         raise ApiUnreachable(f"[Samurai Forge] cannot reach the API endpoint: {exc.reason}") from exc
     except (ConnectionError, TimeoutError, OSError) as exc:
         raise ApiUnreachable(f"[Samurai Forge] the API endpoint dropped the connection: {exc}") from exc
@@ -1775,16 +1778,16 @@ def _api_waiting(post, stop):
     return done["data"]
 
 
-def _api_ask(url, kind, key, payload, pause, stop=lambda: None, timeout=900):
+def _api_ask(url, kind, key, payload, pause, stop=lambda: None, timeout=900, heard=None):
     """`_api_post` for a server that may be busy; `pause(seconds)` waits between the tries and may raise to stop,
     and `stop()` is called while an answer is awaited and may raise to stop too."""
     for seconds in API_PAUSES:
         try:
-            return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout), stop)
+            return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout, heard), stop)
         except ApiBusy as error:
             say(f"the API server is busy or restarting, asking again in {seconds} s.", "warn")
             pause(seconds, error)
-    return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout), stop)
+    return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout, heard), stop)
 
 
 def _pause_run(seconds, _error):

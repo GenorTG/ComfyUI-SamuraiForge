@@ -150,13 +150,23 @@ function buildChat() {
     const mine = message.role === "user" && !message.kind;
     const box = element("div", `border-radius:8px;padding:7px 9px;line-height:1.45;white-space:pre-wrap;word-break:break-word;${mine ? "background:#2d6da355;align-self:flex-end;max-width:92%" : message.kind ? "font-size:11px;color:#a9bccb;padding:2px 9px" : "background:#ffffff0d"}`);
     const body = element("div"), thoughts = element("details", "font-size:11px;opacity:.7;margin-bottom:4px"), inner = element("div", "max-height:220px;overflow:auto");
-    thoughts.append(element("summary", "cursor:pointer", { textContent: "Thinking" }), inner);
+    const heading = element("summary", "cursor:pointer", { title: "Show or hide what the model thought" });
+    // open while it thinks, folded once it answers, unless the user has chosen
+    let chosen = false;
+    heading.addEventListener("click", () => { chosen = true; });
+    thoughts.append(heading, inner);
     box.append(thoughts, body);
     for (const picture of message.pictures || []) box.append(element("img", "display:block;max-width:100%;max-height:220px;border-radius:6px;margin-top:5px", { src: picture, onload: () => { if (stick || atEnd(300)) list.scrollTop = list.scrollHeight; } }));
     box.paint = () => {
       const { answer, thinking } = split(message.text);
       thoughts.style.display = thinking ? "" : "none";
-      inner.textContent = thinking;
+      if (inner.textContent !== thinking) {
+        const follow = inner.scrollHeight - inner.scrollTop - inner.clientHeight < 30;
+        inner.textContent = thinking;
+        if (follow) requestAnimationFrame(() => { inner.scrollTop = inner.scrollHeight; });
+      }
+      heading.textContent = message.live && !answer ? "Thinking…" : message.thought ? `Thought for ${message.thought} s` : "Thinking";
+      if (!chosen) thoughts.open = Boolean(message.live && !answer);
       const spoken = message.role === "assistant" ? withoutCalls(answer.replace(/```(?:action|json|tool)?[ \t]*\n\s*\{[\s\S]*$/, "")) : message.shown ?? message.text;
       paintText(body, spoken);
       box.style.display = spoken || thinking || message.pictures?.length ? "" : "none";
@@ -375,6 +385,8 @@ function buildChat() {
 
   async function reply(target, signal, request, asked, mode) {
     const message = { role: "assistant", text: "" };
+    // not saved with the chat: a reload in the middle leaves no answer that is still coming
+    Object.defineProperty(message, "live", { value: true, writable: true });
     await learnLoras();
     const messages = wire(target, request, asked, mode), box = add(message, target);
     const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: modelOf(target), check: mode === "review", messages, options: { thinking: think.box.checked, temperature: mode === "review" ? 0.2 : target.task === "talk" ? 0.8 : 0.4, max_tokens: outside(target) ? 8192 : think.box.checked ? 6144 : 3072 } }) });
@@ -384,28 +396,38 @@ function buildChat() {
     const since = Date.now();
     const tell = () => { if (target !== chat) return; const seconds = Math.round((Date.now() - since) / 1000); status.textContent = seconds > 2 ? `${doing} ${seconds} s` : doing; };
     tell();
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      rest += decoder.decode(value, { stream: true });
-      const lines = rest.split("\n");
-      rest = lines.pop();
-      for (const line of lines) {
-        const event = JSON.parse(line);
-        if (event.type === "text") { message.text += event.text; doing = "Writing…"; tell(); }
-        else if (event.type === "status") { doing = event.text; tell(); }
-        else if (event.type === "error") throw new Error(event.text);
-        else if (event.type === "wait") tell();
-        else ended = event.type;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        rest += decoder.decode(value, { stream: true });
+        const lines = rest.split("\n");
+        rest = lines.pop();
+        for (const line of lines) {
+          const event = JSON.parse(line);
+          if (event.type === "text") {
+            message.text += event.text;
+            const answering = Boolean(split(message.text).answer);
+            if (answering && !doing.startsWith("Writing") && message.text.includes("<think>")) message.thought = Math.max(1, Math.round((Date.now() - since) / 1000));
+            doing = answering ? "Writing…" : "The model is thinking…";
+            tell();
+          }
+          else if (event.type === "status") { doing = event.text; tell(); }
+          else if (event.type === "error") throw new Error(event.text);
+          else if (event.type === "wait") tell();
+          else ended = event.type;
+        }
+        if (Date.now() - drawn > 80) {
+          const follow = atEnd();
+          box.paint();
+          if (follow) list.scrollTop = list.scrollHeight;
+          drawn = Date.now();
+        }
       }
-      if (Date.now() - drawn > 80) {
-        const follow = atEnd();
-        box.paint();
-        if (follow) list.scrollTop = list.scrollHeight;
-        drawn = Date.now();
-      }
+    } finally {
+      message.live = false;
+      box.paint();
     }
-    box.paint();
     if (ended === "stopped" && target === chat) status.textContent = "Stopped: a run took the GPU.";
     return { message, ended };
   }
