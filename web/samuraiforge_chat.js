@@ -24,7 +24,7 @@ const STARTS_NEW = /\b(new|another|fresh|create|start|separate)\b[^.!?\n]{0,60}\
 const check = (request) => `[Nothing in the workflow was changed yet. The user's request was: "${request}"
 The workflow now:
 ${state()}
-Make the changes it asks for now, with an action block.${STARTS_NEW.test(request) ? " The user has said enough: do not ask them to confirm, name or find anything, and do not only say what you will do. Something new starts with new_work, or new_workflow for another kind of workflow; its pictures you find yourself with find_files. Answer with the first action block." : ""}]`;
+Make the changes it asks for now, with an action block.${STARTS_NEW.test(request) ? " The user has said enough: do not ask them to confirm, name or find anything, and do not only say what you will do. Something new starts with new_work in the open workflow; for another kind of thing open_workflow comes first; its pictures you find yourself with find_files. Answer with the first action block." : ""}]`;
 
 const element = (tag, css = "", props = {}) => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
 

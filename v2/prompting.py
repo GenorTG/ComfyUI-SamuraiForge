@@ -1813,7 +1813,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("writer_preset", options=["auto", *_services().SAMURAI_PRESETS], default="auto",
                            tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
                     io.Int.Input("seed", default=1, min=0, max=2**32-1),
-                    io.Int.Input("max_tokens", default=4096, min=128, max=32768,
+                    io.Int.Input("max_tokens", default=8192 if cls.H3 else 4096, min=128, max=32768,
                            tooltip="The most tokens one writer reply may generate, thinking included."),
                     io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
@@ -1836,8 +1836,8 @@ class ImagePromptWriter(io.ComfyNode):
                            tooltip="Extra tries when the written prompt fails the checks. The first try that passes is kept, no further copy is written."),
                     io.Int.Input("length_words", default=0, min=0, max=4000, step=20, optional=True, display_mode=io.NumberDisplay.slider,
                                  tooltip="Longest prompt in words (tags for Anima). 0 = uncapped: no word ranges are given to the writer; max_tokens still limits the reply."),
-                    io.Int.Input("thinking_tokens", default=1024, min=256, max=16384, step=256, optional=True,
-                                 tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, so keep this well below max_tokens. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
+                    io.Int.Input("thinking_tokens", default=6144 if cls.H3 else 2048, min=256, max=16384, step=256, optional=True,
+                                 tooltip="With thinking on: the most of max_tokens the writer may spend thinking; the answer gets the rest, at least a quarter. A GGUF or model-folder writer is made to answer when it is spent; a single-file or connected text encoder cannot be interrupted."),
                     io.Combo.Input("writer_llm", options=_services().MODEL_OPTIONS, default=_services()._DEFAULT_MODEL, optional=True, display_name="writer model",
                                    tooltip="The language model that writes idea and action prompts. Local models are listed first; one that is not on disk is downloaded the first time it is used. Raw prompts never load it."),
                     io.Combo.Input("llm_quantization", options=_services().QUANT_OPTIONS, default="auto", optional=True, display_name="writer quantization"),
@@ -1861,9 +1861,9 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
-                    *([io.Boolean.Input("sex_steps", default=False, optional=True,
+                    *([io.Boolean.Input("sex_steps", default=True, optional=True,
                                         tooltip="On: a sex clip is written in steps: the fitting entries of the position lorebook, the pose, the motion and the beats first, then the paragraph part by part. "
-                                                "Meant for a small local writer that loses the geometry when it gets every rule at once. Off, or for any other clip: written in one go.")] if cls.H3 else
+                                                "Clips without sex, and clips with reference pictures, are written in one go either way. Off: every clip is.")] if cls.H3 else
                       [io.Boolean.Input("plan_steps", default=True, optional=True,
                                         tooltip="On: before writing, the writer plans the picture in steps: the subject and each person's facts, the framing for this frame's shape, "
                                                 "every pose, and the place and light (for an edit: what changes and what stays). The template then writes the prompt from that plan. "
@@ -1882,7 +1882,7 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, sex_steps=False, plan_steps=True):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, sex_steps=True, plan_steps=True):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
                                 llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)

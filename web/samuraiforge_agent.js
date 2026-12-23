@@ -750,12 +750,17 @@ const TOOLS = {
   },
   new_workflow: {
     anywhere: true, use: '{"tool":"new_workflow","name":"Beach portraits","template":"Krea 2: Text to Image"}',
-    about: 'make a new workflow file and open it in a tab of its own: "template" is the title of a template (an Edit one works from pictures the user gives, a Text to Image one from words alone), or "copy" for a copy of the open workflow with its model and settings. A piece of work is started in it under the same name. Only when the user wants another workflow or another kind of picture or video than the open one makes; for a new scene in the open one use new_work',
-    async run(changes, { name, template, mode }, request) {
+    about: 'make a new workflow file and open it in a tab of its own: "template" is the title of a template (an Edit one works from pictures the user gives, a Text to Image one from words alone), or "copy" for a copy of the open workflow with its model and settings. A piece of work is started in it under the same name. Only when the user asks for a separate workflow file, or none of their workflows makes this kind of thing; anything new of the kind the open one makes is new_work, also when they call it a new workflow',
+    async run(changes, { name, template, mode, none_fits }, request) {
       const list = await listTemplates(), copy = plainly(template) === "copy", plain = plainly;
       const hit = list.find((entry) => plain(entry.title) === plain(template)) || (list.filter((entry) => plain(entry.title).includes(plain(template))).length === 1 && list.find((entry) => plain(entry.title).includes(plain(template))));
       if (!copy && (!template || !hit)) throw new Error(`"template" is "copy" for the open workflow again, or one of: ${list.map((entry) => entry.title).join("; ")}`);
       if (copy && !packNodes().length) throw new Error("Nothing is open to copy. Name a template.");
+      if (!OWN_FILE.test(request || "")) {
+        if (works() && (copy || sameKind(hit.file))) throw new Error(`The open workflow makes this already, and the user did not ask for a separate file. Save it as a new ${works().kind} here: {"tool":"new_work","name":"${cleanName(name) || "a short name"}"${director() ? ',"mode":"…"' : ""}}`);
+        const flows = none_fits === true ? [] : await listFlows();
+        if (flows.length) throw new Error(`The user has these workflows: ${flows.slice(0, 60).join("; ")}. If one of them makes this kind of thing, open it with open_workflow and start with new_work there. Only if none does, call new_workflow again with "none_fits":true.`);
+      }
       const picked = mode === undefined ? undefined : modeOf(mode);
       // the open work is saved in its own workflow first; the copy then starts a fresh one
       if (works()?.name()) await works().save();
@@ -1049,6 +1054,15 @@ export function readActions(text) {
   const repaired = block[1].replace(/"(?:[^"\\]|\\[\s\S])*"/g, (part) => part.replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
   // several objects one after another, with or without a comma between them
   try { return JSON.parse(`[${repaired.replace(/\}\s*,?\s*(?=\{\s*"tool")/g, "},")}]`); } catch (error) { return [{ error: `The action was not valid JSON (${error.message}). Write it again.` }]; }
+}
+
+// only these words ask for a file of its own; "a new workflow" or "a new director" is a new save in the open one
+const OWN_FILE = /\b(separate|another|different|second|extra)\s+(\w+\s+){0,2}(workflow|tab)\b|\bworkflow file\b|\b(new|own) (file|tab)\b|\b(copy|duplicate)\b[^.!?\n]{0,30}\bworkflow\b/i;
+/** Whether a template makes what the open workflow makes already. */
+function sameKind(file) {
+  const [, name = ""] = file.toLowerCase().split("_");
+  if (name === "h3") return Boolean(director()) || family() === "minimax_h3";
+  return !director() && family() !== "minimax_h3" && Boolean(name) && family().startsWith(name) && usesReferences() === /edit/i.test(file);
 }
 
 export async function perform(action, changes, request) {

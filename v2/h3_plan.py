@@ -386,7 +386,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         planned, wrong = None, ""
         for attempt in range(3):
             planned = outline(ask(OUTLINE, [*request, wrong], images, attempt, max(options.get("max_tokens", 4096), 1024 + 120 * count),
-                                  options.get("thinking") == "on" and attempt == 0), lines, count) or planned
+                                  str(options.get("thinking")).lower() in ("true", "on") and attempt == 0), lines, count) or planned
             backdrop = _BACKDROP.search(planned.get("place", "")) if planned and images else None
             if planned is None:
                 wrong = f"Your last reply did not have exactly the clips CLIP 1 to CLIP {count}. Give every one of them, with its lines and shows."

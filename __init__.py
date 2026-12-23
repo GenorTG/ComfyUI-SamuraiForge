@@ -1865,8 +1865,8 @@ class SAMURAI_PromptEnhancer:
                                       image3=image3, video=video, frame_count=frame_count, max_tokens=max_tokens,
                                       temperature=temperature, top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty,
                                       presence_penalty=presence_penalty, api=api)
-        # max_tokens caps the whole reply; thinking_budget is the share of it the reasoning may take
-        thinking_budget = 0 if disable_thinking else int(thinking_budget)
+        # max_tokens caps the whole reply; thinking_budget is the share of it the reasoning may take, the answer keeps a quarter
+        thinking_budget = 0 if disable_thinking else min(int(thinking_budget), int(max_tokens) * 3 // 4)
         try:
             if engine == "gguf":
                 return self._generate_gguf(
@@ -2173,6 +2173,11 @@ class SAMURAI_PromptEnhancer:
             )[0][0]
             completion_kwargs["prompt"] = prompt_text
             used = len(llm.tokenize(prompt_text.encode("utf-8"), add_bos=True, special=True))
+            # on a small context a long reply limit gives way, as long as a full prompt still fits
+            room = n_ctx - used
+            if min(int(max_tokens), 2048) <= room < int(max_tokens):
+                max_tokens = completion_kwargs["max_tokens"] = room
+                thinking_budget = min(thinking_budget, room * 3 // 4)
             if used + int(max_tokens) > n_ctx:
                 raise ValueError(f"[Samurai Forge] the request is {used} tokens and the reply may need {int(max_tokens)} more, but the context is {n_ctx}. "
                                  "Raise context_size, lower max_tokens, or shorten the request; the writer must see all of it.")
