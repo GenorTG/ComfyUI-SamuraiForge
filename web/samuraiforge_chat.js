@@ -515,6 +515,11 @@ function buildChat() {
           break;
         }
         let actions = working && ended === "done" ? readActions(split(message.text).answer) : [];
+        // a question beside an action gets no answer: the work goes on, so it is not left standing as if the user had been asked
+        if (actions.length) {
+          const from = Math.max(0, message.text.lastIndexOf("</think>")), to = message.text.slice(from).search(/```|<\|?tool_call|<function=|^\s*\{\s*"tool"/m);
+          if (to > 0) message.text = message.text.slice(0, from) + message.text.slice(from, from + to).replace(/[^.!?\n]*\?[ \t]*/g, "") + message.text.slice(from + to);
+        }
         // the same actions again bring the same results again
         const same = JSON.stringify(actions);
         if (actions.length && same === last) { actions = []; message.text = ""; }

@@ -1075,7 +1075,8 @@ export function instructions(guide, request, askFirst) {
   return `${sections.join("\n\n")}
 
 # Actions
-To do something, write an action block and stop; the result comes back to you and you go on. Several actions may stand in one block, one per line:
+To do something, write an action block and stop; the result comes back to you and you go on. Several actions may stand in one block, one per line.
+How the turns go: a message in [square brackets] is a result or a note from the program, never the user speaking, and it answers no question of yours. The user reads and answers only an answer of yours that has no action block; that answer ends your work until they write again. So while you work, write at most one short line of what you are doing in front of an action block, and never a question there: nobody will answer it. When you truly cannot go on without the user (which of two things they mean, a file that is nowhere to be found), write the question alone, without any action, and stop. When the work is done, write the summary without an action and without asking whether to go on.
 \`\`\`action
 {"tool":"set_fields","node":"image_prompt","values":{"text":"A red fox asleep in fresh snow, close-up, low winter sun."}}
 \`\`\`
