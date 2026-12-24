@@ -33,9 +33,16 @@ THEMES = ("female", "male", "group", "people", "nsfw", "animals", "scenery", "ob
 SUBJECT_THEMES = {"animal": "animals", "landscape": "scenery", "building": "scenery", "object": "objects", "vehicle": "objects", "food": "objects", "text": "other"}
 MAX_SIDE = 768
 
-PROMPT = """You catalogue images for a personal library. Look at the image and answer with ONE JSON object and nothing else:
-{"people": <number of people visible, 3 means three or more>, "gender": "female" | "male" | "mixed" | "none", "nsfw": true | false, "subject": "person" | "animal" | "landscape" | "building" | "object" | "vehicle" | "food" | "text" | "other", "style": "photo" | "illustration" | "anime" | "3d" | "screenshot" | "other", "tags": [10 to 15 short lowercase keywords: hair colour, clothing, setting, pose, mood, notable objects], "caption": "one plain sentence describing the image"}
-"nsfw" is true when nudity, sexual content or explicit imagery is visible, in any style including drawings. "gender" is about the main person. Output the JSON only."""
+PROMPT = """You catalogue pictures for a personal library, so that each one can be found again by what it shows. Many are of adults, nude or having sex; say what is there in plain words. Look at the picture and answer with ONE JSON object and nothing else:
+{"people": 0, "gender": "none", "nsfw": false, "subject": "other", "style": "photo", "tags": [], "caption": ""}
+- "people": how many people are in the picture, counted one by one; 3 stands for three or more. A face on a poster, a statue or a reflection of the same person does not count. A hand or a body part that reaches into the frame is a person.
+- "gender": "female" or "male" when everyone in it is that, "mixed" when both are there, "none" without people. Go by the body and face, not by hair length or clothes alone.
+- "nsfw": true only when bare breasts, genitals, a bare bottom or a sex act can be seen, in a photo or a drawing. Underwear, swimwear, cleavage and a kiss are false.
+- "subject": what the picture is of: "person", "animal", "landscape", "building", "object", "vehicle", "food", "text" or "other". With a person as the main thing it is "person".
+- "style": "photo", "illustration", "anime", "3d", "screenshot" or "other". A photorealistic render of a person is "photo".
+- "tags": 10 to 15 short lowercase keywords somebody would search for, the most telling first: who (woman, man, couple), hair colour and length, build, what they wear or "nude", what they do or the sex position, how much of them shows (portrait, upper body, full body, close-up), the place, notable objects. Only what is clearly visible, each thing once, no guesses and no feelings.
+- "caption": one plain sentence: who, doing what, where.
+Output the JSON only."""
 
 
 # ---------------------------------------------------------------- stores
@@ -146,6 +153,9 @@ class Tagger:
         path = Path(model_path)
         mmproj = package._local_mmproj(path, None)
         handler_name = package._gguf_vision_handler(path.name)
+        # newer Qwen releases keep the 3.5 architecture under other names, and only its handler can switch the reasoning off
+        if str(package._gguf_metadata(path).get("general.architecture", "")).startswith("qwen35"):
+            handler_name = "Qwen35ChatHandler"
         handler = getattr(llama_chat_format, handler_name, None)
         if handler is None:
             raise ValueError("[Samurai Forge] this llama-cpp-python build cannot run this vision model.")
@@ -153,7 +163,8 @@ class Tagger:
         layers = -1
         if package._gguf_memory_estimate(path, 4096, layers, mmproj) > _free_bytes():
             layers = package._gguf_layers_that_fit(path, 4096, mmproj)
-        handler_instance = handler(mmproj_path=str(mmproj), verbose=False, **package._vision_options(handler_name))
+        handler_instance = handler(mmproj_path=str(mmproj), verbose=False, **package._vision_options(handler_name),
+                                   **({"enable_thinking": False} if handler_name in ("Qwen35ChatHandler", "Gemma4ChatHandler") else {}))
         for gpu_layers, kv_on_gpu in ((layers, layers != 0), (0, False)):
             try:
                 self.llm = Llama(model_path=str(path), chat_handler=handler_instance, n_ctx=4096, n_gpu_layers=gpu_layers, offload_kqv=kv_on_gpu, verbose=False)
@@ -173,7 +184,7 @@ class Tagger:
         url = "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
         reply = self.llm.create_chat_completion(
             messages=[{"role": "user", "content": [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": PROMPT}]}],
-            max_tokens=500, temperature=0.0)
+            max_tokens=320, temperature=0.0)
         return self.split_thinking(reply["choices"][0]["message"]["content"] or "")[0]
 
     def close(self):
@@ -249,6 +260,10 @@ def _tag_worker(model, names):
             entry.update({"mtime": path.stat().st_mtime, "model": Path(model).name, "tagged_at": int(time.time())})
             with _store_lock:
                 store = tags()
+                # the user's own tags, a person's name above all, outlive a new look at the picture
+                own = store.get(name, {}).get("own", [])
+                if own:
+                    entry.update(own=own, tags=list(dict.fromkeys([*own, *entry["tags"]]))[:30])
                 store[name] = entry
                 save_tags(store)
         _set(done=len(names), message="Cancelled" if _job["cancel"] else "Done")
@@ -438,7 +453,9 @@ async def _edit_route(request):
             entry["nsfw"] = bool(body["nsfw"])
         entry.setdefault("nsfw", False)
         if "tags" in body:
+            before = set(entry.get("tags", [])) - set(entry.get("own", []))
             entry["tags"] = list(dict.fromkeys(w.strip().lower() for w in str(body["tags"]).split(",") if w.strip()))[:30]
+            entry["own"] = [tag for tag in entry["tags"] if tag not in before]
         if "caption" in body:
             entry["caption"] = str(body["caption"])[:400]
         if body.get("theme") in THEMES:
