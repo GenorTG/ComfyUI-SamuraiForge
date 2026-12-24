@@ -379,6 +379,13 @@ const ASKS_FOR_SAMPLING = /\b(steps?|cfg|sampl\w*|scheduler|seeds?|denois\w*|ref
 const ASKS_FOR_PICTURE = /\b(switch|swap|replace|change|use|take|pick|choose|put|different|another|other|new|instead)\b[^.!?\n]{0,80}\b(pictures?|images?|photos?|pics?|refs?|references?|file)\b|\b(pictures?|images?|photos?|pics?|refs?|references?)\b[^.!?\n]{0,60}\b(switch|swap|replace|change|instead|different|another)\b/i;
 const ASKS_FOR_MASK = /\b(mask|masks|masked|face|faces|hair|crop|cut ?out|keep|(her|his|their|same|old) (clothes|outfits?))\b/i;
 
+// a small model keeps trading one picture for the next: one choice and one correction are enough for a reply
+function swapOnce(changes, number, now) {
+  const count = (changes.swaps ||= new Map()).get(Number(number)) || 0;
+  if (count >= 2) throw new Error(`Reference ${number} was already changed twice in this reply and stays ${now}: you have seen it. Stop choosing. Do what is left (its description, the prompt), then write your summary without an action. If no picture fits, say so to the user.`);
+  changes.swaps.set(Number(number), count + 1);
+}
+
 function fillReference(changes, node, item, values) {
   for (const name of ["file", "name", "description"]) if (values[name] !== undefined) item[name] = String(values[name]);
   if (values.enabled !== undefined) item.enabled = values.enabled !== false;
@@ -840,6 +847,7 @@ const TOOLS = {
       if (values.file) values = { ...values, file: await checkFile(values.file) };
       const file = values.file || items[index].file, swapped = Boolean(values.file) && values.file !== items[index].file;
       // a small model searches, then writes a new description under the old picture and calls the picture changed
+      if (swapped) swapOnce(changes, values.number, items[index].file);
       if (!swapped && values.description && items[index].kind === "image" && !changes.swapped && !changes.toldSwap && ASKS_FOR_PICTURE.test(request || "")) {
         changes.toldSwap = true;
         return { text: `Not changed: reference ${values.number} still shows ${items[index].file}, and a new description does not change the picture. If the request wants another picture there, put it in first: {"tool":"use_picture","search":"the name or what it shows","number":${values.number}}, or set_reference with "file" and the exact path find_files gave. If the picture is meant to stay, send this action again.`, failed: true, again: true };
@@ -906,6 +914,8 @@ const TOOLS = {
       if (number !== undefined) {
         const items = pictures(node), index = reference(number, items);
         if (items[index].kind !== "image") throw new Error(`Reference ${number} is a ${items[index].kind}, not a picture.`);
+        if (items[index].file === file.path) return { text: `Reference ${number} already shows ${file.path}. Nothing to change: go on with what is left.` };
+        swapOnce(changes, number, items[index].file);
         // what was written about the old picture does not describe this one
         Object.assign(items[index], { file: file.path, enabled: true, description: "" });
         changes.swapped = true;

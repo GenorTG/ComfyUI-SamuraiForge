@@ -844,7 +844,14 @@ function buildChat() {
       chat.refine = { request: text, run: 0, runs: Math.min(8, Math.max(2, Number(runs.value) || 3)) };
       told += "\n\n[Refine by itself is on: when everything is set, run it with the run_workflow action. The result comes back to you to check and correct.]";
     } else delete chat.refine;
+    const here = chat;
     await ask(told, { pictures: pictures.map((entry) => entry.url), shown: told === text ? undefined : text });
+    // it set things up and forgot the run: the switch asked for one, so it is started here
+    if (here.refine && here === chat && awaiting !== here && !here.paused && altered?.before.size) {
+      awaiting = here;
+      status.textContent = "Refine by itself: the run is queued; its result is checked here.";
+      app.queuePrompt(0, 1);
+    }
   }
 
   send.addEventListener("click", submit);
