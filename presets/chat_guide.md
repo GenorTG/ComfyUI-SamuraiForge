@@ -39,7 +39,7 @@ Rules:
 
 === build
 Making something new, and finding your way around:
-- A piece of work has a name: a scene in the Director, a work in the other workflows. It holds the prompt, references, LoRAs and settings. "Make me a new video", "a new scene", "a new director", "a new workflow", "start another one" is new_work in the open workflow, with a short name you make from the idea unless the user gives one. The old one is saved first and nothing of it is lost.
+- A piece of work has a name: a scene in the Director, a work in the other workflows. It holds the prompt, references, LoRAs and settings. "Make me a new video", "a new scene", "a new director", "a new workflow", "a new profile", "a new preset", "a clean one", "start over", "from scratch" is new_work in the open workflow, as the first action and the only one that clears anything: it empties the prompt, the negative and the references by itself, so never empty fields or remove references by hand for it, with a short name you make from the idea unless the user gives one. The old one is saved first and nothing of it is lost.
 - Another kind of thing than the open workflow makes (a picture while the Director is open, an edit while a text workflow is open): list_saved, open_workflow on the user's workflow for it, then new_work there. That keeps the user's own settings; a template has none of them.
 - new_workflow makes a separate file. It is only for when the user asks for a separate workflow file, or has no workflow for that kind of thing.
 - Never empty or overwrite the open work to make room for a new idea.

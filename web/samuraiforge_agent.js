@@ -726,7 +726,7 @@ const TOOLS = {
   },
   new_work: {
     use: '{"tool":"new_work","name":"rooftop chase","mode":"i2v"}', needs: () => works(),
-    about: 'save the open scene or work and start a new, empty one under a new name in this workflow; model, LoRAs and settings stay. "keep":true starts it as a copy instead. "references":[2] brings those references of the open one along, by number, switched on, also ones that were off: use it whenever the new thing works from a picture that is already here. In the Director, "mode" is what it makes, see set_mode',
+    about: 'the one action for a clean start: it saves the open scene or work and starts a new, empty one under a new name in this workflow, with the prompt, the negative and every reference cleared in the same step; model, LoRAs and settings stay. Nothing else is needed to clear the old work, and nothing of it is lost. "keep":true starts it as a copy instead. "references":[2] brings those references of the open one along, by number, switched on, also ones that were off: use it whenever the new thing works from a picture that is already here. In the Director, "mode" is what it makes, see set_mode',
     async run(changes, { name, mode, edit, keep, references }, request) {
       const target = works(), wanted = cleanName(name), holder = usesReferences() || director() ? board() : null, had = holder ? pictures(holder) : [];
       const along = [references].flat().filter((number) => number !== undefined).map((number) => ({ ...had[reference(number, had)], enabled: true }));
@@ -743,8 +743,8 @@ const TOOLS = {
         director()?.load();
       }
       const listed = (items) => items.map((item, index) => `${index + 1}. ${item.file}${item.name ? ` (${item.name})` : ""}${item.description ? `: ${item.description}` : ""}`).join("; ");
-      const refs = keep === true || !had.length ? "" : along.length ? ` It has these references of the one before, switched on: ${listed(along)}.` : ` The one before had these references, none of which came along: ${listed(had)}. If the new one works from any of them, add it with add_reference and that file.`;
-      return { text: `Started the ${target.kind} "${wanted}"${keep === true ? " as a copy" : along.length ? ": its prompt is empty" : ": its prompt and references are empty"}.${refs}${kept ? ` What was open before had no saved name; it is kept as "${kept}".` : ""} Fill it now.${slotWords()}${startWords(changes, request)}` };
+      const refs = keep === true || !had.length ? "" : along.length ? ` It has these references of the one before, switched on: ${listed(along)}.` : ` Only if the request asks for a picture of the one before, add it with add_reference and its file: ${listed(had)}. Otherwise leave them out.`;
+      return { text: `Started the ${target.kind} "${wanted}"${keep === true ? " as a copy" : along.length ? ": its prompt is empty" : ": its prompt and references are empty"}.${refs}${kept ? ` What was open before had no saved name; it is kept as "${kept}".` : ""} Fill it now, from the user's request alone: nothing of the work before applies to it.${slotWords()}${startWords(changes, request)}` };
     },
   },
   open_work: {
@@ -1105,7 +1105,7 @@ export function readActions(text) {
   try { return JSON.parse(`[${repaired.replace(/\}\s*,?\s*(?=\{\s*"tool")/g, "},")}]`); } catch (error) { return [{ error: `The action was not valid JSON (${error.message}). Write it again.` }]; }
 }
 
-// only these words ask for a file of its own; "a new workflow" or "a new director" is a new save in the open one
+// only these words ask for a file of its own; "a new workflow", "a new profile" or "a new director" is a new save in the open one
 const OWN_FILE = /\b(separate|another|different|second|extra)\s+(\w+\s+){0,2}(workflow|tab)\b|\bworkflow file\b|\b(new|own) (file|tab)\b|\b(copy|duplicate)\b[^.!?\n]{0,30}\bworkflow\b/i;
 /** Whether a template makes what the open workflow makes already. */
 function sameKind(file) {
