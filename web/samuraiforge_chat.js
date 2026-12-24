@@ -7,6 +7,7 @@ import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_pro
 import { applyPlan, loraInstructions, overlaps, planCard, planProblem, scanLoras, setRow, sortOne } from "./samuraiforge_lora_task.js";
 
 // The sidebar's Chat tab: talk to the writer's models, let them work on the open Samurai Forge workflow, or sort the LoRA folders.
+const REFINE_KEY = "samuraiforge.chat.refine";
 const MODEL_KEY = "samuraiforge.chat.model", WORK_KEY = "samuraiforge.chat.work", TASK_KEY = "samuraiforge.chat.task", THINK_KEY = "samuraiforge.chat.think", ASK_KEY = "samuraiforge.chat.ask", OPEN_KEY = "samuraiforge.chat.open";
 const BOX = "background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:6px;font:12px system-ui,sans-serif;padding:5px 7px;box-sizing:border-box";
 const MAX_STEPS = 24;
@@ -15,6 +16,12 @@ const TASKS = [["talk", "Just talk", "Ideas and rewording; the model sees nothin
   ["workflow", "Work on my workflow", "The model sees the Samurai Forge nodes of the open workflow, prompts and reference descriptions included, and may change them and run it when you ask."],
   ["loras", "Organize LoRAs", "Finds LoRAs that are not sorted into their model's folders or have no notes, has the model sort and describe each from its metadata, and moves them once you agree."]];
 const workName = (work) => (work ? work.slice(work.indexOf("/") + 1).split("#")[0] : "");
+// what the chat is told when it checks a run of its own and corrects the workflow before the next one
+const refineWords = (request, run, runs) => `[Refine by itself: this is the result of run ${run} of ${runs}.] The user asked: ${JSON.stringify(request)}
+Compare the result with that request and with the references, part by part, the way a result is judged. Unlike a plain check you do not ask first: you correct the workflow now.
+Correct only what is clearly wrong and the user did not ask for: someone or something missing, extra or doubled; the wrong act, position, framing or place; a face, hair or body that does not match its reference; broken hands or limbs; text or a watermark; a cut, a change of clothes or anything else nobody asked for. For each, find the likely cause (the idea or prompt, the negative, a reference's description or mask, a LoRA, a setting) and change only that: reword the part of the prompt that failed and keep every other word and every thing the user asked for; what turned up uninvited goes into the negative. Matters of taste stay as they are.
+${run >= runs ? "This was the last one: change nothing more. Say in a few lines what the result is like now and what you would still change."
+    : "When you changed something, run it again: end with the run_workflow action. When nothing is clearly wrong, change nothing, do not run it again, and say that it is done."}`;
 const JUDGE = "Judge the newest result: what came out as asked, what did not, and the new wording or setting for it.";
 // a request that wants something done, not only said
 const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix|create|start|open|save|build|pick|choose|new)\b/i;
@@ -112,6 +119,10 @@ function buildChat() {
     return { box, holder };
   };
   const askFirst = toggle("Ask me first", "Before it changes the workflow, the chat says what it would do and asks what is unclear. Answer, or just say yes, and it does it.", ASK_KEY);
+  const refine = toggle("Refine by itself", "The chat runs what it set up, looks at the result, corrects what is clearly wrong and nobody asked for (prompt, negative, references, settings) and runs it again, up to the number of runs beside it. Untick it to stop after the run that is going.", REFINE_KEY);
+  const runs = element("input", `${BOX};width:44px;padding:1px 4px`, { type: "number", min: 2, max: 8, value: Number(localStorage.getItem(`${REFINE_KEY}.runs`)) || 3, title: "How many runs at most" });
+  runs.addEventListener("change", () => localStorage.setItem(`${REFINE_KEY}.runs`, runs.value));
+  refine.holder.append(runs);
   const think = toggle("Think first", "Slower, better for planning.", THINK_KEY);
   // what the chat is about, and the task's own buttons
   const context = element("div", "display:none;gap:6px;align-items:center;flex-wrap:wrap;font-size:11px;padding:5px 7px;border-radius:6px;background:#ffffff08;border:1px solid #2f3a44");
@@ -132,7 +143,7 @@ function buildChat() {
   const top = row(), setup = row(), switches = row("gap:14px;flex-wrap:wrap;font-size:12px;padding:0 2px"), bottom = row("align-items:stretch"), side = element("div", "display:flex;flex-direction:column;gap:4px");
   top.append(chats, fresh, remove);
   setup.append(task, model, profiles);
-  switches.append(askFirst.holder, think.holder);
+  switches.append(askFirst.holder, refine.holder, think.holder);
   side.append(attach, send);
   bottom.append(input, side, picker);
   view.append(top, setup, switches, context, list, planBox, foot, tray, bottom);
@@ -196,7 +207,7 @@ function buildChat() {
     stick = true;
     list.scrollTop = list.scrollHeight;
     task.value = chat.task;
-    askFirst.holder.style.display = chat.task === "workflow" ? "" : "none";
+    askFirst.holder.style.display = refine.holder.style.display = chat.task === "workflow" ? "" : "none";
     offerRetry();
     paintContext();
     paintPlan();
@@ -444,7 +455,7 @@ function buildChat() {
   }
 
   /** Answers a message. `judged` marks one that shows a finished result; what it was made from is not a request. */
-  async function ask(text, { pictures = [], videos, shown, judged, resumed } = {}) {
+  async function ask(text, { pictures = [], videos, shown, judged, resumed, refining } = {}) {
     await line;
     if (busy) return;
     // a word to the checker starts a chat of its own: the next check writes the old one anew
@@ -457,7 +468,7 @@ function buildChat() {
     else add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
     here.paused = false;
     busy = controller;
-    if (judged) text = JUDGE;
+    if (judged) text = refining || JUDGE;
     altered = changes;
     offerRetry();
     send.textContent = "Stop";
@@ -507,7 +518,7 @@ function buildChat() {
         if (actions.length && same === last) { actions = []; message.text = ""; }
         last = same;
         // a chat that made its changes ends with its summary; checking it again only had it write the same prompt anew
-        if (!actions.length && ended === "done" && working && !nudged && !changes.before.size && WANTS_WORK.test(text)) {
+        if (!actions.length && ended === "done" && working && !nudged && !refining && !changes.before.size && WANTS_WORK.test(text)) {
           nudged = true;
           here.messages.push({ role: "user", kind: "nudge", text: check(text), shown: "" });
           continue;
@@ -821,6 +832,11 @@ function buildChat() {
                         shown: text ? `Check the newest result: ${text}` : "Check the newest result", judged: true });
       return;
     }
+    // the request the runs are checked against
+    if (chat.task === "workflow" && refine.box.checked && !askFirst.box.checked) {
+      chat.refine = { request: text, run: 0, runs: Math.min(8, Math.max(2, Number(runs.value) || 3)) };
+      told += "\n\n[Refine by itself is on: when everything is set, run it with the run_workflow action. The result comes back to you to check and correct.]";
+    } else delete chat.refine;
     await ask(told, { pictures: pictures.map((entry) => entry.url), shown: told === text ? undefined : text });
   }
 
@@ -881,6 +897,22 @@ function buildChat() {
     // the result belongs to the chat that asked for the run, whichever is open by now
     const target = awaiting.id === chat.id ? chat : awaiting;
     awaiting = null;
+    const loop = target.refine;
+    if (loop && target === chat && refine.box.checked && text === "The run finished." && loop.run < loop.runs) {
+      let result = null;
+      try { result = await lastResult(); } catch { /* the usual note says the run is done */ }
+      if (result) {
+        loop.run += 1;
+        landed?.();
+        landed = null;
+        const words = refineWords(loop.request, loop.run, loop.runs);
+        await ask(`${words}\n\n[${result.text}]`, { pictures: [result.picture], videos: [result.video || ""], shown: `↻ Refining: checking run ${loop.run} of ${loop.runs}`, judged: true, refining: words });
+        // it goes on only while the chat queued another run
+        if (awaiting !== target) delete target.refine;
+        return;
+      }
+    }
+    delete target.refine;
     let shot = null;
     try { if (file) shot = await shotOf(file); } catch { /* a file that is gone */ }
     add({ role: "user", kind: "action", text: `[${text}${shot ? ` Its result is attached: ${shot.words}.` : ""}]`, shown: text, ...(shot ? { pictures: [shot.picture], videos: [shot.video || ""] } : {}) }, target);

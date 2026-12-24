@@ -207,7 +207,9 @@ it sees in them; for videos the run report also lists what the Prompt Writer saw
 its model, mode, shape, sizes, sampling and passes, and speaks of references only where the workflow works from them.
 Ask it for help with the prompt and it reads the Prompt Writer's rules for the open model and job first. With source **idea** it
 works out an idea for the writer to expand; with **raw** it writes the finished prompt in the model's own form.
-**Check result** is a switch: the next message you send also shows it the workflow's newest finished picture or video with the prompt it
+With **Refine by itself** on, the chat runs what it set up, looks at the result, corrects what is clearly wrong and you did not ask for
+(prompt, negative, references, settings) and runs it again, up to the number of runs beside the switch; it stops early when nothing is
+clearly wrong, and unticking it stops it after the run that is going. **Check result** is a switch: the next message you send also shows it the workflow's newest finished picture or video with the prompt it
 was made from, and it says what to fix, with your own words taken into account. An API profile says what its model can see (pictures and videos unless you change it); other models get four frames of a video. Each chat
 stands alone: the model gets its messages, the instructions and the open workflow, nothing of another chat. The chat never
 switches by itself when you open another workflow; a line under the model says which workflow it is about, with **Open its chat**
