@@ -376,6 +376,7 @@ function unused() {
 
 // a small model changes a good mask on its own when it checks its work
 const ASKS_FOR_SAMPLING = /\b(steps?|cfg|sampl\w*|scheduler|seeds?|denois\w*|refine\w*|second|stages?|upscal\w*|draft|fast\w*|quick\w*|speed|quality|details?|sharp\w*|settings?|again|another|variations?|different)\b/i;
+const ASKS_FOR_PICTURE = /\b(switch|swap|replace|change|use|take|pick|choose|put|different|another|other|new|instead)\b[^.!?\n]{0,80}\b(pictures?|images?|photos?|pics?|refs?|references?|file)\b|\b(pictures?|images?|photos?|pics?|refs?|references?)\b[^.!?\n]{0,60}\b(switch|swap|replace|change|instead|different|another)\b/i;
 const ASKS_FOR_MASK = /\b(mask|masks|masked|face|faces|hair|crop|cut ?out|keep|(her|his|their|same|old) (clothes|outfits?))\b/i;
 
 function fillReference(changes, node, item, values) {
@@ -837,12 +838,24 @@ const TOOLS = {
       const kept = values.mask !== undefined && (items[index].focus || node.samuraiforgeDirector) && request !== undefined && !ASKS_FOR_MASK.test(request);
       if (kept) values = { ...values, mask: undefined };
       if (values.file) values = { ...values, file: await checkFile(values.file) };
-      const file = values.file || items[index].file;
+      const file = values.file || items[index].file, swapped = Boolean(values.file) && values.file !== items[index].file;
+      // a small model searches, then writes a new description under the old picture and calls the picture changed
+      if (!swapped && values.description && items[index].kind === "image" && !changes.swapped && !changes.toldSwap && ASKS_FOR_PICTURE.test(request || "")) {
+        changes.toldSwap = true;
+        return { text: `Not changed: reference ${values.number} still shows ${items[index].file}, and a new description does not change the picture. If the request wants another picture there, put it in first: {"tool":"use_picture","search":"the name or what it shows","number":${values.number}}, or set_reference with "file" and the exact path find_files gave. If the picture is meant to stay, send this action again.`, failed: true, again: true };
+      }
       if (values.description && items[index].kind === "image" && !seen.has(file)) {
         const picture = await shrunk(viewUrl(file));
         seen.add(file);
-        return { text: `Not changed yet: you described reference ${values.number} without having seen it. Here it is. Set its description again, from what this picture shows.`, picture, file, failed: true };
+        if (!swapped) return { text: `Not changed yet: you described reference ${values.number} without having seen it. Here it is. Set its description again, from what this picture shows.`, picture, file, failed: true };
+        // the new picture goes in at once; only its description waits until it was seen
+        fillReference(changes, node, items[index], { file, enabled: true, description: "", mask: kept ? undefined : values.mask });
+        changes.set(node, "items", JSON.stringify(items));
+        changes.redraw(node);
+        changes.swapped = true;
+        return { text: `Reference ${values.number} now shows ${file} and is switched on; it is attached. Its description is empty: you had not seen the picture. Write it now from what this picture shows: {"tool":"set_reference","number":${values.number},"description":"..."}`, picture, file };
       }
+      if (swapped) changes.swapped = true;
       fillReference(changes, node, items[index], values);
       changes.set(node, "items", JSON.stringify(items));
       changes.redraw(node);
@@ -864,17 +877,17 @@ const TOOLS = {
       if (target && !slot && items.filter((item) => item.kind === kind && item.ref !== false && !item.role && item.enabled !== false).length >= target.limits[kind]) throw new Error(`The model takes at most ${target.limits[kind]} references of this kind.`);
       const item = { kind, file: "", name: slot ? slot.label.toLowerCase() : `${kind} ${items.filter((entry) => entry.kind === kind).length + 1}`, description: "", enabled: true, ...(slot ? { ref: false, role: slot.role } : {}) };
       const file = await checkFile(values.file);
-      if (values.description && kind === "image" && !seen.has(file)) {
-        const picture = await shrunk(viewUrl(file));
-        seen.add(file);
-        return { text: `Not added yet: you described "${file}" without having seen it. Here it is. If it is the right one, add it again with a description of what it shows.`, picture, file, failed: true };
-      }
-      fillReference(changes, node, item, { ...values, file });
+      // a picture it has not seen goes in without the description, which is written once it was shown
+      const unseen = values.description && kind === "image" && !seen.has(file);
+      seen.add(file);
+      changes.swapped = true;
+      fillReference(changes, node, item, { ...values, file, ...(unseen ? { description: "" } : {}) });
       const next = [...items.filter((entry) => !slot || entry.role !== slot.role), item];
       changes.set(node, "items", JSON.stringify(next));
       changes.redraw(node);
       target?.load();
-      return { text: slot ? `Set as ${slot.label.toLowerCase()} (reference ${next.length}).${next.length <= items.length ? " It took the place of the one that was there; several pictures to appear in one video need the mode ref2v." : ""}` : `Added as reference ${next.length}.${target && target.brief().mode === "t2v" ? " But the mode is t2v, which reads no references: set_mode to ref2v, or to i2v for a first frame." : ""}` };
+      const shown = unseen ? { picture: await shrunk(viewUrl(file)), file } : {}, describe = unseen ? ` It is attached. Its description is empty: you had not seen it. Write it now from what the picture shows: {"tool":"set_reference","number":${next.length},"description":"..."}` : "";
+      return { ...shown, text: (slot ? `Set as ${slot.label.toLowerCase()} (reference ${next.length}).${next.length <= items.length ? " It took the place of the one that was there; several pictures to appear in one video need the mode ref2v." : ""}` : `Added as reference ${next.length}.${target && target.brief().mode === "t2v" ? " But the mode is t2v, which reads no references: set_mode to ref2v, or to i2v for a first frame." : ""}`) + describe };
     },
   },
   use_picture: {
@@ -895,6 +908,7 @@ const TOOLS = {
         if (items[index].kind !== "image") throw new Error(`Reference ${number} is a ${items[index].kind}, not a picture.`);
         // what was written about the old picture does not describe this one
         Object.assign(items[index], { file: file.path, enabled: true, description: "" });
+        changes.swapped = true;
         changes.set(node, "items", JSON.stringify(items));
         changes.redraw(node);
         director()?.load();

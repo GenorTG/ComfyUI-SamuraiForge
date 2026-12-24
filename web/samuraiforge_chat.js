@@ -545,7 +545,7 @@ function buildChat() {
           const done = open && action.tool === "run_workflow" ? tellResult(action, { text: "Not run yet: first correct what was not changed above, then run it.", quiet: true }, here) : await act(action, here, changes, text);
           open ||= Boolean(done.failed);
           // it was shown a picture and asked to send the same again
-          if (done.failed && done.picture) last = "";
+          if (done.failed && (done.picture || done.again)) last = "";
           if (done.ends) queued = done;
           if (turns(action) && !done.failed) { here.work = openWork(); started ||= /^new_/.test(action.tool); }
         }
