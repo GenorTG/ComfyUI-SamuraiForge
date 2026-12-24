@@ -86,6 +86,10 @@ def _legacy_note(legacy):
     if not legacy:
         return {}
     categories = [legacy[key] for key in ("subject", "style", "theme") if legacy.get(key) not in (None, "", "other")]
+    # who and how many, as words a search for a picture uses: a nude picture's theme alone says neither
+    people = int(legacy.get("people") or 0)
+    categories += [word for word in ({"female": "woman", "male": "man"}.get(legacy.get("gender")) if people == 1 else None,
+                                     {1: "solo", 2: "couple"}.get(people, "group" if people > 2 else None)) if word]
     return {"tags": [*legacy.get("tags", []), *categories], "description": legacy.get("caption", ""), "nsfw": bool(legacy.get("nsfw"))}
 
 

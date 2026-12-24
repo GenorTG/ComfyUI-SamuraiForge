@@ -396,27 +396,33 @@ function fillReference(changes, node, item, values) {
   if (words && widget(node, "mask_mode")?.value === "no mask") changes.set(node, "mask_mode", "mask only");
 }
 
-/** Files of a folder by name, tag and description, the newest first. */
-async function findFiles(root, search, kind = "all", most = 6) {
-  const find = async (words) => {
-    const response = await api.fetchApi(`/samuraiforge/browser/list?root=${root}&q=${encodeURIComponent(words)}&kind=${encodeURIComponent(kind)}`), data = await response.json();
-    if (!response.ok) throw new Error(data.error);
-    return (data.files || []).sort((a, b) => b.mtime - a.mtime);
-  };
+// words that mean the same in a tag: a search for "girl" finds what is tagged "woman"
+const ALIKE = ["woman female girl lady women", "man male guy boy men", "blonde blond", "brunette brown", "redhead ginger red", "nude naked", "couple pair two", "solo alone single", "photo photograph photorealistic realistic",
+  "anime manga", "illustration drawing drawn painting", "portrait headshot face", "outdoor outdoors outside", "indoor indoors inside", "bedroom bed", "tattoo tattooed tattoos", "glasses eyeglasses spectacles", "beard bearded",
+  "muscular athletic fit", "curvy busty", "slim thin slender skinny", "smiling smile", "lingerie underwear", "bikini swimsuit swimwear", "beach seaside shore", "forest woods", "kitchen", "selfie"].map((line) => line.split(" "));
+/** Files of a folder ranked by how many words of the search their tags, description and name hold; the newest first among equals, and without words the newest of all.
+ *  A word after "no", "not" or "without" counts against a file that has it. Each file comes with `score` and the words it `lacks`. */
+async function findFiles(root, search, kind = "all", most = 10) {
+  const response = await api.fetchApi(`/samuraiforge/browser/list?root=${root}&q=&kind=${encodeURIComponent(kind)}`), data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  const files = (data.files || []).sort((a, b) => b.mtime - a.mtime);
   // "foxes" is tagged "fox"
   const stem = (word) => (word.length > 4 ? word.replace(/(?<=[sxz]|ch|sh)es$|(?<!s)s$/, "") : word);
-  const words = [...new Set((String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word)).map(stem))].slice(0, most);
-  if (!words.length) return find(search);
-  // what matches most of the words comes first; a tag says more than a word in the description or the name, and "man" inside "woman" says nothing
-  const hits = new Map(), whole = (text, word) => (String(text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).some((part) => stem(part) === word);
-  for (const file of (await Promise.all(words.map(find))).flat()) {
-    if (hits.has(file.path)) continue;
-    const tags = (file.meta?.tags || []).join(" "), scores = words.map((word) => (whole(tags, word) ? 1.2 : whole(file.meta?.description, word) || whole(file.path, word) ? 1 : 0));
+  const said = String(search).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [], unwanted = new Set(said.filter((word, index) => ["no", "not", "without"].includes(said[index - 1])).map(stem));
+  const words = [...new Set(said.filter((word) => word.length >= 3 && !COMMON.has(word) && !["not", "without"].includes(word)).map(stem))].slice(0, most);
+  if (!words.length) return files;
+  const same = (word) => new Set([word, ...(ALIKE.find((group) => group.includes(word)) || []).map(stem)]);
+  // a tag says more than a word in the description or the name, and "man" inside "woman" says nothing
+  const parts = (text) => new Set((String(text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map(stem)), any = (held, wanted) => [...wanted].some((word) => held.has(word));
+  const ranked = [];
+  for (const file of files) {
+    const tags = parts((file.meta?.tags || []).join(" ")), rest = parts(`${file.meta?.description || ""} ${file.path}`), name = file.path.split("/").pop().toLowerCase();
     // a part of a word only counts in a file name, such as redfox01.png
-    words.forEach((word, index) => { if (!scores[index] && file.path.split("/").pop().toLowerCase().includes(word)) scores[index] = 0.5; });
-    hits.set(file.path, { file, score: scores.reduce((sum, value) => sum + value, 0) });
+    const scores = words.map((word) => { const wanted = same(word), hit = any(tags, wanted) ? 1.2 : any(rest, wanted) ? 1 : name.includes(word) ? 0.5 : 0; return unwanted.has(word) ? -2 * Math.sign(hit) : hit; });
+    const score = scores.reduce((sum, value) => sum + value, 0);
+    if (score > 0) ranked.push(Object.assign(file, { score, lacks: words.filter((word, index) => !scores[index] && !unwanted.has(word)) }));
   }
-  return [...hits.values()].filter((entry) => entry.score).sort((a, b) => b.score - a.score || b.file.mtime - a.file.mtime).map((entry) => entry.file);
+  return ranked.sort((a, b) => b.score - a.score || b.mtime - a.mtime);
 }
 
 /** A name only one file is tagged with is that file: [[word, [file]]] for each such word of the search. */
@@ -900,11 +906,18 @@ const TOOLS = {
   },
   use_picture: {
     use: '{"tool":"use_picture","search":"chris","number":1}', needs: () => usesReferences() || director(),
-    about: 'find one picture in the input folder and put it in as a reference, in a single step: "search" is the name the user gave it or a few plain words for what it shows. With "number" it takes the place of that reference\'s picture and switches it on; without, it is added as a new reference (in the Director with "slot" where the mode has slots). The picture comes back attached, so you see it at once. Use this whenever the user names or describes a picture to work from; "pick":2 takes the next best match when the first is the wrong one',
-    async run(changes, { search, number, slot, pick = 1 }) {
+    about: 'find one picture in the input folder and put it in as a reference, in a single step: "search" is the name the user gave it, or the criteria of the user as plain words for what must be visible ("woman long red hair freckles beach", "not" in front of what must be absent): every picture of the input folder is ranked by its tags and description, however many there are. When several fit about equally you get them side by side and choose with "pick". With "number" it takes the place of that reference\'s picture and switches it on; without, it is added as a new reference (in the Director with "slot" where the mode has slots). The picture comes back attached, so you see it at once. Use this whenever the user names or describes a picture to work from; "pick":2 takes the next best match when the first is the wrong one',
+    async run(changes, { search, number, slot, pick }) {
       if (!String(search || "").trim()) throw new Error("use_picture needs \"search\": the name of the picture or what it shows.");
       const found = await findFiles("input", search, "image"), all = [...new Set([...aloneTagged(found, search).map(([, tagged]) => tagged[0]), ...found])];
       const at = Math.max(1, Number(pick) || 1) - 1, file = all[at];
+      // several fit about as well: they are shown side by side and the model chooses by eye, instead of taking the first or asking the user
+      const close = all.filter((entry) => entry.score >= all[0].score - 0.5);
+      if (pick === undefined && all.length > 1 && close.length > 1 && all[0] !== aloneTagged(found, search)[0]?.[1][0]) {
+        const offered = all.slice(0, 8);
+        return { text: `${all.length} pictures match "${search}"; nothing is changed yet. The best ${offered.length} are attached as one sheet, numbered left to right, top to bottom:\n${offered.map((entry, index) => `${index + 1}. ${entry.path}${noted(entry) ? `: ${noted(entry).slice(0, 140)}` : ""}${entry.lacks?.length ? ` (nothing about: ${entry.lacks.join(", ")})` : ""}`).join("\n")}\nLook at them and choose the one that fits the request best yourself; do not ask the user which. Then: {"tool":"use_picture","search":${JSON.stringify(search)},"pick":N${number !== undefined ? `,"number":${number}` : ""}${slot ? `,"slot":${JSON.stringify(slot)}` : ""}}. If none of them fits, search again with other words for the same thing.`,
+          picture: await sheet(offered, "input"), shown: `Found ${all.length} pictures for “${search}”; choosing.` };
+      }
       if (!file) {
         const blind = (await untagged()).length;
         throw new Error(all.length ? `There are only ${all.length} matches for "${search}".` : `No picture in the input folder matches "${search}". Try fewer or other words${blind ? `; ${blind} pictures have no tags yet and are found by file name only (find_files with an empty search and "show":true shows the newest)` : ""}. If nothing fits, tell the user which picture is missing.`);
