@@ -26,7 +26,7 @@ const JUDGE = "Judge the newest result: what came out as asked, what did not, an
 // a request that wants something done, not only said
 const WANTS_WORK = /\b(put|set|make|change|write|add|mask|use|replace|switch|remove|fill|describe|swap|turn|apply|update|shorten|fix|create|start|open|save|build|pick|choose|new)\b/i;
 // a request for something new has nothing to do with the references that are open now
-const STARTS_NEW = /\b(new|another|fresh|create|start|separate)\b[^.!?\n]{0,60}\b(scene|work|workflow|video|director|project|save|clip|file|picture|image|one)\b/i;
+const STARTS_NEW = /\b(new|another|fresh|create|start|separate)\b[^.!?\n]{0,60}\b(scene|work|workflow|video|director|project|profile|preset|version|save|clip|file|picture|image|one)\b|\b(from scratch|start over|clean (one|start|slate))\b/i;
 // a small model says what it will change and then changes nothing: it is asked once, out of sight
 const check = (request) => `[Nothing in the workflow was changed yet. The user's request was: "${request}"
 The workflow now:

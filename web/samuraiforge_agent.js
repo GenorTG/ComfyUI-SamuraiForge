@@ -411,6 +411,10 @@ async function findFiles(root, search, kind = "all", most = 6) {
   return [...hits.values()].filter((entry) => entry.score).sort((a, b) => b.score - a.score || b.file.mtime - a.file.mtime).map((entry) => entry.file);
 }
 
+/** A name only one file is tagged with is that file: [[word, [file]]] for each such word of the search. */
+const aloneTagged = (found, search) => (String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word))
+  .map((word) => [word, found.filter((file) => (file.meta?.tags || []).some((tag) => String(tag).toLowerCase() === word))]).filter(([, tagged]) => tagged.length === 1);
+
 /** What the vision model or the user wrote about a file, on one line. */
 const noted = ({ meta }) => [meta?.description?.slice(0, 160), meta?.tags?.length ? `tags: ${meta.tags.slice(0, 15).join(", ")}` : "", meta?.nsfw ? "nsfw" : ""].filter(Boolean).join(" | ");
 
@@ -873,6 +877,40 @@ const TOOLS = {
       return { text: slot ? `Set as ${slot.label.toLowerCase()} (reference ${next.length}).${next.length <= items.length ? " It took the place of the one that was there; several pictures to appear in one video need the mode ref2v." : ""}` : `Added as reference ${next.length}.${target && target.brief().mode === "t2v" ? " But the mode is t2v, which reads no references: set_mode to ref2v, or to i2v for a first frame." : ""}` };
     },
   },
+  use_picture: {
+    use: '{"tool":"use_picture","search":"chris","number":1}', needs: () => usesReferences() || director(),
+    about: 'find one picture in the input folder and put it in as a reference, in a single step: "search" is the name the user gave it or a few plain words for what it shows. With "number" it takes the place of that reference\'s picture and switches it on; without, it is added as a new reference (in the Director with "slot" where the mode has slots). The picture comes back attached, so you see it at once. Use this whenever the user names or describes a picture to work from; "pick":2 takes the next best match when the first is the wrong one',
+    async run(changes, { search, number, slot, pick = 1 }) {
+      if (!String(search || "").trim()) throw new Error("use_picture needs \"search\": the name of the picture or what it shows.");
+      const found = await findFiles("input", search, "image"), all = [...new Set([...aloneTagged(found, search).map(([, tagged]) => tagged[0]), ...found])];
+      const at = Math.max(1, Number(pick) || 1) - 1, file = all[at];
+      if (!file) {
+        const blind = (await untagged()).length;
+        throw new Error(all.length ? `There are only ${all.length} matches for "${search}".` : `No picture in the input folder matches "${search}". Try fewer or other words${blind ? `; ${blind} pictures have no tags yet and are found by file name only (find_files with an empty search and "show":true shows the newest)` : ""}. If nothing fits, tell the user which picture is missing.`);
+      }
+      const node = board();
+      let where;
+      if (number !== undefined) {
+        const items = pictures(node), index = reference(number, items);
+        if (items[index].kind !== "image") throw new Error(`Reference ${number} is a ${items[index].kind}, not a picture.`);
+        // what was written about the old picture does not describe this one
+        Object.assign(items[index], { file: file.path, enabled: true, description: "" });
+        changes.set(node, "items", JSON.stringify(items));
+        changes.redraw(node);
+        director()?.load();
+        where = `Reference ${number} is now ${file.path}, switched on.`;
+      } else {
+        const added = await TOOLS.add_reference.run(changes, { file: file.path, slot });
+        where = `${added.text} It is ${file.path}.`;
+      }
+      seen.add(file.path);
+      const index = number ?? pictures(board()).length, others = all.filter((entry) => entry !== file).slice(0, 4).map((entry) => `${all.indexOf(entry) + 1}. ${entry.path}${noted(entry) ? ` (${noted(entry).slice(0, 80)})` : ""}`);
+      return { text: [`${where}${noted(file) ? ` Its notes: ${noted(file)}.` : ""} It is attached: look at it.`,
+        `If it is the right one, give it its description: {"tool":"set_reference","number":${index},"description":"one short line of what it is there to give"}.`,
+        others.length ? `If it is the wrong one, the other matches are: ${others.join("; ")}. Take one with {"tool":"use_picture","search":${JSON.stringify(search)},"pick":N${number !== undefined ? `,"number":${number}` : `} after {"tool":"remove_reference","number":${index}`}}.` : "",
+        holders("edit_mode").length ? [switchOn(changes), unused()].filter(Boolean).join(" ") : ""].filter(Boolean).join("\n"), picture: await shrunk(viewUrl(file.path)), file: file.path };
+    },
+  },
   remove_reference: {
     use: '{"tool":"remove_reference","number":2}', about: "take a reference out of the workflow (the file stays)",
     run(changes, { number }) {
@@ -898,10 +936,7 @@ const TOOLS = {
     async run(changes, { search = "", kind = "all", folder = "input", show = false, page = 1 }) {
       const root = folder === "output" ? "output" : "input", most = show ? 12 : 25, from = (Math.max(1, Number(page) || 1) - 1) * most;
       const found = await findFiles(root, search, show ? "image" : kind);
-      // a name only one file is tagged with is that file: it comes first and is said to be the one
-      const named = (String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word))
-        .map((word) => [word, found.filter((file) => (file.meta?.tags || []).some((tag) => String(tag).toLowerCase() === word))]).filter(([, tagged]) => tagged.length === 1);
-      const all = [...new Set([...named.map(([, tagged]) => tagged[0]), ...found])], files = all.slice(from, from + most);
+      const named = aloneTagged(found, search), all = [...new Set([...named.map(([, tagged]) => tagged[0]), ...found])], files = all.slice(from, from + most);
       const sure = named.map(([word, tagged]) => `\nOnly ${tagged[0].path} has the tag "${word}": it is the one meant by that name. Take it without looking through the others.`).join("");
       const text = files.map((file, index) => `${show ? `${index + 1}. ` : ""}${file.path}${root === "output" ? " [output]" : ""}${noted(file) ? `: ${noted(file)}` : ""}`).join("\n") || "Nothing found.";
       const blind = search && root === "input" && kind !== "video" && kind !== "audio" ? (await untagged()).length : 0;
