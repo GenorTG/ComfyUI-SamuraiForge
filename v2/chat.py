@@ -237,6 +237,11 @@ class Engine:
         messages = fitted(job.messages, llm.n_ctx() - limit - 256)
         kwargs = {"max_tokens": limit, "temperature": float(options.get("temperature", .7)), "top_p": .9, "top_k": 30, "min_p": .04,
                   "repeat_penalty": 1.05, "stream": True}
+        # a decision of the guided work: the reply is held to its JSON form while it is written, and nothing is reasoned first
+        if isinstance(options.get("schema"), dict):
+            from llama_cpp import LlamaGrammar
+            kwargs["grammar"] = LlamaGrammar.from_json_schema(json.dumps(options["schema"]))
+            thinking = False
         if turn.chat_template:
             prompt = _services().render_jinja_template([messages], chat_template=turn.chat_template, add_generation_prompt=True,
                                                        bos_token="", eos_token="", enable_thinking=thinking)[0][0]

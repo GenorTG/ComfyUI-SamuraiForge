@@ -1,7 +1,8 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { Changes, forgetRoles, instructions, lacking, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, turns, unseenReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
+import { asksForRun, Changes, forgetRoles, instructions, lacking, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, turns, unseenReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
+import { guidedRefine, guidedWork } from "./samuraiforge_guided.js";
 import { upload, uploadPicture, viewUrl } from "./samuraiforge_refs.js";
 import { CHANGED, openProfiles, sight, sightWords } from "./samuraiforge_api_profiles.js";
 import { applyPlan, loraInstructions, overlaps, planCard, planProblem, scanLoras, setRow, sortOne } from "./samuraiforge_lora_task.js";
@@ -457,7 +458,7 @@ function buildChat() {
   }
 
   /** Answers a message. `judged` marks one that shows a finished result; what it was made from is not a request. */
-  async function ask(text, { pictures = [], videos, shown, judged, resumed, refining } = {}) {
+  async function ask(text, { pictures = [], videos, shown, judged, resumed, refining, refineLoop } = {}) {
     await line;
     if (busy) return;
     // a word to the checker starts a chat of its own: the next check writes the old one anew
@@ -467,7 +468,7 @@ function buildChat() {
     if (here.task === "workflow") here.work ||= openWork();
     here.title ||= (shown ?? text).split("\n")[0].slice(0, 60) || "Picture";
     if (resumed) add({ role: "user", kind: "action", text: "[The user stopped you in the middle and now has you go on. Everything above was done and stays as it is; read the workflow as it is now, then do only what the request still lacks.]", shown: "▶ Resumed" }, here);
-    else add({ role: "user", text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
+    else add({ role: "user", ...(refineLoop ? { kind: "action" } : {}), text, ...(shown !== undefined ? { shown } : {}), ...(pictures.length ? { pictures } : {}), ...(videos ? { videos } : {}), ...(judged ? { judged } : {}) }, here);
     here.paused = false;
     busy = controller;
     if (judged) text = refining || JUDGE;
@@ -491,6 +492,31 @@ function buildChat() {
       if (here.task === "loras") {
         await talkLoras(here, controller.signal, text);
         throw Object.assign(new Error(""), { name: "Done" });
+      }
+      // a local model works guided: it decides in small fixed steps and code makes the changes and writes the report
+      if (working && !outside(here) && !asking && !answers && !resumed && !judged && guide.prompt) {
+        const tools = { model: (system, content, options) => quietTurn([{ role: "system", content: `${LOCAL_LEAD}${system}` }, { role: "user", content }], controller.signal, options, here),
+          changes, guide, status: (words) => { if (here === chat) status.textContent = words; },
+          tell: (line, hidden, picture) => add({ role: "user", kind: "action", text: hidden || `[${line}]`, shown: line, ...(picture ? { pictures: [picture], videos: [""] } : {}) }, here) };
+        if (refineLoop) {
+          here.refined = await guidedRefine({ ...tools, request: refineLoop.request, last: refineLoop.run >= refineLoop.runs });
+          add({ role: "assistant", text: here.refined.report }, here);
+          throw Object.assign(new Error(""), { name: "Done" });
+        }
+        const outcome = await guidedWork({ ...tools, request: here.refine?.request || text });
+        if (outcome.handled && (outcome.report || outcome.rest)) {
+          here.blocked = outcome.missing.length > 0;
+          if (outcome.report) add({ role: "assistant", text: `${outcome.report}${here.blocked ? "\n\nTell me which picture to use instead, or put one into the input folder." : ""}` }, here);
+          here.work = openWork();
+          paintContext();
+          if (!outcome.rest) {
+            // a run the request asks for starts once everything it needs is there
+            if (!here.blocked && !here.refine && asksForRun(text)) { awaiting = here; note = "The run is queued; its result shows here."; app.queuePrompt(0, 1); }
+            throw Object.assign(new Error(""), { name: "Done" });
+          }
+          // what the plan does not cover is left to the free chat
+          text = outcome.rest;
+        }
       }
       if (judged && working) {
         // whatever was shown earlier in the talk may no longer be among the pictures that go along
@@ -565,7 +591,7 @@ function buildChat() {
         if (step === MAX_STEPS - 1) { note = "Paused after many steps. Resume goes on."; here.paused = true; }
       }
     } catch (error) {
-      note = error.name === "AbortError" ? "Stopped." : error.name === "Done" ? "" : error.message;
+      note = error.name === "AbortError" ? "Stopped." : error.name === "Done" ? note : error.message;
       if (error.name === "AbortError" && here.task !== "loras") {
         // the half-written answer goes; what was done before it stays, and Resume goes on from there
         if (here.messages[here.messages.length - 1]?.role === "assistant") here.messages.pop();
@@ -613,8 +639,8 @@ function buildChat() {
   }
 
   /** Reads a streamed answer to the end; returns its text. */
-  async function quietTurn(messages, signal) {
-    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: model.value, messages, options: { thinking: false, temperature: 0.2, max_tokens: 900 } }) });
+  async function quietTurn(messages, signal, options = {}, target = chat) {
+    const response = await api.fetchApi("/samuraiforge/chat/turn", { method: "POST", signal, body: JSON.stringify({ model: modelOf(target), messages, options: { thinking: false, temperature: 0.2, max_tokens: 900, ...options } }) });
     if (!response.ok) throw new Error((await response.json()).error || "The model did not answer.");
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let rest = "", text = "";
@@ -842,11 +868,12 @@ function buildChat() {
     // the request the runs are checked against
     if (chat.task === "workflow" && refine.box.checked && !askFirst.box.checked) {
       chat.refine = { request: text, run: 0, runs: Math.min(8, Math.max(2, Number(runs.value) || 3)) };
-      told += "\n\n[Refine by itself is on: when everything is set, run it with the run_workflow action. The result comes back to you to check and correct.]";
+      if (outside()) told += "\n\n[Refine by itself is on: when everything is set, run it with the run_workflow action. The result comes back to you to check and correct.]";
     } else delete chat.refine;
     const here = chat;
     await ask(told, { pictures: pictures.map((entry) => entry.url), shown: told === text ? undefined : text });
     // it set things up and forgot the run: the switch asked for one, so it is started here
+    if (here.blocked) { delete here.refine; delete here.blocked; }
     if (here.refine && here === chat && awaiting !== here && !here.paused && altered?.before.size) {
       awaiting = here;
       status.textContent = "Refine by itself: the run is queued; its result is checked here.";
@@ -915,6 +942,24 @@ function buildChat() {
     if (loop && target === chat && refine.box.checked && text === "The run finished." && loop.run < loop.runs) {
       let result = null;
       try { result = await lastResult(); } catch { /* the usual note says the run is done */ }
+      if (result && !outside(target)) {
+        loop.run += 1;
+        landed?.();
+        landed = null;
+        delete target.refined;
+        await ask(`[Run ${loop.run} of ${loop.runs} finished and its result was checked against the request.]`, { pictures: [result.picture], videos: [result.video || ""], shown: `↻ Refine by itself: checking run ${loop.run} of ${loop.runs}`, refineLoop: loop });
+        const outcome = target.refined;
+        delete target.refined;
+        if (outcome?.changed && loop.run < loop.runs && refine.box.checked && !target.paused && target === chat) {
+          awaiting = target;
+          app.queuePrompt(0, 1);
+          status.textContent = `Refine by itself: run ${loop.run + 1} of ${loop.runs} is queued.`;
+        } else {
+          status.textContent = !outcome ? "Refine by itself: stopped." : outcome.good ? `Refine by itself: done after run ${loop.run}, nothing is clearly wrong.` : loop.run >= loop.runs ? `Refine by itself: done after ${loop.runs} runs.` : `Refine by itself: stopped after run ${loop.run}.`;
+          delete target.refine;
+        }
+        return;
+      }
       if (result) {
         loop.run += 1;
         landed?.();

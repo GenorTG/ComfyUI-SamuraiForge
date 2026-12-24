@@ -425,9 +425,12 @@ async function findFiles(root, search, kind = "all", most = 10) {
   return ranked.sort((a, b) => b.score - a.score || b.mtime - a.mtime);
 }
 
-/** A name only one file is tagged with is that file: [[word, [file]]] for each such word of the search. */
-const aloneTagged = (found, search) => (String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word))
-  .map((word) => [word, found.filter((file) => (file.meta?.tags || []).some((tag) => String(tag).toLowerCase() === word))]).filter(([, tagged]) => tagged.length === 1);
+/** A name is a word only one file carries, as a tag of its own and nowhere else in the notes of any other file: [[word, [file]]] for each such word of the search.
+ *  "chris" is one; "brown" and "ring" are not, however rare the bare tag is. */
+const aloneTagged = (found, search) => (String(search).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((word) => !COMMON.has(word)).map((word) => {
+  const holds = (file) => `${(file.meta?.tags || []).join(" ")} ${file.meta?.description || ""}`.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.includes(word);
+  return [word, found.filter((file) => (file.meta?.tags || []).some((tag) => String(tag).toLowerCase() === word)), found.filter(holds)];
+}).filter(([, tagged, held]) => tagged.length === 1 && held.length === 1).map(([word, tagged]) => [word, tagged]);
 
 /** What the vision model or the user wrote about a file, on one line. */
 const noted = ({ meta }) => [meta?.description?.slice(0, 160), meta?.tags?.length ? `tags: ${meta.tags.slice(0, 15).join(", ")}` : "", meta?.nsfw ? "nsfw" : ""].filter(Boolean).join(" | ");
@@ -464,8 +467,8 @@ async function shrunk(url, side = 896) {
 }
 
 // files side by side with their numbers, to choose from
-async function sheet(files, root) {
-  const side = 220, across = Math.min(4, files.length), canvas = Object.assign(document.createElement("canvas"), { width: across * side, height: Math.ceil(files.length / across) * side }), g = canvas.getContext("2d");
+async function sheet(files, root, side = 220) {
+  const across = Math.min(side > 220 ? 3 : 4, files.length), canvas = Object.assign(document.createElement("canvas"), { width: across * side, height: Math.ceil(files.length / across) * side }), g = canvas.getContext("2d");
   await Promise.all(files.map((file, index) => new Promise((done) => {
     const picture = new Image(), x = (index % across) * side, y = Math.floor(index / across) * side;
     picture.onerror = done;
@@ -584,7 +587,7 @@ async function viaReferences(changes, values, request) {
 }
 
 const SHAPE = ["aspect", "orientation", "width", "height", "sizing", "megapixels", "preset"];
-const asksForRun = (text) => /\b(run|queue|render|start|launch|try) (it|this|that|the|now|again|please)|\b(run|go|render)\b[.! ]*$|^(run|queue|render)\b|\b(and|then) (run|queue|render)\b|\bgenerate (it|this|that|now|again|the (picture|image|video))|\b(odpal|uruchom|puść|wygeneruj)/i.test(text || "");
+export const asksForRun = (text) => /\b(run|queue|render|start|launch|try) (it|this|that|the|now|again|please)|\b(run|go|render)\b[.! ]*$|^(run|queue|render)\b|\b(and|then) (run|queue|render)\b|\bgenerate (it|this|that|now|again|the (picture|image|video))|\b(odpal|uruchom|puść|wygeneruj)/i.test(text || "");
 
 const shapeOf = (words) => (/square/i.test(words) ? "square" : /portrait|tall|vertical|upright/i.test(words) ? "portrait" : /landscape|wide|horizontal/i.test(words) ? "landscape" : undefined);
 function directorShape(changes, shape, ratio, megapixels) {
@@ -1151,6 +1154,49 @@ function sameKind(file) {
   if (name === "h3") return Boolean(director()) || family() === "minimax_h3";
   return !director() && family() !== "minimax_h3" && Boolean(name) && family().startsWith(name) && usesReferences() === /edit/i.test(file);
 }
+
+// ---- what the guided work reads and does: code makes every change, the model only decides
+
+/** The open workflow in the few lines a plan is made from. */
+export function planState() {
+  const brief = director()?.brief(), node = usesReferences() || brief ? holders("items")[0] : null, items = node ? pictures(node) : [], jobs = holders("edit_mode")[0];
+  const words = holders("text")[0], lines = [kindOf(), works()?.name() ? `Open ${works().kind}: "${works().name()}".` : ""];
+  if (brief) lines.push(`Director mode: ${brief.mode}${brief.edit ? ` (${brief.edit})` : ""}; ${share(brief.seconds, brief.count)}.`, `Video idea now: ${JSON.stringify((brief.script || "").slice(0, 700))}`, `Negative now: ${JSON.stringify(brief.negative)}`,
+    ...(brief.slots.length ? [`Slots of this mode: ${brief.slots.map((slot) => `${slot.role} (${slot.label.toLowerCase()}, ${slot.filled ? "set" : "empty"})`).join(", ")}.`] : []));
+  else if (words) lines.push(`Prompt now (${USED[promptKind().source] ? promptKind().source : "text"}): ${JSON.stringify(String(widget(words, "text").value || "").slice(0, 700))}`, `Negative now: ${JSON.stringify(widget(words, "negative")?.value || "")}`);
+  if (jobs && widget(holders("edit_model")[0], "edit_model")?.value !== false) lines.push(`Edit job now: ${widget(jobs, "edit_mode").value}.`);
+  if (node) lines.push(items.length ? "References now:" : "References now: none.", ...items.map((item, index) => `${index + 1}. ${item.kind}${item.role ? ` in the slot ${item.role}` : ""}, ${item.enabled === false ? "switched OFF" : "on"}, name ${JSON.stringify(item.name || "")}, file ${JSON.stringify(item.file)}, description ${JSON.stringify(item.description || "")}`));
+  return lines.filter(Boolean).join("\n");
+}
+/** What a plan may choose from in the open workflow. */
+export function planChoices() {
+  const jobs = holders("edit_mode")[0], on = jobs && widget(holders("edit_model")[0], "edit_model")?.value !== false;
+  return { director: Boolean(director()), references: usesReferences() || Boolean(director()), jobs: on ? (choicesOf(widget(jobs, "edit_mode")) || []).filter((job) => job !== "off") : [], works: Boolean(works()),
+    slots: (director()?.brief().slots || []).map((slot) => slot.role), count: holders("items")[0] ? pictures(holders("items")[0]).length : 0, job: on ? widget(jobs, "edit_mode").value : "",
+    states: holders("items")[0] ? pictures(holders("items")[0]).map((item) => ({ on: item.enabled !== false, image: item.kind === "image", plain: !item.role })) : [] };
+}
+/** The pictures of the input folder that fit the words, the best first, each with what is noted of it; `sure` when one alone carries a word as its tag. */
+export async function candidates(search, most = 6) {
+  const found = await findFiles("input", search, "image"), named = aloneTagged(found, search).map(([, tagged]) => tagged[0]), all = [...new Set([...named, ...found])];
+  const close = all.filter((file) => file.score >= all[0].score - 0.5);
+  return { all: all.slice(0, most).map((file) => ({ path: file.path, notes: noted(file), lacks: file.lacks || [] })), total: all.length, sure: all.length === 1 || named.length > 0 || close.length === 1, untagged: all.length ? 0 : (await untagged()).length };
+}
+export const sheetOf = (paths, side = 300) => sheet(paths.map((path) => ({ path })), "input", side);
+export const pictureOf = (file) => shrunk(urlOf(file));
+/** The references that are switched on, as pictures the model can be shown: [{ number, file, name, description }]. */
+export const referencesOn = () => (holders("items")[0] && (usesReferences() || director()) ? pictures(holders("items")[0]) : []).map((item, index) => ({ ...item, number: index + 1 })).filter((item) => item.kind === "image" && item.enabled !== false);
+/** Writes the words the picture or video is made from, and the negative, wherever the open workflow keeps them. */
+export async function writeWords(changes, { text, negative }, request) {
+  if (director()) return TOOLS.set_video.run(changes, { ...(text !== undefined ? { idea: text } : {}), ...(negative !== undefined ? { negative } : {}) }, `${request}\n${text || ""}`);
+  const node = holders("text")[0];
+  if (!node) throw new Error("This workflow has no prompt node.");
+  if (text !== undefined) changes.set(node, "text", String(text));
+  if (negative !== undefined && widget(node, "negative")) changes.set(node, "negative", String(negative));
+  changes.redraw(node);
+  return { text: "The prompt is set." };
+}
+export const wordsNow = () => (director() ? { text: director().brief().script || "", negative: director().brief().negative || "" } : { text: String(widget(holders("text")[0], "text")?.value || ""), negative: String(widget(holders("text")[0], "negative")?.value || "") });
+export const familyNow = () => family();
 
 export async function perform(action, changes, request) {
   if (action.error) return { text: action.error, failed: true };
