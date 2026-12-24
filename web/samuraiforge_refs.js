@@ -62,10 +62,11 @@ function uploadCard(file) {
   };
 }
 
-export function upload(file, subfolder = "", type = "input") {
+export function upload(file, subfolder = "", type = "input", overwrite = false) {
   const body = new FormData();
   body.append("image", file, file.name);
   body.append("type", type);
+  if (overwrite) body.append("overwrite", "true");
   if (subfolder) body.append("subfolder", subfolder);
   const card = uploadCard(file);
   return new Promise((resolve, reject) => {
@@ -610,9 +611,16 @@ function fileButtons(kinds, accept, take, status) {
   return [own, paste];
 }
 
-// the videos or voices already in the input folder: search, hover a video to preview it, press ▶ to hear a voice
-// for a frame the output folder is offered too, and a video from this computer goes to the temp folder
+// The nodes read their files from the input folder, so a result that is picked is copied there, under from_output and its own folder; picking it again gives the same copy.
+async function fromOutput(name) {
+  const blob = await (await fetch(viewUrl(name, "output"))).blob(), slash = name.lastIndexOf("/");
+  return upload(new File([blob], name.slice(slash + 1), { type: blob.type }), `from_output${slash < 0 ? "" : `/${name.slice(0, slash)}`}`, "input", true);
+}
+
+// the videos or voices of the input folder, or the finished ones of the output folder: search, hover a video to preview it, press ▶ to hear a voice
+// a video from this computer goes to the temp folder when only a frame of it is wanted. Pictures are listed here from the output folder only; the input folder has its own library
 export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
+  const WORD = { video: "videos", audio: "voices", image: "pictures" }[kind];
   const backdrop = element("div");
   backdrop.style.cssText = "position:fixed;inset:0;z-index:10001;background:#0009;display:flex;align-items:center;justify-content:center";
   const card = element("div");
@@ -621,18 +629,24 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
   bar.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
   const close = element("button", { textContent: "Close", type: "button" });
   close.style.cssText = "padding:7px 14px;font:13px sans-serif";
-  const search = element("input", { type: "search", placeholder: `Search ${kind === "video" ? "videos" : "voices"} by name or folder` });
+  const search = element("input", { type: "search", placeholder: `Search ${WORD} by name or folder` });
   search.style.cssText = "flex:1 1 220px;min-width:140px;padding:7px;font:13px sans-serif;background:var(--comfy-input-bg,#333);color:inherit;border:1px solid var(--border-color,#555);border-radius:4px";
   const status = element("span", { textContent: hint });
   status.style.cssText = "opacity:.75";
   const folder = element("select");
   folder.style.cssText = "padding:7px;font:13px sans-serif";
-  folder.append(new Option("Input folder", "input"), new Option("Output folder", "output"));
+  folder.append(...(kind === "image" ? [] : [new Option("Input folder", "input")]), new Option("Output folder (your results)", "output"));
   const own = forFrame ? "temp" : "input";
-  const files = fileButtons([kind], `${kind}/*`, async (chosen) => { for (const file of chosen) await onPick(await upload(file, "", own), status, own); }, status);
-  bar.append(close, ...(forFrame ? [folder] : []), search, ...files, status);
+  const files = kind === "image" ? [] : fileButtons([kind], `${kind}/*`, async (chosen) => { for (const file of chosen) await onPick(await upload(file, "", own), status, own); }, status);
+  // a frame is cut from the video where it lies; anything else is used from the input folder
+  const pick = async (name) => {
+    if (forFrame || folder.value !== "output") return onPick(name, status, folder.value);
+    status.textContent = `Copying ${name.split("/").pop()} to the input folder…`;
+    return onPick(await fromOutput(name), status, "input");
+  };
+  bar.append(close, folder, search, ...files, status);
   const grid = element("div");
-  grid.style.cssText = `flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(${kind === "video" ? 240 : 320}px,1fr))`;
+  grid.style.cssText = `flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;grid-template-columns:repeat(auto-fill,minmax(${{ video: 240, audio: 320, image: 160 }[kind]}px,1fr))`;
   card.append(bar, grid);
   backdrop.append(card);
 
@@ -640,13 +654,13 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
   let playing = null;
   const cleanup = () => { sound.pause(); unpaste(); backdrop.remove(); };
   close.onclick = cleanup;
-  const unpaste = pasteWindow([kind], async ([file]) => onPick(await upload(file, "", own), status, own));
+  const unpaste = kind === "image" ? () => {} : pasteWindow([kind], async ([file]) => onPick(await upload(file, "", own), status, own));
 
   let names = [];
   const draw = () => {
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = names.filter((name) => words.every((word) => name.toLowerCase().includes(word)));
-    status.textContent = `${shown.length} of ${names.length} ${kind === "video" ? "videos" : "voices"}, newest first. ${hint}`;
+    status.textContent = `${shown.length} of ${names.length} ${WORD}, newest first. ${hint}`;
     grid.replaceChildren(...shown.map((name) => {
       const tile = element("div", { title: name });
       tile.style.cssText = "display:flex;flex-direction:column;gap:4px;padding:5px;border:1px solid var(--border-color,#555);border-radius:6px;cursor:pointer;min-width:0";
@@ -654,6 +668,11 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
       label.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
       const below = name.includes("/") ? element("div", { textContent: name.slice(0, name.lastIndexOf("/")) }) : null;
       if (below) below.style.cssText = "font-size:12px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+      if (kind === "image") {
+        tile.append(still("image", name, "width:100%;aspect-ratio:1/1;object-fit:contain;background:#0d1013;border-radius:4px", folder.value), label, ...(below ? [below] : []));
+        tile.addEventListener("click", () => pick(name));
+        return tile;
+      }
       if (kind === "video") {
         const box = element("div");
         box.style.cssText = "position:relative;width:100%;aspect-ratio:16/10;background:#0d1013;border-radius:4px;overflow:hidden";
@@ -678,7 +697,7 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
           if (playing) playing.textContent = "▶";
           playing = null;
           if (stop) return;
-          sound.src = viewUrl(name);
+          sound.src = viewUrl(name, folder.value);
           sound.play().catch(() => {});
           play.textContent = "■";
           playing = play;
@@ -691,14 +710,14 @@ export function openMediaLibrary(kind, hint, onPick, forFrame = false) {
         text.append(label, ...(below ? [below] : []));
         row.append(play, text);
         tile.append(row);
-        tile.addEventListener("click", () => onPick(name, status));
+        tile.addEventListener("click", () => pick(name));
         return tile;
       }
       tile.append(label, ...(below ? [below] : []));
-      tile.addEventListener("click", () => onPick(name, status, folder.value));
+      tile.addEventListener("click", () => pick(name));
       return tile;
     }));
-    if (!shown.length) grid.textContent = names.length ? "Nothing matches that search." : `No ${kind === "video" ? "video" : "audio"} files in the ${folder.value} folder yet; use Upload.`;
+    if (!shown.length) grid.textContent = names.length ? "Nothing matches that search." : `No ${kind} files in the ${folder.value} folder yet${kind === "image" ? "." : "; use Upload."}`;
   };
   search.addEventListener("input", draw);
   const list = () => {
@@ -743,7 +762,10 @@ export function openLibrary(hint, onPick, onFiles) {
   const frame = element("button", { textContent: "Frame from a video…", type: "button", title: "Pick one frame of a video and use it as the picture" });
   frame.style.cssText = "padding:7px 14px;font:13px sans-serif";
   frame.addEventListener("click", () => chooseFrame((name) => onPick(name, count)));
-  const extraControls = [...fileButtons(["image", "video"], "image/*,video/*", take, count), frame];
+  const results = element("button", { textContent: "From your results…", type: "button", title: "Pick a finished picture from the output folder; it is copied to the input folder for you" });
+  results.style.cssText = "padding:7px 14px;font:13px sans-serif";
+  results.addEventListener("click", () => { const shut = openMediaLibrary("image", "Click a result to use it.", async (name) => { shut(); await onPick(name, count); }); });
+  const extraControls = [...fileButtons(["image", "video"], "image/*,video/*", take, count), frame, results];
   library = createLibrary(card, { current: "", extraControls, onPick: (name) => onPick(name, count) });
   backdrop.addEventListener("pointerdown", (event) => event.stopPropagation());
   backdrop.addEventListener("click", (event) => { if (event.target === backdrop) cleanup(); });
