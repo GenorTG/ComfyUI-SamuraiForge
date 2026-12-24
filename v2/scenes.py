@@ -51,8 +51,26 @@ def listing(folder="scenes"):
             scene = json.loads(show(target.read_text(encoding="utf-8")))
         except ValueError:
             continue
-        scenes.append({"name": scene.get("name", target.stem), "mode": scene.get("mode", ""), "saved": scene.get("saved", 0)})
+        scenes.append({"name": scene.get("name", target.stem), "mode": scene.get("mode", ""), "saved": scene.get("saved", 0), **_about(scene)})
     return sorted(scenes, key=lambda scene: -scene["saved"])
+
+
+def _about(saved):
+    """What tells one saved work or scene from another in a list: the start of its prompt and how many pictures it works from."""
+    widgets = [node.get("widgets") or {} for node in saved.get("nodes") or []]
+    text = next((str(entry["text"]) for entry in widgets if entry.get("text")), "")
+    items = next((entry["items"] for entry in widgets if entry.get("items")), "[]")
+    if "widgets" in saved:  # a scene: the Director's own fields
+        items = saved["widgets"].get("items") or "[]"
+        try:
+            text = str(json.loads(saved["widgets"].get("settings") or "{}").get("auto", {}).get("script") or "")
+        except (TypeError, ValueError, AttributeError):
+            text = ""
+    try:
+        items = json.loads(items)
+    except (TypeError, ValueError):
+        items = []
+    return {"about": " ".join(text.split())[:160], "pictures": sum(1 for item in items if isinstance(item, dict) and item.get("enabled", True) and item.get("ref", True) is not False)}
 
 
 def _store(folder, name, mode, content, new, base):
@@ -80,17 +98,17 @@ def write(name, mode, widgets, new=False, base=None):
     return _store("scenes", name, mode, {"widgets": {field: widgets.get(field) for field in FIELDS if field in widgets}}, new, base)
 
 
-def rename(name, to):
-    """Gives a saved scene another name, and its chats with it; a scene already saved under that name is never replaced."""
-    source, target = _file(name), _file(to)
+def rename(name, to, folder="scenes"):
+    """Gives a saved scene or work another name, and its chats with it; one already saved under that name is never replaced."""
+    source, target = _file(name, folder), _file(to, folder)
     with _lock:
-        scene = read(name)
+        scene = read(name, folder)
         if target.exists():
             raise FileExistsError(f'"{to}" already exists. Pick another name.')
         scene["name"] = str(to).strip()
         data_store.write_text(target, hide(json.dumps(scene)))
         source.unlink()
-    unlink(f"scenes/{name}", f"scenes/{scene['name']}")
+    unlink(f"{folder}/{name}", f"{folder}/{scene['name']}")
     return {"name": scene["name"], "saved": scene.get("saved", 0)}
 
 
@@ -173,6 +191,19 @@ async def works_save(request):
         return web.json_response({"error": str(error), **error.facts}, status=409)
     except FileExistsError as error:
         return web.json_response({"error": str(error)}, status=409)
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+
+
+@routes.post("/samuraiforge/works/rename")
+async def works_rename(request):
+    body = await request.json()
+    try:
+        return web.json_response(await asyncio.to_thread(rename, body.get("name", ""), body.get("to", ""), "works"))
+    except FileExistsError as error:
+        return web.json_response({"error": str(error)}, status=409)
+    except FileNotFoundError as error:
+        return web.json_response({"error": str(error)}, status=404)
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
 

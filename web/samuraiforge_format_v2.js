@@ -66,19 +66,22 @@ const GENERIC = table([
 // whole generation recipes, set across the connected nodes: name, first pass MP, second pass MP (0 renders once), resize after decode, note.
 const onePass = (size, note) => [`One pass ${size} MP`, size, 0, 1, note];
 const twoPass = (first, second, note) => [`Two pass ${first} \u2192 ${second} MP`, first, second, 1, note];
-// Krea 2, Anima and MOSS draw around 1 MP; their second stage was measured at twice the area
-const SMALL = [onePass(1), onePass(1.5), twoPass(1, 2), twoPass(1.5, 3)];
+// Each family gets the ways of rendering that work for it. Krea 2 gains from a second stage at twice the area; Anima smears in
+// one, so it has none; MOSS and MiniMax H3 Image are best drawn straight at the final size, with a second stage as the exception.
 const RECIPES = {
-  krea2: SMALL,
-  anima: SMALL,
-  moss_image: SMALL,
+  krea2: [onePass(1), onePass(1.5), twoPass(1, 2), twoPass(1.5, 3)],
+  anima: [onePass(1), onePass(1.5), onePass(2)],
+  moss_image: [onePass(1), onePass(1.5), onePass(2), twoPass(1, 2, "one pass at the final size is the safer choice")],
   // MiniMax H3 Image is soft in fine detail when rendered small
   minimax_image: [
     onePass(4, "quickest; small background detail smears"), onePass(8), onePass(16, "crispest at 100%"), onePass(20),
-    twoPass(4, 16, "slightly soft at 100%"), twoPass(8, 16), twoPass(8, 20), twoPass(10, 20), twoPass(16, 4, "latent shrunk, then refined"),
     ["One pass 16 MP, resized to 4 MP", 16, 0, 0.5, "the decoded picture is shrunk; the cleanest small detail"],
+    twoPass(8, 16, "one pass at the final size is the safer choice"),
   ],
 };
+// the fields of the second stage and of the two extras, each shown only while the switch it belongs to is on
+const STAGE_FIELDS = ["refine_mode", "refine_steps", "refine_denoise", "stage2_start"];
+const STAGE_FINE = { refine_sampler: "same as first pass", refine_scheduler: "same as first pass", refine_cfg: 0, refine_seed_mode: "+1", refine_seed: 0, refine_noise_correct: true };
 // the MiniMax H3 Image checkpoint has six fixed sigma steps, so its recipes set the sampler too; other models keep their profile's
 const sampled = (family, second) => ({ second_stage: second > 0, ...(family === "minimax_image" && {
   steps: 6, cfg: 1, sampler_name: "lcm", scheduler: "simple", denoise: 1,
@@ -206,6 +209,19 @@ function showSecondStage(graph) {
     }
   }
   graph?.setDirtyCanvas?.(true, true);
+}
+
+/** Shows of the Sampling node only what is in use: the second stage's fields while it is on (its fine tuning only once a value of it
+ *  was changed, or when the node's menu asks for all), and the fields of NAG and EasyCache while those are on. */
+function showSampling(node) {
+  const second = Boolean(value(node, "second_stage")), mode = value(node, "refine_mode"), all = node.properties?.samuraiforgeAllFields;
+  const shown = { refine_denoise: mode === "re-noise", stage2_start: mode === "two stage" };
+  for (const name of STAGE_FIELDS) hide(widget(node, name), !all && !(second && (shown[name] ?? true)));
+  for (const [name, usual] of Object.entries(STAGE_FINE)) hide(widget(node, name), !all && !(second && value(node, name) !== usual));
+  for (const name of ["nag_phi", "nag_tau", "nag_alpha"]) hide(widget(node, name), !all && !value(node, "use_nag"));
+  hide(widget(node, "easycache_threshold"), !all && !value(node, "easycache"));
+  node.setSize?.([node.size[0], node.computeSize()[1]]);
+  node.setDirtyCanvas?.(true, true);
 }
 
 // what a randomize choice leaves open; closest to input sets the orientation itself
@@ -624,7 +640,10 @@ function formatUI(node) {
 
 app.registerExtension({
   name: "Samurai Forge.V2SecondStage",
-  afterConfigureGraph() { showSecondStage(app.graph); },
+  afterConfigureGraph() {
+    showSecondStage(app.graph);
+    for (const node of app.graph._nodes.filter((entry) => typeOf(entry) === SAMPLING)) showSampling(node);
+  },
   beforeRegisterNodeDef(nodeType, nodeData) {
     if (![SAMPLING, LATENT_UPSCALE, REFINE].includes(nodeData.name)) return;
     const connections = nodeType.prototype.onConnectionsChange;
@@ -637,13 +656,23 @@ app.registerExtension({
     const created = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const result = created?.apply(this, arguments);
-      const target = widget(this, "second_stage");
-      const callback = target?.callback;
-      if (target) target.callback = (...args) => {
-        const switched = callback?.apply(target, args);
-        showSecondStage(this.graph);
-        return switched;
-      };
+      for (const name of ["second_stage", "refine_mode", "use_nag", "easycache"]) {
+        const target = widget(this, name), callback = target?.callback;
+        if (target) target.callback = (...args) => {
+          const switched = callback?.apply(target, args);
+          if (name === "second_stage") showSecondStage(this.graph);
+          showSampling(this);
+          return switched;
+        };
+      }
+      requestAnimationFrame(() => showSampling(this));
+      return result;
+    };
+    const menu = nodeType.prototype.getExtraMenuOptions;
+    nodeType.prototype.getExtraMenuOptions = function (canvas, options) {
+      const result = menu?.apply(this, arguments);
+      const all = this.properties?.samuraiforgeAllFields;
+      options.push({ content: all ? "Show only the fields in use" : "Show every field", callback: () => { (this.properties ||= {}).samuraiforgeAllFields = !all; showSampling(this); } });
       return result;
     };
   },

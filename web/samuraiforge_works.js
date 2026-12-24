@@ -34,7 +34,8 @@ export function stampNow() {
 }
 const when = (seconds) => {
   const date = new Date(seconds * 1000);
-  return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString();
+  const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return date.toDateString() === new Date().toDateString() ? `today ${time}` : `${date.toLocaleDateString([], { day: "numeric", month: "short" })} ${time}`;
 };
 
 async function request(options, query = "") {
@@ -107,7 +108,11 @@ export function worksUI(node) {
   const root = element("div", "display:flex;flex-direction:column;gap:5px;flex:1;min-height:0");
   const title = element("div", "flex:1;min-width:80px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap");
   const status = element("div", "opacity:.7;min-height:15px;overflow-wrap:anywhere");
-  const list = element("div", "display:flex;flex-direction:column;gap:3px;flex:1;min-height:60px;overflow:auto");
+  const list = element("div", "display:flex;flex-direction:column;gap:4px;flex:1;min-height:60px;overflow:auto");
+  const filter = element("input", "padding:4px 6px;display:none", { type: "search", placeholder: "Find a saved work by its name or prompt…" });
+  filter.addEventListener("keydown", (event) => event.stopPropagation());
+  filter.addEventListener("input", () => paint());
+  let listed = [];
   const auto = element("input", "", { type: "checkbox" });
   const autoLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer", { title: "Save this work every time the workflow is queued" });
   autoLabel.append(auto, "save on every run");
@@ -231,18 +236,39 @@ export function worksUI(node) {
   const foot = element("div", BAR);
   foot.append(autoLabel);
   const note = element("div", "opacity:.7;display:none", { textContent: "The Director saves its own scenes: use the Scene bar at its top." });
-  root.append(note, bar, nameRow, status, list, foot);
+  root.append(note, bar, nameRow, status, filter, list, foot);
 
-  function row(label, detail, active, action, erase) {
-    const line = element("div", `display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:6px;cursor:pointer;border:1px solid ${active ? "#78c9ff" : "#ffffff1f"};background:${active ? "#24445a" : "#ffffff08"}`, { title: active ? "Open now. Click to go back to how it was last saved" : "Open this work" });
-    line.append(element("span", "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: label }), element("span", "opacity:.7", { textContent: detail }));
+  // a row says what the work is: its name and when it was saved, then the start of its prompt and how many pictures it works from
+  function row(label, detail, active, action, { about = "", erase, rename } = {}) {
+    const line = element("div", `display:flex;gap:6px;align-items:center;padding:5px 8px;border-radius:6px;cursor:pointer;border:1px solid ${active ? "#78c9ff" : "#ffffff1f"};background:${active ? "#24445a" : "#ffffff08"}`, { title: active ? "Open now. Click to go back to how it was last saved" : "Open this work" });
+    const words = element("div", "flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"), head = element("div", "display:flex;gap:6px;align-items:baseline");
+    head.append(element("span", "flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: label }), element("span", "opacity:.6;font-size:11px;white-space:nowrap", { textContent: detail }));
+    words.append(head);
+    if (about) words.append(element("div", "opacity:.7;font-size:11px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden", { textContent: about }));
+    line.append(words);
     line.addEventListener("click", action);
     pressable(line, label);
-    if (erase) {
-      const cross = button("×", "Delete this saved work", (event) => { event.stopPropagation(); erase(); });
-      line.append(cross);
-    }
+    if (rename) line.append(button("✎", "Give this saved work another name", (event) => { event.stopPropagation(); rename(); }));
+    if (erase) line.append(button("×", "Delete this saved work", (event) => { event.stopPropagation(); erase(); }));
     return line;
+  }
+  async function rename(name) {
+    const to = prompt(`A new name for "${name}":`, name)?.trim();
+    if (!to || to === name) return;
+    const reply = await api.fetchApi("/samuraiforge/works/rename", { method: "POST", body: JSON.stringify({ name, to }) });
+    const data = await reply.json().catch(() => ({}));
+    if (!reply.ok) throw new Error(data.error || "It could not be renamed.");
+    stamps.delete(name);
+    if (current.value === name) { current.value = data.name; stamps.set(data.name, data.saved); }
+    tellChat({ type: "open" });
+    status.textContent = `Renamed to ${data.name}.`;
+    await refresh();
+  }
+  function paint() {
+    const wanted = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = listed.filter(({ label, about }) => wanted.every((word) => `${label} ${about}`.toLowerCase().includes(word)));
+    list.replaceChildren(...shown.map(({ line }) => line));
+    if (!shown.length) list.append(element("div", "opacity:.7", { textContent: listed.length ? "No saved work matches." : "No saved works for this kind of workflow yet. Press Save to keep what is on the nodes." }));
   }
   async function refresh() {
     const nodes = nodesNow();
@@ -260,10 +286,14 @@ export function worksUI(node) {
     const back = (work) => guarded(async () => {
       if (work.name !== current.value || confirm(`Go back to "${work.name}" as it was last saved?`)) await open(work.name);
     });
-    list.replaceChildren(
-      ...works.map((work) => row(work.name, when(work.saved), work.name === current.value, back(work), guarded(() => remove(work.name)))),
-      ...Object.keys(embedded()).map((name) => row(name, "in this workflow", false, guarded(() => openEmbedded(name)))));
-    if (!list.childElementCount) list.append(element("div", "opacity:.7", { textContent: "No saved works for this kind of workflow yet. Press Save to keep what is on the nodes." }));
+    // the open one first, then the newest
+    const about = (work) => [work.pictures ? `${work.pictures} picture${work.pictures > 1 ? "s" : ""}` : "", work.about || (work.about === "" ? "no prompt yet" : "")].filter(Boolean).join(" · ");
+    listed = [
+      ...[...works].sort((a, b) => (b.name === current.value) - (a.name === current.value)).map((work) => ({ label: work.name, about: about(work),
+        line: row(work.name, when(work.saved), work.name === current.value, back(work), { about: about(work), erase: guarded(() => remove(work.name)), rename: guarded(() => rename(work.name)) }) })),
+      ...Object.keys(embedded()).map((name) => ({ label: name, about: "", line: row(name, "in this workflow", false, guarded(() => openEmbedded(name))) }))];
+    filter.style.display = listed.length > 5 ? "" : "none";
+    paint();
   }
 
   const entry = { node, async autosave() { if (current.value && autosaves()) { await guarded(save.bind(null, undefined, false))(); await refresh(); } } };

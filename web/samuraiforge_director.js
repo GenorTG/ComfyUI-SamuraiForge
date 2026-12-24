@@ -684,6 +684,10 @@ function director(node) {
     if (name) startScene(name, gateMode || (json("items", []).some((item) => item.ref !== false && !item.role) ? "ref2v" : "t2v"), true);
   });
   const gateCancel = button("Back to the scene", "", () => { state.starting = false; refresh(); });
+  const savedWhen = (seconds) => {
+    const date = new Date(seconds * 1000), time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return date.toDateString() === new Date().toDateString() ? `today ${time}` : date.toLocaleDateString([], { day: "numeric", month: "short" });
+  };
   const paintGate = (scenes) => keepFocus(gateCards, () => drawGate(scenes));
   function drawGate(scenes) {
     gateCards.replaceChildren(...MODES.map(([key, label, tip]) => {
@@ -692,7 +696,14 @@ function director(node) {
       card.addEventListener("click", () => { gateMode = key; paintGate(scenes); });
       return pressable(card, key);
     }));
-    gateSaved.replaceChildren(...scenes.map((entry) => button(`${entry.name} · ${modeName(entry.mode)}`, "Open this scene", () => openScene(entry.name))));
+    gateSaved.replaceChildren(...scenes.map((entry) => {
+      const card = element("div", "cursor:pointer;width:250px;padding:8px 10px;border-radius:8px;border:1px solid #ffffff1f;background:#ffffff08;text-align:left", { title: "Open this scene" });
+      card.append(element("div", "font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: entry.name }),
+        element("div", "opacity:.6;font-size:11px", { textContent: [modeName(entry.mode), savedWhen(entry.saved), entry.pictures ? `${entry.pictures} reference${entry.pictures > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ") }),
+        element("div", "opacity:.75;font-size:11px;line-height:1.3;margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden", { textContent: entry.about || "no prompt yet" }));
+      card.addEventListener("click", () => openScene(entry.name));
+      return pressable(card, entry.name);
+    }));
     gateKeep.style.display = auto().script || json("items", []).length ? "" : "none";
     gateCancel.style.display = scene().name ? "" : "none";
   }
@@ -705,7 +716,7 @@ function director(node) {
     const scenes = await sceneList(), current = scene().name || "", found = scenes.find((entry) => entry.name === current);
     if (found && !stamps.has(current)) await stamps.meet(found, async () => sameAs(await savedScene(current)));
     sceneSelect.replaceChildren(new Option(current || "— no scene —", current),
-      ...scenes.filter((entry) => entry.name !== current).map((entry) => new Option(`${entry.name} · ${modeName(entry.mode)}`, entry.name)));
+      ...scenes.filter((entry) => entry.name !== current).map((entry) => Object.assign(new Option(`${entry.name} · ${modeName(entry.mode)} · ${savedWhen(entry.saved)}`, entry.name), { title: entry.about || "" })));
     sceneSelect.value = current;
     if (gate.style.display !== "none") paintGate(scenes);
   }
