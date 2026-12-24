@@ -921,8 +921,16 @@ function buildChat() {
         landed = null;
         const words = refineWords(loop.request, loop.run, loop.runs);
         await ask(`${words}\n\n[${result.text}]`, { pictures: [result.picture], videos: [result.video || ""], shown: `↻ Refining: checking run ${loop.run} of ${loop.runs}`, judged: true, refining: words });
-        // it goes on only while the chat queued another run
-        if (awaiting !== target) delete target.refine;
+        // a check that changed something is followed by a run, whether the chat started it or not; one that changed nothing ends it
+        if (awaiting !== target && !target.paused && loop.run < loop.runs && altered?.before.size && refine.box.checked && target === chat) {
+          awaiting = target;
+          app.queuePrompt(0, 1);
+        }
+        if (awaiting === target) status.textContent = `Refine by itself: run ${loop.run + 1} of ${loop.runs} is queued.`;
+        else {
+          status.textContent = target.paused ? "Refine by itself: stopped." : loop.run >= loop.runs ? `Refine by itself: done after ${loop.runs} runs.` : `Refine by itself: stopped after run ${loop.run}, the check changed nothing.`;
+          delete target.refine;
+        }
         return;
       }
     }
