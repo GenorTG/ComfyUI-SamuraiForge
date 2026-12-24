@@ -558,7 +558,7 @@ class H3Director(io.ComfyNode):
             plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
             pipe = fill_blanks(pipe, referenced, planned)
             if node_id is not None:
-                PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story, "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
+                PromptServer.instance.send_sync("samuraiforge.v2.plan", {"node": str(node_id), "parts": planned["parts"], "plan_story": plan_story, "soundscape": planned.get("soundscape", ""), "music": planned.get("music", ""), "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
             story = "\n".join(text for text in (story.strip(), plan_story) if text)
         pipe = H3Parts.execute(pipe, parts_json, saved.get("parts", {}).get("seed_policy", "increment"), story).args[0]
         if automatic:

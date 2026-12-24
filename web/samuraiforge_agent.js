@@ -129,13 +129,11 @@ function kindOf() {
 }
 const clipCount = (seconds, slice) => Math.max(1, Math.ceil(seconds / slice - 0.01));
 const share = (seconds, clips) => `${seconds} s in ${clips} clip${clips > 1 ? "s" : ""} of ${+(seconds / clips).toFixed(2)} s`;
-// a short video gets a full paragraph per clip; a long one has to fit the model's answer
-const clipWords = (clips) => clips <= 2 ? [260, 350] : clips <= 5 ? [150, 220] : [80, 120];
+// the idea is a brief: the planner cuts it into clips and the writer fills each one out
+const clipWords = (clips) => clips <= 2 ? [40, 90] : clips <= 5 ? [30, 70] : [20, 50];
 function fullIdea(seconds, clips) {
-  const span = seconds / clips;
   const [low, high] = clipWords(clips);
-  const labels = Array.from({ length: clips }, (_, index) => `Clip ${index + 1} (${+(index * span).toFixed(1)}-${+((index + 1) * span).toFixed(1)} s):`);
-  return `A video idea you write for ${seconds} s is cut into ${clips} ${clips > 1 ? "clips" : "clip"}. Write it clip by clip, ${low} to ${high} words for each, starting with its label: ${labels.join(" ")} For each clip say who is there (looks and clothes, in the same words every time), where each one is and how they stand or sit, then what happens moment by moment from the first second to the last: hands, faces, where they look, what moves in the background. Then the place and its materials, the light, how the camera frames it and moves, and what is said (in quotes) and heard. Concrete things the eye and ear notice, no mood words to fill it up. Keep everything the user asked for; never shorten their idea.`;
+  return `A video idea you write for ${seconds} s is cut into ${clips} ${clips > 1 ? "clips" : "clip"} by the planner, so write it as one running text without clip labels or times, about ${low * clips} to ${high * clips} words in all. First who is there, with the looks and clothes that matter, and the place in a few words. Then what happens, in order, one plain sentence for each thing that happens: who does what to whom, with which part of the body, how fast, and what the camera shows of it when that matters (a close-up, from behind, from below). Spoken lines in quotes with who says them. Enough must happen to fill ${seconds} s and no more. Keep every thing the user asked for in their own strong words; add no detail of skin, hair strands, fabric or light that they did not ask for.`;
 }
 
 const loraNotes = new Map();
@@ -724,9 +722,10 @@ const TOOLS = {
   },
   new_work: {
     use: '{"tool":"new_work","name":"rooftop chase","mode":"i2v"}', needs: () => works(),
-    about: 'save the open scene or work and start a new, empty one under a new name in this workflow; model, LoRAs and settings stay. "keep":true starts it as a copy instead. In the Director, "mode" is what it makes, see set_mode',
-    async run(changes, { name, mode, edit, keep }, request) {
-      const target = works(), wanted = cleanName(name);
+    about: 'save the open scene or work and start a new, empty one under a new name in this workflow; model, LoRAs and settings stay. "keep":true starts it as a copy instead. "references":[2] brings those references of the open one along, by number, switched on, also ones that were off: use it whenever the new thing works from a picture that is already here. In the Director, "mode" is what it makes, see set_mode',
+    async run(changes, { name, mode, edit, keep, references }, request) {
+      const target = works(), wanted = cleanName(name), holder = usesReferences() || director() ? board() : null, had = holder ? pictures(holder) : [];
+      const along = [references].flat().filter((number) => number !== undefined).map((number) => ({ ...had[reference(number, had)], enabled: true }));
       if (!wanted) throw new Error("new_work needs a short, telling name.");
       const picked = mode === undefined || !director() ? undefined : modeOf(mode);
       if ((await target.list()).some((entry) => entry.name.toLowerCase() === wanted.toLowerCase())) throw new Error(`There is already a saved ${target.kind} "${wanted}". Pick another name, or open it with open_work.`);
@@ -734,7 +733,14 @@ const TOOLS = {
       const kept = await target.start({ name: wanted, mode: picked, keep: keep === true });
       changes.made.push({ works: target, name: wanted });
       if (picked === "edit" && edit) director().setMode("edit", editOf(edit));
-      return { text: `Started the ${target.kind} "${wanted}"${keep === true ? " as a copy" : ": its prompt and references are empty"}.${kept ? ` What was open before had no saved name; it is kept as "${kept}".` : ""} Fill it now.${slotWords()}${startWords(changes, request)}` };
+      if (along.length && keep !== true) {
+        changes.set(holder, "items", JSON.stringify(along));
+        changes.redraw(holder);
+        director()?.load();
+      }
+      const listed = (items) => items.map((item, index) => `${index + 1}. ${item.file}${item.name ? ` (${item.name})` : ""}${item.description ? `: ${item.description}` : ""}`).join("; ");
+      const refs = keep === true || !had.length ? "" : along.length ? ` It has these references of the one before, switched on: ${listed(along)}.` : ` The one before had these references, none of which came along: ${listed(had)}. If the new one works from any of them, add it with add_reference and that file.`;
+      return { text: `Started the ${target.kind} "${wanted}"${keep === true ? " as a copy" : along.length ? ": its prompt is empty" : ": its prompt and references are empty"}.${refs}${kept ? ` What was open before had no saved name; it is kept as "${kept}".` : ""} Fill it now.${slotWords()}${startWords(changes, request)}` };
     },
   },
   open_work: {
@@ -967,7 +973,7 @@ const TOOLS = {
       if (idea === undefined && seconds === undefined && clips === undefined && negative === undefined) throw new Error("set_video needs an idea, a negative, seconds or clips.");
       // a small model writes a few lines for a minute of video; it is sent back once, and the user's own words always go in
       const length = Number(seconds ?? now.seconds), cut = Math.min(Math.max(1, Math.floor(length / 3)), Number(clips) || clipCount(length, now.slice)), words = String(idea ?? "").split(/\s+/).filter(Boolean).length;
-      if (idea !== undefined && !now.edit && !changes.toldLength && words < cut * clipWords(cut)[0] * 0.7 && !String(request || "").includes(String(idea).trim())) {
+      if (idea !== undefined && !now.edit && !changes.toldLength && words < cut * clipWords(cut)[0] * 0.5 && !String(request || "").includes(String(idea).trim())) {
         changes.toldLength = true;
         return { text: `Not set yet: ${words} words is too thin for ${length} s. ${fullIdea(length, cut)} Then set it with set_video again.`, failed: true };
       }
@@ -975,12 +981,15 @@ const TOOLS = {
       for (const name of ["settings", "notes"]) {
         if (!changes.before.has(`${target.node.id}:${name}`)) changes.before.set(`${target.node.id}:${name}`, { node: target.node, name, value: widget(target.node, name).value });
       }
+      // a negative lists the things themselves: "no watermark" there asks for one
+      if (negative !== undefined) negative = String(negative).split(/[,;\n]+/).map((part) => part.trim().replace(/^(?:no|not|without|avoid|never)\s+(?:any\s+)?/i, "").replace(/\.$/, "")).filter(Boolean).join(", ");
       target.setIdea({ script: idea, seconds, count: clips, negative });
       const brief = target.brief();
       const done = [...(idea !== undefined ? [`the video idea is set (${String(idea).split(/\s+/).length} words)`] : []),
         ...(negative !== undefined ? [`the negative is ${brief.negative ? JSON.stringify(brief.negative) : "empty"}`] : []),
         ...(seconds !== undefined || clips !== undefined || idea !== undefined ? [share(brief.seconds, brief.count)] : [])];
-      return { text: done.join("; ").replace(/^./, (first) => first.toUpperCase()) + "." };
+      const bare = idea !== undefined && negative === undefined && !now.edit && !brief.negative ? ' The negative is empty: when something is likely to turn up uninvited in this video (an extra person, text, a cut to another place, clothes on someone naked), list it with set_video "negative".' : "";
+      return { text: done.join("; ").replace(/^./, (first) => first.toUpperCase()) + "." + bare };
     },
   },
   tag_files: {

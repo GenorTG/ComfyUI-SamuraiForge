@@ -1555,13 +1555,17 @@ function director(node) {
   function videoPage() {
     const notes = (name, placeholder, height) => area(get("notes", name) === "N/A" ? "" : get("notes", name), placeholder, height, (value) => set("notes", name, value || (name === "music" ? "N/A" : "")));
     // who is who, the look and the place are worked out by the prompt writer when the video runs; the field below only adds to that
-    return [heading("Story: written by the prompt writer on each run"), note(state.plan?.plan_story || "Not written yet: the writer works it out from your prompt when the video runs."),
+    // the last run's story stays with the workflow, so the tab is not empty after a reload; it is only shown, never sent
+    const kept = node.properties?.samuraiforgeStory, last = state.plan ? { story: state.plan.plan_story, soundscape: state.plan.soundscape, music: state.plan.music, script: auto().script || "" }
+      : kept?.scene === (scene().name || "") ? kept : null, stale = last && last.script !== (auto().script || "");
+    const heard = (name) => (last?.[name] && last[name] !== "N/A" && !String(get("notes", name) || "").replace("N/A", "") ? [note(`The writer's on the last run: ${last[name]}`)] : []);
+    return [heading("Story: written by the prompt writer on each run"),
+      ...(stale ? [note("Of the last run, before the prompt changed. The next run writes it again.")] : []),
+      note(last?.story || (last ? "One clip, written straight from your words: no story was planned." : "Not written yet: the writer works it out from your prompt when the video runs.")),
       heading("Your own additions (optional)"),
       area(text("story"), "Leave empty. Only for something every clip must keep that your prompt does not say.", 60, (value) => { remember("story"); put("story", value); }),
-      heading("Soundscape"), notes("soundscape", "The sounds of the place, under every part.", 52),
-      heading("Music"), notes("music", "Empty: no score.", 40),
-      heading("Negative prompt"), notes("negative", "", 52),
-      row("negative goes to", control("notes", "negative_goes_to")?.[1] || "")];
+      heading("Soundscape"), ...heard("soundscape"), notes("soundscape", "Empty: the writer picks the sounds of the place. Yours goes under every part.", 52),
+      heading("Music"), ...heard("music"), notes("music", "Empty: no score.", 40)];
   }
 
   const infoPage = () => {
@@ -1851,6 +1855,7 @@ function director(node) {
     // the plan this run uses, shown until the next one; nothing of it is saved
     planned(detail) {
       state.plan = detail;
+      node.properties = { ...node.properties, samuraiforgeStory: { scene: scene().name || "", script: auto().script || "", story: detail.plan_story || "", soundscape: detail.soundscape || "", music: detail.music || "" } };
       if (state.selected?.type === "part") state.selected = { type: "part", index: 0 };
       runNews();
     },
