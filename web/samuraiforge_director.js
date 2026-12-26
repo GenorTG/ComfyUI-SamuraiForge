@@ -356,6 +356,25 @@ function director(node) {
       ? openLibrary("Click a picture, or paste one with Ctrl+V.", chosen, async ([file]) => { close(); await addFiles([file], ref, at); })
       : openMediaLibrary(kind, "Click a file to add it.", chosen);
   }
+  /** Puts another file of the same kind into an asset: its name, description, place in the list, role and clips stay. */
+  function replaceAsset(id) {
+    const { kind } = read().assets.find((entry) => entry.id === id);
+    const take = (file) => {
+      const model = read(), item = model.assets.find((entry) => entry.id === id);
+      if (!item || item.file === file) return;
+      item.file = file;
+      // the uncropped original and the kept stretches belonged to the file that leaves
+      delete item.original;
+      delete item.keep;
+      commit({ assets: model.assets, clips: model.clips.map((clip) => (clip.asset === id ? { ...clip, trim: 0 } : clip)) });
+      measure(item, state.durations, lengthKnown);
+      refresh();
+      drawInspector(read());
+    };
+    const close = kind === "image"
+      ? openLibrary("Click the picture to use instead, or paste one with Ctrl+V.", (name) => { close(); take(name); }, async ([file]) => { close(); take(await upload(file)); })
+      : openMediaLibrary(kind, "Click the file to use instead.", (name) => { close(); take(name); });
+  }
   const actions = {
     select, pick,
     seek: (seconds) => { stop(); seek(seconds); },
@@ -810,7 +829,7 @@ function director(node) {
       { title: item ? "Click to change" : "Click to choose" });
     if (item) face.append(thumbnail(kind, item.file, "width:100%;height:100%;background:#000;object-fit:contain"));
     else face.textContent = "+ Choose";
-    face.addEventListener("click", () => pickRole(role, kind, label));
+    face.addEventListener("click", () => (item ? replaceAsset(item.id) : pickRole(role, kind, label)));
     pressable(face, role).setAttribute("aria-label", `${label}: ${item ? "change" : "choose"}`);
     const head = element("div", "display:flex;align-items:center;gap:6px");
     head.append(element("b", "font-size:12px;margin-right:auto", { textContent: label }));
@@ -1030,7 +1049,8 @@ function director(node) {
     words.append(element("div", "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: item.name }),
       element("div", `${HINT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`, { textContent: item.description || "no description" }),
       element("div", "color:#8fd0ff;font-size:12px", { textContent: tags || "not used" }));
-    card.append(thumb, words);
+    const swap = button("⇄", "Put another file here; name, description and place stay", (event) => { event.stopPropagation(); replaceAsset(item.id); }, BUTTON + ";padding:2px 7px;flex:none");
+    card.append(thumb, words, swap);
     if (item.enabled === false) card.style.opacity = ".45";
     card.addEventListener("dragstart", (event) => event.dataTransfer.setData(ASSET, item.id));
     card.addEventListener("click", () => select({ type: "asset", id: item.id }));
@@ -1585,7 +1605,8 @@ function director(node) {
       if (path) update({ file: path, original: item.original ?? item.file });
       drawInspector(read());
     }), ...(item.original ? [button("Back to the uncropped picture", item.original, () => { update({ file: item.original, original: undefined }); drawInspector(read()); })] : [])] : [];
-    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, ...cropping, row("name", name), heading("Description"),
+    const swap = button(`Replace ${KINDS[item.kind][0].toLowerCase()}…`, "Put another file here; name, description and place stay", () => replaceAsset(item.id));
+    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, swap, ...cropping, row("name", name), heading("Description"),
       area(item.description, "What it shows or sounds like: who this is, what to keep. The prompt and the writer use it.", 80, (value) => update({ description: value }, `about${item.id}`)),
       tick("Reference for the whole video", item.ref !== false, (value) => update({ ref: value })),
       tick("Enabled", item.enabled !== false, (value) => update({ enabled: value })),
