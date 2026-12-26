@@ -2077,11 +2077,15 @@ class SAMURAI_PromptEnhancer:
                     free_bytes = 0
                 required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj)
                 if free_bytes < required:
-                    _free_vram(needed=int(required))
-                    try:
-                        free_bytes = torch.cuda.mem_get_info()[0]
-                    except Exception:
-                        free_bytes = 0
+                    # ComfyUI counts its own cache as free and then unloads too little: when that is not enough, everything goes
+                    for needed in (int(required), 10 ** 30):
+                        _free_vram(needed=needed)
+                        try:
+                            free_bytes = torch.cuda.mem_get_info()[0]
+                        except Exception:
+                            free_bytes = 0
+                        if free_bytes >= required:
+                            break
                     experts = _gguf_expert_bytes(gguf_path) if free_bytes < required and llama_kwargs["n_gpu_layers"] < 0 else []
                     if experts and "n_cpu_moe" in llama_parameters:
                         # a MoE writer keeps only the expert weights of its first layers in RAM: each token reads just the few experts
