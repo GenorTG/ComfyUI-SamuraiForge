@@ -339,6 +339,9 @@ def describe(pipe, image, instruction, seed, writer_model, video=None):
     return " ".join(reply.split()).strip().rstrip(".")
 
 
+FRAME = "Describe this picture in three or four plain sentences: who is in it, their face, hair and clothes, what they are doing, where they are, the light and how the shot is framed. Only what is visible."
+
+
 def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
     """The plan from the writer model: first which clip films which line of the prompt, then each clip on its own from those lines."""
     model = _writer(pipe, writer_model)
@@ -366,6 +369,11 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                           options.get("presence_penalty", .4), options.get("thinking_tokens", 1024))
         return reply
     try:
+        # a plan made without seeing the given frames invents another person and place, and the video leaves the picture at once
+        for name, which, rule in (("opening_frame", "first", "The first clip starts exactly there"), ("closing_frame", "last", "The last clip ends exactly there")):
+            if (frame := pipe["artifacts"].get(name)) is not None:
+                seen = " ".join(ask(FRAME, [], [frame[:1]], 0, 300).split())
+                shared.append(f"The {which} frame of the video is a given picture: {seen} {rule}: its people, clothes, place, light and framing are these, and no others are invented in their place.")
         described = pipe["settings"].get("references", {}).get("descriptions", [])
         people = _people(encoder, service, model, pipe["artifacts"].get("reference_images") or [], described, seed % (2**32 - 1) or 1)
         entries = {entry["index"]: entry for entry in described if entry.get("kind") == "image"}
@@ -513,7 +521,8 @@ def plan(node_id, pipe, auto, assets, seed, writer_model, progress_text=True):
     settings = pipe.get("settings", {})
     made_from = h3_runs.digest([seed, {name: auto.get(name) for name in ("script", "seconds", "slice", "ask_plan", "chat_check")}, assets,
                                 {name: settings.get(name) for name in ("parts", "prompt", "loras", "references", "writer_llm", "writer_options")},
-                                pipe["artifacts"].get("reference_images"), pipe["artifacts"].get("active_loras")])
+                                pipe["artifacts"].get("reference_images"), pipe["artifacts"].get("active_loras"),
+                                pipe["artifacts"].get("opening_frame"), pipe["artifacts"].get("closing_frame")])
     if made_from not in _made:
         approved = _planned(node_id, pipe, auto, assets, seed, writer_model, progress_text)
         while len(_made) >= 16:

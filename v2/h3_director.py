@@ -550,7 +550,8 @@ class H3Director(io.ComfyNode):
             run["review"] = saved.get("run", {}).get("review", False)
             about = [f"{item['name']}: {item.get('description', '')}" for item in referenced]
             about += [f"at {clip['start']:.1f} s the {clip['track']} shows: {item.get('description') or item['name']}" for clip, item in clips]
-            typed = evolve(pipe, section="parts", settings={"story": story.strip()})
+            typed = evolve(pipe, section="parts", settings={"story": story.strip()},
+                           artifacts={name: frame for name, frame in (("opening_frame", first_frame), ("closing_frame", last_frame)) if frame is not None})
             # one clip is planned too, unless the user has it written straight from their words
             alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
             planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", False) else
