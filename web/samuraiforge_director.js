@@ -35,7 +35,7 @@ const SECTIONS = [
   { group: "Sampling", title: "Second pass sampling", fields: fields("sampling", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma") },
   { group: "Sampling", title: "Skip layer guidance", fields: fields("performance", "use_slg", "slg_layers", "slg_start", "slg_end") },
   { group: "Speed and memory", title: "Sparse attention: skips work, the result differs", sparse: true,
-    fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens").concat(fields("performance", "sparse_attention", "keep_percent")) },
+    fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens").concat(fields("performance", "sparse_attention", "keep_percent", "vsa_start", "vsa_end", "vsa_min_tokens", "vsa_dense_blocks", "vsa_conditioning")) },
   { group: "Speed and memory", title: "Attention backend", fields: [...fields("speedup", "attention_backend"), ...fields("performance", "attention")] },
   { group: "Speed and memory", title: "Memory", fields: [...fields("performance", "ffn_chunks"), ...fields("speedup", "keep_models_for_first_pass")] },
   { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "carry", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
@@ -70,7 +70,8 @@ const LABELS = {
   "continuity.carried_frames": "replayed frames", "continuity.carry": "replayed frames go in as", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
   "speedup.sol_when": "on which pass", "speedup.sol_tau": "sparseness (higher is faster)", "speedup.sol_start_percent": "starts at", "speedup.sol_end_percent": "ends at", "speedup.sol_extra_tokens": "extra tokens kept",
-  "performance.sparse_attention": "video sparse attention", "performance.keep_percent": "tiles kept (%)", "speedup.attention_backend": "backend", "performance.attention": "backend when loaded",
+  "performance.sparse_attention": "video sparse attention", "performance.keep_percent": "tiles kept (%)",
+  "performance.vsa_start": "starts at", "performance.vsa_end": "ends at", "performance.vsa_min_tokens": "dense below (tokens)", "performance.vsa_dense_blocks": "dense blocks", "performance.vsa_conditioning": "text, audio and references", "speedup.attention_backend": "backend", "performance.attention": "backend when loaded",
   "performance.ffn_chunks": "feed-forward chunks", "speedup.keep_models_for_first_pass": "keep model for preview", "preview.enabled": "live preview",
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",
   "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
@@ -81,7 +82,7 @@ const shapeSource = (get) => (get("scene", "mode") === "edit" ? "the video to ed
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
-  "performance.keep_percent": (get) => get("performance", "sparse_attention"),
+  ...Object.fromEntries(["keep_percent", "vsa_start", "vsa_end", "vsa_min_tokens", "vsa_dense_blocks", "vsa_conditioning"].map((name) => [`performance.${name}`, (get) => get("performance", "sparse_attention")])),
   // the loaded backend only counts while Speedup does not put its own over it
   "performance.attention": (get) => get("speedup", "attention_backend") === "as loaded",
   ...Object.fromEntries(["sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens"].map((name) => [`speedup.${name}`, (get) => get("speedup", "sol_attention")])),

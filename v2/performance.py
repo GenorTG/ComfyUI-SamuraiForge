@@ -99,12 +99,20 @@ class Performance(io.ComfyNode):
                                  io.Boolean.Input("use_slg", default=False, tooltip="Skip layer guidance: skips the listed layers on the early steps. Most MOSS checkpoints are tuned with it, layer 22, ending at 0.5."),
                                  io.String.Input("slg_layers", default="22", tooltip="Comma separated layer indices skipped during guidance."),
                                  io.Float.Input("slg_start", default=0.0, min=0.0, max=1.0, step=0.01),
-                                 io.Float.Input("slg_end", default=0.5, min=0.0, max=1.0, step=0.01)],
+                                 io.Float.Input("slg_end", default=0.5, min=0.0, max=1.0, step=0.01),
+                                 io.Float.Input("vsa_start", default=0.2, min=0.0, max=1.0, step=0.01, optional=True, tooltip="Video sparse attention: attention stays dense before this point of the schedule."),
+                                 io.Float.Input("vsa_end", default=1.0, min=0.0, max=1.0, step=0.01, optional=True, tooltip="Video sparse attention: attention returns to dense after this point."),
+                                 io.Int.Input("vsa_min_tokens", default=12288, min=0, max=1 << 20, step=512, optional=True, tooltip="Video sparse attention: sequences shorter than this stay dense."),
+                                 io.String.Input("vsa_dense_blocks", default="", optional=True, tooltip="Video sparse attention: transformer blocks that always run dense, e.g. '0, 1, 47-49'. Empty: none."),
+                                 io.Combo.Input("vsa_conditioning", options=["exact_kv", "exact_kv_and_rows", "text_and_audio", "off"], default="exact_kv_and_rows", optional=True,
+                                                tooltip="Video sparse attention: how much of the text, audio and references is attended exactly. exact_kv_and_rows also keeps the audio rows dense; "
+                                                        "text_and_audio lets references go sparse with the video; off makes everything sparse.")],
                          outputs=[Pipe.Output(), io.Model.Output("model")])
 
     @classmethod
     def execute(cls, pipe=None, attention="as loaded", ffn_chunks=2, sparse_attention=False, keep_percent=10.0,
-                use_slg=False, slg_layers="22", slg_start=0.0, slg_end=0.5, model=None):
+                use_slg=False, slg_layers="22", slg_start=0.0, slg_end=0.5,
+                vsa_start=0.2, vsa_end=1.0, vsa_min_tokens=12288, vsa_dense_blocks="", vsa_conditioning="exact_kv_and_rows", model=None):
         pipe = evolve(ensure_pipe(pipe, model=model), artifacts={"model": model} if model is not None else None)
         if sparse_attention and pipe["family"] != "minimax_h3":
             raise ValueError("This sparse-attention preset is specific to MiniMax H3.")
@@ -117,7 +125,7 @@ class Performance(io.ComfyNode):
                     model = chunk_feed_forward(model, ffn_chunks)
                 if sparse_attention:
                     model = BlockSparseAttention.execute(model, {"selection": "vsa", "keep_percent": keep_percent},
-                                                         0.2, 1.0, extra_tokens=256, sink_conditioning="exact_kv_and_rows").args[0]
+                                                         vsa_start, vsa_end, dense_blocks=vsa_dense_blocks, min_tokens=vsa_min_tokens, sink_conditioning=vsa_conditioning).args[0]
             if use_slg:
                 model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).args[0]
             return model
@@ -126,7 +134,8 @@ class Performance(io.ComfyNode):
         return io.NodeOutput(evolve(pipe, "performance", {"attention": attention, "ffn_chunks": ffn_chunks,
                                                           "sparse_attention": sparse_attention, "keep_percent": keep_percent,
                                                           "use_slg": use_slg, "slg_layers": slg_layers,
-                                                          "slg_start": slg_start, "slg_end": slg_end},
+                                                          "slg_start": slg_start, "slg_end": slg_end, "vsa_start": vsa_start, "vsa_end": vsa_end,
+                                                          "vsa_min_tokens": vsa_min_tokens, "vsa_dense_blocks": vsa_dense_blocks, "vsa_conditioning": vsa_conditioning},
                                    artifacts, invalidate=("images", "audio", "video")), artifacts["model"])
 
 
