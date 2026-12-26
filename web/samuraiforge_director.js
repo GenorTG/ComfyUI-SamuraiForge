@@ -28,20 +28,27 @@ const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperatu
 // the settings page, top to bottom. `from` names the node that holds a section instead when one sits before the Director;
 // an optional section is applied only while its box is ticked; `more` fields show on request
 const SECTIONS = [
-  { group: "Size and sampling", title: "Size and length", sizes: true,
+  { group: "Video", title: "Size and length", sizes: true,
     fields: [...fields("format", "sizing", "aspect", "megapixels", "orientation", "width", "height", "divisible_by")] },
-  { group: "Size and sampling", title: "Sampling", fields: fields("sampling", ...SAMPLING) },
-  { group: "Size and sampling", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model", "audio_from") },
-  { group: "Size and sampling", title: "Speedup", fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend", "keep_models_for_first_pass") },
-  { group: "Size and sampling", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
+  { group: "Video", title: "Second pass", fields: fields("upscale", "enabled", "mode", "percent", "megapixels", "upscale_model", "audio_from") },
+  { group: "Sampling", title: "First pass", fields: fields("sampling", "steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio") },
+  { group: "Sampling", title: "Second pass sampling", fields: fields("sampling", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma") },
+  { group: "Sampling", title: "Skip layer guidance", fields: fields("performance", "use_slg", "slg_layers", "slg_start", "slg_end") },
+  { group: "Speed and memory", title: "Sparse attention: skips work, the result differs", sparse: true,
+    fields: fields("speedup", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens").concat(fields("performance", "sparse_attention", "keep_percent")) },
+  { group: "Speed and memory", title: "Attention backend", fields: [...fields("speedup", "attention_backend"), ...fields("performance", "attention")] },
+  { group: "Speed and memory", title: "Memory", fields: [...fields("performance", "ffn_chunks"), ...fields("speedup", "keep_models_for_first_pass")] },
   { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "carry", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
-  { group: "Prompt writer", title: "Prompt writer", presets: true,
-    fields: fields("writer", "writer_preset", "style_prefix", "max_tokens", "length_words", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier",
-                   "repetition_penalty", "presence_penalty", "thinking", "thinking_tokens", "checks", "retries", "auto_loras", "plan_steps",
-                   "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
+  { group: "Prompt writer", title: "Writing", presets: true,
+    fields: fields("writer", "writer_preset", "style_prefix", "length_words", "auto_loras", "plan_steps", "thinking", "thinking_tokens", "checks", "retries") },
+  { group: "Prompt writer", title: "Writer model", fields: fields("writer", "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
+  { group: "Prompt writer", title: "Writer sampling", fields: fields("writer", "max_tokens", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty") },
   { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_fallback"), apiProfiles: true },
-  { group: "Run", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only", "first_pass_files")] },
+  { group: "Run and preview", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only", "first_pass_files")] },
+  { group: "Run and preview", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
 ];
+// the two sparse methods share one choice: only one of them can run
+const SPARSE = { off: "Off (dense)", sol: "Sol attention (any model)", vsa: "Video sparse attention (VSA-trained models only)" };
 // video: the pass pair is chosen separately from the shape. The second pass is always twice the first, the step the latent
 // upscale models are made for; "single pass" renders straight at its megapixels, "custom" takes both areas by hand
 const PASSPAIRS = [0.3, 0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5].map((first) => [`${first} -> ${first * 2} MP`, `${first} → ${first * 2} MP`]);
@@ -62,6 +69,9 @@ const LABELS = {
   "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.plan_steps": "agentic writing (in steps)", "writer.length_words": "longest (words)",
   "continuity.carried_frames": "replayed frames", "continuity.carry": "replayed frames go in as", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
+  "speedup.sol_when": "on which pass", "speedup.sol_tau": "sparseness (higher is faster)", "speedup.sol_start_percent": "starts at", "speedup.sol_end_percent": "ends at", "speedup.sol_extra_tokens": "extra tokens kept",
+  "performance.sparse_attention": "video sparse attention", "performance.keep_percent": "tiles kept (%)", "speedup.attention_backend": "backend", "performance.attention": "backend when loaded",
+  "performance.ffn_chunks": "feed-forward chunks", "speedup.keep_models_for_first_pass": "keep model for preview", "preview.enabled": "live preview",
   "writer.llm_backend": "use API writer (off = local model)", "writer.api_profile": "API profile", "writer.api_model_custom": "other model (empty: the profile's)",
   "parts.seed_policy": "seed per part", "run.prompts_only": "write the prompts only, no video",
 };
@@ -71,6 +81,11 @@ const shapeSource = (get) => (get("scene", "mode") === "edit" ? "the video to ed
 // settings that mean nothing with the others as they are
 const SHOWN = {
   ...Object.fromEntries(["slg_layers", "slg_start", "slg_end"].map((name) => [`performance.${name}`, (get) => get("performance", "use_slg")])),
+  "performance.keep_percent": (get) => get("performance", "sparse_attention"),
+  // the loaded backend only counts while Speedup does not put its own over it
+  "performance.attention": (get) => get("speedup", "attention_backend") === "as loaded",
+  ...Object.fromEntries(["sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens"].map((name) => [`speedup.${name}`, (get) => get("speedup", "sol_attention")])),
+  ...Object.fromEntries(["refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"].map((name) => [`sampling.${name}`, (get) => get("upscale", "enabled")])),
   "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
   ...Object.fromEntries(["api_profile", "api_model_custom", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
   "format.aspect": (get) => !shapeSource(get),
@@ -1235,6 +1250,20 @@ function director(node) {
   const painters = [];
   const extraOptions = {};
   const afterSet = { "upscale.enabled": () => secondPass(get("upscale", "enabled")) };
+  function sparseChoice() {
+    const grid = element("div", GRID + ";margin-top:6px"), input = element("select", FIELD);
+    for (const [value, label] of Object.entries(SPARSE)) input.append(new Option(label, value));
+    input.title = "Sol works with any MiniMax H3 model. Video sparse attention needs a checkpoint trained for it (FastH3-VSA).";
+    input.addEventListener("change", () => {
+      set("speedup", "sol_attention", input.value === "sol");
+      set("performance", "sparse_attention", input.value === "vsa");
+      paint();
+    });
+    painters.push(() => { input.value = get("speedup", "sol_attention") ? "sol" : get("performance", "sparse_attention") ? "vsa" : "off"; });
+    grid.append(element("label", "opacity:.85", { textContent: "method", title: input.title }), input);
+    return grid;
+  }
+
   function control(key, name) {
     const info = spec(key, name);
     if (!info) return null;
@@ -1414,7 +1443,8 @@ function director(node) {
       bar.style.marginTop = "6px";
       body.append(bar, note);
     }
-    for (const [key, name] of part.fields) grid.append(...(control(key, name) || []));
+    if (part.sparse) body.append(sparseChoice());
+    for (const [key, name] of part.fields) if (!(part.sparse && ["sol_attention", "sparse_attention"].includes(name))) grid.append(...(control(key, name) || []));
     body.append(grid);
     if (part.apiProfiles) {
       const manage = button("API profiles…", "Add, change or pick a connection to an outside LLM", () => openProfiles(applyApiProfile));
@@ -1433,6 +1463,7 @@ function director(node) {
       toggle.style.marginTop = "6px";
       body.append(toggle, rest);
     }
+    if (part.title === "Second pass sampling") painters.push(() => { elsewhere.textContent = get("upscale", "enabled") ? "" : "The second pass is off."; });
     if (part.from) painters.push(() => {
       const holder = part.from.map((key) => upstream(key)).find(Boolean);
       elsewhere.textContent = holder ? `Set on the "${holder.title}" node before the Director.` : "";
