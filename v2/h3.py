@@ -29,7 +29,7 @@ from .. import frame_buffer, minimax_decode, video_save, unified_loader as loade
 from . import live
 from .performance import chunk_attention, chunk_feed_forward, sol_model
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
-from .image import CLOSEST, closest_aspect, pick_random, snap
+from .image import CLOSEST, SAME, closest_aspect, pick_random, snap
 from .shared import expand_tokens, free_vram, retry_unloaded
 from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
@@ -614,20 +614,21 @@ class H3SamplingSettings(io.ComfyNode):
         inputs += [io.Int.Input("refine_steps", default=3, min=1, max=1000,
                 tooltip="The refine_* inputs and start_sigma drive the second pass, which runs only when Upscale Settings is enabled."),
             io.Float.Input("refine_cfg", default=1.0, min=0, max=100, step=0.1),
-            io.Combo.Input("refine_sampler", options=comfy.samplers.KSampler.SAMPLERS, default="er_sde"),
-            io.Combo.Input("refine_scheduler", options=list(dict.fromkeys(["linear from start", *comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default="linear from start"),
-            io.Float.Input("start_sigma", default=0.9035, min=0.001, max=1.0, step=0.01)]
+            io.Combo.Input("refine_sampler", options=[SAME, *comfy.samplers.KSampler.SAMPLERS], default=SAME),
+            io.Combo.Input("refine_scheduler", options=list(dict.fromkeys([SAME, "linear from start", *comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default=SAME),
+            io.Float.Input("start_sigma", default=0.9035, min=0.001, max=1.0, step=0.01, tooltip="The noise level the second pass starts from. Not a denoise share: at video shift 12, denoise 0.4 is sigma 0.89, and sigma 0.4 is only the last 5% of the schedule. 0.9035 is the usual start.")]
         return schema("SAMPLING_SETTINGS", "Sampling Settings", inputs)
 
     @classmethod
     def execute(cls, pipe=None, seed=0, steps=8, cfg=1.0, sampler_name="euler", scheduler="beta57",
-                shift_video=0.0, shift_audio=0.0, refine_steps=3, refine_cfg=1.0, refine_sampler="er_sde",
-                refine_scheduler="linear from start", start_sigma=0.9035):
+                shift_video=0.0, shift_audio=0.0, refine_steps=3, refine_cfg=1.0, refine_sampler=SAME,
+                refine_scheduler=SAME, start_sigma=0.9035):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         first = {"seed": seed, "steps": steps, "cfg": cfg, "sampler_name": sampler_name, "scheduler": scheduler,
                      "shift_video": shift_video, "shift_audio": shift_audio}
         second = dict(first, seed=(seed + 7) % 2**64, steps=refine_steps, cfg=refine_cfg,
-                      sampler_name=refine_sampler, scheduler=refine_scheduler, start_sigma=start_sigma)
+                      sampler_name=sampler_name if refine_sampler == SAME else refine_sampler,
+                      scheduler=scheduler if refine_scheduler == SAME else refine_scheduler, start_sigma=start_sigma)
         return io.NodeOutput(evolve(pipe, section="sampling", settings={"first": first, "refine": second},
             invalidate=OUTPUTS))
 

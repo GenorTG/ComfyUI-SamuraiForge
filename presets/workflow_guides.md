@@ -135,7 +135,7 @@ The nodes always run in this order: **Model** > **LoRA Stack** > **References** 
 Base models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).
 
 ## Settings
-8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3. Second pass: 3 steps, `lcm` / `simple`, start sigma 0.4. **Speed**: Sol attention on the first pass only, attention `comfy kitchen int8`.
+8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3. Second pass: 3 steps, `lcm` / `simple`, start sigma 0.9035 (with video shift 12 this is what a denoise of about 0.4 starts at; a sigma of 0.4 would barely change the enlarged video). **Speed**: Sol attention on the first pass only, attention `comfy kitchen int8`.
 
 The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the frame rate to 48 fps. **Preview / Save** with `visually lossless (auto)` keeps every detail and plays everywhere; `downscaled_copy` adds a sharper half-size copy.
 

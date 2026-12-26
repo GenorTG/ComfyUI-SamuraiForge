@@ -132,15 +132,15 @@
    "shift_audio": 0.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "er_sde",
-   "refine_scheduler": "linear from start",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "start_sigma": 0.9035
   }
  },
  "minimax h3 singularityv3 x 10erosmaxraw ref2va turbofusion8s pruned": {
   "label": "SingularityV3 x 10ErosMax TurboFusion 8-step",
   "assumed": true,
-  "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; scheduler and second pass are not given, so beta57 and a 3 step pass from sigma 0.4",
+  "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; scheduler and second pass are not given, so beta57 and a 3 step second pass from sigma 0.9035",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -150,14 +150,14 @@
    "shift_audio": 3.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "euler",
-   "refine_scheduler": "beta57",
-   "start_sigma": 0.4
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
+   "start_sigma": 0.9035
   }
  },
  "sensenova realita v1 x triprism turbofusion realism pruned": {
   "label": "SenseNova Realita x TriPRISM TurboFusion",
-  "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: euler + beta57 from sigma 0.4",
+  "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: the first pass's euler + beta57; it starts at sigma 0.9035, which is denoise 0.4 at video shift 12",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -167,9 +167,9 @@
    "shift_audio": 0.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "euler",
-   "refine_scheduler": "beta57",
-   "start_sigma": 0.4
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
+   "start_sigma": 0.9035
   }
  },
  "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
@@ -185,8 +185,8 @@
    "shift_audio": 3.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "lcm",
-   "refine_scheduler": "simple",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "start_sigma": 0.9035
   }
  },
@@ -203,8 +203,8 @@
    "shift_audio": 3.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "lcm",
-   "refine_scheduler": "simple",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "start_sigma": 0.9035
   }
  },
@@ -221,8 +221,8 @@
    "shift_audio": 4.0,
    "refine_steps": 3,
    "refine_cfg": 1.0,
-   "refine_sampler": "euler",
-   "refine_scheduler": "linear from start",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "start_sigma": 0.9035
   }
  },
@@ -237,8 +237,8 @@
    "scheduler": "simple",
    "refine_steps": 8,
    "refine_cfg": 1.0,
-   "refine_sampler": "lcm",
-   "refine_scheduler": "simple",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "refine_denoise": 0.25
   },
   "second_stage": "two stage: refine 8-step schedule, handoff at stage2_start 50, the same sampler, scheduler and cfg as the first pass"
@@ -337,8 +337,8 @@
    "shift_audio": 3.0,
    "refine_steps": 8,
    "refine_cfg": 1.0,
-   "refine_sampler": "res_multistep",
-   "refine_scheduler": "simple",
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
    "start_sigma": 0.9035
   },
   "variants": [
@@ -355,8 +355,8 @@
      "shift_audio": 3.0,
      "refine_steps": 8,
      "refine_cfg": 1.0,
-     "refine_sampler": "res_multistep",
-     "refine_scheduler": "simple",
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
      "start_sigma": 0.9035
     },
     "source": "as with the second pass, but 25 steps, which ComfyUI's H3 guide advises for better motion; no second pass"
