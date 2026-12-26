@@ -94,7 +94,7 @@ class Performance(io.ComfyNode):
         return nodes_schema("PERFORMANCE", "", "Performance", inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                  io.Combo.Input("attention", options=["as loaded", "pytorch attention", "comfy kitchen attention"]),
                                  io.Int.Input("ffn_chunks", default=2, min=1, max=64, tooltip="MiniMax H3 feed-forward chunks; other families retain their implementation."),
-                                 io.Boolean.Input("sparse_attention", default=False),
+                                 io.Boolean.Input("sparse_attention", default=False, tooltip="Video Sparse Attention from 20% of the schedule on. Only for VSA-trained MiniMax H3 checkpoints (FastH3-VSA); others lose quality. Leave Sol attention off with it."),
                                  io.Float.Input("keep_percent", default=10.0, min=0.5, max=100.0, step=0.1),
                                  io.Boolean.Input("use_slg", default=False, tooltip="Skip layer guidance: skips the listed layers on the early steps. Most MOSS checkpoints are tuned with it, layer 22, ending at 0.5."),
                                  io.String.Input("slg_layers", default="22", tooltip="Comma separated layer indices skipped during guidance."),
@@ -117,7 +117,7 @@ class Performance(io.ComfyNode):
                     model = chunk_feed_forward(model, ffn_chunks)
                 if sparse_attention:
                     model = BlockSparseAttention.execute(model, {"selection": "vsa", "keep_percent": keep_percent},
-                                                         0.0, 1.0, dense_blocks="0, 1").args[0]
+                                                         0.2, 1.0, extra_tokens=256, sink_conditioning="exact_kv_and_rows").args[0]
             if use_slg:
                 model = SkipLayerGuidanceDiTSimple.execute(model, slg_start, slg_end, "", slg_layers).args[0]
             return model
