@@ -64,11 +64,14 @@ async function remove(root, file) {
   }
 }
 
-function preview(root, files, start, onDeleted) {
+export function preview(root, files, start, onDeleted) {
   viewerClose?.();
   const backdrop = el("div", { position: "fixed", inset: "0", zIndex: 10050, background: "rgba(0,0,0,.82)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", padding: "16px", boxSizing: "border-box", overflow: "hidden" });
-  const stage = el("div", { flex: "1", minHeight: "0", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", overflow: "hidden" });
-  const holder = el("div", { flex: "1", minWidth: "0", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" });
+  // the file takes its own size, never the whole width: the bars hug its sides and what is left around them closes the preview
+  const stage = el("div", { flex: "1", minHeight: "0", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" });
+  const row = el("div", { display: "flex", alignItems: "stretch", maxWidth: "100%" });
+  const holder = el("div", { minWidth: "160px", minHeight: "160px", display: "flex", alignItems: "center", justifyContent: "center" });
+  const fit = { maxWidth: "calc(100vw - 280px)", maxHeight: "calc(100vh - 90px)", display: "block" };
   const caption = el("div", { minHeight: "16px", maxWidth: "100%", color: "#ddd", font: "12px sans-serif", textAlign: "center", overflowWrap: "anywhere" });
 
   let index = Math.max(0, Math.min(files.length - 1, start));
@@ -102,7 +105,7 @@ function preview(root, files, start, onDeleted) {
     const loaded = () => { note.textContent = ""; };
     const failed = (text) => { note.textContent = text; };
     if (file.kind === "video") {
-      media = el("video", { maxWidth: "100%", maxHeight: "100%", display: "block" }, { src: fileUrl(root, file.path), controls: true, autoplay: true, loop: true, fetchPriority: "high" });
+      media = el("video", fit, { src: fileUrl(root, file.path), controls: true, autoplay: true, loop: true, fetchPriority: "high" });
       let converted = false;
       media.addEventListener("loadeddata", loaded);
       media.addEventListener("error", () => {
@@ -116,7 +119,7 @@ function preview(root, files, start, onDeleted) {
       media.addEventListener("loadeddata", loaded);
       media.addEventListener("error", () => failed("This audio could not be played."));
     } else if (file.kind === "image") {
-      media = el("img", { maxWidth: "100%", maxHeight: "100%", objectFit: "contain", display: "block" }, { src: fileUrl(root, file.path), alt: file.name, fetchPriority: "high" });
+      media = el("img", { ...fit, objectFit: "contain" }, { src: fileUrl(root, file.path), alt: file.name, fetchPriority: "high" });
       media.addEventListener("load", loaded);
       media.addEventListener("error", () => failed("This picture could not be loaded."));
     } else {
@@ -127,14 +130,20 @@ function preview(root, files, start, onDeleted) {
     caption.textContent = `${file.path} · ${size(file.size)} · ${date(file.mtime)}${file.meta?.nsfw ? " · NSFW" : ""} · ${index + 1} / ${files.length}`;
   }
 
-  stage.append(holder);
+  const bar = (glyph, title, delta) => {
+    const control = el("button", { width: "56px", flex: "none", border: "0", padding: "0", cursor: "pointer", color: "#fff", font: "34px sans-serif", background: "rgba(255,255,255,.07)", opacity: ".6" }, { type: "button", title, textContent: glyph });
+    const lit = (on) => Object.assign(control.style, { background: `rgba(255,255,255,${on ? .24 : .07})`, opacity: on ? "1" : ".6" });
+    control.addEventListener("mouseenter", () => lit(true));
+    control.addEventListener("mouseleave", () => lit(false));
+    control.addEventListener("click", () => step(delta));
+    return control;
+  };
+  row.append(holder);
   if (files.length > 1) {
-    const previous = button("‹", () => step(-1));
-    const next = button("›", () => step(1));
-    for (const control of [previous, next]) Object.assign(control.style, { flex: "0 0 auto", fontSize: "20px", padding: "12px 10px" });
-    stage.prepend(previous);
-    stage.append(next);
+    row.prepend(bar("‹", "Previous (left arrow)", -1));
+    row.append(bar("›", "Next (right arrow)", 1));
   }
+  stage.append(row);
   const footer = el("div", { display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", maxWidth: "100%" });
   const del = button("Delete", async () => {
     if (!(await remove(root, files[index]))) return;
