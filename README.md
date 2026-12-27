@@ -30,15 +30,7 @@ Workflows are laid out left to right in coloured groups: **Model & LoRAs**, **Re
 
 ## Install
 
-**ComfyUI Manager / Comfy registry.** Search for *SamuraiForge* in ComfyUI Manager, install, and restart
-ComfyUI. The registry id is `ComfyUI-PromptForge` (the pack's old name, kept so updates keep working), so
-with the CLI:
-
-```
-comfy node install ComfyUI-PromptForge
-```
-
-**git clone.**
+**git clone** (recommended: always the current release).
 
 ```
 cd ComfyUI/custom_nodes
@@ -49,7 +41,17 @@ python -m pip install -r ComfyUI-SamuraiForge/requirements.txt
 Run pip with the Python that runs ComfyUI (`python_embeded\python.exe` on the Windows portable build), then
 restart ComfyUI. On startup the pack prints any missing optional package with its install command.
 
-**Update** through ComfyUI Manager, or `git pull` in the pack folder, then restart. Load the templates again
+**ComfyUI Manager / Comfy registry.** Search for *SamuraiForge* in ComfyUI Manager, install, and restart
+ComfyUI. The registry id is `ComfyUI-PromptForge` (the pack's old name, kept so updates keep working), so
+with the CLI:
+
+```
+comfy node install ComfyUI-PromptForge
+```
+The registry's security scan holds newer versions back, so Manager may offer a much older one; pick the
+version by number, or use git.
+
+**Update** with `git pull` in the pack folder (or through ComfyUI Manager), then restart. Load the templates again
 after an update: templates from an older release can reference inputs that changed.
 
 ## Requirements
