@@ -43,7 +43,7 @@ const SECTIONS = [
     fields: fields("writer", "writer_preset", "style_prefix", "length_words", "auto_loras", "plan_steps", "thinking", "thinking_tokens", "checks", "retries") },
   { group: "Prompt writer", title: "Writer model", fields: fields("writer", "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
   { group: "Prompt writer", title: "Writer sampling", fields: fields("writer", "max_tokens", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty") },
-  { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_fallback"), apiProfiles: true },
+  { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_reasoning", "api_step_reasoning", "api_fallback"), apiProfiles: true },
   { group: "Run and preview", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only", "first_pass_files")] },
   { group: "Run and preview", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
 ];
@@ -66,7 +66,7 @@ const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
   "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
-  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.plan_steps": "agentic writing (in steps)", "writer.length_words": "longest (words)",
+  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.plan_steps": "agentic writing (in steps)", "writer.length_words": "longest (words)", "writer.api_reasoning": "reasoning", "writer.api_step_reasoning": "reasoning for steps",
   "continuity.carried_frames": "replayed frames", "continuity.carry": "replayed frames go in as", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
   "speedup.sol_when": "on which pass", "speedup.sol_tau": "sparseness (higher is faster)", "speedup.sol_start_percent": "starts at", "speedup.sol_end_percent": "ends at", "speedup.sol_extra_tokens": "extra tokens kept",
@@ -88,7 +88,7 @@ const SHOWN = {
   ...Object.fromEntries(["sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens"].map((name) => [`speedup.${name}`, (get) => get("speedup", "sol_attention")])),
   ...Object.fromEntries(["refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"].map((name) => [`sampling.${name}`, (get) => get("upscale", "enabled")])),
   "writer.thinking_tokens": (get) => Boolean(get("writer", "thinking")), "writer.llm_quantization": (get) => String(get("writer", "writer_llm") || "").startsWith("[safetensors]"),
-  ...Object.fromEntries(["api_profile", "api_model_custom", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
+  ...Object.fromEntries(["api_profile", "api_model_custom", "api_reasoning", "api_step_reasoning", "api_fallback"].map((name) => [`writer.${name}`, (get) => Boolean(get("writer", "llm_backend"))])),
   "format.aspect": (get) => !shapeSource(get),
   "format.orientation": (get) => !shapeSource(get) && get("format", "aspect") !== "custom" && (!RATIOS.includes(get("format", "aspect")) || !["landscape", "portrait"].includes(get("format", "orientation"))), // the pass list above sets the sizing and the areas
   "format.megapixels": () => false, "format.sizing": () => false,

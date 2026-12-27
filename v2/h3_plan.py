@@ -304,7 +304,7 @@ def _writer(pipe, writer_model):
         raise ValueError("Pick a writer model in the Director's settings.")
     choice = pipe["settings"].get("writer_llm") or {}
     model = dict(model)
-    model.update({name: choice.get(name, model.get(name)) for name in ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom")})
+    model.update({name: choice.get(name, model.get(name)) for name in ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_reasoning")})
     if model.get("llm_backend") != "api" and not model.get("source"):
         raise ValueError("Pick a writer model in the Director's settings.")
     return model

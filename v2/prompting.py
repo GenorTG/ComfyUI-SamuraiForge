@@ -46,7 +46,8 @@ STYLE_TEXT = {
 }
 
 
-API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback")
+REASONING = ["provider default", "off", "low", "medium", "high"]
+API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")
 
 
 def _services():
@@ -542,7 +543,8 @@ def _action_text(action, subjects, notes, camera):
 
 
 def _writer_choice(model, quantization, context_size, local_path, mmproj_path, use_api=False, api_url="", api_key="",
-                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True):
+                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True,
+                   api_reasoning="provider default", api_step_reasoning="provider default"):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
     backend = "api" if use_api else "local"
     typed = (api_key or "").strip()
@@ -569,14 +571,15 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, u
             "api_profile": api_profile or "", "api_type": api_type or "auto",
             "api_model": (api_model or "auto").strip() or "auto", "api_model_custom": (api_model_custom or "").strip(),
             "api_sampling": api_sampling if api_sampling in ("node", "provider") else "node",
-            "api_fallback": bool(api_fallback)}
+            "api_fallback": bool(api_fallback),
+            "api_reasoning": api_reasoning or "provider default", "api_step_reasoning": api_step_reasoning or "provider default"}
 
 
 def writer_inputs(choice):
     """A stored writer choice as the Prompt Writer's own inputs, so a node that writes later keeps its model and API pick."""
     return {"writer_llm": choice["model"] or None, "llm_quantization": choice["quantization"], "llm_context_size": choice["context_size"],
             "llm_local_path": choice["local_model_path"], "llm_mmproj_path": choice["mmproj_path"], "llm_backend": choice["llm_backend"] == "api",
-            **{name: choice[name] for name in ("api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback")}}
+            **{name: choice[name] for name in ("api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")}}
 
 
 def _model_label(config):
@@ -1885,7 +1888,11 @@ class ImagePromptWriter(io.ComfyNode):
                                                 "Off: written in one go.")]),
                     io.Boolean.Input("chat_check", default=False, optional=True,
                                    tooltip="On: the written prompt goes to the sidebar chat before it is used, which compares it with your request and fixes what it lost or got wrong. "
-                                           "The checker is the model picked in the chat. Needs the ComfyUI page open; without it the prompt is used as written.")],
+                                           "The checker is the model picked in the chat. Needs the ComfyUI page open; without it the prompt is used as written."),
+                    io.Combo.Input("api_reasoning", options=REASONING, default="provider default", optional=True, display_name="api reasoning",
+                                   tooltip="How hard an API model thinks before it writes the prompt. A server that does not take the setting is asked without it, and the log says so."),
+                    io.Combo.Input("api_step_reasoning", options=REASONING, default="provider default", optional=True, display_name="api reasoning for steps",
+                                   tooltip="The same for each planning step of agentic writing. low or off makes the steps much faster on a model that thinks a lot.")],
             outputs=[Pipe.Output("pipe"), io.String.Output("text")])
 
     @classmethod
@@ -1897,10 +1904,12 @@ class ImagePromptWriter(io.ComfyNode):
     def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, plan_steps=True):
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, plan_steps=True,
+                api_reasoning="provider default", api_step_reasoning="provider default"):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
-                                llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback)
+                                llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback,
+                                api_reasoning, api_step_reasoning)
         # kept for nodes further on that write too (Sequence); the model itself loads only when an idea or action is written
         pipe = evolve(pipe, section="writer_llm", settings=choice, artifacts={"writer_clip": clip} if clip is not None else None)
         if text and not _prompt(pipe).get("text"):
@@ -2305,6 +2314,8 @@ def _step_write(encoder, service, config, system, request, pictures, seed, max_t
     The steps repeat their notes on purpose, so no presence penalty pushes the writer off them.
     With thinking on, a local planning step reasons briefly first: on the 9B that settled the poses for about 10 s a clip, where thinking
     before the written parts only added time and slips."""
+    if config.get("llm_backend") == "api":
+        config = {**config, "api_reasoning": config.get("api_step_reasoning")}
     if schema and config.get("llm_backend") != "api" and not pictures:
         return _write(encoder, service, config, system, request, [], None, seed, max_tokens, temperature, converse=lambda turn: turn(
             [{"role": "system", "content": system}, {"role": "user", "content": request}], schema, temperature, seed, 256 if thinking else 0))

@@ -1790,6 +1790,29 @@ def _api_ask(url, kind, key, payload, pause, stop=lambda: None, timeout=900, hea
     return _api_waiting(lambda: _api_post(url, kind, key, payload, timeout, heard), stop)
 
 
+def _reasoning_fields(kind, level):
+    """What to add to a request for this reasoning level, best first; a server that rejects one gets the next, then none."""
+    if level in (None, "", "provider default"):
+        return []
+    if kind == "anthropic":
+        return [{"thinking": {"type": "disabled"}}] if level == "off" else [{"thinking": {"type": "adaptive"}, "output_config": {"effort": level}}]
+    if level != "off":
+        return [{"reasoning_effort": level}]
+    # local servers switch thinking off through the chat template, hosted ones through the effort
+    return [{"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}, {"reasoning_effort": "none"}]
+
+
+def _ask_with_reasoning(url, kind, key, payload, level):
+    for fields in [*_reasoning_fields(kind, level), {}]:
+        try:
+            return _api_ask(url, kind, key, {**payload, **fields}, _pause_run, comfy.model_management.throw_exception_if_processing_interrupted,
+                            180 if payload["stream"] else 900)
+        except ValueError as error:
+            if not fields or not re.search(r"\((400|422)\)", str(error)):
+                raise
+            say(f"the API did not take reasoning {level}: {error}", "warn")
+
+
 def _pause_run(seconds, _error):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
@@ -1935,8 +1958,8 @@ class SAMURAI_PromptEnhancer:
                 if presence_penalty:
                     payload["presence_penalty"] = float(presence_penalty)
         say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
-        data = _api_ask(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload, _pause_run,
-                        comfy.model_management.throw_exception_if_processing_interrupted, 180 if payload["stream"] else 900)
+        data = _ask_with_reasoning(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload,
+                                   api.get("api_reasoning"))
         if kind == "anthropic":
             parts = data.get("content") or []
             text = _drop_reasoning("".join(part.get("text", "") for part in parts if isinstance(part, dict) and part.get("type") == "text").strip())
