@@ -60,7 +60,7 @@ Builds the prompt for image workflows from idea, subjects, camera, style and opt
 Writes or rewrites the image prompt locally or through an external API, with preset, sampling and retry controls.
 
 **Required:** `writer_preset`, `seed`, `max_tokens`, `style_prefix`, `temperature`, `top_p`, `top_k`, `repetition_penalty`, `presence_penalty`, `thinking`, `checks`, `retries`  
-**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `dynatemp_range`, `dry_multiplier`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`, `chat_check`, `api_reasoning`, `api_step_reasoning`
+**Optional:** `pipe`, `writer_model`, `text`, `min_p`, `dynatemp_range`, `dry_multiplier`, `length_words`, `thinking_tokens`, `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_sampling`, `api_profile`, `api_fallback`, `auto_loras`, `plan_steps`, `chat_check`, `api_reasoning`, `api_step_reasoning`  
 **Outputs:** `pipe`, `text`
 
 ### `SAMURAI_V2_IMAGE_REFERENCES` — Image References
@@ -273,5 +273,5 @@ Optional same-size NVIDIA RTX passes for the finished clip: deblur restores skin
 Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.
 
 **Required:** `attention`, `ffn_chunks`, `sparse_attention`, `keep_percent`, `use_slg`, `slg_layers`, `slg_start`, `slg_end`  
-**Optional:** `pipe`, `model`  
+**Optional:** `pipe`, `model`, `vsa_start`, `vsa_end`, `vsa_min_tokens`, `vsa_dense_blocks`, `vsa_conditioning`  
 **Outputs:** `SAMURAI_V2_PIPE`, `model`

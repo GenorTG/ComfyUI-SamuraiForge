@@ -141,9 +141,16 @@ Video with sound, from a few seconds to minutes.
 5. Before each part you see its prompt; after it renders you judge it. Each part goes on from the end of
    the one before, so motion, light and sound carry across the joins.
 
-**Scenes** in the top bar save everything (prompt, media, timeline, settings) by name. The **Settings** tab
-holds size, sampling, the second pass, how parts join, speed and the prompt writer. *Edit a video* swaps a
-character or a head; its swap LoRA downloads by itself.
+**Replace** on a reference or frame puts another file there and keeps its name, description, place and clips.
+**From your results…** picks a picture you already made. A given first or last frame is also read by the
+planner, so the parts follow from what it shows.
+
+**Scenes** in the top bar save everything (prompt, media, timeline, settings) by name. The **Settings** tab is
+grouped into video, sampling, speed and memory, joining parts, prompt writer, and run and preview, and shows
+only the fields that count for your choices. The second pass uses the first pass's sampler and scheduler and
+starts at sigma 0.9035 in the shipped profiles. **Sparse attention** is either Sol, for any H3
+model, or video sparse attention, for checkpoints trained for it. *Edit a video* swaps a character or a head;
+its swap LoRA downloads by itself.
 
 With **auto LoRAs** on in the writer settings, the writer picks LoRAs for each part; they show under the node and in
 the plan as soon as the part is written. With the **chat check** on, a model reads the plan and every prompt before it renders: an API
@@ -175,6 +182,11 @@ writer a picture that nothing else in the workflow sees; **Clear** takes it away
   **Settings** tab), picks the ones that fit with a strength, and adds only the trigger words the prompt still needs.
 - **API:** any OpenAI-compatible or Anthropic endpoint, set up once in the sidebar's **API** tab and picked by name in the writer, the Director and the chat. Keys are encrypted,
   kept in `models/SamuraiForge/` and only sent to the endpoint they were saved with. See [SECURITY.md](SECURITY.md).
+  **api reasoning** and **api reasoning for steps** (on the writer node, or in the Director under **Writer on an
+  API**) set how hard a thinking model works; `low` or `off` for the steps saves the most time. A server that
+  rejects the setting is asked without it, and the log says so.
+- **Agentic writing (in steps)**, on by default, plans the subjects, framing, poses and setting before writing,
+  with the local writer and with an API.
 
 ## Nodes
 
@@ -188,8 +200,9 @@ All nodes are under **🔮 Samurai Forge** in the node menu. Every input is desc
 - **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
   Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
 
-The pack also adds a sidebar with input and output browsers (hover a file for its size, date and how long its run
-took), the templates, versions of your workflow (one per finished run), a live view of the running sampler, a chat,
+The pack also adds a system readout in the top bar (CPU, RAM, GPU, VRAM, disk; switch meters off in ComfyUI's
+settings), two buttons beside Run (see [Free memory](#free-memory)) and a sidebar with input and output browsers
+(hover a file for its size, date and how long its run took; click it for a large preview with arrows), the templates, versions of your workflow (one per finished run), a live view of the running sampler, a chat,
 the API profiles and **Settings**: how many LoRAs auto LoRAs offers the writer, the model for Director checks and
 the model new chats start on.
 
@@ -225,6 +238,11 @@ renames through the LoRA Manager, saves the notes, rewrites the paths in your wo
 `models/SamuraiForge/backups/lora-tidy`), and moves removed LoRAs to `lora_backup_removed` beside ComfyUI. Nothing moves
 while a run is queued. The LoRAs the pack loads by name are never touched.
 
+## Free memory
+
+**Free VRAM** and **Free VRAM+RAM**, beside Run, unload the models without restarting ComfyUI. The second also
+drops cached results, so the next run does everything again. During a run they act once it finishes.
+
 ## Where models go
 
 The pack uses ComfyUI's normal model folders (and `extra_model_paths.yaml`):
@@ -259,9 +277,6 @@ ComfyUI launch options that helped on an RTX 3080 Laptop GPU:
 - **Laptops:** let the GPU use its full power. On Linux, `sudo systemctl enable --now nvidia-powerd` turns on
   NVIDIA Dynamic Boost; on the 3080 Laptop that raised the limit from 80 W to 95 W and cut step times by about
   a fifth.
-
-**Free VRAM** and **Free VRAM+RAM**, beside Run, unload the models without restarting ComfyUI. The second also
-drops cached results, so the next run does everything again. During a run they act once it finishes.
 
 ## Documentation
 
