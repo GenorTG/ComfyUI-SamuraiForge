@@ -260,6 +260,9 @@ ComfyUI launch options that helped on an RTX 3080 Laptop GPU:
   NVIDIA Dynamic Boost; on the 3080 Laptop that raised the limit from 80 W to 95 W and cut step times by about
   a fifth.
 
+**Free VRAM** and **Free VRAM+RAM**, beside Run, unload the models without restarting ComfyUI. The second also
+drops cached results, so the next run does everything again. During a run they act once it finishes.
+
 ## Documentation
 
 - [docs/MODELS.md](docs/MODELS.md): settings per model and checkpoint, edit jobs and their presets
