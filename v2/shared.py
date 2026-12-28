@@ -205,6 +205,8 @@ class LoraStack(io.ComfyNode):
                 name = str(item.get("name", "")).lower()
                 mine = any(mark in name for mark in marks)
                 if mine and not hit:
+                    # a file kept under its earlier name runs in place of the one the workflow lists
+                    item["name"] = edit_loras.present(item["name"]) or item["name"]
                     item["on"] = True
                     if not item.get("model"):
                         item["model"] = 1.0
