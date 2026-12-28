@@ -8,3 +8,5 @@ tools/registry.py
 tools/workflows.py
 docs/REGISTRY.md
 docs/RELEASING.md
+docs/images/
+docs/guide/

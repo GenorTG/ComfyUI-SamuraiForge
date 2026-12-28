@@ -13,7 +13,7 @@ profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-prof
 | MOSS Image | `V2_moss_t2i`, `V2_moss_edit` | in-place | 50 steps, CFG 3.5, `er_sde` / `simple` | 10 steps at 0.50 | 2 MP |
 | Anima | `V2_anima_t2i` | none | 40 steps, CFG 3.5, `er_sde` / `simple` | 5 steps at 0.30 | 1 MP |
 | MiniMax H3 Image | `V2_minimax_t2i`, `V2_minimax_edit` | in-place, combine references, character swap, place or prop | 6 steps, CFG 1, `lcm` / `simple` | 3 steps at 0.50 or 2 at 0.333 only | 4 MP and up |
-| MiniMax H3 video | `V2_h3_long_video` (the Director) | edit a video: whole character, head, any change (VFX), restyle | 8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3 | 3 steps `lcm` / `simple` from sigma 0.4 | 0.5 → 1 MP quick, 1 → 2 MP full |
+| MiniMax H3 video | `V2_h3_long_video` (the Director) | edit a video: whole character, head, any change (VFX), restyle | 8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3 | 3 steps `lcm` / `simple` from sigma 0.9035 | 0.5 → 1 MP quick, 1 → 2 MP full |
 
 ## Checkpoint profiles
 
@@ -33,7 +33,7 @@ profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-prof
 | Eros Max 8-step Turbo v1.0 (video) | 8 | 1 | lcm / simple, shift 12 / 3 | 3, lcm / simple | maker's notes; 10% sparse attention advised |
 | Eros Max raw (video) | 20 | 1 | res_multistep / simple, shift 12 / 3 | 8, res_multistep / simple | assumed (official H3 workflow) |
 | DaSiWa MiniMax H3 Turbo (video) | 8 | 1 | euler / simple, shift 10 / 4 | 3, euler | maker's page |
-| SenseNova Realita x TriPRISM (video) | 8 | 1 | euler / beta57 | 3, euler / beta57 from sigma 0.4 | maker's page |
+| SenseNova Realita x TriPRISM (video) | 8 | 1 | euler / beta57 | 3, euler / beta57 from sigma 0.9035 | maker's page |
 | PRISM DMAD (video) | 8 | 1 | euler / beta57 | 3, er_sde / linear from start | pack defaults |
 
 Things that matter more than they look:
