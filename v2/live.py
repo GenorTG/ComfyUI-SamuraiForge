@@ -65,24 +65,30 @@ def clear():
     LATEST["prompt_id"] = None
 
 
+def factor_rgb(latent_format, video):
+    """Latent frames [C, T, h, w] through the model's colour table: [T, H, W, 3] in 0..1 on the CPU."""
+    frames = video.float().cpu().movedim(1, 0)
+    reshape = getattr(latent_format, "latent_rgb_factors_reshape", None)  # packed latents (Flux.2, MOSS Image) unfold first
+    if reshape is not None:
+        frames = reshape(frames)
+    rgb = torch.einsum("tchw,cr->thwr", frames, torch.tensor(latent_format.latent_rgb_factors, dtype=torch.float32))
+    bias = getattr(latent_format, "latent_rgb_factors_bias", None)
+    if bias is not None:
+        rgb = rgb + torch.tensor(bias, dtype=torch.float32)
+    return ((rgb + 1) / 2).clamp(0, 1)
+
+
 class FactorFrames:
-    """Projects latent frames through the model's colour table; never fails, always colour."""
+    """Projects latent frames through the model's colour table."""
 
     def __init__(self, latent_format, frames):
-        self.factors = torch.tensor(latent_format.latent_rgb_factors, dtype=torch.float32)
-        bias = getattr(latent_format, "latent_rgb_factors_bias", None)
-        self.bias = torch.tensor(bias, dtype=torch.float32) if bias is not None else None
-        self.frames = max(1, frames)
+        self.latent_format, self.frames = latent_format, max(1, frames)
 
     def take(self, x0):
         x0 = x0.tensors[0] if x0.is_nested else x0
         count = x0.shape[2]
         picks = list(range(count)) if self.frames >= count else sorted({round(i * (count - 1) / max(1, self.frames - 1)) for i in range(self.frames)})
-        video = x0[0][:, picks].float().cpu()
-        rgb = torch.einsum("cthw,cr->thwr", video, self.factors)
-        if self.bias is not None:
-            rgb = rgb + self.bias
-        rgb = ((rgb + 1) / 2).clamp(0, 1)
+        rgb = factor_rgb(self.latent_format, x0[0][:, picks])
         return [Image.fromarray((frame * 255).byte().numpy()) for frame in rgb]
 
 

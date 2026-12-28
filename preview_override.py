@@ -102,8 +102,6 @@ class PreviewOverrideWrapper:
 
     def __call__(self, executor, noise, latent_image, sampler, sigmas, denoise_mask, callback, disable_pbar, seed, latent_shapes):
         latent_format = executor.class_obj.model_patcher.model.latent_format
-        factors = torch.tensor(latent_format.latent_rgb_factors, dtype=torch.float32) if getattr(latent_format, "latent_rgb_factors", None) is not None else None
-        bias = torch.tensor(latent_format.latent_rgb_factors_bias, dtype=torch.float32) if getattr(latent_format, "latent_rgb_factors_bias", None) is not None else None
         decoder = preview_decoder.load(self.tiny_vae) if self.tiny_vae and self.tiny_vae != preview_decoder.LATENT2RGB else None
         progress = comfy.utils.ProgressBar(max(1, len(sigmas) - 1))
         encoder = _Encoder()
@@ -129,11 +127,10 @@ class PreviewOverrideWrapper:
                     say(f"the preview decoder failed ({error}); using latent2rgb.", "warn")
                     decoder = None
             if rgb is None:
-                if factors is None:
+                if getattr(latent_format, "latent_rgb_factors", None) is None:
                     return
-                rgb = torch.einsum("cthw,cr->thwr", video[0][:, indices].float().cpu(), factors)
-                rgb = ((rgb + bias) if bias is not None else rgb)
-                rgb = ((rgb + 1) / 2).clamp(0, 1)
+                from .v2 import live
+                rgb = live.factor_rgb(latent_format, video[0][:, indices])
             scale = self.max_resolution / max(rgb.shape[1], rgb.shape[2])
             if scale != 1:
                 rgb = F.interpolate(rgb.permute(0, 3, 1, 2), scale_factor=scale, mode="area" if scale < 1 else "bilinear").permute(0, 2, 3, 1)
