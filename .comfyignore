@@ -6,6 +6,7 @@ scripts/
 tests/
 tools/registry.py
 tools/workflows.py
+tools/fit_model_node.py
 docs/REGISTRY.md
 docs/RELEASING.md
 docs/images/

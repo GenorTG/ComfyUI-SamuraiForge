@@ -116,7 +116,9 @@ export function applyPreset(graph, nodes, preset, includeText = false) {
       const matches = nodes.filter((node) => node.properties?.samuraiforge_role === saved.role && typeOf(node) === saved.type);
       if (matches.length !== 1) { report.push(`Skipped ${saved.role}: ${matches.length ? "ambiguous role" : "role/type not found"}.`); continue; }
       const node = matches[0];
-      for (const [name, value] of Object.entries(saved.widgets)) {
+      // a set saved before turbo existed holds normal sampling values
+      const values = saved.type === "SAMURAI_V2_IMAGE_MODEL" ? { turbo: false, ...saved.widgets } : saved.widgets;
+      for (const [name, value] of Object.entries(values)) {
         if (connected(node, name)) { report.push(`Skipped ${name}: connected input.`); continue; }
         const widget = node.widgets?.find((entry) => entry.name === name && stored(entry));
         if (!widget) { report.push(`Skipped ${name}: widget missing.`); continue; }

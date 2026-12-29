@@ -3,6 +3,9 @@
 presets/model_profiles.json is shipped. presets/model_profiles_user.json (gitignored) holds what you save from the
 model node. A checkpoint can keep several named profiles; the selected one, yours or the shipped, is its default. Only sampler
 fields are stored, so applying a profile never touches prompts, LoRAs or anything else in the workflow.
+
+A checkpoint's turbo profiles sit beside the normal ones under "turbo", with their own default and the turbo LoRA in each, so
+saving one side leaves the other alone. "turbo_default" turns turbo on when the checkpoint is picked. None are shipped.
 """
 import json
 import re
@@ -19,6 +22,7 @@ USER = data_store.path("model_profiles_user.json")
 LEGACY_USER = DIR / "model_profiles_user.json"
 FIELDS = ("steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler")
 H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
+TURBO_FIELDS = ("turbo_lora", "turbo_strength")
 # stands in "selected" when the shipped profile is the default although there are saved ones
 SHIPPED_PICK = "(shipped)"
 QUANT = re.compile(r"\b(int8|convrot8?|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
@@ -39,10 +43,14 @@ def _read_user():
     return data_store.read_json(USER, LEGACY_USER)
 
 
-def _user(model):
-    entry = _read_user().get(key(model))
-    if not entry:
-        return {}
+def _side(model, turbo):
+    """What is stored for the checkpoint's normal or turbo profiles."""
+    entry = _read_user().get(key(model)) or {}
+    return entry.get("turbo") or {} if turbo else entry
+
+
+def _user(model, turbo=False):
+    entry = _side(model, turbo)
     profiles = dict(entry.get("profiles") or {})
     # old shape: one saved profile directly on the model key
     if "settings" in entry:
@@ -59,12 +67,10 @@ def shipped_profiles(model):
     return [{**main, "name": "profile", "user": False}, *({**main, **variant, "user": False} for variant in entry.get("variants", []))]
 
 
-def profile(model):
-    name = key(model)
-    mine = _user(model)
-    stored = _read_user().get(name) or {}
-    chosen = stored.get("selected")
-    shipped = shipped_profiles(model)
+def profile(model, turbo=False):
+    mine = _user(model, turbo)
+    chosen = _side(model, turbo).get("selected")
+    shipped = [] if turbo else shipped_profiles(model)
     if chosen in mine:
         return {**mine[chosen], "user": True, "name": chosen}
     picked = next((entry for entry in shipped if chosen == _pick(entry["name"])), None)
@@ -81,18 +87,22 @@ def _pick(name):
 
 def catalogue(model):
     mine = _user(model)
-    chosen = (_read_user().get(key(model)) or {}).get("selected")
+    chosen = _side(model, False).get("selected")
     return {
         "key": key(model),
         "selected": chosen if chosen in mine else next(iter(mine), ""),
         "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in mine.items()],
         "shipped": shipped_profiles(model),
+        "turbo": {"profile": profile(model, True), "profiles": [{"name": name, "settings": settings} for name, settings in _user(model, True).items()]},
+        "turbo_default": bool(_side(model, False).get("turbo_default")),
     }
 
 
-def _write(model, name, settings):
+def _write(model, name, settings, turbo=False):
     stored = _read_user()
     entry = stored.setdefault(key(model), {})
+    if turbo:
+        entry = entry.setdefault("turbo", {})
     profiles = entry.setdefault("profiles", {})
     # fold the old single-profile shape into the named ones
     if "settings" in entry:
@@ -103,12 +113,48 @@ def _write(model, name, settings):
     data_store.write_json(USER, stored)
 
 
-def set_default(model, name="", user=True):
+def set_default(model, name="", user=True, turbo=False):
     """Makes a saved profile, or the shipped one, what the model gets when it is picked, in place of the one before."""
     stored = _read_user()
-    if user and name not in _user(model):
+    if user and name not in _user(model, turbo):
         raise ValueError(f'There is no saved profile "{name}" for this model.')
-    stored.setdefault(key(model), {})["selected"] = name if user else _pick(name or "profile")
+    entry = stored.setdefault(key(model), {})
+    if turbo:
+        entry = entry.setdefault("turbo", {})
+    entry["selected"] = name if user else _pick(name or "profile")
+    data_store.write_json(USER, stored)
+
+
+def set_turbo_default(model, on):
+    """Whether picking this model turns turbo on."""
+    stored = _read_user()
+    entry = stored.setdefault(key(model), {})
+    entry.pop("turbo_default", None)
+    if on:
+        entry["turbo_default"] = True
+    if not entry:
+        stored.pop(key(model))
+    data_store.write_json(USER, stored)
+
+
+def remove(model, name, turbo=False):
+    """Deletes one saved profile, or all of one side without a name; the other side and the model's turbo tick stay."""
+    stored = _read_user()
+    entry = stored.get(key(model)) or {}
+    side = entry.get("turbo") or {} if turbo else entry
+    if name:
+        (side.get("profiles") or {}).pop(name, None)
+    else:
+        side.pop("profiles", None)
+    if side.get("selected") == name:
+        side["selected"] = next(iter(side.get("profiles") or {}), "")
+    if not side.get("profiles"):
+        for field in ("profiles", "selected", "settings", "label"):
+            side.pop(field, None)
+    if not entry.get("turbo"):
+        entry.pop("turbo", None)
+    if not entry:
+        stored.pop(key(model), None)
     data_store.write_json(USER, stored)
 
 
@@ -117,9 +163,19 @@ async def default_profile(request):
     body = await request.json()
     model = body.get("model", "")
     try:
-        set_default(model, str(body.get("name") or ""), bool(body.get("user", True)))
+        set_default(model, str(body.get("name") or ""), bool(body.get("user", True)), bool(body.get("turbo")))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
+    return web.json_response({**catalogue(model), "profile": profile(model)})
+
+
+@PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/turbo-default")
+async def default_turbo(request):
+    body = await request.json()
+    model = body.get("model", "")
+    if not key(model):
+        return web.json_response({"error": "Name a model."}, status=400)
+    set_turbo_default(model, bool(body.get("on")))
     return web.json_response({**catalogue(model), "profile": profile(model)})
 
 
@@ -132,11 +188,12 @@ async def get_profile(request):
 @PromptServer.instance.routes.post("/samuraiforge/v2/model-profile")
 async def save_profile(request):
     body = await request.json()
-    settings = {name: body["settings"][name] for name in FIELDS + H3_FIELDS if name in body.get("settings", {})}
+    turbo = bool(body.get("turbo"))
+    settings = {name: body["settings"][name] for name in FIELDS + H3_FIELDS + (TURBO_FIELDS if turbo else ()) if name in body.get("settings", {})}
     name = str(body.get("name") or "profile").strip() or "profile"
     if not key(body.get("model", "")) or not settings:
         return web.json_response({"error": "A model and at least one sampler setting are required."}, status=400)
-    _write(body["model"], name, settings)
+    _write(body["model"], name, settings, turbo)
     return web.json_response({**catalogue(body["model"]), "profile": profile(body["model"])})
 
 
@@ -144,16 +201,5 @@ async def save_profile(request):
 async def delete_profile(request):
     model = request.query.get("model", "")
     name = request.query.get("name", "")
-    stored = _read_user()
-    entry = stored.get(key(model))
-    if entry:
-        if name:
-            (entry.get("profiles") or {}).pop(name, None)
-            if entry.get("selected") == name:
-                entry["selected"] = next(iter(entry.get("profiles") or {}), "")
-            if not entry.get("profiles"):
-                stored.pop(key(model), None)
-        else:
-            stored.pop(key(model), None)
-        data_store.write_json(USER, stored)
+    remove(model, name, request.query.get("turbo") == "1")
     return web.json_response({**catalogue(model), "profile": profile(model)})

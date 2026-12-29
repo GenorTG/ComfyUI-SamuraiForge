@@ -43,6 +43,9 @@ def _loras(pipe, writer):
     lines = []
     items = [item for item in ((pipe["settings"].get("loras") or {}).get("loras") or {}).get("items", []) if item.get("on", True)]
     edit = pipe["artifacts"].get("edit_lora")
+    models = pipe["settings"].get("models") or {}
+    if models.get("turbo_lora"):
+        lines.append(f"- **{_short(models['turbo_lora'])}** · strength {models['turbo_strength']} · turbo LoRA, put on by the Model node")
     for item in items:
         role = f"edit LoRA for `{edit_mode(pipe)}`" if item.get("name") == edit else "LoRA stack"
         lines.append(f"- **{_short(item.get('name'))}** · strength {item.get('model', 1)} · {role}")
