@@ -62,6 +62,8 @@ use that name in your prompt.
   draws the same pictures.
 - With more pictures than places, the writer looks at each one and picks for this video: a clear face first, then the other
   angles, the full body and the clothes your prompt asks for. Its pictures are looked at once and remembered until a restart.
+- After a run, the pictures it used are outlined in the person's list, with their number. **Run** > **Pictures used**
+  shows all of them, with what the writer saw in each.
 - Click a picture to leave it out. Type under one to say yourself what it shows.
 - 4 to 8 different views do more than 20 alike ones. More pictures also make each step slower.
 

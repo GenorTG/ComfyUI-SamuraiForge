@@ -96,6 +96,7 @@ const SHOWN = {
   ...Object.fromEntries(["carried_frames", "memory_frames", "transition", "overlap_frames", "match_levels", "anchor_color"].map((name) => [`continuity.${name}`, (get) => get("continuity", "mode") !== "independent"])),
 };
 const KINDS = { image: ["Picture", "image/*"], video: ["Video", "video/*"], audio: ["Voice", "audio/*"] };
+const USED = "#5fd38a";
 const FIELD = `${BASE};width:100%`;
 // what a scene makes, and the inputs each one reads; the Director shows only those
 const MODES = [
@@ -1165,10 +1166,11 @@ function director(node) {
   // long text reads from the top and scrolls, instead of spilling over the top edge of the centred screen
   const READING = "position:absolute;inset:0;overflow:auto;padding:14px 16px;text-align:left;white-space:pre-wrap;line-height:1.55;opacity:.9";
   const liveClips = element("div", "position:absolute;inset:0;display:none;gap:8px;padding:10px;overflow:auto;flex-wrap:wrap;align-content:flex-start");
+  const usedPane = element("div", "position:absolute;inset:0;display:none;overflow:auto;padding:10px 14px");
   // a finished part, at its saved resolution and with its sound
   const clipVideo = element("video", "width:100%;height:100%;object-fit:contain", { preload: "auto", playsInline: true, controls: true });
   clipVideo.style.display = "none";
-  screen.append(blank, still, motion, result, clipVideo, liveClips, caption);
+  screen.append(blank, still, motion, result, clipVideo, liveClips, usedPane, caption);
   // the run preview tab: the plan text and the parts already rendered
   const previewTabs = element("div", "display:none;gap:4px;padding:5px;flex:none;flex-wrap:wrap;align-items:center");
   const previewPane = (name) => {
@@ -1176,9 +1178,9 @@ function director(node) {
     state.previewPane = name;
     paintPreviewTabs(); refresh();
   };
-  const previewTabBar = ["plan", "clips", "log"].map((name) => {
-    const control = button({ plan: "Plan text", clips: "Finished parts", log: "Run log" }[name],
-      { plan: "The plan and every part's prompt", clips: "The parts already rendered", log: "What the run did and does now: writing, checks, sampling" }[name],
+  const previewTabBar = ["plan", "pictures", "clips", "log"].map((name) => {
+    const control = button({ plan: "Plan text", pictures: "Pictures used", clips: "Finished parts", log: "Run log" }[name],
+      { plan: "The plan and every part's prompt", pictures: "The reference pictures this run gave the model, picked or drawn at random", clips: "The parts already rendered", log: "What the run did and does now: writing, checks, sampling" }[name],
       () => previewPane(name));
     return [name, control];
   });
@@ -1220,6 +1222,7 @@ function director(node) {
     const clipOpen = previewing && state.previewPane === "clips" && state.clip;
     liveClips.style.display = previewing && state.previewPane === "clips" && !clipOpen ? "flex" : "none";
     clipVideo.style.display = clipOpen ? "" : "none";
+    usedPane.style.display = previewing && state.previewPane === "pictures" ? "" : "none";
     if (previewing) {
       motion.style.display = "none";
       still.style.display = "none";
@@ -1235,6 +1238,25 @@ function director(node) {
         const parts = (model.parts || []).map((part, index) => "Clip " + (index + 1) + ": " + (part.text || "(no prompt yet)") + picked(index) + sent(index)).join("\n\n");
         blank.style.cssText = READING;
         blank.textContent = holds + "\n\n" + parts;
+      } else if (state.previewPane === "pictures") {
+        const pictures = usedPictures(), made = JSON.stringify(pictures);
+        if (usedPane.dataset.made !== made) {
+          usedPane.dataset.made = made;
+          usedPane.replaceChildren(...[...new Set(pictures.map((picture) => picture.asset))].flatMap((asset) => {
+            const own = pictures.filter((picture) => picture.asset === asset);
+            const row = element("div", "display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px");
+            row.append(...own.map((picture) => {
+              const card = element("div", "width:150px;display:flex;flex-direction:column;gap:3px;font:12px/1.35 sans-serif");
+              const face = element("img", "width:150px;height:170px;object-fit:contain;background:#000;border-radius:5px;cursor:pointer", { src: viewUrl(picture.file), loading: "lazy", title: `${picture.file}\nClick to open it` });
+              face.addEventListener("click", () => window.open(viewUrl(picture.file), "_blank"));
+              card.append(face, element("b", "", { textContent: `Picture ${picture.number}` }), element("span", "opacity:.8", { textContent: [picture.view, picture.clothes && `clothes from here: ${picture.clothes}`].filter(Boolean).join("; ") }));
+              return card;
+            }));
+            return [element("div", "font:600 14px sans-serif", { textContent: `${own[0].name || "Reference"} · ${own.length} picture${own.length === 1 ? "" : "s"}` }), row];
+          }));
+        }
+        blank.style.cssText = CENTRED + (pictures.length ? ";display:none" : "");
+        blank.textContent = "No reference pictures yet: the ones a run gives the model show here as soon as they are picked.";
       } else if (state.previewPane === "log") {
         blank.style.cssText = READING;
         blank.textContent = state.runLog.join("\n") || "Nothing yet: what the run does shows here while it runs.";
@@ -1635,15 +1657,23 @@ function director(node) {
     return page;
   }
 
+  /** The pictures the last run of this scene gave the model. They stay with the workflow, so a reload still shows them. */
+  function usedPictures() {
+    const kept = node.properties?.samuraiforgePictures;
+    return kept?.scene === (scene().name || "") ? kept.pictures : [];
+  }
+
   /** A person's pictures: each can be switched off, described or taken out. */
   function pictureSet(item, update) {
     const box = element("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px");
     // read anew each time: a note typed since this page was drawn is not in `item`
     const held = () => read().assets.find((entry) => entry.id === item.id).pictures;
     const change = (index, changes, key) => update({ pictures: held().map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) }, key);
+    const used = usedPictures().filter((picture) => picture.asset === item.id);
     item.pictures.forEach((entry, index) => {
+      const taken = used.find((picture) => picture.file === entry.file);
       const tile = element("div", "position:relative;display:flex;flex-direction:column;gap:3px;min-width:0");
-      const face = element("img", `width:100%;height:92px;object-fit:cover;border-radius:5px;cursor:pointer;opacity:${entry.on === false ? 0.3 : 1}`, { src: viewUrl(entry.file), loading: "lazy", title: `${entry.file}\nClick to ${entry.on === false ? "use it again" : "leave it out"}` });
+      const face = element("img", `width:100%;height:92px;object-fit:cover;border-radius:5px;cursor:pointer;opacity:${entry.on === false ? 0.3 : 1}${taken ? `;outline:3px solid ${USED};outline-offset:-3px` : ""}`, { src: viewUrl(entry.file), loading: "lazy", title: `${entry.file}${taken ? `\nThe last run used it as picture ${taken.number}${taken.view ? `: ${taken.view}` : ""}` : ""}\nClick to ${entry.on === false ? "use it again" : "leave it out"}` });
       face.addEventListener("click", () => { change(index, { on: entry.on === false }); drawInspector(read()); });
       const pin = button(entry.pin ? "★" : "☆", "Always use this picture; the others fill the slots that are left", () => { change(index, { pin: !entry.pin }); drawInspector(read()); }, BUTTON + ";position:absolute;top:3px;left:3px;padding:0 6px");
       const out = button("×", "Take this picture out of the set; the file stays", () => {
@@ -1651,6 +1681,7 @@ function director(node) {
         update({ pictures, file: (pictures[0] || item).file });
         drawInspector(read());
       }, BUTTON + ";position:absolute;top:3px;right:3px;padding:0 6px");
+      if (taken) tile.append(element("span", `position:absolute;top:71px;left:3px;padding:1px 6px;border-radius:4px;background:${USED};color:#000;font:600 11px sans-serif;pointer-events:none;z-index:1`, { textContent: `used · ${taken.number}` }));
       tile.append(face, pin, out, element("input", FIELD + ";padding:3px 5px;font-size:11px", { value: entry.note || "", placeholder: "seen by the writer", title: "What it shows, such as: from behind, full body, red coat. Empty: the writer looks at it",
         oninput: (event) => change(index, { note: event.target.value }, `note${item.id}${index}`) }));
       box.append(tile);
@@ -1686,6 +1717,7 @@ function director(node) {
       note("Call them by this name in your prompt. Mix angles, distances and clothes: the writer looks at every picture and picks the ones this video needs."),
       row("picture slots", choice(item.slots || "", [["", "share evenly"], ["random", "random share each run"], ...Array.from({ length: LIMITS.image }, (_, index) => [index + 1, `${index + 1}`])], (value) => update({ slots: value }))),
       row("which pictures", choice(item.pick || "", [["", "the best for this video"], ["random", "random each run (★ always)"]], (value) => update({ pick: value }))),
+      ...(usedPictures().some((picture) => picture.asset === item.id) ? [note("Outlined: the pictures the last run used, with their number.")] : []),
       pictureSet(item, update), button(item.saved ? "Save changes to this saved person" : "Save this person for other workflows", "Copies the pictures to input/people under this name, with the description, notes and stars", saveIt),
       ...(item.saved ? [button("Load the saved pictures again", "Brings in pictures added to this person since", again)] : []), button("+ Add pictures…", "Or drop them on the pictures above", () => pickPictures(item.id)),
       heading("Description"), area(item.description, "What to keep about this person in every picture. Clothes come from your prompt.", 80, (value) => update({ description: value }, `about${item.id}`)),
@@ -2027,7 +2059,12 @@ function director(node) {
       (state.livePrompts = state.livePrompts || [])[detail.index] = detail.text;
       runNews();
     },
-    started() { self.clearLive(); },
+    started(detail) {
+      self.clearLive();
+      node.properties = { ...node.properties, samuraiforgePictures: { scene: scene().name || "", pictures: detail.pictures || [] } };
+      runNews();
+      if (state.tab === "inspect" && state.selected?.type === "asset") drawInspector(read());
+    },
     // the plan this run uses, shown until the next one; nothing of it is saved
     planned(detail) {
       state.plan = detail;

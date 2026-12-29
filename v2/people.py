@@ -108,6 +108,13 @@ def expand(items, places, request, ask=None, model="", seed=0):
     return result
 
 
+def used(items):
+    """The pictures a run gives the model, for the page: whose each is, its number and what the writer saw in it."""
+    images = [item for item in items if item["kind"] == "image" and item.get("enabled", True)]
+    return [{"asset": item.get("id"), "name": item.get("name"), "file": item["file"], "number": number, "view": item.get("view", ""), "clothes": item.get("clothes", "")}
+            for number, item in enumerate(images, 1)]
+
+
 def _there(file):
     try:
         return bool(media.input_path(file))

@@ -470,6 +470,7 @@ class H3Director(io.ComfyNode):
                                             "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning"))))
         pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
 
+        spread = referenced
         if referenced:
             # a set of pictures of one person takes the places the single pictures and the remembered frames leave
             places = LIMITS["image"] - int(saved.get("continuity", {}).get("memory_frames") or 0)
@@ -517,7 +518,7 @@ class H3Director(io.ComfyNode):
             h3_runs.checkers[str(node_id)] = (saved.get("auto", {}).get("check_model") or
                                               (f"api: {writer['api_profile']}" if writer.get("llm_backend") == "api" and writer.get("api_profile") else writer.get("writer_llm") or ""))
             # the page shows live frames only from the runs this Director announced
-            PromptServer.instance.send_sync("samuraiforge.v2.director_run", {"node": str(node_id), "prompt_id": PromptServer.instance.last_prompt_id},
+            PromptServer.instance.send_sync("samuraiforge.v2.director_run", {"node": str(node_id), "pictures": people.used(spread), "prompt_id": PromptServer.instance.last_prompt_id},
                                             PromptServer.instance.client_id)
         run = settings_for(H3Sequence, saved.get("run", {}))
         auto = saved.get("auto", {})
