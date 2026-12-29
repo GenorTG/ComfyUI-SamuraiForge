@@ -215,6 +215,15 @@ def search(queries, check=lambda: None, limit=7):
     return found
 
 
+def named(name, limit=5):
+    """The tags a name could stand for: itself in the list's spelling, then the characters called that by first name, best known first."""
+    names, spelled, _ = _index()
+    said = _spoken(name)
+    own = [spelled[said]] if said in spelled and names[spelled[said]][0] != GENERAL else []
+    first = sorted((tag for tag, (category, _) in names.items() if category == CHARACTER and tag.startswith(said + " ")), key=lambda tag: -names[tag][1])
+    return [_written(tag, names[tag][0]) for tag in dict.fromkeys(own + first)][:limit]
+
+
 def meaning(tag):
     """What a tag means to an image model trained on Danbooru, or None for a tag without a definition."""
     names, spelled, _ = _index()

@@ -1892,10 +1892,7 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, 
     search = None
     if family == "anima":
         search = _tag_search()
-        known = tag_list.candidates(requested)
-        if known:
-            choices.append("Danbooru's spelling for names in the request, for those it means: " + ", ".join(known))
-    form = {"submit": tag_writer.SUBMIT, "text": lambda given: tag_writer.text(given, style_prefix)} if tagged else {}
+    form = {"submit": tag_writer.SUBMIT, "spellings": tag_writer.spellings if search else None, "text": lambda given: tag_writer.text(given, style_prefix)} if tagged else {}
     return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check, **form)
 
 

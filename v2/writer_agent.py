@@ -12,13 +12,14 @@ from ..console import say
 from .agentic_writer import _json
 
 TURNS = 10
-# the corrected prompt is checked as well; the last one is taken as it is
+# every one is checked; when none is clean the one with the fewest faults is taken
 HAND_INS = 3
 _LOOK_UPS = 2
+_SMALL_WORDS = set("from with that this these those into onto over under their them they then than have has been were will would should very some while which where when what there also just like make want please".split())
 
 HOW = """# Your task
 You are an agent with one task: turn the request below into one finished prompt for the image model. Work with your tools, one call a turn, until submit_prompt accepts the prompt:
-1. list_facts: take the request apart.
+1. list_facts: take the request apart. You are then told how this image model wants its prompt written.
 2. Look up what you do not know, when there is a tool for it and the request calls for it.
 3. submit_prompt: hand in the finished prompt. It is held against your facts; when something is wrong you are told what, you put that right, leave the rest word for word, and submit again.
 
@@ -59,6 +60,7 @@ class Task:
     search: object = None  # (queries) -> one list of tags per query
     check: object = None  # (prompt, what was submitted, facts, names) -> what is wrong with it, a list
     submit: dict = field(default_factory=lambda: _PROSE)  # the tool a finished prompt is handed in with
+    spellings: object = None  # (names) -> how the image model spells them, told with the facts
     text: object = lambda given: str(given.get("prompt", ""))  # the prompt a submission stands for
 
 
@@ -89,7 +91,7 @@ def transcript(messages):
 def _unlisted(request, listed):
     """Words of the request that none of its listed facts has."""
     known = set(re.findall(r"\w+", " ".join(listed).lower()))
-    return [word for word in dict.fromkeys(re.findall(r"\w+", request.lower())) if len(word) > 3 and word not in known]
+    return [word for word in dict.fromkeys(re.findall(r"\w+", request.lower())) if len(word) > 3 and word not in known and word not in _SMALL_WORDS]
 
 
 def _texts(values):
@@ -110,8 +112,8 @@ def run(turn, task):
     Raises ValueError when the writer never hands a prompt in."""
     guides = {guide.name: guide for guide in task.guides}
     tools = _tools(task)
-    messages = [{"role": "system", "content": f"{HOW}\n\n# How the prompt you submit is written\nThis is about the text in submit_prompt, not about your turns.\n\n{task.system}"}, {"role": "user", "content": _opening(task)}]
-    steps, draft, handed, looked, facts, names, asked = [], "", 0, 0, [], [], False
+    messages = [{"role": "system", "content": HOW}, {"role": "user", "content": _opening(task)}]
+    steps, best, handed, looked, facts, names, asked, briefed = [], None, 0, 0, [], [], False, False
     for _ in range(TURNS):
         reply = turn(messages, tools)
         name, given, wrong = tool_calls.parse(reply, tools)
@@ -126,21 +128,30 @@ def run(turn, task):
             left = [] if asked else _unlisted(task.request, facts + [word for pair in names for word in pair])
             asked = True
             steps.append({"list_facts": facts, "names": [_called(*pair) for pair in names]})
-            result = (f"Noted. But no fact has these words of the request: {', '.join(left)}. If one of them is something to see, or a name, call list_facts again with the whole list; otherwise go on."
-                      if left else "Noted. Go on.")
-            if names and task.submit is _PROSE:
-                result += " The prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + "."
+            result = "Noted:\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + "\n"
+            result += (f"But no fact has these words of the request: {', '.join(left)}. If one of them is something to see, or a name, call list_facts again with the whole list; otherwise go on."
+                      if left else "Go on.")
+            if not briefed:
+                # how to write is told when it is time to write: up front it only competes with the task
+                result += f"\n\n# How to write the prompt you submit\n{task.system}"
+                briefed = True
+            if names and task.spellings:
+                result += f"\n\n{task.spellings(names)}".rstrip()
+            elif names:
+                result += "\n\nThe prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + "."
         elif not facts:
             steps.append({"no facts": name})
             result = "Call list_facts first."
         elif name == "submit_prompt":
-            draft = task.text(given).strip() or draft
+            draft = task.text(given).strip()
             handed += 1
-            faults = task.check(draft, given, facts, names) if task.check and draft and handed < HAND_INS else []
+            faults = ["The prompt is empty."] if not draft else task.check(draft, given, facts, names) if task.check else []
             steps.append({"submit": handed, "faults": faults})
-            if draft and not faults:
-                return draft, steps
-            result = "Not accepted yet:\n" + "\n".join(f"- {fault}" for fault in faults or ["The prompt is empty."])
+            if draft and (best is None or len(faults) <= best[0]):
+                best = len(faults), draft
+            if not faults or handed >= HAND_INS and best:
+                return best[1], steps
+            result = "Not accepted yet:\n" + "\n".join(f"- {fault}" for fault in faults)
         elif looked >= _LOOK_UPS:
             steps.append({"too many look-ups": name})
             result = "You have looked up enough. Submit the prompt now."
@@ -157,8 +168,8 @@ def run(turn, task):
         messages.append({"role": "assistant", "content": "", "tool_calls": [{"type": "function", "function": {"name": name, "arguments": given}}]} if name
                         else {"role": "assistant", "content": reply})
         messages.append({"role": "tool" if name else "user", "content": result})
-    if draft:
-        return draft, steps
+    if best:
+        return best[1], steps
     raise ValueError("the writer handed no prompt in: " + json.dumps(steps)[:300])
 
 
