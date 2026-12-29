@@ -412,6 +412,13 @@ app.registerExtension({
           if (target) target.value = value;
         }
       }
+      // saved before turbo existed: a leftover panel slot can sit where its values are read
+      const turbo = widget(this, "turbo");
+      if (turbo && (typeof turbo.value !== "boolean" || (named && !Object.hasOwn(named, "turbo")))) {
+        turbo.value = false;
+        widget(this, "turbo_lora").value = "(none)";
+        widget(this, "turbo_strength").value = 1;
+      }
       this.samuraiforgeModelRefresh?.(true);
       return result;
     };

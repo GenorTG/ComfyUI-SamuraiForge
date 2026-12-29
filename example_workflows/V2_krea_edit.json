@@ -11,7 +11,7 @@
       ],
       "size": [
         960,
-        440
+        510
       ],
       "flags": {},
       "order": 0,
@@ -111,7 +111,10 @@
           "clip_device": "default",
           "second_model": "(same as first)",
           "edit_model": true,
-          "edit_mode": "in-place"
+          "edit_mode": "in-place",
+          "turbo": false,
+          "turbo_lora": "(none)",
+          "turbo_strength": 1.0
         }
       },
       "widgets_values": [
@@ -124,7 +127,10 @@
         "default",
         "(same as first)",
         true,
-        "in-place"
+        "in-place",
+        false,
+        "(none)",
+        1.0
       ],
       "color": "#335577",
       "bgcolor": "#172636",
@@ -138,7 +144,10 @@
         "clip_device": "default",
         "second_model": "(same as first)",
         "edit_model": true,
-        "edit_mode": "in-place"
+        "edit_mode": "in-place",
+        "turbo": false,
+        "turbo_lora": "(none)",
+        "turbo_strength": 1.0
       }
     },
     {
@@ -146,7 +155,7 @@
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
         30,
-        586
+        656
       ],
       "size": [
         960,
@@ -2372,7 +2381,7 @@
         0,
         0,
         1010,
-        1758
+        1828
       ],
       "color": "#335577",
       "font_size": 24,

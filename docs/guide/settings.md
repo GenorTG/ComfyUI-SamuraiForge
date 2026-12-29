@@ -28,6 +28,23 @@ and LoRAs stay as they are.
 
 Shipped values per checkpoint: [MODELS.md](../MODELS.md).
 
+### Turbo
+
+For a model you run with a speed LoRA some of the time. Off by default; turbo profiles are yours to make, none are shipped.
+
+1. On **Model**, switch **turbo** on and pick **turbo_lora** and **turbo_strength**.
+2. Set steps, CFG, sampler and the rest on **Sampling Settings**.
+3. Press **Save as…**. While turbo is on this saves a turbo profile, LoRA and strength included; your normal profiles stay as they are.
+
+- Switching **turbo** brings the matching profile: the turbo one with its LoRA, or your normal one. Without a saved normal
+  profile you get back the values you had before. The **profile** menu, **Set default** and **Delete** act on the side that is on.
+- **turbo by default** is remembered per model: picking that model turns turbo on, picking one without the tick turns it off. This works with **auto** off too.
+- The LoRA goes on before the LoRA Stack, and on **second_model** too. Do not also switch it on in the stack, or it counts twice.
+- With turbo off the LoRA is not loaded. Switching turbo loads the model again.
+
+Workflows saved before turbo open with it off. `tools/fit_model_node.py BACKUP_DIR FILE...` moves the nodes below the taller Model node down
+(in the GitHub repository, not in the registry package).
+
 ## Format
 
 Pick a named size at the bottom of **Format**, or set aspect and megapixels. `closest to input` follows your reference

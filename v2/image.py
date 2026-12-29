@@ -1,4 +1,5 @@
 """V2 image stages. Live artifacts stay in the versioned pipe, never in settings."""
+import json
 import math
 import random
 
@@ -7,6 +8,7 @@ import torch
 import comfy.model_management
 import comfy.samplers
 import comfy.utils
+import folder_paths
 from . import live
 import nodes
 from comfy_api.latest import io
@@ -14,7 +16,7 @@ from comfy import supported_models
 from comfy_extras import nodes_minimax_h3, nodes_moss_image
 from comfy_extras.nodes_easycache import EasyCacheNode
 
-from .. import unified_loader as loader
+from .. import lora_loader, unified_loader as loader
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
 from .krea import _crop_to_mask, encode_grounded, patch_model
 from .shared import expand_tokens, retry_unloaded
@@ -50,6 +52,15 @@ def schema(key, title, inputs, outputs=None, **kwargs):
     return nodes_schema("IMAGE", key, title, inputs, outputs, **kwargs)
 
 
+def _turbo(model, name, strength):
+    """(the model with the turbo LoRA on it, what the loader reports)."""
+    items = json.dumps({"items": [{"name": name, "on": True, "model": strength}]})
+    patched, _, _, report = lora_loader.SAMURAI_LoraLoader().load(model, items, 0, False)
+    if strength and not patched.patches:
+        raise ValueError(f'The turbo LoRA "{name}" does not fit this model: none of its layers match. Pick another one or turn turbo off.')
+    return patched, report
+
+
 class ImageModel(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -67,10 +78,23 @@ class ImageModel(io.ComfyNode):
                              tooltip="On for edit workflows: the Prompt node then offers the edit modes of this family and picks the matching edit LoRA. Off is a text-to-image setup."),
             io.Combo.Input("edit_mode", options=list(EDIT_MODES), default="off", optional=True,
                            tooltip="What the edit does. The family decides which modes apply; the one that fits drives the edit LoRA, the reference placement and the writer template. restyle is carried by a styled checkpoint or a style LoRA, not by the prompt."),
+            io.Boolean.Input("turbo", default=False, optional=True,
+                             tooltip="Puts the turbo LoRA below on the model, before the LoRA Stack, and brings this model's turbo sampling settings. Off loads nothing of it and brings the normal settings back."),
+            io.Combo.Input("turbo_lora", options=["(none)"] + folder_paths.get_filename_list("loras"), default="(none)", optional=True,
+                           tooltip="Speed LoRA for this model, used only while turbo is on. (none) switches the sampling settings alone."),
+            io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
-    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off"):
+    def validate_inputs(cls, turbo=False, turbo_lora="(none)"):
+        # a remembered LoRA whose file is gone must not stop a run that does not use it
+        if turbo and turbo_lora != "(none)" and folder_paths.get_full_path("loras", turbo_lora) is None:
+            return f'The turbo LoRA "{turbo_lora}" is not in the loras folder. Pick another one or turn turbo off.'
+        return True
+
+    @classmethod
+    def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off",
+                turbo=False, turbo_lora="(none)", turbo_strength=1.0):
         if family not in FAMILIES:
             raise ValueError("Unsupported image family: " + family)
         # VAELoader handles built-in approximate VAEs as well as ordinary files
@@ -89,9 +113,15 @@ class ImageModel(io.ComfyNode):
         actual = model_obj.model.model_config
         if not isinstance(actual, expected):
             raise ValueError(f"Selected {family}, but the loaded model is {type(actual).__name__}.")
+        info, speed = result[5], {}
+        with_lora = turbo and turbo_lora != "(none)"
+        if with_lora:
+            model_obj, report = _turbo(model_obj, turbo_lora, turbo_strength)
+            info += f"\nturbo LoRA: {report}"
+            speed = {"turbo_lora": turbo_lora, "turbo_strength": turbo_strength}
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
-                                                       "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off"},
+                                                       "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off", **speed},
                       {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
         if second_model and second_model != "(same as first)" and second_model != model:
             # only the diffusion model: the encoder and VAE of the first are shared
@@ -100,8 +130,8 @@ class ImageModel(io.ComfyNode):
                 loader.NONE, loader.NONE, loader.NONE,
                 {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
                 loader.NONE, loader.NONE, loader.NONE)[0]
-            pipe["artifacts"]["refine_model"] = stage2
-        return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, result[5])
+            pipe["artifacts"]["refine_model"] = _turbo(stage2, turbo_lora, turbo_strength)[0] if with_lora else stage2
+        return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, info)
 
 
 # landscape ratios, widest to square; orientation turns them around
