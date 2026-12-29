@@ -37,7 +37,7 @@
 | Eros Max v1.0 video flickers | Its maker advises 10% sparse attention (Performance node, `sparse_attention` on, `keep_percent` 10) |
 | A negative prompt does nothing | At CFG 1 it cannot; send it to the writer |
 | MOSS shows no sampling preview | Update to 4.4.1 or later |
-| MOSS edit changes nothing (LoRA file named `…rank_64…`) | Update with `git pull`; up to 4.4.1 the LoRA was skipped |
+| MOSS edit changes nothing (LoRA file named `…rank_64…`) | Update to 4.4.2 or later |
 
 Still stuck? [Open an issue](https://github.com/GenorTG/ComfyUI-SamuraiForge/issues) with your ComfyUI version, GPU,
 the workflow name and the console lines around the error. Remove prompts and keys first.
