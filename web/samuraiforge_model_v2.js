@@ -71,7 +71,8 @@ const stem = (path) => String(path || "").replace(/\\/g, "/").replace(/\.[^./]+$
 
 function htmlText(html) {
   if (!html) return "";
-  const box = el("div", { innerHTML: html });
+  // a parsed document is inert: an <img onerror> in a model's description never runs
+  const box = new DOMParser().parseFromString(html, "text/html").body;
   for (const br of box.querySelectorAll("br")) br.replaceWith("\n");
   for (const block of box.querySelectorAll("p,div,li,tr,h1,h2,h3,h4")) block.append("\n");
   return box.textContent.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();

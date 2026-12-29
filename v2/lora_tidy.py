@@ -270,7 +270,8 @@ REMOVED = Path(folder_paths.base_path).parent / "lora_backup_removed"
 def remove(file):
     """Moves a LoRA and its companions out of the models folder, into a dated backup folder beside ComfyUI."""
     path = folder_paths.get_full_path("loras", file)
-    if path is None:
+    # ComfyUI drops a leading ".." when it looks a file up; the folder it goes to is built from the name as given
+    if path is None or ".." in Path(file).parts:
         raise ValueError(f"No LoRA called {file!r} in the loras folder.")
     if protected(file) or _skipped(file):
         raise ValueError("The pack loads this LoRA by its name; it stays as it is.")
