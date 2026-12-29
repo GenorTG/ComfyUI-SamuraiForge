@@ -2184,7 +2184,7 @@ class ImagePromptWriter(io.ComfyNode):
                     def turn(messages, tools):
                         if writer_model.get("llm_backend") != "api" and not images:
                             return _write(encoder, service, writer_model, messages[0]["content"], "", [], None, attempt_seed, max_tokens, converse=lambda ask: ask(
-                                messages, None, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0, creativity, tools))
+                                [{**messages[0], "content": _UNCENSORED + messages[0]["content"]}, *messages[1:]], None, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0, creativity, tools))
                         said = tool_calls.plain(messages, tools)
                         return _write(encoder, service, writer_model, said[0]["content"], writer_agent.transcript(said), images, None, attempt_seed, max_tokens, creativity, family=pipe["family"])[0]
 

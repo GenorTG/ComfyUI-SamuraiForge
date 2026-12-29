@@ -130,8 +130,8 @@ def same_music(text, previous):
     return text[:here.start(1)] + before.group(1).strip() if before and here else text
 
 
-def writer_brief(pipe, index, clips, overlap):
-    """What the writer is told about the whole video before it writes one part."""
+def writer_brief(pipe, index, clips, overlap, seen=""):
+    """What the writer is told about the whole video before it writes one part; `seen` is how the clip before looks on its last frames."""
     parts = pipe["settings"]["parts"]
     total = len(parts["plan"])
     lines = [f"This is part {index + 1} of {total} of one long video that is generated one part at a time. Write only what this part's request above shows."] if total > 1 else []
@@ -170,6 +170,8 @@ def writer_brief(pipe, index, clips, overlap):
             if sound and not part.get("sound"):
                 lines.append("The sound runs on without a break. Keep the same background sounds at the same loudness, named as here, and only add the sounds of the new actions: "
                              + sound.group(1).strip())
+    if seen:
+        lines.append("Seen on the last frames of the clip before, this is how it really ended. Where anything written says otherwise, this is right, and this part starts from it: " + seen)
     if overlap > 1:
         lines.append(f"The first {overlap / 24:.2f} seconds of this clip are already filmed: they are the end of that last shot, with its action still in progress. "
                      "Begin [Shot 1] by describing that ongoing action itself, every person and object exactly where and how it ended (what is held, filled, open or worn), "
@@ -602,10 +604,14 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
             if saved is None:
                 status(f"Part {index + 1}/{len(plan)}: rendering")
                 if edited is None:
+                    if linked and part.get("source", "raw") != "raw" and "seen" not in before:
+                        status(f"Part {index + 1}/{len(plan)}: looking at how the part before ended")
+                        before["seen"] = h3_plan.seen_end(pipe, previous["artifacts"]["images"], writer_seed, writer_model)
+                        before["ends"] = before["seen"] or before.get("ends", "")
                     if drafting and "ends" not in part:
                         status(f"Part {index + 1}/{len(plan)}: writing the clip out from the plan")
                         part = h3_plan.draft(pipe, part, index, before, writer_model, writer_seed)
-                    brief = writer_brief(pipe, index, clips, overlap) + (f"\n{change}" if change else "")
+                    brief = writer_brief(pipe, index, clips, overlap, before.get("seen", "") if linked else "") + (f"\n{change}" if change else "")
                     prompted = written(working, part, brief, writer_model, writer_seed)
                     # the LoRAs the writer picked show on the node at once, also when none fit
                     if part.get("source", "raw") != "raw" and working["settings"].get("writer_options", {}).get("auto_loras"):

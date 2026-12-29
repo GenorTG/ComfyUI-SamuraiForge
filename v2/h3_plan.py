@@ -7,8 +7,8 @@ import comfy.model_management
 from server import PromptServer
 
 from . import h3_runs, randomize
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _POSITION_REFERENCE, _action_text, _drop_clauses, _named_act, _people,
-                        _services, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
+from .agentic_writer import _json
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _drop_clauses, _people, _services, _step_write, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
 
 CAST = """You read a video prompt and list who is in it. For every person, animal or character that acts, write one line:
@@ -47,6 +47,8 @@ CLIP = """You write the shooting script of one clip of a longer video. A video m
 - Name bodies and sex with everyday words (penis, head of his penis, shaft, balls, pussy, ass, breasts), never medical ones, and only what is seen from outside the bodies.
 - Call every person by the name given in CHARACTERS, the same each time, never just "she" or "the man" where two could be meant. Their looks and clothes are as given there, and are only mentioned when they change.
 - Keep track of what each person holds and wears, where they stand and their posture (standing, sitting, kneeling, lying). Nothing appears, disappears or changes without an action that shows it. A body position given only by its name is spelled out once where it begins: who is where, facing which way, where the hands are.
+- The clip leads from its first instant to the given last instant, and to no other posture or place. When the user's lines only set the scene, the people are already as given and only live in it: a breath, a look, a hand that shifts.
+- Every sentence tells something new, in fresh words. No phrase of an earlier clip or sentence comes back, no strings of adjectives or adverbs ("harder, faster, deeper"), no filler about mood. An act that goes on is told by what is different now: pace, depth, a hand, a face.
 - The camera only changes by moving: say how it moves and where it stops. Keep the height and distance the user asks for.
 - Something happens from the first second to the last. Write only what is seen and heard, never what is absent or does not happen.
 - When the video goes on after this clip, it ends in the middle of what is under way: an act still going, bodies that are joined still joined, a sex act still in its rhythm. Nothing finishes, pulls out, separates, climaxes or comes to rest unless the user's lines for this clip say so; the next clip carries it on.
@@ -56,7 +58,32 @@ start: the first instant: who is where, in what pose, holding what, and what the
 action: 3 to 6 sentences, step by step in time order: who does what, how, and what changes, with every spoken line in quotation marks where it is said
 sound: what is heard, with any spoken words in quotation marks and who says them
 camera: what the camera does during this clip, or that it holds still
-end: the last instant as a still picture: who is where, in what pose, holding what, and what the camera shows. What is finished is written as how things now are ("the kettle stands on the stove"); only a movement still under way is written as moving"""
+end: the last instant as a still picture, the one that is given: who is where, in what pose, wearing and holding what, and how much of them the camera shows. Two or three short sentences on people and what they hold, nothing about mood, window, walls or light. What is finished is written as how things now are ("the kettle stands on the stove"); only a movement still under way is written as moving"""
+
+STATES = """You keep the continuity of one video that is filmed as consecutive clips. From the user's whole prompt and the list of clips, settle how things stand at the first and at the last instant of every clip, so that each clip starts exactly where the one before stopped.
+
+Reply with one JSON object: {"during": ["...", ...], "clips": [{"start": "...", "end": "..."}, ...]}, with one entry per clip in both lists, in order.
+- "during", settled first for all clips: the posture and place of each person that this clip's lines call for, in a few words ("she sits on the bench, he kneels"); for lines that only set the scene, those of the next clip.
+- Each of them says for every person in the clip, by name: where they are, their posture and which way they face, whom or what they touch, what they wear and what they hold. Then the state of any object the story changes. One or two sentences, no camera, no feelings.
+- A clip's start is the end of the clip before it, unless that clip is marked CUT.
+- A posture, place, garment or held thing changes only in the clip whose lines change it, and stays so in every later clip until a line changes it again.
+- The first clip starts with everyone already where the prompt's opening lines have them ("on a bed" is on the bed), never before they got there.
+- A clip's "end" fits what is under way "during" it. Where the next clip needs another posture or place that its own lines do not bring about, this clip already ends in it.
+- What the prompt leaves open gets the plainest choice that fits everything before and after it. No new act, person or thing."""
+
+CHECK = """You check the script of one clip of a longer video before it is filmed. You did not write it. You look for drift: things that change by themselves, and things nobody asked for.
+Reply with one JSON object: {"lines": [{"number": 1, "words": "...", "state": "shown"}, ...], "changes": [{"what": "from ... to ...", "movement": "...", "happens": "yes", "asked": "yes"}, ...], "added": [], "ends_right": "yes"}
+- "lines": one for each numbered line of the user. "words": the few words under Action in which it happens, copied, "" when there are none; what only the last instant has does not count. "state": "shown", "missing" when it does not happen under Action, or "different". A line that only describes counts as shown when nothing goes against it.
+- "changes": every lasting change between the first instant and the end of the script, and only these: another posture (standing, sitting, lying, kneeling), another place, a garment on or off, a thing taken up or put down, a person come or gone. Breath, looks, hands, hair, sound, pace and force are none. Compare each person's posture and place in the first instant with the script. "movement": the words under Action in which the body or the thing travels from the one to the other, copied, "" when there are none: someone who lies beside a person and is then on top of them has to climb over. "happens": "yes" with such words, else "no". "asked": "yes" when the user's lines or the planned end bring it, "no" when nothing does.
+- "added": an act, event, person, garment, or sweat or wetness that neither the user's lines nor the planned end have, in the script's words. Small natural movement is no addition. Usually empty.
+- "ends_right": "yes" when the script's last instant has everyone where and how the planned end has them, else "no"."""
+
+_YES = {"type": "string", "enum": ["yes", "no"]}
+_STATES = {"type": "object", "properties": {"during": {"type": "array", "items": {"type": "string", "maxLength": 200}}, "clips": {"type": "array", "items": {"type": "object", "properties": {"start": {"type": "string"}, "end": {"type": "string"}}}}}}
+_VERDICT = {"type": "object", "properties": {
+    "lines": {"type": "array", "maxItems": 30, "items": {"type": "object", "properties": {"number": {"type": "integer"}, "words": {"type": "string", "maxLength": 160}, "state": {"type": "string", "enum": ["shown", "missing", "different"]}}}},
+    "changes": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {"what": {"type": "string", "maxLength": 160}, "movement": {"type": "string", "maxLength": 160}, "happens": _YES, "asked": _YES}}},
+    "added": {"type": "array", "maxItems": 4, "items": {"type": "string", "maxLength": 160}}, "ends_right": _YES}}
 
 SHEET = """You check a fact sheet that someone else made from a user's video prompt. You did not write it. The sheet says who the people are and what they look like and wear, what the place is, and how the picture looks (light, colours, film look). Every clip of the video is drawn from it, so a wrong look there is wrong everywhere.
 
@@ -271,6 +298,45 @@ def clip_faults(fields, lines, seconds):
     return faults + [f'the action does not have anyone say "{said}"' for line in lines for said in _said(line) if _plain(said) not in _plain(action)]
 
 
+def repeated(action, filmed):
+    """Runs of eight words that the action has twice or shares with the clip before; spoken lines may come back."""
+    def runs(text):
+        words = _plain(re.sub(r'["\u201c][^"\u201d\n]*["\u201d]', " ", text)).split()
+        return [" ".join(words[at:at + 8]) for at in range(len(words) - 7)]
+    seen, found, earlier = set(), [], set(runs(filmed))
+    last = -8
+    for at, run in enumerate(runs(action)):
+        if (run in earlier or run in seen) and at >= last + 8:
+            found.append(run)
+            last = at
+        seen.add(run)
+    return found[:3]
+
+
+def states_of(reply, cuts):
+    """The first and last instant of each clip, every clip starting where the one before ended; None when a clip has none."""
+    found = _json(reply, ("clips",))
+    clips = found["clips"] if found and isinstance(found["clips"], list) else []
+    if len(clips) != len(cuts) or not all(isinstance(clip, dict) and str(clip.get("start", "")).strip() and str(clip.get("end", "")).strip() for clip in clips):
+        return None
+    states = [{"start": str(clip["start"]).strip(), "end": str(clip["end"]).strip()} for clip in clips]
+    for index in range(1, len(states)):
+        if not cuts[index]:
+            states[index]["start"] = states[index - 1]["end"]
+    return states
+
+
+def drift(reply, own):
+    """What a fresh look at a clip's script found: lines not filmed, changes nothing brings about, additions, another end than planned."""
+    found = _json(reply, ("lines",)) or {}
+    return ([f'this line is {"missing" if line["state"] == "missing" else "filmed differently"}: {own[line["number"] - 1]}' for line in found.get("lines", [])
+             if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(own)]
+            + [f'{change.get("what")}: ' + ("nobody asked for this change, leave it out" if change.get("asked") == "no" else "show the movement that brings it about")
+               for change in found.get("changes", []) if "no" in (change.get("asked"), change.get("happens")) or not str(change.get("movement", "-")).strip()]
+            + [f"nobody asked for this, leave it out: {extra}" for extra in found.get("added", []) if str(extra).strip()]
+            + (["the last instant is not the given one"] if found.get("ends_right") == "no" else []))
+
+
 def clip_part(fields, opening, seconds, new_scene):
     """One clip of the plan as the timeline holds it."""
     lines = [f"{'First frame, already so and not acted out again' if opening else 'Opens on'}: {opening or fields['start']}" if opening or fields.get("start") else "", fields["action"],
@@ -336,6 +402,24 @@ def describe(pipe, image, instruction, seed, writer_model, video=None):
     finally:
         encoder.release()
     return " ".join(reply.split()).strip().rstrip(".")
+
+
+SEEN = """These frames are the last {seconds:.1f} seconds of a finished video clip, in order; the next clip goes on from the very last one.
+{people}Say in three to five plain sentences how things stand in the last frame: for each person where they are, their posture and which way they face, whom or what they touch and with which hand, what they wear or that they are naked, what they hold. Then what is still moving, in which direction and how fast, seen by comparing the frames. Then how much the camera shows and from which side and height. Only what is visible, nothing about what may follow."""
+# two seconds are long enough to see which way things move, and 16 frames of them short enough for a small writer's context
+SEEN_FRAMES = 48
+
+
+def seen_end(pipe, images, seed, writer_model):
+    """How a finished clip really ended, read off its last frames by the writer model; "" when it cannot look."""
+    story = pipe["settings"]["parts"].get("story", "")
+    people = re.search(r"(?ms)^CHARACTERS: .*?(?=^[A-Z]+: |\Z)", story)
+    frames = images[-SEEN_FRAMES:]
+    try:
+        return describe(pipe, None, SEEN.format(seconds=frames.shape[0] / 24, people=f"Call the people by these names:\n{people.group(0).strip()}\n" if people else ""), seed, writer_model, video=frames)
+    except ValueError as error:
+        say(f"the writer could not look at the clip before ({error}); it goes on from the plan.", "warn")
+        return ""
 
 
 FRAME = "Describe this picture in three or four plain sentences: who is in it, their face, hair and clothes, what they are doing, where they are, the light and how the shot is framed. Only what is visible."
@@ -439,13 +523,21 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
             # a line several clips share is held against the last of them
             specs.append({"own": own, "exact": [lines[number - 1] for number in clip["lines"] if len(owners[number]) == 1]})
             parts.append({"text": clip["shows"] or " ".join(own), "seconds": seconds, "source": "idea", **({"new_scene": True} if cut else {})})
+        cuts = [index > 0 and bool(part.get("new_scene")) for index, part in enumerate(parts)]
+        listing = "\n".join(f"Clip {index} ({'CUT' if cut else 'goes straight on'}): " + (" ".join(spec["own"]) or part["text"]) for index, (spec, part, cut) in enumerate(zip(specs, parts, cuts), 1))
+        states = None
+        for attempt in range(2):
+            states = states or states_of(_step_write(encoder, service, model, STATES, "\n\n".join([story, *shared, "Video prompt:\n" + script, "Clips:\n" + listing]), [],
+                                                     (seed + 71 + attempt) % (2**32 - 1) or 1, 1024 + 160 * count, "low", "minimax_h3", _STATES, False), cuts)
+        if states is None:
+            say("the writer gave no continuity for the clips; each goes on from the one before.", "warn")
         told = [clip["shows"] or " ".join(line for number in clip["lines"] if not _CAMERA.search(line := lines[number - 1])) for clip in clips]
     finally:
         encoder.release()
     planned["parts"] = parts
     heard = sorted({word.lower() for word in _AMBIENT_SOURCE.findall(script + " " + planned["place"])})
     planned["soundscape"] = _unheard(planned.get("soundscape", ""), heard)
-    planned["drafting"] = {"story": story, "shared": shared, "always": always, "told": told, "clips": specs, "script": script, "heard": heard}
+    planned["drafting"] = {"story": story, "shared": shared, "always": always, "told": told, "states": states, "clips": specs, "script": script, "heard": heard}
     return planned
 
 
@@ -457,19 +549,19 @@ def _unheard(text, heard):
 
 def draft(pipe, part, index, before, writer_model, seed):
     """One clip of the plan written out just before it renders, from the outline and from how the clip before really ended; the part with it.
-    `before` holds the clip before's planned last instant ("ends") and the prompt it was filmed from ("filmed")."""
+    `before` holds how the clip before ended ("ends": as seen on its frames, else as planned) and the prompt it was filmed from ("filmed")."""
     drafting = pipe["settings"]["parts"]["drafting"]
     spec, told, count, seconds = drafting["clips"][index], drafting["told"], len(drafting["clips"]), part["seconds"]
     own, exact, always, cut = spec["own"], spec["exact"], drafting["always"], bool(part.get("new_scene"))
+    state = (drafting.get("states") or [None] * count)[index]
     opening, filmed = ("", "") if cut else (before.get("ends", ""), before.get("filmed", ""))
-    acts = dict.fromkeys(label for line in own if (label := _named_act(line, "h3")))
     request = [drafting["story"], *drafting["shared"],
                f"This is clip {index + 1} of {count}, about {seconds:g} seconds long. " + ("It is the last clip." if index + 1 == count else "The video goes on after it."),
                "Already filmed in the clips before:\n" + "\n".join(f"- {told[at]}" for at in range(index)) if index else "",
-               f"The clip before was filmed from this prompt, and this clip goes on from its last instant:\n{filmed[-2500:]}" if filmed else "",
                f"Filmed later, in the next clip: {told[index + 1]}" if index + 1 < count else "",
                "The clip opens on a cut." if cut else f"The clip goes straight on from this last instant of the clip before. Repeat it as your start line:\n{opening}" if opening else "",
-               _POSITION_REFERENCE.strip() + "\n" + "\n\n".join(_action_text(f"h3: {label}", ("", "", ""), "", "auto") for label in acts) if acts else "",
+               f"How things stand when it starts:\n{state['start']}" if state and not opening else "",
+               f"Its last instant, which the action has to bring about step by step:\n{state['end']}" if state else "",
                _CUMSHOT_NOTE.strip() if any(_CUMSHOT.search(line) for line in own) else "",
                "Holds in every clip:\n" + "\n".join(f"- {line}" for line in always) if always else "",
                "The user's lines for this clip:\n" + "\n".join(f"- {line}" for line in own) if own else "",
@@ -479,7 +571,7 @@ def draft(pipe, part, index, before, writer_model, seed):
     encoder.resident = {}
     best, wrong = None, ""
     try:
-        for attempt in range(2):
+        for attempt in range(3):
             reply, _ = _write(encoder, service, model, CLIP, "\n\n".join(line for line in [*request, wrong] if line), [], None, (seed + 101 * (index + 1) + attempt) % (2**32 - 1) or 1,
                               1200, options.get("creativity", "normal"))
             fields = {name.lower(): text.strip() for name, text in _FIELD.findall(reply) if name.lower() not in ("lines", "shows")}
@@ -489,6 +581,13 @@ def draft(pipe, part, index, before, writer_model, seed):
                 # the clip opens on the last frame of the one before: what stands only in its own start line is never used
                 fields["start"] = opening
             faults = clip_faults(fields, exact, seconds)
+            if fields.get("action"):
+                faults += [f'said before, find other words: "{run}"' for run in repeated(fields["action"], filmed)]
+                if options.get("checks", True):
+                    faults += drift(_step_write(encoder, service, model, CHECK, "\n\n".join(filter(None, [
+                        drafting["story"], "# First instant\n" + (opening or (state or {}).get("start") or fields.get("start", "")), "# Planned end\n" + state["end"] if state else "",
+                        "# The user's lines\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(own, 1)) if own else f"# What the clip shows\n{part['text']}",
+                        "# Script\n## Action\n" + fields["action"] + "\n## Last instant\n" + fields.get("end", "")])), [], (seed + 211 * (index + 1) + attempt) % (2**32 - 1) or 1, 1500, "low", "minimax_h3", _VERDICT, False), own)
             if fields.get("action") and (best is None or len(faults) < len(best[1])):
                 best = fields, faults
             if fields.get("action") and not faults:
