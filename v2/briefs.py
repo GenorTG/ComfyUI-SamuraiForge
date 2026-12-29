@@ -54,6 +54,15 @@ _SEX = """- Say plainly who does what to whom, what enters what, and how both bo
 
 _SIZES = """- Keep a stated size visible in every mention, and a difference between two bodies as geometry: whose head reaches where, how much a hand spans, how one covers the other."""
 
+POV = re.compile(r"(?i)\bpov\b|\bpoint[- ]of[- ]view\b|\bfirst[- ]person\b|\bthrough (?:his|her|their|my|the viewer's) (?:own )?eyes\b")
+_POV = """- The request asks for POV: the picture is what one person in the scene sees with their own eyes. The first sentence says so, as in "A first-person POV photograph, seen through his eyes:", and the camera paragraph says it again.
+- Whose eyes: the person the request gives them to ("POV of a man", "my hands"). When it names nobody, they are an unseen viewer's who faces the people it describes, never the eyes of someone whose looks or clothes it describes: "a woman in a red hat, pov" is that woman, seen by the viewer.
+- That person is never shown from outside and has no face in the picture. Only what they see of themselves is in it, coming in from the bottom edge: hands, forearms, legs, front of the body. What they wear shows on those parts: for a green coat write "the green sleeves of his own coat", never "a man in a green coat stands there".
+- Everyone else is placed from those eyes: how near, how high, and looking straight into them unless the request says otherwise."""
+
+# the view as a fact the finished prompt is held against: a writer that leaves it out of its list loses it
+POV_FACT = "first-person POV: the prompt says the picture is seen through one person's own eyes, and does not show that person from outside"
+
 _CHOOSING = """- Where the request leaves a choice to you ("either A or B", "a random hairstyle"), think of eight options, or go round the ones given, take number {pick}, and write only that one."""
 
 _FRAME = {"landscape": "Wide picture: the subject once, with scenery on either side.", "portrait": "Tall picture: a wide pose is kept inside the width, with space above and below."}
@@ -66,6 +75,8 @@ def write(family, look, explicit=False, sex=False, sizes=False, liquid="", negat
         here.append("- Nudity and sex are written plainly, never softened. Someone the request gives no clothes is naked: say so, and name no garment on them.")
     if sex:
         here.append(_SEX)
+    if POV.search(request):
+        here.append(_POV)
     if sizes:
         here.append(_SIZES)
     if re.search(r"(?i)\b(?:random\w*|either|surprise me|pick (?:one|between))\b", request):

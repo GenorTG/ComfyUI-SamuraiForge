@@ -77,7 +77,39 @@
    "refine_steps": 10,
    "refine_denoise": 0.5
   },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
+  "variants": [
+   {
+    "name": "edit",
+    "label": "SNOFS Moss 1.1a SFT, edit",
+    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP; tested here on colour, headband and jacket edits",
+    "settings": {
+     "steps": 30,
+     "cfg": 5.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "refine_steps": 10,
+     "refine_denoise": 0.5
+    }
+   }
+  ],
+  "turbo": {
+   "label": "8 steps",
+   "source": "turbo LoRA page: 8 steps, CFG 1; tested here: er_sde at strength 1 kept hands and objects right where the page's euler at 0.7 did not",
+   "turbo_files": [
+    "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+   ],
+   "settings": {
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 10,
+    "refine_denoise": 0.5,
+    "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+    "turbo_strength": 1.0
+   }
+  }
  },
  "hassakumoss3": {
   "label": "Hassaku MOSS v0.3 (anime)",
@@ -90,7 +122,24 @@
    "refine_steps": 10,
    "refine_denoise": 0.5
   },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "8 steps",
+   "source": "turbo LoRA page: 8 steps, CFG 1, euler, strength 0.7; tested here: strength 1 drew objects twice",
+   "turbo_files": [
+    "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+   ],
+   "settings": {
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler_name": "euler",
+    "scheduler": "sgm_uniform",
+    "refine_steps": 10,
+    "refine_denoise": 0.5,
+    "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+    "turbo_strength": 0.7
+   }
+  }
  },
  "animaika v51": {
   "label": "AnimaIka v51",
@@ -362,5 +411,18 @@
     "source": "as with the second pass, but 25 steps, which ComfyUI's H3 guide advises for better motion; no second pass"
    }
   ]
+ },
+ "perfection h3i 1.0": {
+  "label": "Perfection H3I 1.0",
+  "source": "maker's Civitai page: 12 steps, CFG 1, LCM + simple",
+  "settings": {
+   "steps": 12,
+   "cfg": 1.0,
+   "sampler_name": "lcm",
+   "scheduler": "simple",
+   "refine_steps": 3,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from the other H3 image checkpoints"
  }
 }

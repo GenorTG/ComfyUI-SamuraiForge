@@ -29,12 +29,18 @@ Detailed pictures that follow long prompts closely, and in-place edits.
 Picking a model on **Model** sets its sampler values for you. MOSS does best in one run straight at full size; if you
 switch the second stage on anyway, use a high denoise (0.5). For Hassaku, start the prompt with `masterpiece`.
 
+**Turbo:** put [MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) in `loras` and switch
+**turbo** on **Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler.
+
 ## Edit (`V2_moss_edit`)
 
 1. Put the picture on **Image References**.
-2. Say what changes, plainly, and run. The MOSS edit LoRA downloads by itself the first time.
+2. Say what changes in plain words, such as *change her skirt to yellow*, and run. The writer makes the full instruction.
+   The MOSS edit LoRA downloads by itself the first time and is switched on for you.
+3. To take something from another picture, add it after the first one and name it: *put the jacket from image 2 on her*.
+   Picture 1 is always the one being edited; later pictures keep their own shape.
 
 ![MOSS edit workflow](../images/ui/wf_moss_edit.jpg)
 
-Template values: 1.5 MP in the shape of your picture, 50 steps, CFG 3.5, prompt as an idea for the writer. Use
-**Raw prompt** when you want your instruction passed on exactly.
+Template values: 1 MP in the shape of your picture, 30 steps, CFG 5, `euler` / `simple` (the *edit* profile of SNOFS), prompt
+as an idea for the writer. Set `source` to `raw` to pass your instruction on exactly, and call the pictures `image 1`, `image 2`.

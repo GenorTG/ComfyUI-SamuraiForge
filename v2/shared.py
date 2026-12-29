@@ -196,7 +196,7 @@ class LoraStack(io.ComfyNode):
                   "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}.get(mode)
         # Krea 2 edit LoRAs are chosen on the Krea Edit Prepare node now; the stack only handles the others
         hit = None
-        if pipe["family"] != "krea2" and mode not in ("off", "") and state["items"]:
+        if pipe["family"] != "krea2" and mode not in ("off", ""):
             if pipe["family"] == "moss_image":
                 marks = ("moss_image_edit", "moss image edit", "edit")
             else:
@@ -216,7 +216,7 @@ class LoraStack(io.ComfyNode):
                 elif wanted and any(other in name for other in ("identity_edit", "general_edit", "identity edit", "general edit")):
                     item["on"] = False
             if wanted and not hit:
-                # a workflow saved before the mode system has no edit LoRA in its list: add it here
+                # not in the list: an older workflow, or the page took out a row whose file was not on disk yet
                 from . import edit_loras
                 name = edit_loras.lora_for(pipe["family"], mode, wanted)
                 if name:

@@ -120,8 +120,10 @@ def validation_issues(text, family=None):
 _PICTURE_TAG = re.compile(r"(?<!<)\bPicture\s+(\d+)\b(?!>)")
 
 
-def _picture_tags(text):
-    """Image edits address the attachments as <Picture n>; repair a bare tag, leave a real one alone."""
+def _picture_tags(text, family):
+    """Image edits address the attachments as <Picture n>, the MOSS edit LoRA as image n; repair a bare tag, leave a real one alone."""
+    if family == "moss_image":
+        return re.sub(r"<?\bPicture\s+(\d+)\b>?", r"image \1", text)
     return _PICTURE_TAG.sub(r"<Picture \1>", text)
 
 
@@ -973,7 +975,7 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         if "Subject:" in cleaned:
             cleaned = re.sub(r"[ \t]*Subject:\s*", "\n\nSubject:\n", cleaned, count=1).strip()
     if family == "minimax_image":
-        cleaned = re.sub(r"(?i)<Picture\s*(\d+)>", r"@Image\1", cleaned)
+        cleaned = re.sub(r"(?i)@Image\s*(\d+)", r"<Picture \1>", cleaned)
     return cleaned, thinking
 
 
@@ -1182,9 +1184,18 @@ def _h3_issues(text, mode, context):
     return issues
 
 
-def _starved(answer, request):
+def _unnamed_pictures(text, family, count):
+    """The connected pictures an edit prompt never speaks of; the first is the one being edited and may go unsaid."""
+    if family not in ("minimax_image", "moss_image"):
+        return []
+    text = _picture_tags(text, family)
+    names = [f"image {number}" if family == "moss_image" else f"<Picture {number}>" for number in range(2, count + 1)]
+    return [f'{name} is never named: where the prompt speaks of the thing taken from it, write "the ... from {name}"' for name in names if not re.search(re.escape(name) + r"(?!\d)", text)]
+
+
+def _starved(answer, request, least=25):
     """A reply the reasoning left unfinished or cut to a stub: a prompt holding every fact is not much shorter than its request."""
-    return len(answer.split()) < max(25, len(request.split()) * .6)
+    return len(answer.split()) < max(least, len(request.split()) * .6)
 
 
 _ALL_FACTS = ("Write the whole prompt: every fact above, none summarized or skipped. Do not hand the request back as it is: describe each person, garment, object and surface "
@@ -1439,7 +1450,7 @@ _CLOSING = {
                    "Nothing comes before the change: no description of the person first. A removal that names no garment takes every garment off, each one named as gone.",
     "MOSS Image T2I": "Write separate paragraphs with an empty line between them, several sentences each: subject; pose and hands; clothing; setting and background; light and texture; camera and framing; mood. "
                       "Quoted lettering is copied inside double quotes. Every held or counted object is written with its count and what is on it. A poster or other designed piece is written in paragraphs too, one per block from top to bottom.",
-    "MOSS Image Edit": "Reply as the edit instruction: the first words are \"Change only\", every requested change follows in full, and the last sentence is \"Keep ... unchanged.\" When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Change only the picture into a travel poster\".",
+    "MOSS Image Edit": "Reply as one to four short sentences: each requested change as a command, then one short sentence that keeps the rest. Pictures are called image 1, image 2. When the request asks for a poster or other designed piece, the first sentence names that kind in the request's words, as in \"Turn image 1 into a travel poster\".",
     "MiniMax Image T2I": "A scene is written as separate paragraphs with an empty line between them, several sentences each: medium and framing; each subject; the moment and contact; the setting from near to far; light and colour. "
                          "A poster or other designed piece is called by its kind and described block by block from top to bottom, one paragraph per block. A reply in one single block is wrong. The place the request names keeps its own words. Quoted lettering is copied inside double quotes.",
     "MiniMax Image Edit": "Write separate paragraphs with an empty line between them: first the edit instruction, then the finished picture. A new place replaces the old one, background included. "
@@ -1477,7 +1488,7 @@ def _ensure_change_first(text, requested, mode):
     if not lead.lower().startswith(("keep", "the background", "the room")):
         return text
     change = " ".join(requested.split()).rstrip(".")
-    return f"Change only: {change}. " + lead
+    return f"{change[:1].upper()}{change[1:]}. " + lead
 
 
 # the mode decides the template, so one edit workflow writes the right job for each pick
@@ -1824,8 +1835,8 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
                     return "<Picture B>"
                 return "<Picture A>" if item["index"] == 1 else "<Picture B>"
             if family == "moss_image":
-                # MOSS keeps the numbered tag, but the name set in the loader is what it is called
-                return f"<Picture {item['index']}>" + (f" {item['name']}" if item.get("name") else "")
+                # the edit LoRA learned "image 1"; the name set in the loader is what it is called
+                return f"image {item['index']}" + (f" {item['name']}" if item.get("name") else "")
             return f"<{_REFERENCE_LABEL[item['kind']]} {item['index']}> {item['name']}"
         lines = [label(item) + (f": {item['description']}" if item["description"] else "") + (_mask_note(item["masked"]) if family == "krea2" and "masked" in item else "")
                  for item in context["descriptions"]] or list(context["references"])
@@ -1839,6 +1850,8 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
         if context.get("family") == "krea2":
             # the two Krea references are A and B, in the job text as in the reference block
             job = job.replace("Picture 2", "Picture B").replace("Picture 1", "Picture A")
+        elif context.get("family") == "moss_image":
+            job = job.replace("Picture ", "image ")
         parts.append("# This edit\n" + job)
     if sections:
         parts.append("# This call\nWrite only these sections, each with its heading: " + ", ".join(sections)
@@ -1957,6 +1970,12 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, 
     if family == "anima":
         search = _tag_search()
     form = {"submit": tag_writer.SUBMIT, "spellings": tag_writer.spellings if search else None, "text": lambda given: tag_writer.text(given, style_prefix)} if tagged else {}
+    if picture_count and edit in _PHOTO_STAYS:
+        form["start"] = ("Start with list_facts. This is an edit of the attached picture, which stays as it is outside the request: list only the changes the request asks for, each as it is afterwards, "
+                         "and what comes from which picture. For \"make his shirt green\" the list is one fact: a green shirt. Leave out everything the photo already shows, in the list and in the prompt.")
+        if picture_count > 1 and family in ("minimax_image", "moss_image"):
+            tag = "image 2" if family == "moss_image" else "<Picture 2>"
+            form["start"] += f' There are {picture_count} pictures. The first is edited; a thing taken from another is always written with its picture, as in "she wears the scarf from {tag}".'
     return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check, **form)
 
 
@@ -2275,8 +2294,17 @@ class ImagePromptWriter(io.ComfyNode):
                             lost = _missing_speech(prompt.get("speech") or (), " ".join(re.findall(r"(?s)<d>(.*?)</d>", value)))
                             return (_h3_issues(whole, mode, context) + [f'spoken line missing, write it word for word inside its <d> tags: "{line}"' for line in lost]
                                     + writer_agent.faults(ask, requested, value, facts, names, bool(picture_count), looks=False))
-                        return validation_issues(value, pipe["family"]) + (tag_writer.faults(ask, requested, given, facts, names) if "tags" in given
-                                                                           else writer_agent.faults(ask, requested, value, facts + ([briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT else []), names, bool(picture_count)))
+                        known = [briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT else []
+                        view = None
+                        if briefs.POV.search(requested):
+                            known.append(briefs.POV_FACT)
+                            view = [] if briefs.POV.search(value) else ["the prompt never says that this is a first-person POV: say so in the first sentence and write the picture from those eyes"]
+                        if picture_count and context.get("edit_mode", "off") in _PHOTO_STAYS:
+                            # a writer that sees the photo lists what is in it; held to that it describes the photo, which redraws it
+                            facts = [" ".join(prompt.get("text", "").split())]
+                        return (validation_issues(value, pipe["family"]) + (view or []) + _unnamed_pictures(value, pipe["family"], picture_count)
+                                + (tag_writer.faults(ask, requested, given, facts, names) if "tags" in given
+                                   else writer_agent.faults(ask, requested, value, facts + known, names, bool(picture_count or view is not None))))
 
                     try:
                         if cls.H3:
@@ -2311,7 +2339,7 @@ class ImagePromptWriter(io.ComfyNode):
                     text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
                                            attempt_seed, max_tokens, creativity, thinking_on, thinking_tokens, family=pipe["family"])
                     # the position reference rides along with the idea; a full prompt need not outgrow it
-                    if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
+                    if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0], 8 if preset == "MOSS Image Edit" else 25):
                         say(f"thinking left a reply of only {len(text.split())} words; writing it again without thinking.")
                         direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, creativity, family=pipe["family"])
                         text = max(text, direct, key=lambda reply: len(reply.split()))
@@ -2319,7 +2347,7 @@ class ImagePromptWriter(io.ComfyNode):
                 if pipe["family"] == "krea2" and not stepped and not _krea_pose_locked(prompt.get("text", "")):
                     text = _krea_pose_break(text)
                 if pipe["family"] in ("minimax_image", "moss_image") and picture_count:
-                    text = _picture_tags(text)
+                    text = _picture_tags(text, pipe["family"])
                 if prompt.get("brief"):
                     text = _strip_notes_echo(text)
                 if pipe["family"] == "anima" and not stepped:

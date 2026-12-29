@@ -24,11 +24,36 @@
 2. Queue.
 
 === moss_edit
-# MOSS Image: edit
-1. Put the picture to edit on **References**. **Format** `closest to input` keeps its shape.
-2. Say what changes in **Prompt** and queue.
+# MOSS Image: edit a picture
+**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA downloads by itself the first time.
 
-The MOSS edit LoRA downloads by itself on the first edit.
+## What to type
+Plain words are enough. One or two changes at a time work best.
+- `change her skirt to yellow`
+- `make her wear a red headband that says "hi"`
+- `remove the man in the background`
+- `make it night, street lamps on`
+- `turn this into a watercolor painting`
+
+Put lettering in "quotes". Say *which* one when there are several: `the woman on the left`. What you don't mention stays.
+
+## Using more pictures
+1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.
+2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 4.
+3. Say what comes from which: `put the jacket from image 2 on her`, `dress the woman in image 1 in the dress from image 2`.
+
+A clear picture of just the thing works best. If it shows a person too, set **focus** on its card to the thing you want, such as `jacket`, so only that is used. The edit LoRA was mainly trained on one picture, so a second one is less certain than a plain edit.
+
+## When it goes wrong
+| You see | Try |
+|---|---|
+| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow skirt` |
+| It changed too much | one change per run, then edit the result again |
+| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |
+| Wrong letters | fewer words, another seed. MiniMax H3 Image is better at lettering |
+| A new pose is ignored | this LoRA hardly moves people; use MiniMax H3 Image or Krea |
+
+**Prompt Review** shows the instruction that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `image 1`, `image 2`.
 
 === minimax_t2i
 # MiniMax H3 Image: text to image
@@ -36,13 +61,42 @@ The MOSS edit LoRA downloads by itself on the first edit.
 2. Queue.
 
 === minimax_edit
-# MiniMax H3 Image: edit
-1. Pick the job in the **Edit** row of **Prompt**.
-2. Put the picture to change first on **References**, then the pictures of people, clothes or objects it takes from.
-3. Say in **Prompt** what changes and what each picture gives, by its tag: `<Picture 1>`, `<Picture 2>`, …
+# MiniMax H3 Image: edit a picture
+**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.
 
-Replacing a whole person works best typed with `source` on `raw`:
-> Replace the man on the left in <Picture 1> with the whole character from <Picture 2>. Take only face, hair, body and clothing from <Picture 2>.
+## What to type
+Plain words are enough, several changes at once are fine.
+- `change her skirt to yellow`
+- `make her wear a red headband that says "hi"`
+- `she sits on the bench now and holds a coffee`
+- `take the headphones off the man on the left`
+
+Put lettering in "quotes"; this model is good at it. Say *which* one when there are several people. What you don't mention stays.
+
+## Using more pictures
+1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.
+2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 16.
+3. Say what comes from which: `she wears the jacket from picture 2`, `put the lamp from picture 3 on the table`.
+4. Pick the job in the **Edit** row of **Prompt**:
+
+| Edit | Use it to |
+|---|---|
+| `in-place` | change things in picture 1, with or without other pictures (start here) |
+| `combine references` | build one new picture from several: a person, a place, an outfit |
+| `character swap` | replace a person in picture 1 with the one from picture 2 |
+| `place or prop` | put something into a place from another picture |
+
+The **description** on a card tells the writer what to take from it: `only the jacket`. **focus** on a card cuts that thing out, so nothing else of the picture is used.
+
+## When it goes wrong
+| You see | Try |
+|---|---|
+| Too much changed | say what stays: `keep her pose and the background` |
+| The wrong thing was taken from picture 2 | fill in its **description** or **focus** |
+| A swapped person looks mixed | `character swap`, and name what they keep: `he still sits and holds the cup` |
+| Too slow or out of memory | a smaller size in **Format**; 4 MP is the smallest it likes |
+
+**Prompt Review** shows the prompt that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.
 
 === krea2
 ## Models
@@ -78,13 +132,19 @@ The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-la
 | Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |
 | Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |
 | VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |
+| Turbo LoRA (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |
 
 Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
 
 ## Settings
 SNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: **Sampling Settings** `second stage` is off, since MOSS does worse with a split low-size run and refine. Turned on, its refine needs 10 steps at 0.50, the upscale being smooth.
 
+Edits: 30 steps, CFG 5, `euler` / `simple`, 1 MP; that is the `edit` profile of SNOFS.
+
 Hassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Model** sets its sampler values.
+
+## Turbo
+Switch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.
 
 === minimax_image
 ## Models
@@ -150,7 +210,7 @@ The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the fra
 | Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |
 | Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |
 
-The writer downloads itself, with its vision file, the first time it is used. Sampling: temperature 0.7, top_p 0.9, top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.
+The writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.
 
 ## LoRAs and presets
 - **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.

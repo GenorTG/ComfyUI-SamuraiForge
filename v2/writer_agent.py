@@ -15,7 +15,7 @@ TURNS = 10
 # every one is checked; when none is clean the one with the fewest faults is taken
 HAND_INS = 3
 _LOOK_UPS = 2
-_SMALL_WORDS = set("from with that this these those into onto over under their them they then than have has been were will would should very some while which where when what there also just like make want please".split())
+_SMALL_WORDS = set("from with that this these those into onto over under their them they then than have has been were will would should very some while which where when what there also just like make want please the and for are but not you all any can had has her his him she who its our own out off was get got let may one see too use via yet how did does with".split())
 
 HOW = """# Your task
 You are an agent with one task: turn the request below into one finished prompt for the image model. Work with your tools, one call a turn, until submit_prompt accepts the prompt:
@@ -62,6 +62,7 @@ class Task:
     submit: dict = field(default_factory=lambda: _PROSE)  # the tool a finished prompt is handed in with
     spellings: object = None  # (names) -> how the image model spells them, told with the facts
     text: object = lambda given: str(given.get("prompt", ""))  # the prompt a submission stands for
+    start: str = "Start with list_facts."  # the last line of the request, which a small model holds to best
 
 
 def _tools(task):
@@ -80,7 +81,7 @@ def _opening(task):
     parts = ["# Request\n" + task.request]
     if task.choices:
         parts.append("# Chosen by the user beside the request\n" + "\n".join(task.choices))
-    return "\n\n".join([*parts, "Start with list_facts."])
+    return "\n\n".join([*parts, task.start])
 
 
 def transcript(messages):
@@ -91,7 +92,7 @@ def transcript(messages):
 def _unlisted(request, listed):
     """Words of the request that none of its listed facts has."""
     known = set(re.findall(r"\w+", " ".join(listed).lower()))
-    return [word for word in dict.fromkeys(re.findall(r"\w+", request.lower())) if len(word) > 3 and word not in known and word not in _SMALL_WORDS]
+    return [word for word in dict.fromkeys(re.findall(r"\w+", request.lower())) if len(word) > 2 and word not in known and word not in _SMALL_WORDS]
 
 
 def _texts(values):
@@ -117,7 +118,7 @@ def run(turn, task):
     for _ in range(TURNS):
         reply = turn(messages, tools)
         name, given, wrong = tool_calls.parse(reply, tools)
-        if not name and facts and task.submit is _PROSE and len(reply.split()) > 20:
+        if not name and not wrong and facts and task.submit is _PROSE and len(reply.split()) > 20:
             # a writer that says its prompt instead of submitting it
             name, given = "submit_prompt", {"prompt": reply}
         if wrong or not name:
@@ -167,7 +168,7 @@ def run(turn, task):
         say(f"writer: {next(iter(steps[-1]))}.")
         messages.append({"role": "assistant", "content": "", "tool_calls": [{"type": "function", "function": {"name": name, "arguments": given}}]} if name
                         else {"role": "assistant", "content": reply})
-        messages.append({"role": "tool" if name else "user", "content": result})
+        messages.append({"role": "tool", "name": name, "content": result} if name else {"role": "user", "content": result})
     if best:
         return best[1], steps
     raise ValueError("the writer handed no prompt in: " + json.dumps(steps)[:300])
@@ -188,15 +189,28 @@ _VERDICT = {"type": "object", "properties": {
 
 
 def _unmarked(text):
-    """The prompt without the code fence and bold marks a chat model puts around it; no word changes."""
+    """The prompt without the code fence, rule, "Prompt:" label and bold marks a chat model puts around it; no word changes."""
+    text = re.sub(r"(?i)^(?:\s*(?:-{3,}|\**prompt:\**|#+ *prompt:?)[ \t]*\n)+", "", text)
     return re.sub(r"\*\*(.+?)\*\*", r"\1", re.sub(r"(?m)^\s*```\w*\s*$", "", text)).strip()
+
+
+def _quoted(quote, prompt):
+    """Whether the words the checker says show a fact are in the prompt: a small checker calls a fact shown and quotes words of its own."""
+    words = re.findall(r"\w+", quote.lower())
+    return bool(words) and sum(word in prompt for word in words) * 2 > len(words)
 
 
 def faults(ask, request, draft, facts, names, pictures=False, looks=True):
     """What does not hold in a prompt. `ask(system, user, schema)` is one writer call in a fresh context that replies in JSON.
     Without `looks` the prompt describes known characters too: a video model knows few of them. With `pictures` the draft may speak of people only the pictures show."""
-    verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + f"\n\n# Prompt\n{draft}", _VERDICT), ("facts",)) or {}
+    # no more lines than facts: with only one or two, a small checker goes on repeating them
+    verdict = {**_VERDICT, "properties": {**_VERDICT["properties"], "facts": {**_VERDICT["properties"]["facts"], "maxItems": len(facts)}}}
+    verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + f"\n\n# Prompt\n{draft}", verdict), ("facts",)) or {}
     said = " ".join(draft.lower().split())
+    words = set(re.findall(r"\w+", said))
+    for line in verdict.get("facts", []):
+        if line.get("state") == "shown" and not _quoted(str(line.get("draft") or ""), words):
+            line["state"] = "missing"
     return ([f'the prompt does not say "{lost}": introduce them as "{_called(name, source)}", in the sentence that says who they are, not as a thing or a sign in the scene'
              for name, source in names if (lost := next((part for part in (name, source) if " ".join(part.lower().split()) not in said), ""))]
             + [f'"{facts[line["number"] - 1]}" is ' + ("missing" if line["state"] == "missing" else f'not what the prompt shows: "{line.get("draft", "")}"')

@@ -568,10 +568,15 @@ class ImageEncode(io.ComfyNode):
             if not pictures:
                 raise ValueError("MOSS Image editing needs a picture: chain a Load Image node ahead of Encode.")
             size = (pipe["settings"].get("format") if pipe_format else None) or {"width": width, "height": height}
-            # the edit LoRA was trained with the reference at the generation size, so fit it before encoding
+            # the edit LoRA was trained with the edited picture at the generation size; the others keep their own shape at the same area
             # pixel tensors are (B, H, W, C); common_upscale works channel-first on latents
-            images = {f"image_{index}": comfy.utils.common_upscale(picture.movedim(-1, 1), size["width"], size["height"], "lanczos", "disabled").movedim(1, -1)
-                      for index, picture in enumerate(pictures, 1)}
+            images = {}
+            for index, picture in enumerate(pictures, 1):
+                width, height = size["width"], size["height"]
+                if index > 1:
+                    scale = math.sqrt(width * height / (picture.shape[1] * picture.shape[2]))
+                    width, height = (max(16, round(side * scale / 16) * 16) for side in (picture.shape[2], picture.shape[1]))
+                images[f"image_{index}"] = comfy.utils.common_upscale(picture.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1)
             pos = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, positive, moss_edit_format, images, artifacts["vae"]).args[0]
             neg = nodes_moss_image.TextEncodeMOSSImageEdit.execute(clip, negative, moss_edit_format, images, artifacts["vae"]).args[0]
         elif pipe["family"] == "minimax_image":

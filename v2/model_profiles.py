@@ -5,7 +5,8 @@ model node. A checkpoint can keep several named profiles; the selected one, your
 fields are stored, so applying a profile never touches prompts, LoRAs or anything else in the workflow.
 
 A checkpoint's turbo profiles sit beside the normal ones under "turbo", with their own default and the turbo LoRA in each, so
-saving one side leaves the other alone. "turbo_default" turns turbo on when the checkpoint is picked. None are shipped.
+saving one side leaves the other alone. "turbo_default" turns turbo on when the checkpoint is picked. A shipped turbo profile
+names its LoRA file; "turbo_files" are the other names the same file goes by.
 """
 import json
 import re
@@ -13,6 +14,8 @@ from pathlib import Path
 
 from aiohttp import web
 from server import PromptServer
+
+import folder_paths
 
 from .. import data_store
 
@@ -63,14 +66,25 @@ def shipped_profiles(model):
     entry = _read(SHIPPED).get(key(model))
     if not entry:
         return []
-    main = {name: value for name, value in entry.items() if name != "variants"}
+    main = {name: value for name, value in entry.items() if name not in ("variants", "turbo")}
     return [{**main, "name": "profile", "user": False}, *({**main, **variant, "user": False} for variant in entry.get("variants", []))]
+
+
+def shipped_turbo(model):
+    """The shipped turbo profile of a checkpoint, with its LoRA under the name it has on this machine."""
+    entry = (_read(SHIPPED).get(key(model)) or {}).get("turbo")
+    if not entry:
+        return []
+    settings = dict(entry["settings"])
+    names = {name.lower() for name in (settings["turbo_lora"].rsplit("/", 1)[-1], *entry.get("turbo_files", []))}
+    settings["turbo_lora"] = next((path for path in folder_paths.get_filename_list("loras") if path.replace("\\", "/").rsplit("/", 1)[-1].lower() in names), settings["turbo_lora"])
+    return [{"label": entry["label"], "source": entry["source"], "settings": settings, "name": "profile", "user": False}]
 
 
 def profile(model, turbo=False):
     mine = _user(model, turbo)
     chosen = _side(model, turbo).get("selected")
-    shipped = [] if turbo else shipped_profiles(model)
+    shipped = shipped_turbo(model) if turbo else shipped_profiles(model)
     if chosen in mine:
         return {**mine[chosen], "user": True, "name": chosen}
     picked = next((entry for entry in shipped if chosen == _pick(entry["name"])), None)
@@ -93,7 +107,7 @@ def catalogue(model):
         "selected": chosen if chosen in mine else next(iter(mine), ""),
         "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in mine.items()],
         "shipped": shipped_profiles(model),
-        "turbo": {"profile": profile(model, True), "profiles": [{"name": name, "settings": settings} for name, settings in _user(model, True).items()]},
+        "turbo": {"profile": profile(model, True), "profiles": [{"name": name, "settings": settings} for name, settings in _user(model, True).items()], "shipped": shipped_turbo(model)},
         "turbo_default": bool(_side(model, False).get("turbo_default")),
     }
 

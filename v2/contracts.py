@@ -198,5 +198,5 @@ def edit_mode(pipe):
 
 
 def picture_allowance(pipe):
-    """How many pictures the chosen edit mode uses; 0 means every connected picture."""
-    return EDIT_REFS.get(edit_mode(pipe), 0)
+    """How many pictures the chosen edit mode uses; 0 means every connected picture. Only Krea's edit LoRAs are bound to a number."""
+    return EDIT_REFS.get(edit_mode(pipe), 0) if pipe["family"] == "krea2" else 0

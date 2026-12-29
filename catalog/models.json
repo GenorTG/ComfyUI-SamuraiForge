@@ -52,6 +52,20 @@
       ]
     },
     {
+      "key": "gguf_gemma4_12b_qat_heretic",
+      "label": "Gemma 4 12B QAT Heretic {quant} [12B, vision]",
+      "repo_id": "OS-Software/gemma-4-12B-it-qat-q4_0-uncensored-heretic-v3-GGUF",
+      "params_b": 12,
+      "base_dir": "LLM/GGUF/gemma-4-12B-heretic",
+      "mmproj_file": "mmproj-BF16.gguf",
+      "quant_files": {
+        "q4": "gemma-4-12B-it-qat-q4_0-uncensored-heretic-v3-Q4_0.gguf"
+      },
+      "avail_match": [
+        "gemma-4-12B-it-qat-q4_0-uncensored-heretic"
+      ]
+    },
+    {
       "key": "gguf_gemma4_12b_qat_uncensored",
       "label": "Gemma 4 12B QAT Uncensored {quant} [12B, vision]",
       "repo_id": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced",

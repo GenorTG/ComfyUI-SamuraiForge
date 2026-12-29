@@ -165,7 +165,8 @@ function profileList(node, current, turbo) {
   const { profile, profiles, shipped, sampling, turbo: own } = node.samuraiforgeModelPresets;
   const entry = (item, isDefault) => profileEntry(item, current, sampling, isDefault);
   const others = (list, first) => list.filter((item) => item.name !== first?.name);
-  if (turbo) return [own?.profile, ...others(own?.profiles || [], own?.profile)].filter(Boolean).map((item, index) => entry({ ...item, user: true, turbo: true }, index === 0));
+  if (turbo) return [own?.profile, ...others((own?.profiles || []).map((item) => ({ ...item, user: true })), own?.profile?.user && own.profile), ...(own?.profile?.user ? own.shipped || [] : [])]
+    .filter(Boolean).map((item, index) => entry({ ...item, turbo: true }, index === 0));
   return [...(profile ? [entry(profile, true)] : []),
     ...others(profiles || [], profile).map((item) => entry({ ...item, user: true })),
     ...(shipped || []).filter((item) => profile?.user || item.name !== profile?.name).map((item) => entry(item))];

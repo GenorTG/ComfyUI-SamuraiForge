@@ -34,11 +34,12 @@ and decode together.
 ## Edit (`V2_minimax_edit`)
 
 1. The picture to change goes first on **Image References**, then the pictures it takes people, clothes or objects from.
-2. Name them in the prompt: `<Picture 1>`, `<Picture 2>`, and say what is taken from each.
+2. Say what is taken from each: *she wears the jacket from picture 2*. In a raw prompt the tags are `<Picture 1>`, `<Picture 2>`.
 3. When replacing a person, name what stays, for example: *"Replace the man on the left in &lt;Picture 1&gt; with the
    character from &lt;Picture 2&gt;. Take only face, hair, body and clothing. He keeps the seated pose and still holds
    the paper cup."*
 
 ![MiniMax edit workflow](../images/ui/wf_minimax_edit.jpg)
 
-Edits work best with **Raw prompt**, which is the template default.
+Plain words are enough (*change her skirt to yellow*): the writer makes the full edit prompt. Set `source` to `raw` to pass your
+own text on exactly.

@@ -2315,10 +2315,12 @@ class SAMURAI_PromptEnhancer:
                 prompt = render_jinja_template([messages], tools=tools if native else None, chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
                                                enable_thinking=bool(think))[0][0]
                 if think:
-                    prompt = prompt if prompt.rstrip().endswith("<think>") else prompt + "<think>\n"
-                    thought, _ = generate(llm.create_completion, think, prompt=prompt, stop=["</think>", *stops], **kwargs)
-                    prompt += thought.rstrip() + "\n</think>\n\n"
-                call, request = llm.create_completion, {"prompt": prompt, "stop": [*stops, "</tool_call>"] if native else stops}
+                    # Gemma thinks between tags of its own; closed with another model's it goes on thinking in the reply
+                    begin, end, gap = ("<|channel>thought", "<channel|>", "") if "<|channel>" in chat_template else ("<think>", "</think>", "\n\n")
+                    prompt = prompt if prompt.rstrip().endswith(begin) else prompt + begin + "\n"
+                    thought, _ = generate(llm.create_completion, think, prompt=prompt, stop=[end, *stops], **kwargs)
+                    prompt += thought.rstrip() + "\n" + end + gap
+                call, request = llm.create_completion, {"prompt": prompt, "stop": [*stops, *tool_calls.STOPS] if native else stops}
             else:
                 call, request = llm.create_chat_completion, {"messages": messages}
             # grammar sampling writes about a third as fast, so the first try is free text; one that does not fit is written
