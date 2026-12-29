@@ -4,13 +4,13 @@ import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_
 
 const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER", "SAMURAI_PromptEnhancer"];
 // the profile holds these; the widgets stay for workflows saved before profiles, whose values are stored by position
-const HELD = ["api_url", "api_key", "api_type", "api_model", "api_sampling"];
+const HELD = ["api_url", "api_key", "api_type", "api_model"];
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 const typedKey = (node) => String(widget(node, "api_key")?.value || "").trim().replace(/^\*+$/, "");
 const say = (detail) => app.extensionManager?.toast?.add({ severity: "info", summary: "API profile", detail, life: 7000 });
 
 function pick(node, name) {
-  const values = { llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "provider" };
+  const values = { llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "" };
   for (const [field, value] of Object.entries(values)) if (widget(node, field)) widget(node, field).value = value;
   node.setDirtyCanvas?.(true, true);
 }
@@ -30,7 +30,7 @@ async function moveConnection(node) {
   if (!value("api_url") || (!key && (value("api_profile") || !widget(node, "llm_backend")?.value))) return;
   const model = value("api_model_custom") || (value("api_model") === "auto" ? "" : value("api_model")), on = widget(node, "llm_backend").value;
   try {
-    const name = await adopt({ url: value("api_url"), key, type: value("api_type"), sampling: value("api_sampling"), model });
+    const name = await adopt({ url: value("api_url"), key, type: value("api_type"), model });
     pick(node, name);
     widget(node, "llm_backend").value = on;
     widget(node, "api_model_custom").value = model;

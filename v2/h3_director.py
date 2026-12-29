@@ -499,7 +499,7 @@ class H3Director(io.ComfyNode):
         pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
             *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
                                             "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom",
-                                            "api_sampling", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning"))))
+                                            "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning"))))
         pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
 
         pipe = H3SamplingSettings.execute(pipe, seed=seed, **settings_for(H3SamplingSettings, saved.get("sampling", {}))).args[0]

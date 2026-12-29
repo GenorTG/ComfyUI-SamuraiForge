@@ -110,6 +110,9 @@ def _index():
                 spelled[name] = name
                 if " (" in name:
                     bases.setdefault(name.split(" (")[0], []).append(name)
+                if name.endswith(" (style)"):
+                    # said without its brackets it is the same style
+                    spelled.setdefault(name.replace("(style)", "style"), name)
         _loaded = (stamp, names, spelled, bases)
     return _loaded[1], _loaded[2], _loaded[3]
 
@@ -195,7 +198,7 @@ def _meanings(check):
 
 
 def search(queries, check=lambda: None, limit=7):
-    """For each short description of something seen, the general tags nearest in meaning, each with what it means."""
+    """For each short description of something seen: the names it holds, then the general tags nearest in meaning, each with what it means."""
     pool, definitions, popularity, vectors, of = _meanings(check)
     asked = _embed(["Represent this sentence for searching relevant passages: " + query for query in queries])
     found = []
@@ -206,8 +209,20 @@ def search(queries, check=lambda: None, limit=7):
         score = best + .02 * popularity
         words = set(re.findall(r"[a-z]+", query.lower()))
         ranked = sorted(np.argsort(-score)[:80], key=lambda index: -(score[index] + .08 * len(words & set(pool[index].split())) / len(pool[index].split())))
-        found.append([f"{pool[index]} = {definitions[pool[index]][:70]}" if definitions.get(pool[index]) else pool[index] for index in ranked[:limit]])
+        # the nearest general tag to a character's name is the costume, so the name itself comes first
+        named = [name for name in candidates(query, 3) if name not in {pool[index] for index in ranked[:limit]}]
+        found.append([f"{tag} = {means[:70]}" if (means := meaning(tag)) else tag for tag in [*named, *(pool[index] for index in ranked[:limit])]])
     return found
+
+
+def meaning(tag):
+    """What a tag means to an image model trained on Danbooru, or None for a tag without a definition."""
+    names, spelled, _ = _index()
+    name = spelled.get(_spoken(tag.strip()).lstrip("@").replace("\\", ""))
+    if name is None:
+        return None
+    kind = {ARTIST: "the artist", SERIES: "the show, game or book", CHARACTER: "the character"}.get(names[name][0])
+    return f"{kind} {name}" if kind else _meanings(lambda: None)[1].get(name)
 
 
 def canonical(tag):

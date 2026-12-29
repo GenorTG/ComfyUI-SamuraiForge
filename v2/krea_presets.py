@@ -3,16 +3,28 @@
 presets/krea_edit_presets.json is shipped. models/SamuraiForge/krea_edit_presets.json holds what you save from the node and
 wins over a shipped one of the same name. A preset never holds a picture, its name or its description.
 """
+import json
+import re
+from pathlib import Path
+
 from aiohttp import web
 from server import PromptServer
 
 from .. import data_store
-from .writer_presets import DIR, _read, slug
 
+DIR = Path(__file__).resolve().parent.parent / "presets"
 SHIPPED = DIR / "krea_edit_presets.json"
 USER = data_store.path("krea_edit_presets.json")
 FIELDS = ("grounding_px", "crop_to_mask", "fit_mode", "edit_lora", "position_a", "position_b", "ref_boost_a", "ref_boost_b", "mask_boost_a", "mask_boost_b")
 ROUTE = "/samuraiforge/v2/krea-edit-presets"
+
+
+def _read(path):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", str(name).lower()).strip("-")[:60]
 
 
 def presets():

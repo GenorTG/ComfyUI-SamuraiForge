@@ -16,7 +16,6 @@ Sidebar → **API** → **+ Add a profile**.
 | API key | empty for a local server that needs none |
 | Model | type it, or **Load models** |
 | Kind | detected from the address |
-| Sampling | send the node's temperature and so on, or leave it to the server |
 | The model can see | pictures and videos, pictures, or text only |
 
 ## 2. Use it

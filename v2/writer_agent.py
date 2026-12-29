@@ -1,31 +1,44 @@
-"""The Prompt Writer as an agent: it reads the request, looks up what it needs, hands in a prompt and fixes what a check finds.
+"""The Prompt Writer as an agent with one task: turn a request into a prompt that shows it.
 
-The request is the only thing it is asked to write. Craft knowledge (arrangements of bodies, how liquid reads, what the LoRAs do)
-is offered by name and read only when the writer asks, so nothing of it can be taken for something the user wanted.
-Every turn is one JSON object, which a local model can be held to and an API model can be asked for, so any writer works."""
+It works with tools. It first takes the request apart into facts and names, before there is a draft to be biased by; looks up what it does not
+know; and submits a prompt, which a fresh pair of eyes holds against those facts one by one. What is wrong comes back as the tool's result.
+Craft knowledge is offered by name and read only when the writer asks, so nothing of it can be taken for something the user wanted."""
 import json
+import re
 from dataclasses import dataclass, field
 
+from .. import tool_calls
 from ..console import say
 from .agentic_writer import _json
 
-# the writer's turns: look-ups first, then one or two hand-ins
-TURNS = 7
+TURNS = 10
 # the corrected prompt is checked as well; the last one is taken as it is
 HAND_INS = 3
 _LOOK_UPS = 2
 
-HOW = """# How you work
-You are working on one request. Each of your turns is one JSON object naming one action; its result comes back to you.
-{actions}
-- {"action": "write", "prompt": "..."}: hand in the finished prompt. It is checked against the request; you are told what is wrong, and you hand it in again.
-Look up what you do not know, at most once per thing, then write.
+HOW = """# Your task
+You are an agent with one task: turn the request below into one finished prompt for the image model. Work with your tools, one call a turn, until submit_prompt accepts the prompt:
+1. list_facts: take the request apart.
+2. Look up what you do not know, when there is a tool for it and the request calls for it.
+3. submit_prompt: hand in the finished prompt. It is held against your facts; when something is wrong you are told what, you put that right, leave the rest word for word, and submit again.
 
 # The request comes first
-- Everything the request states is in the prompt: each person, act, pose, look, garment, object, place, style and camera wish, in its own meaning.
-- Never add a person, character, act, pose, expression, garment or body feature the request does not have, and never swap one of its facts for another.
+- Every fact of the request is in the prompt: each person, act, pose, look, garment, object, place, style and camera wish, in its own meaning.
+- A name is in the prompt as that name: a character, a real person, and the show, film, game or artist they are from. What they look like may stand beside the name, never in its place.
+- Never add a person, character, act, pose, expression, garment or body feature against or beyond the request, and never swap one of its facts for another.
 - Detail that serves the stated scene is welcome: what belongs in that place (desks and a chalkboard in a classroom), materials, light, depth.
 - Guides and look-ups tell you how to write. They are never content: take nothing from them the request does not have."""
+
+_TEXTS = {"type": "array", "items": {"type": "string"}}
+_LIST = tool_calls.tool("list_facts", "Take the request apart before you write. Everything you list has to be in the prompt.", {
+    "facts": {**_TEXTS, "description": "Every single thing the request states, each on its own, in the request's own words: who, looks, clothes, act, pose, expression, objects, "
+                                       "place, time, light, colours, era, drawing style, camera. An act and the object it is done with are two. Nothing the request does not say. "
+                                       'For "a tired nurse from Oslo smoking on a bench at dusk, film noir": ["a nurse", "tired", "from Oslo", "smoking", "a cigarette", "on a bench", "at dusk", "film noir"].'},
+    "names": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "from": {"type": "string"}}},
+              "description": "Every proper name in the request, spelled as there: characters, real people, artists, brands, and a show, film or game named by itself. "
+                             '"from" is the show, film or game the request says a character is from, "" when it says none: [{"name": "Dana Scully", "from": "The X-Files"}]. Empty when it has no names.'}})
+_PROSE = tool_calls.tool("submit_prompt", "Hand in the finished prompt.", {
+    "prompt": {"type": "string", "description": "The whole prompt as the image model gets it, nothing before or after it."}})
 
 
 @dataclass
@@ -44,76 +57,133 @@ class Task:
     choices: list = field(default_factory=list)  # what the user picked beside them: style, sound, camera
     guides: list = field(default_factory=list)
     search: object = None  # (queries) -> one list of tags per query
-    check: object = None  # (prompt) -> what is wrong with it, a list
+    check: object = None  # (prompt, what was submitted, facts, names) -> what is wrong with it, a list
+    submit: dict = field(default_factory=lambda: _PROSE)  # the tool a finished prompt is handed in with
+    text: object = lambda given: str(given.get("prompt", ""))  # the prompt a submission stands for
 
 
-def _schema(actions):
-    return {"type": "object", "required": ["action"], "properties": {
-        "action": {"type": "string", "enum": actions},
-        "queries": {"type": "array", "maxItems": 14, "items": {"type": "string", "maxLength": 80}},
-        "name": {"type": "string", "maxLength": 80},
-        "prompt": {"type": "string", "maxLength": 8000}}}
-
-
-def _system(task):
-    actions = []
+def _tools(task):
+    tools = [_LIST]
     if task.search:
-        actions.append('- {"action": "search_tags", "queries": ["pulling down an eyelid", ...]}: the image model\'s real tags nearest to each short description '
-                       "of something seen, with what each means. Search what the request states, all of it in one call and nothing it does not state, and use a tag found in place of your own words. A result that says more than the request is left out.")
+        tools.append(tool_calls.tool("search_tags", "The image model's real tags nearest to each short description of something seen, with what each means. Search all your facts in one call. "
+                                     "A result that says more than the request is not used.",
+                                     {"queries": {**_TEXTS, "description": 'Short descriptions, one per thing: "pulling down an eyelid".'}}))
     if task.guides:
-        actions.append('- {"action": "read_guide", "name": "..."}: read one of these guides, only when the request calls for it:\n'
-                       + "\n".join(f"  - {guide.name}: {guide.about}" for guide in task.guides if guide.listed))
-    return task.system + "\n\n" + HOW.replace("{actions}", "\n".join(actions))
+        tools.append(tool_calls.tool("read_guide", "Read a guide, only when the request calls for it:\n" + "\n".join(f"- {guide.name}: {guide.about}" for guide in task.guides if guide.listed),
+                                     {"name": {"type": "string", "description": "The guide's name."}}))
+    return [*tools, task.submit]
 
 
 def _opening(task):
     parts = ["# Request\n" + task.request]
     if task.choices:
         parts.append("# Chosen by the user beside the request\n" + "\n".join(task.choices))
-    return "\n\n".join(parts)
+    return "\n\n".join([*parts, "Start with list_facts."])
 
 
-def _transcript(messages):
+def transcript(messages):
     """The conversation as one message, for a writer that takes only one."""
     return "\n\n".join(message["content"] if message["role"] == "user" else "# Your turn\n" + message["content"] for message in messages[1:])
 
 
+def _unlisted(request, listed):
+    """Words of the request that none of its listed facts has."""
+    known = set(re.findall(r"\w+", " ".join(listed).lower()))
+    return [word for word in dict.fromkeys(re.findall(r"\w+", request.lower())) if len(word) > 3 and word not in known]
+
+
+def _texts(values):
+    return [str(value).strip() for value in values if str(value).strip()]
+
+
+def _names(given):
+    """(name, what it is from) of each listed name."""
+    return [(str(entry["name"]).strip(), str(entry.get("from") or "").strip()) for entry in given if isinstance(entry, dict) and str(entry.get("name") or "").strip()]
+
+
+def _called(name, source):
+    return f"{name} from {source}" if source else name
+
+
 def run(turn, task):
-    """The finished prompt and what the writer did to get there. `turn(system, messages, transcript, schema)` returns the model's
-    next JSON reply. Raises ValueError when the writer never hands a prompt in."""
+    """The finished prompt and what the writer did to get there. `turn(messages, tools)` returns the model's next reply.
+    Raises ValueError when the writer never hands a prompt in."""
     guides = {guide.name: guide for guide in task.guides}
-    actions = [name for name, offered in (("search_tags", task.search), ("read_guide", guides), ("write", True)) if offered]
-    system = _system(task)
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": _opening(task)}]
-    steps, draft, handed, looked = [], "", 0, 0
-    for number in range(TURNS):
-        # the last turns are for writing: a writer that keeps looking things up never hands anything in
-        offered = actions if looked < _LOOK_UPS and number < TURNS - HAND_INS else ["write"]
-        reply = turn(system, messages, _transcript(messages), _schema(offered))
-        found = _json(reply, ("action",)) or {}
-        action = found.get("action", "")
-        if action == "search_tags" and action in offered:
-            looked += 1
-            queries = [str(query) for query in found.get("queries", []) if str(query).strip()] or [task.request]
-            result = "\n".join(f"{query}:\n  " + "\n  ".join(tags) for query, tags in zip(queries, task.search(queries)))
-            steps.append({"search_tags": queries})
-        elif action == "read_guide" and action in offered:
-            looked += 1
-            name = str(found.get("name", "")).strip()
-            result = guides[name].text() if name in guides else f"There is no guide {name!r}."
-            steps.append({"read_guide": name})
-        elif action == "write" and str(found.get("prompt", "")).strip():
-            draft = found["prompt"].strip()
+    tools = _tools(task)
+    messages = [{"role": "system", "content": f"{HOW}\n\n# How the prompt you submit is written\nThis is about the text in submit_prompt, not about your turns.\n\n{task.system}"}, {"role": "user", "content": _opening(task)}]
+    steps, draft, handed, looked, facts, names, asked = [], "", 0, 0, [], [], False
+    for _ in range(TURNS):
+        reply = turn(messages, tools)
+        name, given, wrong = tool_calls.parse(reply, tools)
+        if not name and facts and task.submit is _PROSE and len(reply.split()) > 20:
+            # a writer that says its prompt instead of submitting it
+            name, given = "submit_prompt", {"prompt": reply}
+        if wrong or not name:
+            steps.append({"no call": wrong or "text"})
+            result = wrong or "That was no tool call. Call one of your tools."
+        elif name == "list_facts":
+            facts, names = _texts(given["facts"]), _names(given["names"])
+            left = [] if asked else _unlisted(task.request, facts + [word for pair in names for word in pair])
+            asked = True
+            steps.append({"list_facts": facts, "names": [_called(*pair) for pair in names]})
+            result = (f"Noted. But no fact has these words of the request: {', '.join(left)}. If one of them is something to see, or a name, call list_facts again with the whole list; otherwise go on."
+                      if left else "Noted. Go on.")
+            if names and task.submit is _PROSE:
+                result += " The prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + "."
+        elif not facts:
+            steps.append({"no facts": name})
+            result = "Call list_facts first."
+        elif name == "submit_prompt":
+            draft = task.text(given).strip() or draft
             handed += 1
-            faults = task.check(draft) if task.check and handed < HAND_INS else []
-            steps.append({"write": handed, "faults": faults})
-            if not faults:
+            faults = task.check(draft, given, facts, names) if task.check and draft and handed < HAND_INS else []
+            steps.append({"submit": handed, "faults": faults})
+            if draft and not faults:
                 return draft, steps
-            result = ("Fix these and hand the whole prompt in again, everything else word for word:\n" + "\n".join(f"- {fault}" for fault in faults))
+            result = "Not accepted yet:\n" + "\n".join(f"- {fault}" for fault in faults or ["The prompt is empty."])
+        elif looked >= _LOOK_UPS:
+            steps.append({"too many look-ups": name})
+            result = "You have looked up enough. Submit the prompt now."
+        elif name == "search_tags":
+            looked += 1
+            queries = _texts(given["queries"])[:20] or facts
+            steps.append({"search_tags": queries})
+            result = "\n".join(f"{query}:\n  " + "\n  ".join(tags) for query, tags in zip(queries, task.search(queries)))
         else:
-            result = "That was not one of the actions. Reply with one JSON object as described."
-        say(f"writer: {next(iter(steps[-1])) if steps else 'a turn lost'}.")
-        messages += [{"role": "assistant", "content": reply}, {"role": "user", "content": "# Result\n" + result}]
+            looked += 1
+            steps.append({"read_guide": given["name"]})
+            result = guides[given["name"]].text() if given["name"] in guides else f"There is no guide {given['name']!r}."
+        say(f"writer: {next(iter(steps[-1]))}.")
+        messages.append({"role": "assistant", "content": "", "tool_calls": [{"type": "function", "function": {"name": name, "arguments": given}}]} if name
+                        else {"role": "assistant", "content": reply})
+        messages.append({"role": "tool" if name else "user", "content": result})
     if draft:
         return draft, steps
     raise ValueError("the writer handed no prompt in: " + json.dumps(steps)[:300])
+
+
+CHECK = """You check a prompt written for an image model against the facts of the request it was written from. You did not write it. You judge the picture the prompt alone would make.
+Reply with one JSON object: {"facts": [{"number": 1, "draft": "...", "state": "shown"}, ...], "people": [{"who": "...", "asked": "yes"}, ...], "clashes": []}
+- "facts": one for each numbered fact, in order. "draft": the few words of the prompt that show it, copied, or "" when there are none. "state": "shown", "missing", or "different" when the prompt has something else in its place. Other words for the same thing count as shown.
+- "people": each person or character the prompt puts in the picture, also in the background. "asked": "yes" when the request has them, "no" when it does not.
+- "clashes": where the prompt contradicts itself or the request, or adds an act, a pose or a wetness of skin the request does not have, or a garment on someone the request has naked: the prompt's own words and what is wrong, in one line. At most two, usually empty. Matters of taste, and looks, clothes or things the request leaves open, are no clash."""
+
+_VERDICT = {"type": "object", "properties": {
+    "facts": {"type": "array", "maxItems": 60, "items": {"type": "object", "properties": {
+        "number": {"type": "integer"}, "draft": {"type": "string", "maxLength": 200}, "state": {"type": "string", "enum": ["shown", "missing", "different"]}}}},
+    "people": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
+        "who": {"type": "string", "maxLength": 100}, "asked": {"type": "string", "enum": ["yes", "no"]}}}},
+    "clashes": {"type": "array", "maxItems": 2, "items": {"type": "string", "maxLength": 240}}}}
+
+
+def faults(ask, request, draft, facts, names, pictures=False):
+    """What does not hold in a prompt. `ask(system, user, schema)` is one writer call in a fresh context that replies in JSON.
+    With `pictures` the draft may speak of people only the pictures show."""
+    verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + f"\n\n# Prompt\n{draft}", _VERDICT), ("facts",)) or {}
+    said = " ".join(draft.lower().split())
+    return ([f'the prompt does not say "{lost}": introduce them as "{_called(name, source)}", in the sentence that says who they are, not as a thing or a sign in the scene'
+             for name, source in names if (lost := next((part for part in (name, source) if " ".join(part.lower().split()) not in said), ""))]
+            + [f'"{facts[line["number"] - 1]}" is ' + ("missing" if line["state"] == "missing" else f'not what the prompt shows: "{line.get("draft", "")}"')
+               for line in verdict.get("facts", []) if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(facts)]
+            + [f'{person.get("who")} is not in the request: take them out' for person in verdict.get("people", []) if person.get("asked") == "no" and not pictures]
+            + _texts(verdict.get("clashes", [])))

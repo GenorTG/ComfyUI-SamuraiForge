@@ -922,7 +922,7 @@ MERGED = {"H3_FORMAT": "format", "H3_REFERENCES": "references", "REFERENCES_MANA
           "PROMPT_INSPECT": None, "H3_SAMPLING_SETTINGS": "sampling", "H3_UPSCALE_SETTINGS": "upscale", "H3_PARTS": "parts",
           "H3_CONTINUITY": "continuity", "H3_SEQUENCE": "run", "PERFORMANCE": "performance", "H3_SPEEDUP": "speedup"}
 WRITER_SETTINGS = ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path", "writer_preset", "style_prefix",
-                   "max_tokens", "temperature", "top_p", "top_k", "repetition_penalty", "presence_penalty", "thinking", "checks", "retries",
+                   "max_tokens", "creativity", "thinking", "checks", "retries",
                    "length_words", "thinking_tokens")
 # wires into a merged node that the Director has a socket for
 DIRECTOR_SOCKETS = {("H3_REFERENCES", "first_frame"): "first_frame", ("H3_REFERENCES", "last_frame"): "last_frame",

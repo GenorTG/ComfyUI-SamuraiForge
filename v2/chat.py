@@ -23,12 +23,12 @@ import torch
 from aiohttp import web
 from server import PromptServer
 
-from .. import data_store
+from .. import data_store, sampling
 from ..console import say
 from . import api_profiles, h3_runs
 from .browser import _resolve
 from .prompting import API_FIELDS, _services, _writer_choice, template_for, template_rules
-from .writer_presets import DIR
+from .krea_presets import DIR
 
 GUIDE = DIR / "chat_guide.md"
 # keeps to the actions and to what the pictures show far better than the writer's default does
@@ -185,8 +185,7 @@ class Engine:
                     model_name=config.get("gguf_model", "auto"), quantization=config.get("quantization", "auto"), context_size=CONTEXT,
                     gpu_layers=config.get("gpu_layers", -1), batch_size=config.get("batch_size", 2048), ubatch_size=config.get("ubatch_size", 512),
                     kv_cache_type=config.get("kv_cache_type", "f16"), offload_kqv=config.get("offload_kqv", True), swa_full=config.get("swa_full", False),
-                    flash_attn=config.get("flash_attn", "auto"), max_tokens=512, temperature=.7, top_p=.9, top_k=30, min_p=.04, num_beams=1,
-                    repetition_penalty=1.05, presence_penalty=0, image=blank, image2=None, image3=None, video=None, frame_count=1, seed=0, clip=None,
+                    flash_attn=config.get("flash_attn", "auto"), max_tokens=512, creativity="normal", num_beams=1, image=blank, image2=None, image3=None, video=None, frame_count=1, seed=0, clip=None,
                     local_model_path=config.get("local_model_path", ""), mmproj_path=config.get("mmproj_path", ""), disable_thinking=True,
                     auto_retry=False, converse=lambda turn: self._serve(turn, jobs, model))
         except Exception as error:  # noqa: BLE001 - whatever stopped the model is the answer the page shows
@@ -235,13 +234,14 @@ class Engine:
         limit = int(options.get("max_tokens", 3072))
         thinking = bool(options.get("thinking"))
         messages = fitted(job.messages, llm.n_ctx() - limit - 256)
-        kwargs = {"max_tokens": limit, "temperature": float(options.get("temperature", .7)), "top_p": .9, "top_k": 30, "min_p": .04,
-                  "repeat_penalty": 1.05, "stream": True}
+        kwargs = {"max_tokens": limit, "stream": True}
         # a decision of the guided work: the reply is held to its JSON form while it is written, and nothing is reasoned first
         if isinstance(options.get("schema"), dict):
             from llama_cpp import LlamaGrammar
             kwargs["grammar"] = LlamaGrammar.from_json_schema(json.dumps(options["schema"]))
             thinking = False
+        # the guided work asks for its decisions cold
+        kwargs.update(sampling.llama(llm.model_path, thinking, "low" if float(options.get("temperature", .7)) < .6 else "normal"))
         if turn.chat_template:
             prompt = _services().render_jinja_template([messages], chat_template=turn.chat_template, add_generation_prompt=True,
                                                        bos_token="", eos_token="", enable_thinking=thinking)[0][0]

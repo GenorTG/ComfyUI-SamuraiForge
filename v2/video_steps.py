@@ -104,16 +104,16 @@ def _action_problem(found, speech):
 
 def plan(ask, request, mode, orientation, seconds, speech, references, pictures, explicit=False):
     """The notes of one clip as text for the writer that writes its prompt, and the notes themselves.
-    `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; `references` is what is known of the reference material, as text;
+    `ask(system, user, pictures, max_tokens, retry, schema=None)` is one writer call; `references` is what is known of the reference material, as text;
     `pictures` are the first and last frames of the modes that have them. An `explicit` clip is planned from the lorebook entries it needs. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
     speech = [line.strip(' "\u201c\u201d') for line in speech]
 
-    def step(name, question, fields, problem, temperature, shown=()):
+    def step(name, question, fields, problem, shown=()):
         user = (f"# Request\n{request}\n\n" + (f"# Reference material\n{references}\n\n" if references else "") + (f"# Position reference\n{reference}\n\n" if reference else "")
                 + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items()) + f"# Step\n{question}")
         for attempt in range(3):
-            found = agentic._json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, SCHEMAS.get(name) or agentic.SCHEMAS[name]), fields)
+            found = agentic._json(ask(SYSTEM, user, list(shown), 700, attempt, SCHEMAS.get(name) or agentic.SCHEMAS[name]), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found
@@ -122,21 +122,21 @@ def plan(ask, request, mode, orientation, seconds, speech, references, pictures,
         raise ValueError(f"the {name} step: {wrong}")
 
     if explicit:
-        step("reference", agentic.PICK + agentic.INDEX, ("entries", "eyes"), lambda found: agentic.pick_problem(found, request), .2)
+        step("reference", agentic.PICK + agentic.INDEX, ("entries", "eyes"), lambda found: agentic.pick_problem(found, request))
         picked, eyes = agentic.picked_entries(notes.pop("reference"), request)
         reference = agentic.reference_text(picked, orientation, eyes) + (f"\nThe camera is {eyes}'s eyes." if eyes else "")
     if mode in WHICH and pictures:
         needed = {"i2va": ("starts",), "l2va": ("ends",), "fl2va": ("starts", "ends")}[mode]
-        step("ends", ENDS.format(which=WHICH[mode]), ("starts", "ends"), lambda found: _filled(found, needed), .2, pictures)
-    step("subject", SUBJECT + (agentic.NAKED if explicit else ""), ("main", "people", "things"), _subject_problem, .2)
-    step("camera", CAMERA.format(orientation=orientation), ("shot", "side", "height", "move", "layout"), lambda found: _filled(found, ("shot", "side", "height", "move", "layout")), .3)
+        step("ends", ENDS.format(which=WHICH[mode]), ("starts", "ends"), lambda found: _filled(found, needed), pictures)
+    step("subject", SUBJECT + (agentic.NAKED if explicit else ""), ("main", "people", "things"), _subject_problem)
+    step("camera", CAMERA.format(orientation=orientation), ("shot", "side", "height", "move", "layout"), lambda found: _filled(found, ("shot", "side", "height", "move", "layout")))
     ends = " It is the given last picture, so the beats have to lead there." if notes.get("ends", {}).get("ends", "").strip() else ""
-    step("action", ACTION.format(count=beat_count(seconds), seconds=seconds, ends=ends), ("beats", "last"), lambda found: _action_problem(found, speech), .4)
+    step("action", ACTION.format(count=beat_count(seconds), seconds=seconds, ends=ends), ("beats", "last"), lambda found: _action_problem(found, speech))
     # only the request's own lines are spoken
     for beat in notes["action"]["beats"]:
         said = _plain(beat.get("says", ""))
         beat["says"] = " ".join(line for line in speech if _plain(line) and _plain(line) in said)
-    step("scene", SCENE, ("place", "light", "moving"), lambda found: _filled(found, ("place", "light")), .4)
+    step("scene", SCENE, ("place", "light", "moving"), lambda found: _filled(found, ("place", "light")))
     return written(notes, orientation, seconds) + (f"\nPosition reference: {reference}" if reference else ""), notes
 
 

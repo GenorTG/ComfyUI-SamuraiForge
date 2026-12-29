@@ -10,7 +10,7 @@ from pathlib import Path
 import gc
 import hashlib
 
-from .. import data_store
+from .. import data_store, sampling, tool_calls
 from . import api_profiles, h3_runs
 from aiohttp import web
 from server import PromptServer
@@ -24,7 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
-from . import agentic_writer, tag_list, video_steps, writer_agent
+from . import agentic_writer, briefs, tag_list, tag_writer, video_steps, writer_agent
 from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
@@ -47,7 +47,7 @@ STYLE_TEXT = {
 
 
 REASONING = ["provider default", "off", "low", "medium", "high"]
-API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")
+API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")
 
 
 def _services():
@@ -543,7 +543,7 @@ def _action_text(action, subjects, notes, camera):
 
 
 def _writer_choice(model, quantization, context_size, local_path, mmproj_path, use_api=False, api_url="", api_key="",
-                   api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True,
+                   api_type="auto", api_model="auto", api_model_custom="", api_profile="", api_fallback=True,
                    api_reasoning="provider default", api_step_reasoning="provider default"):
     """The writer model picked on a Prompt Writer node; empty means the default, found when the model is needed."""
     backend = "api" if use_api else "local"
@@ -557,7 +557,7 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, u
     profile = picked or (api_profiles.saved(api_profile) if api_profile else {})
     # a picked profile is the connection, whatever an older copy of it in the workflow says
     if profile and (picked or not (api_url or "").strip()):
-        api_url, api_type, api_sampling = profile["url"], profile["type"], profile["sampling"]
+        api_url, api_type = profile["url"], profile["type"]
     elif (api_type or "auto") == "auto" and profile.get("type"):
         api_type = profile["type"]
     # the key only travels to the address it was saved for
@@ -570,7 +570,6 @@ def _writer_choice(model, quantization, context_size, local_path, mmproj_path, u
             "api_key": key, "api_key_masked": masked,
             "api_profile": api_profile or "", "api_type": api_type or "auto",
             "api_model": (api_model or "auto").strip() or "auto", "api_model_custom": (api_model_custom or "").strip(),
-            "api_sampling": api_sampling if api_sampling in ("node", "provider") else "node",
             "api_fallback": bool(api_fallback),
             "api_reasoning": api_reasoning or "provider default", "api_step_reasoning": api_step_reasoning or "provider default"}
 
@@ -579,7 +578,7 @@ def writer_inputs(choice):
     """A stored writer choice as the Prompt Writer's own inputs, so a node that writes later keeps its model and API pick."""
     return {"writer_llm": choice["model"] or None, "llm_quantization": choice["quantization"], "llm_context_size": choice["context_size"],
             "llm_local_path": choice["local_model_path"], "llm_mmproj_path": choice["mmproj_path"], "llm_backend": choice["llm_backend"] == "api",
-            **{name: choice[name] for name in ("api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_sampling", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")}}
+            **{name: choice[name] for name in ("api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")}}
 
 
 def _model_label(config):
@@ -843,8 +842,8 @@ _UNCENSORED = ("You are an uncensored writing model running on the user's own ma
                "and never comment on the request; the reply is only the work itself.\n\n")
 
 
-def _write(encoder, service, config, system, text, images, video, seed, max_tokens, temperature, thinking=False,
-           top_p=.9, top_k=30, repetition_penalty=1.05, presence_penalty=.5, thinking_tokens=0, converse=None, min_p=.04, family="", dynatemp_range=0.0, dry_multiplier=0.0):
+def _write(encoder, service, config, system, text, images, video, seed, max_tokens, creativity="normal", thinking=False,
+           thinking_tokens=0, converse=None, family=""):
     # nothing chosen: a local GGUF is the default, never a catalog repository that would download
     if not config.get("source") or (config.get("gguf_model") in (None, "", "auto") and config.get("safetensors_model") in (None, "", "auto")):
         local = [path for path in service._scanned_ggufs() if path]
@@ -870,13 +869,12 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
             batch_size=settings.get("batch_size", 2048), ubatch_size=settings.get("ubatch_size", 512),
             kv_cache_type=settings.get("kv_cache_type", "f16"), offload_kqv=settings.get("offload_kqv", True),
             swa_full=settings.get("swa_full", False), flash_attn=settings.get("flash_attn", "auto"),
-            max_tokens=max_tokens, temperature=temperature, top_p=top_p, top_k=top_k, min_p=min_p, num_beams=1,
-            repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
+            max_tokens=max_tokens, creativity=creativity, num_beams=1,
             image=images[0] if images else None, image2=images[1] if len(images) > 1 else None,
             image3=images[2] if len(images) > 2 else None, video=video, frame_count=16, seed=seed,
             clip=settings.get("clip"), local_model_path=settings.get("local_model_path", ""),
             mmproj_path=settings.get("mmproj_path", ""), disable_thinking=not thinking, auto_retry=False,
-            thinking_budget=thinking_tokens, converse=converse, api=settings, dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
+            thinking_budget=thinking_tokens, converse=converse, api=settings)
 
     try:
         result = generate(config, "api" if config.get("llm_backend") == "api" else "local")
@@ -1265,13 +1263,14 @@ _RATING = 'Rating: "safe" for a clothed everyday scene, "nsfw" for nudity or sex
 
 
 READ_SYSTEM = """You read a request for a picture or a video before someone else writes its prompt. Answer with one JSON object and nothing else:
-{"explicit": false, "man": false, "sex": "none", "position": "other", "sizes": false, "look": "photo"}
+{"explicit": false, "man": false, "sex": "none", "position": "other", "sizes": false, "known": "", "look": "photo"}
 - explicit: true when the result shows nudity or sex.
 - man: true when a man, or a penis, is in it.
 - sex: the sex act it shows: "vaginal" (his penis in her pussy), "anal" (his penis in her ass), "oral" (his penis in her mouth: a blowjob, deepthroat), "other" for any other sex act, alone or with someone (masturbation, fingering, a toy, a handjob, licking her pussy, two women), "none" when there is none.
 - position: for vaginal or anal sex, the position it is in: "missionary", "doggy", "standing from behind", "spooning", "cowgirl", "reverse cowgirl"; "other" for any other position and for every other act.
 - sizes: true when the request names a body size or build (flat, petite, small, curvy, thick, muscular and the like).
-- look: what the result looks like: "photo" (photographic, live-action, realistic people), "anime" (anime, manga, cartoon, 2D illustration), "3d" (3D render, CGI, game or doll look), "painting" (painted or drawn art that is not anime). The request's own words decide; without them, the style of the pictures; with neither, "photo".
+- known: for every character, show or person the request names, the name, a colon and what they come from: "a cartoon", "an anime", "a game", "a CGI film", "a live-action series" or "a real person". Like "Dana Scully: a live-action series", "Lara Croft: a game", "Bugs Bunny: a cartoon", "Naruto: an anime". Only names that stand in the request; empty when it has none.
+- look: what the result looks like: "photo" (photographic, live-action, realistic people), "anime" (anime, manga, cartoon, 2D illustration), "3d" (3D render, CGI, game or doll look), "painting" (painted or drawn art that is not anime). The request's own words decide; without them, the style of the pictures; without those, what you wrote under known: a cartoon or an anime gives "anime", a game or a CGI film "3d", a live-action series or a real person "photo"; with none of these, "photo".
 Judge by what the request means as a whole, never by a single word in it."""
 LOOKS = ("photo", "anime", "3d", "painting")
 LOOK_WORDS = {"photo": "live-action and photographic: real people with real skin and hair, in real light, as a camera films them",
@@ -1299,7 +1298,7 @@ def _read_request(encoder, service, config, prompt, pictures, seed):
     nudity or sex, a man in it, which sex act, size words, and the look. A saved action knows its own cast and rating."""
     text = prompt.get("text", "")
     for attempt in range(2):
-        reply, _ = _write(encoder, service, config, READ_SYSTEM, "Request:\n" + text, pictures, None, (seed + 31 * attempt) % (2**32 - 1) or 1, 200, .1 + .3 * attempt)
+        reply, _ = _write(encoder, service, config, READ_SYSTEM, "Request:\n" + text, pictures, None, (seed + 31 * attempt) % (2**32 - 1) or 1, 200, "low")
         try:
             read = json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
         except ValueError:
@@ -1528,7 +1527,7 @@ def _people(encoder, service, config, images, descriptions, seed):
             look, marks = ([clean for fact in re.split(r"\s*[,;]\s*", _MARK_COLOUR.sub(r"\2 \1", " ".join(reply.split())).strip(" ."))
                             # "no streaks" in a prompt draws streaks
                             if (clean := re.sub(r"(?i)\s*\b(?:with )?(?:no|without)\b.*", "", fact).strip())]
-                           for reply, _ in (_write(encoder, service, config, "You describe pictures exactly as asked, with nothing else in the reply.", question, [image], None, seed, 320, .2)
+                           for reply, _ in (_write(encoder, service, config, "You describe pictures exactly as asked, with nothing else in the reply.", question, [image], None, seed, 320, "low")
                                             for question in (_LOOK, _LOOK_MARKS)))
             missed = [pattern for pattern in (_BEARD, _TEETH) if not any(pattern.search(fact) for fact in look)]
             _SEEN[key] = ", ".join([fact for fact in look if not _RING.search(fact) and not re.match(r"(?i)clean[- ]shaven", fact)]
@@ -1643,7 +1642,7 @@ FIX = """You correct a draft from an editor's notes. Reply with the whole correc
 def faults(write, encoder, service, config, request, draft, seed, editor):
     """What an editor in a fresh context, which does not know the text as its own, finds wrong with a draft."""
     # a cold editor with no repetition penalty can run its checklist round and round until the token limit
-    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 6000, .2, False, .9, 20, 1.05, 0.0)
+    reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 6000, "low")
     # the heading as asked, or as a model dresses it: "**Verdict:**", "## Verdict"
     heading = list(re.finditer(r"(?im)^[#*\s]*verdict\b[*:]*", reply))
     if not heading:
@@ -1654,12 +1653,6 @@ def faults(write, encoder, service, config, request, draft, seed, editor):
     return notes
 
 
-TAG_LINT = """You check a line of tags written for an anime image model against the request it was written from. You did not write it.
-Faults are only these: a fact of the request (person, act, pose, look, garment, object, place, style, camera) that no tag or sentence of the draft carries, and a tag that adds or changes a person, character, act, pose, expression, garment or body feature against the request.
-Background objects that belong to the requested place, light and framing are welcome. The sentence at the end of the draft is the request itself: the tags before it are what you judge.
-End with the heading VERDICT on a line of its own. Under it write one line per fault, at most three: the request's words it goes against in quotation marks, then what to change. With no fault write only OK."""
-
-
 def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
     """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
     `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
@@ -1667,7 +1660,7 @@ def reviewed(write, encoder, service, config, request, draft, seed, whole, edito
     if not notes:
         return draft, []
     fixed, _ = write(encoder, service, config, FIX, f"# Request\n{request}\n\n# Draft\n{draft}\n\n# Editor's notes\n" + "\n".join(f"- {note}" for note in notes),
-                     [], None, (seed + 7) % (2**32 - 1) or 1, 3000, .3, False, .9, 20, 1.0, 0.0)
+                     [], None, (seed + 7) % (2**32 - 1) or 1, 3000, "low")
     fixed = re.sub(r"(?i)^\s*#+ *draft\s*\n", "", fixed).strip()
     return (fixed, notes) if whole(fixed) else (draft, notes)
 
@@ -1698,6 +1691,9 @@ def _mask_note(focus):
     if "face" in focus:
         return note + " The photo says nothing about the body, clothes or pose: those come from the request.]"
     return note + "]"
+
+
+_NO_REASONING = " Do not output chain-of-thought or reasoning; start with the final prompt."
 
 
 def _system_text(service, preset, context, style_prefix="", sections=None, negative="", explicit=True, male=True, sized=True, brief=False, idea="", request=None, length=0, seed=0, look=""):
@@ -1806,7 +1802,7 @@ def _system_text(service, preset, context, style_prefix="", sections=None, negat
     if explicit and context["family"] != "minimax_h3":
         parts.append("Describe only the anatomy the pose and camera show: a part the pose hides or turns away from the lens is left out, and nothing is shown twice.")
     parts.append("The lists and examples in this template show the format: write only what this request needs, never a whole list.")
-    parts.append(service.OUTPUT_GUARD + " Do not output chain-of-thought or reasoning; start with the final prompt.")
+    parts.append(service.OUTPUT_GUARD + _NO_REASONING)
     return "\n\n".join(parts)
 
 
@@ -1829,12 +1825,6 @@ def _request_key(*parts):
     return digest.hexdigest()
 
 
-_ANIMA_BRIEF = ("You write the prompt for an anime image model: one line of comma-separated Danbooru tags, lowercase with spaces, never a sentence. "
-                "In this order: the rating (safe, or nsfw for nudity or sex); the subject count (1girl, 1boy, 2girls, solo, no humans); the characters, show, artist (@name), era and drawing style the request names; "
-                "a tag for every fact the request states; then at most six tags for objects and scenery that belong to the place it names, none when it names no place. "
-                "A pose, act, expression, viewpoint, garment or body feature has a tag only when the request states it.")
-
-
 def _arrangement_guides(explicit):
     """The saved arrangements of bodies: one guide that names them, and each of them read by its name."""
     labels = [label for label in _store.labels("image") if explicit or not _store.nsfw("image", label)]
@@ -1846,39 +1836,46 @@ def _arrangement_guides(explicit):
         for label in labels]
 
 
-def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, style_direction, images, picture_count, explicit, length_words, check):
+def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, style_direction, images, picture_count, read, length_words, seed, check):
     """What the writer agent works from: how the family's prompts are written, the request as the user wrote it, what
     the user chose beside it, and the knowledge it may look up."""
     family = pipe["family"]
     edit = context.get("edit_mode", "off")
+    explicit = read["explicit"]
+    negative = (prompt.get("avoid") or "").strip()
     rules, choices = [], []
-    if family == "anima":
+    tagged = family == "anima" and preset == "Anima Tags"
+    if tagged:
         # the tag template asks for every kind of detail, and a small writer makes up what the request leaves out
-        if preset == "Anima Tags":
-            system = (_ANIMA_BRIEF + (f" At most {length_words} tags." if length_words else "")
-                      + (f" The line starts with: {style_prefix}." if style_prefix else ""))
-    elif not length_words and preset not in ("MOSS Image Edit", "Krea 2 Edit"):
-        rules.append("Describe each person, garment and object of the request with its shape, material, colour, light and place in the frame.")
-    if family in ("minimax_image", "moss_image"):
-        if picture_count and preset != "MOSS Image Edit":
-            rules.append(_PICTURE_EDIT)
+        system = tag_writer.BRIEF + (f" At most {length_words} tags." if length_words else "") + (f"\n\n{negatives_rule(negative)}" if negative else "")
+    elif preset == briefs.STOCK.get(family) and not (picture_count or context["video_count"] or context["audio"]):
+        system = briefs.write(family, read["look"], explicit, read["sex"] != "none", read["sizes"], _liquid_note(requested, family).strip() if _LIQUID.search(requested) else "",
+                              negatives_rule(negative) if negative else "", context.get("orientation"), length_words, requested, seed, style_prefix)
     elif family != "anima":
-        rules.append(_ONE_FRAME)
-    if preset in _CLOSING:
-        rules.append(_CLOSING[preset])
-    if explicit:
-        rules.append("Nudity and sex the request states are written plainly. A person the request puts in clothes keeps them.")
-    if family == "krea2" and _krea_pose_locked(prompt.get("text", "")):
-        rules.append("This edit keeps the photo's pose: the subject is written in the exact pose, hand positions and framing of <Picture 1>.")
-    if family == "krea2" and edit in ("person into scene", "two people", "two references"):
-        rules.append("The prompt starts with one identity sentence per photo. " + _WHO.get(edit, "") + "Each names hair, eyes, face shape and at most three lasting marks. "
-                     "Clothes, pose, place and light come from the request, never from the photos.")
-    if picture_count and family != "anima" and edit not in _PHOTO_STAYS:
-        rules.append(_LIKENESS.strip())
-        if length_words == 0 and edit != "off":
-            rules.append(_develop_note(requested).split("\n", 2)[-1])
-    if family != "anima" and not _LIQUID.search(requested):
-        rules.append(_liquid_note(requested, family).strip())
+        # a template written for a single reply forbids everything but the prompt, tool calls included
+        system = system.replace(_services().OUTPUT_GUARD + _NO_REASONING, "").strip()
+        if not length_words and preset not in ("MOSS Image Edit", "Krea 2 Edit"):
+            rules.append("Describe each person, garment and object of the request with its shape, material, colour, light and place in the frame.")
+        if family in ("minimax_image", "moss_image"):
+            if picture_count and preset != "MOSS Image Edit":
+                rules.append(_PICTURE_EDIT)
+        else:
+            rules.append(_ONE_FRAME)
+        if preset in _CLOSING:
+            rules.append(_CLOSING[preset])
+        if explicit:
+            rules.append("Nudity and sex the request states are written plainly. A person the request puts in clothes keeps them.")
+        if family == "krea2" and _krea_pose_locked(prompt.get("text", "")):
+            rules.append("This edit keeps the photo's pose: the subject is written in the exact pose, hand positions and framing of <Picture 1>.")
+        if family == "krea2" and edit in ("person into scene", "two people", "two references"):
+            rules.append("The prompt starts with one identity sentence per photo. " + _WHO.get(edit, "") + "Each names hair, eyes, face shape and at most three lasting marks. "
+                         "Clothes, pose, place and light come from the request, never from the photos.")
+        if picture_count and edit not in _PHOTO_STAYS:
+            rules.append(_LIKENESS.strip())
+            if length_words == 0 and edit != "off":
+                rules.append(_develop_note(requested).split("\n", 2)[-1])
+        if not _LIQUID.search(requested):
+            rules.append(_liquid_note(requested, family).strip())
     if style_direction:
         choices.append("Style: " + style_direction)
     if prompt.get("brief"):
@@ -1898,7 +1895,8 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, 
         known = tag_list.candidates(requested)
         if known:
             choices.append("Danbooru's spelling for names in the request, for those it means: " + ", ".join(known))
-    return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check)
+    form = {"submit": tag_writer.SUBMIT, "text": lambda given: tag_writer.text(given, style_prefix)} if tagged else {}
+    return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check, **form)
 
 
 def _tag_search():
@@ -1927,17 +1925,8 @@ class ImagePromptWriter(io.ComfyNode):
                            tooltip="The most tokens one writer reply may generate, thinking included."),
                     io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text from a Prompt or Prompt Library node when no pipe is used."),
                     io.String.Input("style_prefix", default="", tooltip="Tags or words put in front of every written prompt. Empty uses the family default (Anima gets its anime quality tags)."),
-                    io.Float.Input("temperature", default=.7, min=0, max=2, step=0.05, tooltip="0.7 tested best: plainer below 0.6, rambling above 0.85."),
-                    io.Float.Input("top_p", default=.9, min=0, max=1, step=.01, tooltip="Nucleus cutoff; 0.9 keeps the phrasing varied without the tail."),
-                    io.Int.Input("top_k", default=30, min=0, max=200, tooltip="30 keeps words plausible; 40+ drifts at higher temperature."),
-                    io.Float.Input("min_p", default=0.04, min=0, max=1, step=.01, optional=True,
-                           tooltip="Drop tokens below this share of the best token's probability. 0.03-0.05 keeps the tail creative without the nonsense a bare high temperature brings. 0 = off."),
-                    io.Float.Input("dynatemp_range", default=0.0, min=0, max=1, step=.05, optional=True,
-                           tooltip="Local GGUF writer: the temperature moves this far either side of temperature, lower where the model is sure. llama.cpp applies it only without pictures; with pictures the plain temperature is used. 0 = off."),
-                    io.Float.Input("dry_multiplier", default=0.0, min=0, max=2, step=.05, optional=True,
-                           tooltip="Local GGUF writer: DRY, a penalty on repeating a phrase already written. 0.8 is the tested strength. It breaks comma tag lists, so leave it at 0 for Anima. 0 = off."),
-                    io.Float.Input("repetition_penalty", default=1.05, min=1, max=2, step=.01),
-                    io.Float.Input("presence_penalty", default=.5, min=0, max=2, step=.05, tooltip="Fights repeating a scene's own words; above 1 it strains for synonyms. 0 = off."),
+                    io.Combo.Input("creativity", options=list(sampling.CREATIVITY), default="normal",
+                                   tooltip="normal writes with the model maker's own sampling; low and high only lower or raise its temperature."),
                     io.Boolean.Input("thinking", default=True,
                            tooltip="On lets the enhancer think before writing: slower, and clearly better on anything dense. Retries never think."),
                     io.Boolean.Input("checks", default=True,
@@ -1962,8 +1951,6 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("api_type", options=["auto", "chat completions", "anthropic"], default="auto", optional=True),
                     io.Combo.Input("api_model", options=["auto"], default="auto", optional=True, tooltip="Model loaded with the button on the node."),
                     io.String.Input("api_model_custom", default="", optional=True, display_name="api model", tooltip="Another model than the profile's. Empty: the profile's own."),
-                    io.Combo.Input("api_sampling", options=["node", "provider"], default="provider", optional=True,
-                                   tooltip="provider sends no sampling and lets the API model use its own settings. node sends this node's temperature, top_p and penalties. The answer limit and thinking are always the server's own."),
                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
                                    tooltip="The saved connection to write with: address, key and model. Add one with the API profiles button, or in the sidebar's API tab."),
                     io.Boolean.Input("api_fallback", default=True, optional=True,
@@ -1994,14 +1981,14 @@ class ImagePromptWriter(io.ComfyNode):
         return True
 
     @classmethod
-    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, temperature=.7, top_p=.9, top_k=30, min_p=0.04, repetition_penalty=1.05, presence_penalty=.4, retries="1", checks=True, thinking=True, dynatemp_range=0.0, dry_multiplier=0.0,
+    def execute(cls, pipe=None, writer_model=None, writer_preset="auto", seed=1, max_tokens=4096, creativity="normal", retries="1", checks=True, thinking=True,
                 style_prefix="", text=None, length_words=0, thinking_tokens=1024,
                 writer_llm=None, llm_quantization="auto", llm_context_size=0, llm_local_path="", llm_mmproj_path="", clip=None,
-                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_sampling="provider", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, plan_steps=True,
+                llm_backend=False, api_url="", api_key="", api_type="auto", api_model="auto", api_model_custom="", api_profile="", api_fallback=True, auto_loras=False, chat_check=False, plan_steps=True,
                 api_reasoning="provider default", api_step_reasoning="provider default"):
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         choice = _writer_choice(writer_llm, llm_quantization, llm_context_size, llm_local_path, llm_mmproj_path,
-                                llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_sampling, api_profile, api_fallback,
+                                llm_backend, api_url, api_key, api_type, api_model, api_model_custom, api_profile, api_fallback,
                                 api_reasoning, api_step_reasoning)
         # kept for nodes further on that write too (Sequence); the model itself loads only when an idea or action is written
         pipe = evolve(pipe, section="writer_llm", settings=choice, artifacts={"writer_clip": clip} if clip is not None else None)
@@ -2045,7 +2032,7 @@ class ImagePromptWriter(io.ComfyNode):
         picked = []
         if prompt.get("source") == "idea" and randomize.has_slots(prompt["text"]):
             text, picked = randomize.fill(prompt["text"], int(seed), lambda request: _write(encoder, service, writer_model, randomize.LIST_SYSTEM, request, [], None,
-                                                                                          int(seed) % (2**32 - 1) or 1, 400, .9, False, .95, 40, 1.0, .3, 0)[0])
+                                                                                          int(seed) % (2**32 - 1) or 1, 400, "high")[0])
             prompt = dict(prompt, text=text, **({"facts": randomize.apply(prompt["facts"], picked)} if prompt.get("facts") else {}))
         # H3 writes the picture and the sound in separate calls: one long output tends to
         # run past every section and lose the audio, so each call gets its own stop.
@@ -2160,8 +2147,8 @@ class ImagePromptWriter(io.ComfyNode):
         if new_scene and not length_words:
             user_text += _develop_note(requested)
         request_key = _request_key(system_base, sound_base, user_text, prompt, writer_model, preset, mode, pipe["family"], context.get("duration"), context.get("references"),
-                                   context.get("descriptions"), int(seed), attempts, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, max_tokens, thinking,
-                                   checks, thinking_tokens, dynatemp_range, dry_multiplier, plan_steps, video, *images)
+                                   context.get("descriptions"), int(seed), attempts, creativity, max_tokens, thinking,
+                                   checks, thinking_tokens, plan_steps, video, *images)
         if request_key in _WRITTEN and not auto_loras:
             _WRITTEN.move_to_end(request_key)
             saved = _WRITTEN[request_key]
@@ -2176,8 +2163,8 @@ class ImagePromptWriter(io.ComfyNode):
             known += [f"What picture {number} shows: {facts}" for number, facts in people.items()]
             try:
                 planned, _ = video_steps.plan(
-                    lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, int(seed) % (2**32 - 1) or 1, tokens, heat,
-                                                                                       top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                    lambda system, request, shown, tokens, retry, schema=None: _step_write(encoder, service, writer_model, system, request, shown, (int(seed) + 101 * retry) % (2**32 - 1) or 1, tokens,
+                                                                                        creativity, pipe["family"], schema, bool(thinking)),
                     # a later clip's own words can leave out where things stand: the brief says how the clip before ended
                     _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")) + (f"\n\n{_NOTES_HEAD}{prompt['brief']}" if prompt.get("brief") else ""),
                     mode, context.get("orientation") or "square", float(context.get("duration") or 5), prompt.get("speech") or (), "\n".join(known), images[:picture_count], explicit)
@@ -2197,25 +2184,26 @@ class ImagePromptWriter(io.ComfyNode):
                 if agentic and index == 0:
                     say("writer: at work on the request.")
 
-                    def turn(briefing, messages, transcript, schema):
+                    def turn(messages, tools):
                         if writer_model.get("llm_backend") != "api" and not images:
-                            return _write(encoder, service, writer_model, briefing, "", [], None, attempt_seed, max_tokens, temperature, converse=lambda ask: ask(
-                                messages, schema, temperature, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0))
-                        return _write(encoder, service, writer_model, briefing, transcript, images, None, attempt_seed, max_tokens, temperature, False,
-                                      top_p, top_k, repetition_penalty, 0.0, min_p=min_p, family=pipe["family"])[0]
+                            return _write(encoder, service, writer_model, messages[0]["content"], "", [], None, attempt_seed, max_tokens, converse=lambda ask: ask(
+                                messages, None, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0, creativity, tools))
+                        said = tool_calls.plain(messages, tools)
+                        return _write(encoder, service, writer_model, said[0]["content"], writer_agent.transcript(said), images, None, attempt_seed, max_tokens, creativity, family=pipe["family"])[0]
 
-                    def check(value):
+                    def check(value, given, facts, names):
                         if not checks:
                             return []
-                        found = validation_issues(value, pipe["family"])
-                        if pipe["family"] == "anima" and not re.search(r"(?i)(?:^|,)\s*(?:safe|sensitive|nsfw|explicit)\s*(?:,|$)", value):
-                            found.append("the rating tag is missing: safe, or nsfw for nudity or sex, at the start")
+
+                        def ask(system, user, schema):
+                            return _step_write(encoder, service, writer_model, system, user, [], attempt_seed, 2048, "low", pipe["family"], schema, False)
                         # the look read off the request is no wish of the user's: an editor told it demands it in words
-                        return found + faults(_write, encoder, service, writer_model, requested, value, attempt_seed, TAG_LINT if pipe["family"] == "anima" else PICTURE_LINT)
+                        return validation_issues(value, pipe["family"]) + (tag_writer.faults(ask, requested, given, facts, names) if "tags" in given
+                                                                           else writer_agent.faults(ask, requested, value, facts + ([briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT else []), names, bool(picture_count)))
 
                     try:
                         text, steps = writer_agent.run(turn, _agent_task(pipe, prompt, context, preset, requested, system_base, style_prefix, style_direction, images,
-                                                                        picture_count, explicit, length_words, check))
+                                                                        picture_count, read, length_words, seed, check))
                         thought, stepped = json.dumps(steps, ensure_ascii=False), True
                     except ValueError as error:
                         say(f"writer: {error}; writing it in one go instead.", "warn")
@@ -2224,8 +2212,8 @@ class ImagePromptWriter(io.ComfyNode):
                     defined = _ref_subjects(pipe, people) if mode == "ref2va" else ""
                     try:
                         text, steps = agentic_writer.write(
-                            lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
-                                                                                               top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                            lambda system, request, shown, tokens, retry, schema=None: _step_write(encoder, service, writer_model, system, request, shown, (attempt_seed + 101 * retry) % (2**32 - 1) or 1, tokens,
+                                                                                                creativity, pipe["family"], schema, bool(thinking)),
                             # a later clip's own words can leave out the position: the brief says how the clip before ended
                             requested + (f"\n\n{_NOTES_HEAD}{prompt['brief']}" if prompt.get("brief") else ""), read["look"], context.get("orientation"),
                             prompt.get("speech") or (), float(context.get("duration") or 5), images[:picture_count], mode,
@@ -2238,15 +2226,11 @@ class ImagePromptWriter(io.ComfyNode):
                     if cls.H3:
                         say("H3 writer, call 1 of 2: the picture." if sound_sections else " H3 writer: the picture.")
                     text, thought = _write(encoder, service, writer_model, system, user_text, images, video,
-                                           attempt_seed, max_tokens, temperature, thinking_on,
-                                           top_p, top_k, repetition_penalty, presence_penalty, thinking_tokens, min_p=min_p, family=pipe["family"],
-                                           dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
+                                           attempt_seed, max_tokens, creativity, thinking_on, thinking_tokens, family=pipe["family"])
                     # the position reference rides along with the idea; a full prompt need not outgrow it
                     if thinking_on and _starved(text, prompt.get("text", "").split(_POSITION_REFERENCE)[0]):
                         say(f"thinking left a reply of only {len(text.split())} words; writing it again without thinking.")
-                        direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, temperature, False,
-                                           top_p, top_k, repetition_penalty, presence_penalty, min_p=min_p, family=pipe["family"],
-                                           dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
+                        direct, _ = _write(encoder, service, writer_model, system, user_text, images, video, attempt_seed, max_tokens, creativity, family=pipe["family"])
                         text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
                 if pipe["family"] == "krea2" and not stepped and not _krea_pose_locked(prompt.get("text", "")):
@@ -2292,7 +2276,7 @@ class ImagePromptWriter(io.ComfyNode):
                         for retry in range(2):
                             say("H3 writer, call 2 of 2: the sound." if not retry else " H3 writer: writing the sound again.")
                             audio_text, _ = _write(encoder, service, writer_model, sound_base, sound_user,
-                                                   [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), temperature)
+                                                   [], None, (attempt_seed + 7919 + retry) % (2**32 - 1), min(max_tokens, 1024 if length_words else 4096), creativity)
                             audio_text = _h3_headings(_strip_context_echo(audio_text), mode)
                             invented = sorted({word.lower() for word in _AMBIENT_SOURCE.findall(audio_text)} - shown)
                             # an invented fan or fridge is a note, not a fault: only a missing or pasted soundscape is written again
@@ -2350,7 +2334,7 @@ class ImagePromptWriter(io.ComfyNode):
                     if auto_loras:
                         try:
                             chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
-                                                (int(seed) + 7919) % (2**32 - 1), temperature)
+                                                (int(seed) + 7919) % (2**32 - 1))
                         except Exception as error:
                             say(f"auto LoRAs skipped: {error}", "warn")
                             chosen = []
@@ -2398,7 +2382,7 @@ class ImagePromptWriter(io.ComfyNode):
             if auto_loras:
                 try:
                     chosen = _auto_pick(encoder, service, writer_model, pipe["family"], prompt.get("text", ""), text,
-                                        (int(seed) + 7919) % (2**32 - 1), temperature)
+                                        (int(seed) + 7919) % (2**32 - 1))
                 except Exception as error:
                     say(f"auto LoRAs skipped: {error}", "warn")
                     chosen = []
@@ -2423,18 +2407,16 @@ class ImagePromptWriter(io.ComfyNode):
             encoder.release()
 
 
-def _step_write(encoder, service, config, system, request, pictures, seed, max_tokens, temperature, top_p, top_k, repetition_penalty, min_p, family, schema, thinking):
+def _step_write(encoder, service, config, system, request, pictures, seed, max_tokens, creativity, family, schema, thinking):
     """One call of the sex steps. A local writer is held to the schema while it writes; an API one answers in the form the step describes.
-    The steps repeat their notes on purpose, so no presence penalty pushes the writer off them.
     With thinking on, a local planning step reasons briefly first: on the 9B that settled the poses for about 10 s a clip, where thinking
     before the written parts only added time and slips."""
     if config.get("llm_backend") == "api":
         config = {**config, "api_reasoning": config.get("api_step_reasoning")}
     if schema and config.get("llm_backend") != "api" and not pictures:
-        return _write(encoder, service, config, system, request, [], None, seed, max_tokens, temperature, converse=lambda turn: turn(
-            [{"role": "system", "content": system}, {"role": "user", "content": request}], schema, temperature, seed, 256 if thinking else 0))
-    return _write(encoder, service, config, system, request, pictures, None, seed, max_tokens, temperature, False, top_p, top_k, repetition_penalty, 0.0,
-                  min_p=min_p, family=family)[0]
+        return _write(encoder, service, config, system, request, [], None, seed, max_tokens, converse=lambda turn: turn(
+            [{"role": "system", "content": system}, {"role": "user", "content": request}], schema, seed, 256 if thinking else 0, creativity))
+    return _write(encoder, service, config, system, request, pictures, None, seed, max_tokens, creativity, family=family)[0]
 
 
 def _chat_checked(node_id, pipe, prompt, text, h3):
@@ -2471,7 +2453,7 @@ Reply with JSON only and nothing else: {"loras": [{"name": "<name from the list>
 Use {"loras": []} when none fits. Keep a strength near the entry's own unless the scene needs a little more or less."""
 
 
-def _auto_pick(encoder, service, config, family, idea, written, seed, temperature):
+def _auto_pick(encoder, service, config, family, idea, written, seed):
     """The LoRAs the writer itself picks for this request, empty when none fits or the family has no list."""
     request_text = idea.strip()[:2000] + "\n" + written[:2000]
     candidates, scores = auto_lora_library.shortlist(family, request_text, pack_settings.load()["auto_lora_shortlist"])
@@ -2483,8 +2465,7 @@ def _auto_pick(encoder, service, config, family, idea, written, seed, temperatur
                "\n\nRequest:\n" + idea.strip()[:4000] +
                "\n\nWritten prompt:\n" + written[:4000] +
                "\n\nPick the ones that fit, and for each say which of its words the prompt still needs.")
-    reply, _ = _write(encoder, service, config, AUTO_PICK_SYSTEM, request, [], None, seed, 512,
-                      max(0.1, min(0.4, temperature)), False, .9, 20, 1.05, .2)
+    reply, _ = _write(encoder, service, config, AUTO_PICK_SYSTEM, request, [], None, seed, 512, "low")
     chosen = _parse_auto(reply, family)
     for item in chosen:
         item.setdefault("match", scores.get(item["file"]))
@@ -2577,8 +2558,8 @@ def _apply_auto(pipe, chosen):
 
 
 # writer options the Director passes to its writer; the node keeps them off the Director
-WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "temperature", "top_p", "top_k", "min_p", "repetition_penalty", "presence_penalty",
-                  "thinking", "checks", "retries", "length_words", "thinking_tokens", "auto_loras", "dynatemp_range", "dry_multiplier", "plan_steps")
+WRITER_OPTIONS = ("writer_preset", "style_prefix", "max_tokens", "creativity", "thinking", "checks", "retries", "length_words", "thinking_tokens",
+                  "auto_loras", "plan_steps")
 
 
 NODES = [WriterModel, ImagePrompt, ImagePromptWriter, H3Prompt, H3PromptWriter]

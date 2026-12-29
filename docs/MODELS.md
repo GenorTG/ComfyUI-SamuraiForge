@@ -103,8 +103,8 @@ The picture is `<Picture 1>`, the video guides from frame 0, both at strength 1.
 ## Prompt writer
 
 `source` on the Prompt node: `raw` encodes the text as written, `idea` has the local writer write it, `advanced` builds it
-from subjects, camera and style fields. The default writer is Qwen3.8-9B Distill Heretic Q4 (temperature 0.7, top_p 0.9,
-top_k 30, min_p 0.04, repetition 1.05, presence 0.5, thinking on); see [V2.md](V2.md#prompts) for the rest. The writer
+from subjects, camera and style fields. The default writer is Qwen3.8-9B Distill Heretic Q4 (the maker's own sampling,
+thinking on); see [V2.md](V2.md#prompts) for the rest. The writer
 first reads the request (explicit or not, who is present, the sex act, the look: photo, anime, 3D, …) and writes to that.
 Skin stays dry unless the request asks for wetness. `checks` has a fresh-context pass of the writer re-read the prompt for
 dropped or invented details; `chat_check` adds a look from an API model.

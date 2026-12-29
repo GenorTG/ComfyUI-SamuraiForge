@@ -319,21 +319,20 @@ def randomized(pipe, text, seed, writer_model):
     encoder.resident = {}
     try:
         return randomize.fill(text, seed, lambda request: _write(encoder, service, model, randomize.LIST_SYSTEM, request, [], None, seed % (2**32 - 1) or 1,
-                                                                 400, .9, False, .95, 40, 1.0, .3, 0)[0])
+                                                                 400, "high")[0])
     finally:
         encoder.release()
 
 
 def describe(pipe, image, instruction, seed, writer_model, video=None):
     """One answer of the writer about one picture, such as a character description, or about 16 frames spread over a video."""
-    model, options, service = _writer(pipe, writer_model), pipe["settings"].get("writer_options", {}), _services()
+    model, service = _writer(pipe, writer_model), _services()
     encoder = service.SAMURAI_PromptEnhancer()
     encoder.resident = {}
     try:
         reply, _ = _write(encoder, service, model, "You answer exactly as asked about what you are shown, with nothing else in the reply.", instruction,
                           [] if image is None else [image], video,
-                          seed % (2**32 - 1) or 1, 768, .3, False, options.get("top_p", .95), options.get("top_k", 20),
-                          options.get("repetition_penalty", 1.05), options.get("presence_penalty", .4), 0)
+                          seed % (2**32 - 1) or 1, 768, "low")
     finally:
         encoder.release()
     return " ".join(reply.split()).strip().rstrip(".")
@@ -365,8 +364,7 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
 
     def ask(system, request, pictures, offset, tokens, thinking=False):
         reply, _ = _write(encoder, service, model, system, "\n\n".join(part for part in request if part), pictures, None, (seed + offset) % (2**32 - 1) or 1, tokens,
-                          options.get("temperature", .6), thinking, options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05),
-                          options.get("presence_penalty", .4), options.get("thinking_tokens", 1024))
+                          options.get("creativity", "normal"), thinking, options.get("thinking_tokens", 1024))
         return reply
     try:
         # a plan made without seeing the given frames invents another person and place, and the video leaves the picture at once
@@ -483,8 +481,7 @@ def draft(pipe, part, index, before, writer_model, seed):
     try:
         for attempt in range(2):
             reply, _ = _write(encoder, service, model, CLIP, "\n\n".join(line for line in [*request, wrong] if line), [], None, (seed + 101 * (index + 1) + attempt) % (2**32 - 1) or 1,
-                              1200, options.get("temperature", .6), False, options.get("top_p", .95), options.get("top_k", 20), options.get("repetition_penalty", 1.05),
-                              options.get("presence_penalty", .4), 0)
+                              1200, options.get("creativity", "normal"))
             fields = {name.lower(): text.strip() for name, text in _FIELD.findall(reply) if name.lower() not in ("lines", "shows")}
             if fields.get("camera"):
                 fields["camera"] = without_denials(fields["camera"])

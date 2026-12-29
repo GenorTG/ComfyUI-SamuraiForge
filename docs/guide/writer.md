@@ -16,20 +16,9 @@ The writer is a language model that turns ideas into prompts. It runs on your ma
 
 It downloads on first use, with its vision file. **Add Hugging Face model…** adds any other GGUF or safetensors repo.
 
-## Presets
+## Creativity
 
-A writer preset is a model plus sampling values.
-
-| Preset (9B) | Character |
-| --- | --- |
-| daily | the default: temperature 0.7, thinking |
-| cool | 0.5, cleanest edit instructions |
-| cool + light DRY | steadiest likeness for edits and video |
-| dynamic temperature | most inventive, text only |
-| narrow dynamic temperature | some variety, safe on every template |
-| DRY | less repeated phrasing; not for Anima |
-
-Save your own with **Save writer preset**.
+`creativity` is the only sampling choice: **normal** is the model maker's own sampling, **low** and **high** only lower or raise its temperature.
 
 ## Switches
 

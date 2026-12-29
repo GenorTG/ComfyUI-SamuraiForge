@@ -1,4 +1,4 @@
-"""Named external endpoint connections for the writer: address, key, kind, model and sampling mode.
+"""Named external endpoint connections for the writer: address, key, kind and model.
 
 Profiles live in the Samurai Forge data folder under `models/`, so they travel between machines. The key is stored
 encrypted (Fernet) with a secret that sits beside the profiles and is never sent back to the page. A workflow only names
@@ -24,7 +24,6 @@ STORE = data_store.path("writer_api_profiles.json")
 SECRET = data_store.path("api_profiles.key")
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env.katannaapi"
 TYPES = ("auto", "chat completions", "anthropic")
-SAMPLING = ("node", "provider")
 # what the model can look at; a server that turns a video down gets still frames all the same
 SEES = ("video", "pictures", "text")
 NONE = "— no profile —"
@@ -106,7 +105,7 @@ def listing():
         # the key never leaves the server: the page only needs to know that one is stored
         profiles[name] = {"url": entry.get("url", ""), "has_key": bool(entry.get("key_enc")),
                           "type": entry.get("type", "auto"), "model": entry.get("model", ""),
-                          "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node", "sees": _sees(entry)}
+                          "sees": _sees(entry)}
     # the env file's key stays on the server too: the page only asks for it to be used
     env = env_defaults()
     env["has_key"] = bool(env.pop("key", ""))
@@ -128,7 +127,6 @@ def save(body, local=False):
     if not url:
         raise ValueError("An endpoint address is required.")
     kind = str(body.get("type") or "auto").strip()
-    sampling = str(body.get("sampling") or "node").strip()
     profiles = _read()
     before = str(body.get("rename_from") or "").strip()
     if name[:60] != before and name[:60] in profiles and "rename_from" in body:
@@ -149,7 +147,7 @@ def save(body, local=False):
         profiles.pop(before, None)
     profiles[name[:60]] = {"url": url, "key_enc": hide(key),
                            "type": kind if kind in TYPES else "auto", "model": str(body.get("model") or "").strip(),
-                           "sampling": sampling if sampling in SAMPLING else "node", "sees": _sees(body if "sees" in body else old)}
+                           "sees": _sees(body if "sees" in body else old)}
     _write(profiles)
     return name[:60]
 
@@ -188,7 +186,7 @@ def _move_key(entry, found):
         found.add(entry["api_key"])
         entry["api_key"] = ""
         return
-    entry["api_profile"] = adopt({"url": entry["api_url"], "key": entry["api_key"], "type": entry.get("api_type"), "sampling": entry.get("api_sampling"),
+    entry["api_profile"] = adopt({"url": entry["api_url"], "key": entry["api_key"], "type": entry.get("api_type"),
                                   "model": entry.get("api_model_custom") or (entry.get("api_model") if entry.get("api_model") != "auto" else "")})
     found.add(entry["api_key"])
     entry["api_key"] = MASK
@@ -255,7 +253,7 @@ def saved(name):
     return {"url": str(entry.get("url") or ""), "key": show(entry.get("key_enc", "")),
             "type": entry.get("type") if entry.get("type") in TYPES else "auto",
             "model": str(entry.get("model") or ""),
-            "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node", "sees": _sees(entry)}
+            "sees": _sees(entry)}
 
 
 def key_for_url(name, url):

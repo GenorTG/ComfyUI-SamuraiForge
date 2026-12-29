@@ -65,6 +65,6 @@ The page gets `samuraiforge.v2.prompt` (`node`, `index`, `text`: the full prompt
 | `GET/POST/DELETE /samuraiforge/v2/model-profile`, `POST .../default` | read, save or remove a checkpoint's sampling profile |
 | `GET/POST/DELETE /samuraiforge/scenes`, `POST /samuraiforge/scenes/rename` | the Director's saved scenes |
 | `GET /samuraiforge/v2/loras`, `GET/POST /samuraiforge/v2/auto-loras` | LoRAs with their notes; LoRAs the writer may pick by itself |
-| `GET/POST /samuraiforge/v2/writer-presets`, `GET/POST /samuraiforge/v2/prompt-presets` | writer templates and saved prompts |
+| `GET/POST /samuraiforge/v2/prompt-presets` | saved prompts |
 | `GET/POST/DELETE /samuraiforge/v2/api-profiles` | API writer profiles |
 | `GET /samuraiforge/live.webp`, `/samuraiforge/live.mjpg` | the live sampling preview |

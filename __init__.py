@@ -67,7 +67,7 @@ from transformers import AutoModelForCausalLM, AutoProcessor, AutoTokenizer, Bit
 from transformers import LogitsProcessor, LogitsProcessorList, StoppingCriteria, StoppingCriteriaList
 from transformers.utils.chat_template_utils import render_jinja_template
 from .console import say
-from . import data_store
+from . import data_store, sampling, tool_calls
 
 try:
     from transformers import AutoModelForImageTextToText as AutoVision
@@ -382,6 +382,14 @@ def _fits_schema(value, schema):
     if kind == "number":
         return isinstance(value, (int, float)) and not isinstance(value, bool)
     return isinstance(value, str) and value in schema.get("enum", [value])
+
+
+def _all_required(schema):
+    """The schema with every field required where it names none, as `_fits_schema` reads it: a grammar takes such fields as optional."""
+    if schema.get("type") == "object":
+        fields = {name: _all_required(part) for name, part in schema["properties"].items()}
+        return {**schema, "properties": fields, "required": schema.get("required", list(fields))}
+    return {**schema, "items": _all_required(schema["items"])} if schema.get("type") == "array" else schema
 
 
 def _read_reply(reply, schema):
@@ -929,7 +937,11 @@ _VISION_COMPUTE = int(2.5 * 1024 ** 3)
 _VRAM_SPARE = int(512 * 1024 ** 2)
 
 
-def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None):
+# how much room the context cache takes in each type, against f16
+_KV_SCALES = {"f16": 1.0, "q8_0": 0.5, "q4_0": 0.28}
+
+
+def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None, kv="f16"):
     """Approximate VRAM needed for the GPU-resident part of a GGUF model."""
     weights = path.stat().st_size
     extra = mmproj_path.stat().st_size + _VISION_COMPUTE if mmproj_path is not None else 0
@@ -941,13 +953,14 @@ def _gguf_memory_estimate(path, n_ctx, layers, mmproj_path=None):
         kv_bytes = kv_per_token * (min(n_ctx, swa) * 0.95 + n_ctx * 0.05)
     else:
         kv_bytes = kv_per_token * n_ctx
+    kv_bytes *= _KV_SCALES.get(kv, 1.0)
     if layers == 0:
         return extra + _VRAM_SPARE
     fraction = 1.0 if layers < 0 else min(1.0, max(0.0, layers / n_layers))
     return (weights + kv_bytes) * fraction + extra + _VRAM_SPARE
 
 
-def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None):
+def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None, kv="f16"):
     """The most layers of a GGUF that fit the free VRAM, the rest running on the CPU; 0 when not even the vision file and one layer fit."""
     profile = _gguf_kv_profile(path)
     try:
@@ -957,7 +970,7 @@ def _gguf_layers_that_fit(path, n_ctx, mmproj_path=None):
     if profile is None:
         return 0
     n_layers = profile[0]
-    return next((layers for layers in range(n_layers, 0, -1) if _gguf_memory_estimate(path, n_ctx, layers, mmproj_path) <= free), 0)
+    return next((layers for layers in range(n_layers, 0, -1) if _gguf_memory_estimate(path, n_ctx, layers, mmproj_path, kv) <= free), 0)
 
 
 def _gpu_budget_bytes():
@@ -983,11 +996,13 @@ def _auto_gguf_fit(path, mmproj_path, budget):
     _, kv_per_token, swa = profile
     weights = path.stat().st_size
     extra = mmproj_path.stat().st_size if mmproj_path is not None else 0
-    scales = {"f16": 1.0, "q8_0": 0.5, "q4_0": 0.28}
-    for ctx in (16384, 12288, 8192, 6144, 4096):
+    # the most context that keeps everything on the card: pictures and long requests then need no reload to fit. Above 16k it
+    # must also leave the image encoder its working room and the desktop its share, or layers would spill to the CPU
+    reserve = (_VISION_COMPUTE if mmproj_path is not None else 0) + 1024 ** 3
+    for ctx in (32768, 24576, 16384, 12288, 8192, 6144, 4096):
         for kind in ("f16", "q8_0", "q4_0"):
             kv = kv_per_token * (min(ctx, swa) * 0.95 + ctx * 0.05) if swa is not None else kv_per_token * ctx
-            if weights + kv * scales[kind] + extra <= budget:
+            if weights + kv * _KV_SCALES[kind] + extra + (reserve if ctx > 16384 else 0) <= budget:
                 return {"context_size": ctx, "gpu_layers": -1, "kv_cache_type": kind, "offload_kqv": True}
     return None
 
@@ -1885,12 +1900,11 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Generation dispatch
     # ------------------------------------------------------------------ #
-    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, api=None, dynatemp_range=0.0, dry_multiplier=0.0):
+    def _generate(self, full_prompt, system_prompt, user_prompt, mode, engine, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, creativity, num_beams, image, image2, image3, video, frame_count, seed, clip, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, api=None):
         if api and api.get("llm_backend") == "api":
             return self._generate_api(system_prompt=system_prompt, user_prompt=user_prompt, mode=mode, image=image, image2=image2,
                                       image3=image3, video=video, frame_count=frame_count, max_tokens=max_tokens,
-                                      temperature=temperature, top_p=top_p, top_k=top_k, repetition_penalty=repetition_penalty,
-                                      presence_penalty=presence_penalty, api=api)
+                                      creativity=creativity, api=api)
         # max_tokens caps the whole reply; thinking_budget is the share of it the reasoning may take, the answer keeps a quarter
         thinking_budget = 0 if disable_thinking else min(int(thinking_budget), int(max_tokens) * 3 // 4)
         try:
@@ -1901,18 +1915,15 @@ class SAMURAI_PromptEnhancer:
                     context_size=context_size, gpu_layers=gpu_layers, batch_size=batch_size, ubatch_size=ubatch_size,
                     kv_cache_type=kv_cache_type, offload_kqv=offload_kqv, swa_full=swa_full,
                     flash_attn=flash_attn,
-                    max_tokens=max_tokens, temperature=temperature, top_p=top_p, top_k=top_k, min_p=min_p,
-                    num_beams=num_beams, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty, seed=seed,
+                    max_tokens=max_tokens, creativity=creativity, num_beams=num_beams, seed=seed,
                     image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                     local_model_path=local_model_path, mmproj_path=mmproj_path,
                     disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget, converse=converse,
-                    dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier,
                 )
             return self._generate_text_encoder(
                 full_prompt=full_prompt, system_prompt=system_prompt, user_prompt=user_prompt,
                 mode=mode, model_name=model_name, quantization=quantization,
-                max_tokens=max_tokens, temperature=temperature, top_p=top_p, top_k=top_k, min_p=min_p,
-                num_beams=num_beams, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
+                max_tokens=max_tokens, creativity=creativity, num_beams=num_beams,
                 image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                 seed=seed, clip=clip, local_model_path=local_model_path,
                 disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget,
@@ -1923,7 +1934,7 @@ class SAMURAI_PromptEnhancer:
                 torch.cuda.empty_cache()
 
     def _generate_api(self, system_prompt, user_prompt, mode, image, image2, image3, video, frame_count,
-                      max_tokens, temperature, top_p, top_k, repetition_penalty, presence_penalty, api):
+                      max_tokens, creativity, api):
         model = (api.get("api_model_custom") or "").strip() or (api.get("api_model") or "").strip()
         if not model or model == "auto":
             raise ValueError("[Samurai Forge] pick a model from the API list or enter a custom model name.")
@@ -1932,20 +1943,15 @@ class SAMURAI_PromptEnhancer:
         images = self._mode_images(mode, image, image2, image3, video, frame_count) if mode != "text_only" else []
         data_urls = [self._pil_data_url(im) for im in images]
         user_prompt = (user_prompt or "").rstrip() + "\n\nAnswer now with the final prompt text only, no preamble, no analysis."
-        provider = api.get("api_sampling") == "provider"
         # streamed, so an endpoint that sends nothing for three minutes counts as gone instead of holding the run
         payload = {"model": model, "stream": kind != "anthropic"}
-        if not provider:
-            payload["temperature"] = float(temperature)
+        if creativity != "normal":
+            payload["temperature"] = sampling.API_TEMPERATURE[creativity]
         if kind == "anthropic":
             # Anthropic needs an answer limit and thinks only when asked; an OpenAI-style server keeps its own limit, which
             # a reasoning model's thinking does not run out of
             payload["max_tokens"] = int(max_tokens)
             payload["system"] = system_prompt
-            if not provider:
-                payload["top_p"] = float(top_p)
-                if top_k:
-                    payload["top_k"] = int(top_k)
             payload["messages"] = [{"role": "user", "content": [{"type": "text", "text": user_prompt}] +
                                     [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data_url.split(",", 1)[1]}}
                                      for data_url in data_urls]}]
@@ -1954,13 +1960,7 @@ class SAMURAI_PromptEnhancer:
                                    {"role": "user", "content": user_prompt if not data_urls else
                                     [{"type": "text", "text": user_prompt}] +
                                     [{"type": "image_url", "image_url": {"url": data_url}} for data_url in data_urls]}]
-            if not provider:
-                payload["top_p"] = float(top_p)
-                if repetition_penalty and repetition_penalty != 1.0:
-                    payload["frequency_penalty"] = float(repetition_penalty) - 1.0
-                if presence_penalty:
-                    payload["presence_penalty"] = float(presence_penalty)
-        say(f"external writer: {kind} model {model}{' (provider sampling)' if provider else ''}" + (f" with {len(images)} image(s)" if images else ""))
+        say(f"external writer: {kind} model {model}" + (f" with {len(images)} image(s)" if images else ""))
         data = _ask_with_reasoning(_api_endpoint(url, kind, "messages" if kind == "anthropic" else "chat/completions"), kind, key, payload,
                                    api.get("api_reasoning"))
         if kind == "anthropic":
@@ -1985,7 +1985,7 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # GGUF / llama.cpp engine
     # ------------------------------------------------------------------ #
-    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None, dynatemp_range=0.0, dry_multiplier=0.0):
+    def _generate_gguf(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, context_size, gpu_layers, batch_size, ubatch_size, kv_cache_type, offload_kqv, swa_full, flash_attn, max_tokens, creativity, num_beams, seed, image, image2, image3, video, frame_count, local_model_path, mmproj_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0, converse=None):
         entry = None
         gguf_path = None
         eff_local = (local_model_path or "").strip() or _local_model_option(model_name)
@@ -2088,7 +2088,8 @@ class SAMURAI_PromptEnhancer:
         kept = self.resident.get("gguf") if isinstance(self.resident, dict) else None
         key = (str(gguf_path), int(gpu_layers), bool(offload_kqv), bool(swa_full), kv_type, flash_type, n_batch, n_ubatch,
                None if "tokenizer.chat_template" in metadata else bool(images), llama_kwargs.get("chat_format"))
-        llm = kept[2] if kept and kept[0] == key and kept[1] >= n_ctx else None
+        # a model whose context was cut to fit the card stays as long as this request still fits it: loading again would cut it the same
+        llm = kept[2] if kept and kept[0] == key and kept[1] >= (estimated if getattr(kept[2], "samuraiforge_cut", False) else n_ctx) else None
         attached = getattr(llm, "samuraiforge_vision", None)
         if images and llm is not None and (attached or ("",))[0] != vision[0] and llama_kwargs["n_gpu_layers"] != 0 and torch.cuda.is_available() \
                 and torch.cuda.mem_get_info()[0] < mmproj.stat().st_size + _VISION_COMPUTE:
@@ -2096,12 +2097,13 @@ class SAMURAI_PromptEnhancer:
         if kept and llm is None:
             self._release(llm=self.resident.pop("gguf")[2])
         if llm is None:
+            cut = False
             if llama_kwargs["n_gpu_layers"] != 0:
                 try:
                     free_bytes = torch.cuda.mem_get_info()[0]
                 except Exception:
                     free_bytes = 0
-                required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj)
+                required = _gguf_memory_estimate(gguf_path, n_ctx, llama_kwargs["n_gpu_layers"], mmproj, kv_cache_type)
                 if free_bytes < required:
                     # ComfyUI counts its own cache as free and then unloads too little: when that is not enough, everything goes
                     for needed in (int(required), 10 ** 30):
@@ -2112,6 +2114,18 @@ class SAMURAI_PromptEnhancer:
                             free_bytes = 0
                         if free_bytes >= required:
                             break
+                    # the context cache gives way before any layer does: a layer on the CPU slows the writer far more than a
+                    # smaller or 8-bit cache does
+                    if free_bytes < required and llama_kwargs["n_gpu_layers"] < 0:
+                        for ctx in (n_ctx, 24576, 16384, 12288):
+                            if not estimated <= ctx <= n_ctx:
+                                continue
+                            need = _gguf_memory_estimate(gguf_path, ctx, -1, mmproj, "q8_0")
+                            if need <= free_bytes:
+                                n_ctx, required, kv_cache_type, cut = ctx, need, "q8_0", True
+                                llama_kwargs.update(n_ctx=ctx, n_batch=min(n_batch, ctx), type_k=_kv_type_value("q8_0"), type_v=_kv_type_value("q8_0"))
+                                say(f"{free_bytes / 2**30:.1f} GB of VRAM is free: the context cache is {ctx} tokens in 8 bit so every layer stays on the GPU.")
+                                break
                     experts = _gguf_expert_bytes(gguf_path) if free_bytes < required and llama_kwargs["n_gpu_layers"] < 0 else []
                     if experts and "n_cpu_moe" in llama_parameters:
                         # a MoE writer keeps only the expert weights of its first layers in RAM: each token reads just the few experts
@@ -2124,7 +2138,7 @@ class SAMURAI_PromptEnhancer:
                             f"the experts of {moved} of its {len(experts)} layers stay in system RAM.")
                     elif free_bytes < required:
                         # a writer a little too big keeps its last layers in system RAM: slower, same text
-                        layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj) if llama_kwargs["n_gpu_layers"] < 0 else 0
+                        layers = _gguf_layers_that_fit(gguf_path, n_ctx, mmproj, kv_cache_type) if llama_kwargs["n_gpu_layers"] < 0 else 0
                         if not layers:
                             _gguf_no_room(gguf_path, f"it needs about {required / 2**30:.1f} GB of VRAM and {free_bytes / 2**30:.1f} GB is free")
                         llama_kwargs["n_gpu_layers"] = layers
@@ -2137,6 +2151,7 @@ class SAMURAI_PromptEnhancer:
             except (RuntimeError, ValueError) as exc:
                 _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
             say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+            llm.samuraiforge_cut = cut
             attached = None
             if isinstance(self.resident, dict):
                 self.resident["gguf"] = (key, n_ctx, llm)
@@ -2171,32 +2186,14 @@ class SAMURAI_PromptEnhancer:
         messages.append({"role": "user", "content": content})
         if converse is not None:
             try:
-                return converse(self._json_turn(llm, chat_template, max_tokens, top_p, top_k, repetition_penalty))
+                return converse(self._json_turn(llm, chat_template, max_tokens))
             finally:
                 # a writer kept open for the whole write (its steps) stays open, as for a plain call
                 if not (isinstance(self.resident, dict) and self.resident.get("gguf", (None, 0, None))[2] is llm):
                     self._release(llm=llm)
-        completion_kwargs = {
-            "max_tokens": max_tokens,
-            "temperature": temperature,
-            "top_p": top_p,
-            "repeat_penalty": repetition_penalty,
-            "seed": seed,
-            # 0 switches top-k off; left out, llama.cpp would use its own 40
-            "top_k": int(top_k),
-        }
-        # older llama-cpp-python builds lack penalty_last_n / reasoning_budget / min_p
+        completion_kwargs = {"max_tokens": max_tokens, "seed": seed, **sampling.llama(gguf_path.name, not disable_thinking, creativity)}
+        # older llama-cpp-python builds lack reasoning_budget
         supported = inspect.signature(llm.create_completion if chat_template else llm.create_chat_completion).parameters
-        if "min_p" in supported:
-            completion_kwargs["min_p"] = float(min_p)
-        for key, value in (("frequency_penalty", 0.1), ("presence_penalty", presence_penalty), ("penalty_last_n", 256)):
-            if key in supported:
-                completion_kwargs[key] = value
-        if dynatemp_range:
-            completion_kwargs["dynatemp_range"] = float(dynatemp_range)
-        if dry_multiplier:
-            # a run of more than 3 tokens already written in the last 1024 is penalised; the separators of a tag list repeat by design
-            completion_kwargs.update(dry_multiplier=float(dry_multiplier), dry_allowed_length=3, dry_penalty_last_n=1024)
         if chat_template:
             # The model's own template with thinking disabled (empty think block / primed thought channel) is the
             # reliable non-thinking mode; llama.cpp adds BOS itself, so the template gets an empty bos_token.
@@ -2281,8 +2278,8 @@ class SAMURAI_PromptEnhancer:
                 self._release(llm=llm)
         return enhanced
 
-    def _json_turn(self, llm, chat_template, max_tokens, top_p, top_k, repetition_penalty):
-        """turn(messages, schema, temperature, seed) on a loaded model: the next reply, without reasoning, as JSON that fits the schema."""
+    def _json_turn(self, llm, chat_template, max_tokens):
+        """turn(messages, schema, seed) on a loaded model: the next reply, without reasoning, as JSON that fits the schema; without one, as written."""
         from llama_cpp import LlamaGrammar
         import comfy.utils as comfy_utils
         stops = ["<|im_end|>", "<turn|>", "<end_of_turn>", "<|eot_id|>", "<|end|>"]
@@ -2306,26 +2303,33 @@ class SAMURAI_PromptEnhancer:
             say(f"writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.")
             return "".join(parts), finish
 
-        def turn(messages, schema, temperature, seed, think=0):
-            """`think` tokens of reasoning come first when the model has a chat template; the answer after them is held to the schema."""
-            kwargs = {"temperature": temperature, "top_p": top_p, "top_k": top_k, "repeat_penalty": repetition_penalty, "seed": seed}
+        def turn(messages, schema, seed, think=0, creativity="normal", tools=None):
+            """`think` tokens of reasoning come first when the model has a chat template; the answer after them is held to the schema.
+            With `tools` it is the model's next tool call, in its own format where it has one."""
+            # JSON repeats its field names: under a presence penalty a writer drops them
+            kwargs = {**sampling.llama(llm.model_path, bool(think), creativity), **({"presence_penalty": 0.0} if schema or tools else {}), "seed": seed}
+            native = bool(tools) and tool_calls.native(chat_template)
+            if tools and not native:
+                messages = tool_calls.plain(messages, tools)
             if chat_template:
-                prompt = render_jinja_template([messages], chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
+                prompt = render_jinja_template([messages], tools=tools if native else None, chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
                                                enable_thinking=bool(think))[0][0]
                 if think:
                     prompt = prompt if prompt.rstrip().endswith("<think>") else prompt + "<think>\n"
                     thought, _ = generate(llm.create_completion, think, prompt=prompt, stop=["</think>", *stops], **kwargs)
                     prompt += thought.rstrip() + "\n</think>\n\n"
-                call, request = llm.create_completion, {"prompt": prompt, "stop": stops}
+                call, request = llm.create_completion, {"prompt": prompt, "stop": [*stops, "</tool_call>"] if native else stops}
             else:
                 call, request = llm.create_chat_completion, {"messages": messages}
             # grammar sampling writes about a third as fast, so the first try is free text; one that does not fit is written
-            # again under the grammar. A reply that repeats itself is dropped, each retry pushed harder off the repeat.
+            # again under the grammar. A reply that repeats itself is dropped and written again with another seed.
             for attempt in range(3):
-                held = {"grammar": LlamaGrammar.from_json_schema(json.dumps(schema))} if attempt else {}
+                held = {"grammar": LlamaGrammar.from_json_schema(json.dumps(_all_required(schema)))} if attempt and schema else {}
                 reply, finish = generate(call, limit, **held, **request,
-                                         **{**kwargs, "seed": seed + 7919 * attempt, "repeat_penalty": repetition_penalty + .05 * attempt})
-                data = None if finish in ("length", "loop") else _read_reply(reply, schema)
+                                         **{**kwargs, "seed": seed + 7919 * attempt})
+                if not schema and reply.strip() and finish not in ("length", "loop"):
+                    return reply.strip()
+                data = None if not schema or finish in ("length", "loop") else _read_reply(reply, schema)
                 if data is not None:
                     return json.dumps(data, ensure_ascii=False)
                 say(f"writer reply {'looped' if finish in ('length', 'loop') else 'did not fit the format'} (try {attempt + 1} of 3).")
@@ -2338,11 +2342,11 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Text encoder engines (native ComfyUI CLIP route / bitsandbytes route)
     # ------------------------------------------------------------------ #
-    def _generate_text_encoder(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, max_tokens, temperature, top_p, top_k, min_p, num_beams, repetition_penalty, presence_penalty, image, image2, image3, video, frame_count, seed, clip, local_model_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0):
+    def _generate_text_encoder(self, full_prompt, system_prompt, user_prompt, mode, model_name, quantization, max_tokens, creativity, num_beams, image, image2, image3, video, frame_count, seed, clip, local_model_path, disable_thinking, auto_retry, min_chars=20, thinking_budget=0):
         if clip is not None:
             enhanced = self._generate_with_clip(
-                system_prompt=system_prompt, user_prompt=user_prompt or full_prompt, mode=mode, max_tokens=max_tokens, temperature=temperature,
-                top_p=top_p, top_k=top_k, min_p=min_p, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
+                system_prompt=system_prompt, user_prompt=user_prompt or full_prompt, mode=mode, max_tokens=max_tokens,
+                values=sampling.official(local_model_path or model_name, not disable_thinking, creativity),
                 seed=seed, image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                 clip=clip, disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars,
             )
@@ -2477,17 +2481,15 @@ class SAMURAI_PromptEnhancer:
                     stop_tokens.append(tokenizer.eot_id)
                 kwargs = {
                     "max_new_tokens": max_tokens,
-                    "repetition_penalty": repetition_penalty,
                     "num_beams": num_beams,
                     "eos_token_id": stop_tokens,
                     "pad_token_id": tokenizer.pad_token_id,
                 }
                 if num_beams == 1:
-                    kwargs.update({"do_sample": True, "temperature": temperature, "top_p": top_p})
-                    if params_b is not None and params_b >= 3.5:
-                        kwargs["top_k"] = top_k or 20
-                    if "presence_penalty" in inspect.signature(model.generate).parameters:
-                        kwargs["presence_penalty"] = presence_penalty
+                    values = sampling.official(local_model_path or model_name, not disable_thinking, creativity)
+                    if "presence_penalty" not in inspect.signature(model.generate).parameters:
+                        del values["presence_penalty"]
+                    kwargs.update(do_sample=True, **values)
 
                 input_len = model_inputs["input_ids"].shape[-1]
 
@@ -2556,8 +2558,8 @@ class SAMURAI_PromptEnhancer:
                 self.resident[src] = clip_obj
         try:
             enhanced = self._generate_with_clip(
-                system_prompt=system_prompt, user_prompt=user_prompt or full_prompt, mode=mode, max_tokens=max_tokens, temperature=temperature,
-                top_p=top_p, top_k=top_k, min_p=min_p, repetition_penalty=repetition_penalty, presence_penalty=presence_penalty,
+                system_prompt=system_prompt, user_prompt=user_prompt or full_prompt, mode=mode, max_tokens=max_tokens,
+                values=sampling.official(local_model_path or model_name, not disable_thinking, creativity),
                 seed=seed, image=image, image2=image2, image3=image3, video=video, frame_count=frame_count,
                 clip=clip_obj, disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars,
             )
@@ -2582,7 +2584,7 @@ class SAMURAI_PromptEnhancer:
     # ------------------------------------------------------------------ #
     # Native ComfyUI CLIP generation (connected clip or locally loaded clip)
     # ------------------------------------------------------------------ #
-    def _generate_with_clip(self, system_prompt, user_prompt, mode, max_tokens, temperature, top_p, top_k, min_p, repetition_penalty, presence_penalty, seed, image, image2, image3, video, frame_count, clip, disable_thinking, auto_retry, min_chars=20):
+    def _generate_with_clip(self, system_prompt, user_prompt, mode, max_tokens, values, seed, image, image2, image3, video, frame_count, clip, disable_thinking, auto_retry, min_chars=20):
         global _TOP_P_WARNED
         images = self._clip_images(mode, image, image2, image3, video, frame_count)
         # Gemma/LTX tokenizers take one [B, H, W, C] batch as `image`; Qwen tokenizers also accept an `images` list.
@@ -2602,7 +2604,7 @@ class SAMURAI_PromptEnhancer:
         if images and not _tokens_have_images(tokens):
             raise ValueError("[Samurai Forge] The selected text encoder has no vision support; the provided image/video would be ignored. Connect a vision-capable encoder or use text_only.")
 
-        effective_top_p = top_p
+        effective_top_p = top_p = values["top_p"]
         if top_p < 1.0 and not _clip_top_p_supported():
             effective_top_p = 1.0
             if not _TOP_P_WARNED:
@@ -2617,13 +2619,13 @@ class SAMURAI_PromptEnhancer:
                 tokens,
                 do_sample=True,
                 max_length=max_tokens,
-                temperature=temperature,
-                top_k=top_k,
+                temperature=values["temperature"],
+                top_k=values["top_k"],
                 top_p=top_p_value,
-                min_p=min_p,
-                repetition_penalty=repetition_penalty,
+                min_p=0.0,
+                repetition_penalty=1.0,
                 seed=seed_value,
-                presence_penalty=presence_penalty,
+                presence_penalty=values["presence_penalty"],
             )
 
         # Qwen encoders open the reasoning block in the prompt; without the tag an unfinished thought would read as the answer

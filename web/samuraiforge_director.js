@@ -9,7 +9,6 @@ import { Stamps, stampNow, tellChat } from "./samuraiforge_works.js";
 import { graphOf, inGraph, queuedFrom } from "./samuraiforge_runs.js";
 import { BUTTON, C, DARK, FIELD as BASE, HINT, keepFocus, ON, PANEL, PICKED, pressable, PRIMARY } from "./samuraiforge_theme.js";
 import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
-import { writerPresetChooser } from "./samuraiforge_writer_presets.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
 
 const NODE = "SAMURAI_V2_H3_DIRECTOR";
@@ -23,8 +22,6 @@ const SOURCE = {
 const STORED = ["parts_json", "story", "settings", "notes", "items", "sam3_checkpoint"];
 const SAMPLING = ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"];
 const fields = (section, ...names) => names.map((name) => [section, name]);
-const WRITER = ["writer_llm", "llm_quantization", "llm_context_size", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty", "max_tokens",
-  "length_words", "thinking", "thinking_tokens", "checks", "retries"];
 // the settings page, top to bottom. `from` names the node that holds a section instead when one sits before the Director;
 // an optional section is applied only while its box is ticked; `more` fields show on request
 const SECTIONS = [
@@ -39,10 +36,9 @@ const SECTIONS = [
   { group: "Speed and memory", title: "Attention backend", fields: [...fields("speedup", "attention_backend"), ...fields("performance", "attention")] },
   { group: "Speed and memory", title: "Memory", fields: [...fields("performance", "ffn_chunks"), ...fields("speedup", "keep_models_for_first_pass")] },
   { group: "Joining parts", title: "How one part runs into the next", fields: fields("continuity", "mode", "carried_frames", "carry", "transition", "overlap_frames", "match_levels", "anchor_color", "memory_frames") },
-  { group: "Prompt writer", title: "Writing", presets: true,
-    fields: fields("writer", "writer_preset", "style_prefix", "length_words", "auto_loras", "plan_steps", "thinking", "thinking_tokens", "checks", "retries") },
+  { group: "Prompt writer", title: "Writing",
+    fields: fields("writer", "writer_preset", "creativity", "max_tokens", "style_prefix", "length_words", "auto_loras", "plan_steps", "thinking", "thinking_tokens", "checks", "retries") },
   { group: "Prompt writer", title: "Writer model", fields: fields("writer", "writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path") },
-  { group: "Prompt writer", title: "Writer sampling", fields: fields("writer", "max_tokens", "temperature", "top_p", "top_k", "min_p", "dynatemp_range", "dry_multiplier", "repetition_penalty", "presence_penalty") },
   { group: "Prompt writer", title: "Writer on an API", fields: fields("writer", "llm_backend", "api_profile", "api_model_custom", "api_reasoning", "api_step_reasoning", "api_fallback"), apiProfiles: true },
   { group: "Run and preview", title: "Run", fields: [...fields("parts", "seed_policy"), ...fields("run", "max_parts", "prompts_only", "first_pass_files")] },
   { group: "Run and preview", title: "Live preview", fields: fields("preview", "enabled", "override_default_preview", "tiny_vae", "max_resolution", "preview_frames", "preview_fps", "preview_quality") },
@@ -66,7 +62,7 @@ const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
   "upscale.megapixels": "second pass MP", "upscale.audio_from": "soundtrack from", "upscale.mode": "size second pass by", "continuity.mode": "next part starts from", "notes.negative_goes_to": "negative goes to",
-  "writer.writer_preset": "template", "writer.dynatemp_range": "dynamic temperature ±", "writer.dry_multiplier": "DRY penalty", "writer.auto_loras": "auto LoRAs", "writer.plan_steps": "agentic writing (in steps)", "writer.length_words": "longest (words)", "writer.api_reasoning": "reasoning", "writer.api_step_reasoning": "reasoning for steps",
+  "writer.writer_preset": "template", "writer.auto_loras": "auto LoRAs", "writer.plan_steps": "agentic writing (in steps)", "writer.length_words": "longest (words)", "writer.api_reasoning": "reasoning", "writer.api_step_reasoning": "reasoning for steps",
   "continuity.carried_frames": "replayed frames", "continuity.carry": "replayed frames go in as", "continuity.memory_frames": "also remember", "performance.use_slg": "skip layer guidance",
   "run.max_parts": "parts per run (0 = all)", "run.first_pass_files": "save first passes mid-run", "speedup.sol_attention": "sol attention",
   "speedup.sol_when": "on which pass", "speedup.sol_tau": "sparseness (higher is faster)", "speedup.sol_start_percent": "starts at", "speedup.sol_end_percent": "ends at", "speedup.sol_extra_tokens": "extra tokens kept",
@@ -1336,7 +1332,7 @@ function director(node) {
   }
   function applyApiProfile(name) {
     if (!name) return;
-    for (const [field, value] of Object.entries({ llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "", api_sampling: "provider" })) set("writer", field, value);
+    for (const [field, value] of Object.entries({ llm_backend: true, api_profile: name, api_url: "", api_key: "", api_type: "auto", api_model: "auto", api_model_custom: "" })) set("writer", field, value);
     paint();
   }
   // a workflow or scene from before profiles holds its own connection
@@ -1345,19 +1341,13 @@ function director(node) {
     if (!value("api_url") || (!key && (value("api_profile") || !on))) return;
     const model = value("api_model_custom") || (value("api_model") === "auto" ? "" : value("api_model"));
     try {
-      applyApiProfile(await adopt({ url: value("api_url"), key, type: value("api_type"), sampling: value("api_sampling"), model }));
+      applyApiProfile(await adopt({ url: value("api_url"), key, type: value("api_type"), model }));
       set("writer", "llm_backend", on);
       set("writer", "api_model_custom", model);
     } catch (error) { say(error.message); }
   }
 
   const settingsPage = element("div", "display:flex;flex-direction:column;gap:8px");
-  const writerSettings = {
-    widgets: WRITER.filter((name) => spec("writer", name)).map((name) => ({
-      name, options: { values: spec("writer", name).options },
-      get value() { return get("writer", name); }, set value(next) { set("writer", name, next); }, callback: () => refresh(),
-    })),
-  };
   function videoLists() {
     const grid = element("div", "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px");
     const ratioList = element("div", "display:flex;flex-direction:column;height:120px;overflow:auto;border:1px solid #46545f;border-radius:5px");
@@ -1459,11 +1449,6 @@ function director(node) {
       body.append(label);
     }
     if (part.sizes) body.append(videoLists());
-    if (part.presets) {
-      const { bar, note } = writerPresetChooser(writerSettings);
-      bar.style.marginTop = "6px";
-      body.append(bar, note);
-    }
     if (part.sparse) body.append(sparseChoice());
     for (const [key, name] of part.fields) if (!(part.sparse && ["sol_attention", "sparse_attention"].includes(name))) grid.append(...(control(key, name) || []));
     body.append(grid);

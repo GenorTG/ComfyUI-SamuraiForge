@@ -38,7 +38,6 @@ picture.
 | Thing | Keeps | Where |
 | --- | --- | --- |
 | **Presets** node | your works: prompt, pictures and settings; **New** clears prompt and pictures, keeps settings | each image and video workflow |
-| Writer preset | writer model and sampling | Prompt Writer |
 | Edit preset | job, LoRA, strengths, masks | Krea Edit Prepare |
 | Scene | a whole video project | Director top bar |
 | Versions | your workflow, one per finished run | sidebar |

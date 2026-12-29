@@ -51,7 +51,6 @@ export function profilesView(onPick) {
   const name = input({ maxLength: 60, placeholder: "e.g. OpenAI" }), url = input({ placeholder: "https://api.openai.com/v1" });
   const key = input({ type: "password", autocomplete: "new-password" }), model = input({ placeholder: "Type it, or load the list" });
   const type = choice([["auto", "detect from the address"], ["chat completions", "OpenAI-compatible (chat completions)"], ["anthropic", "Anthropic (messages)"]]);
-  const sampling = choice([["node", "send the node's temperature and so on"], ["provider", "leave it to the model"]]);
   const sees = choice(SEES);
   const models = element("datalist", "", { id: `samuraiforge-api-models-${Math.random().toString(36).slice(2)}` });
   model.setAttribute("list", models.id);
@@ -81,7 +80,7 @@ export function profilesView(onPick) {
   const foot = element("div", "display:flex;gap:6px;justify-content:flex-end");
   const save = element("button", BUTTON + ";background:#2d6da3", { type: "submit", textContent: "Save" });
   foot.append(button("Cancel", "", () => close()), save);
-  form.append(row("Name", name), row("Address", url), row("API key", key, fromEnv), row("Model", model, load), models, row("Kind", type), row("Sampling", sampling), row("The model can see", sees), foot);
+  form.append(row("Name", name), row("Address", url), row("API key", key, fromEnv), row("Model", model, load), models, row("Kind", type), row("The model can see", sees), foot);
 
   function close() {
     editing = null;
@@ -100,7 +99,6 @@ export function profilesView(onPick) {
     key.placeholder = entry.has_key ? "stored; leave empty to keep it" : "empty for a local server that needs none";
     model.value = entry.model && entry.model !== "auto" ? entry.model : "";
     type.value = entry.type || "auto";
-    sampling.value = entry.sampling || "node";
     sees.value = entry.sees || "video";
     models.replaceChildren();
     fromEnv.style.display = data.env?.has_key ? "" : "none";
@@ -112,7 +110,7 @@ export function profilesView(onPick) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     guarded(async () => {
-      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sampling: sampling.value, sees: sees.value, from_env: envKey }) });
+      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sees: sees.value, from_env: envKey }) });
       const fresh = !editing, renamed = editing;
       close();
       status.textContent = `Saved ${answer.saved}.`;

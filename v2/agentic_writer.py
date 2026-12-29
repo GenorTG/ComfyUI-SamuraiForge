@@ -325,7 +325,7 @@ def reference_text(picked, orientation, eyes):
 
 def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t2va", subjects=()):
     """The description of one explicit clip under its mode's heading (with the summary before it in ref2va), and the notes it was written from.
-    `ask(system, user, pictures, max_tokens, temperature, schema=None)` is one writer call; with a schema the reply is JSON of that shape.
+    `ask(system, user, pictures, max_tokens, retry, schema=None)` is one writer call; with a schema the reply is JSON of that shape.
     `pictures` are the first and last frames of the modes that have them; `subjects` are the <Subject N> lines of ref2va. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
     told, starts, ends = FRAMES[mode] if mode in FRAMES and pictures else ("", "", "")
@@ -334,11 +334,11 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
     given = (f"# Pictures\n{told}\n\n" if told else "") + ("# People from the reference pictures\n" + "\n".join(subjects) + "\n\n" if subjects else "")
     request = f"{request}\n\n{given}".rstrip() if given else request
 
-    def step(name, question, fields, problem, temperature, shown=(), schema=None):
+    def step(name, question, fields, problem, shown=(), schema=None):
         user = (f"# Request\n{request}\n\n" + (f"# Reference\n{reference}\n\n" if reference else "") + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                 + f"# Step\n{question}")
         for attempt in range(3):
-            found = _json(ask(SYSTEM, user, list(shown), 700, temperature + .2 * attempt, schema or SCHEMAS[name]), fields)
+            found = _json(ask(SYSTEM, user, list(shown), 700, attempt, schema or SCHEMAS[name]), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found
@@ -346,10 +346,10 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
             user += f"\n\nYour last reply could not be used: {wrong}. Answer this step again."
         raise ValueError(f"the {name} step: {wrong}")
 
-    step("shot", SHOT, ("shows", "framing", "event", "stages"), lambda found: _shot_problem(found, bool(pictures or _NEAR.search(request))), .2, pictures)
+    step("shot", SHOT, ("shows", "framing", "event", "stages"), lambda found: _shot_problem(found, bool(pictures or _NEAR.search(request))), pictures)
     shot = notes["shot"]
     close, once = shot["framing"] in CLOSE, shot["event"] == "once"
-    step("reference", PICK + INDEX, ("entries", "eyes"), lambda found: pick_problem(found, request), .2)
+    step("reference", PICK + INDEX, ("entries", "eyes"), lambda found: pick_problem(found, request))
     picked, eyes = picked_entries(notes.pop("reference"), request)
     reference = reference_text(picked, orientation, eyes)
     if eyes:
@@ -361,16 +361,16 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         person = SCHEMAS["pose"]["properties"]["people"]["items"]
         tied = {**SCHEMAS["pose"], "properties": {**SCHEMAS["pose"]["properties"], "people": {**SCHEMAS["pose"]["properties"]["people"],
                                                                                            "items": {**person, "properties": {**person["properties"], "subject": {"type": "integer"}}}}}}
-        step("pose", POSE.replace('"facing": ""', '"facing": "", "subject": 0') + framed + SUBJECT, ("camera", "people", "seen"), _pose_problem, .3, schema=tied)
+        step("pose", POSE.replace('"facing": ""', '"facing": "", "subject": 0') + framed + SUBJECT, ("camera", "people", "seen"), _pose_problem, schema=tied)
     else:
-        step("pose", POSE + framed, ("camera", "people", "seen"), _pose_problem, .3, pictures)
+        step("pose", POSE + framed, ("camera", "people", "seen"), _pose_problem, pictures)
     if close and "close" not in notes["pose"]["camera"]["shot"].lower() and not eyes:
         notes["pose"]["camera"]["shot"] = f'{shot["framing"]} on {shot["shows"].rstrip(".")}'
     if once:
-        step("motion", MOMENT, ("mover", "part", "direction", "speed", "stages", "answer"), _moment_problem, .3, schema=SCHEMAS["moment"])
+        step("motion", MOMENT, ("mover", "part", "direction", "speed", "stages", "answer"), _moment_problem, schema=SCHEMAS["moment"])
     else:
-        step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem, .3)
-    step("beats", (BEATS.replace("while the motion of step 3 runs under all of it", "beside the stages of step 3, which are the clip: a look, a sound, a spoken line, each at the stage it falls on") if once else BEATS) + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), .4, pictures[-1:] if ends else ())
+        step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem)
+    step("beats", (BEATS.replace("while the motion of step 3 runs under all of it", "beside the stages of step 3, which are the clip: a look, a sound, a spoken line, each at the stage it falls on") if once else BEATS) + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), pictures[-1:] if ends else ())
     # a line is the request's, word for word: one the beats changed a little is put right, one they left out is said in the last beat
     plain = lambda line: re.sub(r"[^\w\s]", "", str(line).replace("’", "'").replace("'", "")).lower().split()
     for beat in notes["beats"]["beats"]:
@@ -424,7 +424,7 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         fresh = lambda sentence: not any(len(words) > 4 and len(words & told) > .7 * len(words | told) for words in [set(re.findall(r"\w+", sentence.lower()))] for told in said)
         for attempt in range(2):
             # the place and its light are in the given frame
-            text = re.sub(r"\s+", " ", ask(PROSE, user, pictures[:1] if name == "place" else [], 120 + 4 * cap, .7 + .1 * attempt)).replace("’", "'").strip().strip('"')
+            text = re.sub(r"\s+", " ", ask(PROSE, user, pictures[:1] if name == "place" else [], 120 + 4 * cap, attempt)).replace("’", "'").strip().strip('"')
             # the opening words are added by code; a writer that repeats them would have them twice
             text = re.sub(rf"(?i)^{re.escape(opening)},?\s*", "", text)
             if name == "camera":
@@ -462,7 +462,7 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         if text and name == "action":
             # the writer reads its own action against the shot and the steps, and writes it once more where it left them
             found = _json(ask(SYSTEM, f"# Request\n{request}\n\n" + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
-                              + f"# The action as written\n{text}\n\n# Step\n{CHECK}", [], 300, .1, SCHEMAS["check"]), ("faults",))
+                              + f"# The action as written\n{text}\n\n# Step\n{CHECK}", [], 300, 0, SCHEMAS["check"]), ("faults",))
             faults = [str(fault) for fault in found["faults"] if str(fault).strip()][:3] if found and isinstance(found["faults"], list) else []
             if faults:
                 mended = faults
