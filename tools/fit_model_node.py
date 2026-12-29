@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Make room for the turbo settings of the image Model node in saved workflows.
+"""Make room for the turbo settings of the image Model node in saved workflows, and give the previews room of their own.
 
     python tools/fit_model_node.py BACKUP_DIR WORKFLOW.json [WORKFLOW.json ...]
 
 The node is drawn taller than workflows saved before turbo have room for. It gets its height, whatever lies below it in its
 group moves down (groups further down too), and the turbo settings are written, off, where a file does not have them yet.
+Every node that shows a result stands alone in a tall column at the right end.
 A second run changes nothing. Each changed file is copied to BACKUP_DIR first. Only counts are printed.
 """
 import argparse
@@ -13,7 +14,7 @@ import shutil
 import time
 from pathlib import Path
 
-from workflows import GAP, PACK, TITLE_HEIGHT, box, read, write
+from workflows import GAP, PACK, TITLE_HEIGHT, box, members, read, write
 
 MODEL = "SAMURAI_V2_IMAGE_MODEL"
 TURBO = {"turbo": False, "turbo_lora": "(none)", "turbo_strength": 1.0}
@@ -70,16 +71,60 @@ def make_room(graph, model, height):
     return grew, len(moved)
 
 
+# the columns of the output end, left to right: small nodes share the first, every node that shows something has one of its own
+SMALL = ("SAMURAI_V2_VIDEO_CLEANUP", "SAMURAI_V2_FRAME_INTERPOLATE", "SAMURAI_V2_IMAGE_SAVE", "SAMURAI_V2_PRESETS")
+SHOWN = {"SAMURAI_V2_H3_FIRST_PASS_PREVIEW": 1000, "SAMURAI_V2_H3_PREVIEW_SAVE": 1200, "SAMURAI_V2_PREVIEW": 1600, "SAMURAI_V2_RUN_INSPECT": 1000}
+TALL, TOP = 1720, 86
+
+
+def show_results(graph):
+    """How many nodes of the output end were placed or resized."""
+    nodes = [node for node in graph["nodes"] if node.get("type") in (*SMALL, *SHOWN)]
+    kinds = [node["type"] for node in nodes]
+    if "SAMURAI_V2_PREVIEW" not in kinds or len(set(kinds)) != len(kinds):
+        return 0
+    by_kind = dict(zip(kinds, nodes))
+    owned = [(group, members(group, graph["nodes"])) for group in graph.get("groups") or []]
+    ends = [group for group, inside in owned if inside and all(node in nodes for node in inside)]
+    rest = [group["bounding"] for group, _ in owned if group not in ends]
+    if not ends or not rest:
+        return 0
+    left = max(area[0] + area[2] for area in rest) + 100
+    before = json.dumps([[node["pos"], node["size"]] for node in nodes])
+    x, y, tops = left + GAP, TOP, []
+    for kind in SMALL:
+        if kind in by_kind:
+            node = by_kind[kind]
+            node["size"] = [640, box(node)[3] - box(node)[1] - TITLE_HEIGHT]
+            node["pos"] = [x, y]
+            y += node["size"][1] + GAP + TITLE_HEIGHT
+    x += 640 + 2 * GAP
+    for kind, width in SHOWN.items():
+        if kind in by_kind:
+            by_kind[kind].update(pos=[x, TOP], size=[width, TALL])
+            tops.append((kind, x))
+            x += width + 2 * GAP
+    # a video workflow has a second group, which begins at its Preview
+    split = next(at for kind, at in tops if kind == "SAMURAI_V2_PREVIEW") - GAP if len(ends) > 1 else x
+    ends.sort(key=lambda group: group["bounding"][0])
+    bottom = max(TOP + TALL, y) + GAP
+    ends[0]["bounding"] = [left, 0, (split - 2 * GAP if len(ends) > 1 else x - GAP) - left, bottom]
+    if len(ends) > 1:
+        ends[1]["bounding"] = [split, 0, x - GAP - split, bottom]
+    return len(nodes) if json.dumps([[node["pos"], node["size"]] for node in nodes]) != before else 0
+
+
 def fit(data, height):
-    """(nodes grown, nodes moved, nodes given the settings) over the workflow and its subgraphs."""
-    grown = moved = added = 0
+    """(nodes grown, nodes moved, nodes given the settings, result nodes laid out) over the workflow and its subgraphs."""
+    grown = moved = added = shown = 0
     for graph in (data, *((data.get("definitions") or {}).get("subgraphs") or [])):
         for node in [node for node in graph["nodes"] if node.get("type") == MODEL]:
             added += add_settings(node)
             grew, count = make_room(graph, node, height)
             grown += grew
             moved += count
-    return grown, moved, added
+        shown += show_results(graph)
+    return grown, moved, added, shown
 
 
 def main():
@@ -88,11 +133,11 @@ def main():
     parser.add_argument("files", type=Path, nargs="+")
     args = parser.parse_args()
     height = json.loads((PACK / "tools" / "frontend_widgets.json").read_text())["heights"][MODEL]
-    totals, changed, skipped = [0, 0, 0], 0, 0
+    totals, changed, skipped = [0, 0, 0, 0], 0, 0
     for number, path in enumerate(args.files):
         try:
             data = read(path)
-            counts = fit(data, height) if isinstance(data.get("nodes"), list) else (0, 0, 0)
+            counts = fit(data, height) if isinstance(data.get("nodes"), list) else (0, 0, 0, 0)
         except Exception:
             # an error can quote the file, so it is only counted
             skipped += 1
@@ -104,7 +149,7 @@ def main():
         write(path, data)
         changed += 1
         totals = [total + count for total, count in zip(totals, counts)]
-    print(f"{len(args.files)} files: {changed} changed, {skipped} unreadable. {totals[0]} model nodes grown, {totals[1]} nodes moved, {totals[2]} given the turbo settings.")
+    print(f"{len(args.files)} files: {changed} changed, {skipped} unreadable. {totals[0]} model nodes grown, {totals[1]} nodes moved, {totals[2]} given the turbo settings, {totals[3]} result nodes laid out.")
 
 
 if __name__ == "__main__":

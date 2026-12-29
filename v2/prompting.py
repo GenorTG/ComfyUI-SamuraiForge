@@ -2066,6 +2066,8 @@ class ImagePromptWriter(io.ComfyNode):
             else:
                 # without this a small writer adds garments that then contradict the act
                 user_text += "\n\nA person the request gives no clothing is fully naked: write them as naked and mention no garment at all, not even to say it is absent."
+        # what is added from here on is told to the clip agent after it listed the facts, apart from the request
+        noted = len(user_text)
         # the old hard-appended notes are instructions now: the writer says these things in its own words.
         if explicit and read["sex"] != "none":
             user_text += ("\n\nWrite the sex physically and plainly: say what enters what and where the bodies join. "
@@ -2153,8 +2155,9 @@ class ImagePromptWriter(io.ComfyNode):
                             invalidate=("positive", "negative"))
             encoder.release()
             return io.NodeOutput(result, saved["text"])
-        agentic = not cls.H3 and plan_steps and prompt.get("source") == "idea"
-        if cls.H3 and plan_steps and not (explicit and read["sex"] != "none") and prompt.get("source") == "idea":
+        # a clip with a sex act is written by the steps of agentic_writer, which look its position up
+        agentic = plan_steps and prompt.get("source") == "idea" and not (cls.H3 and explicit and read["sex"] != "none")
+        if cls.H3 and agentic:
             say(" H3 writer: the clip planned in steps.")
             known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
             known += [f"What picture {number} shows: {facts}" for number, facts in people.items()]
@@ -2195,12 +2198,23 @@ class ImagePromptWriter(io.ComfyNode):
                         def ask(system, user, schema):
                             return _step_write(encoder, service, writer_model, system, user, [], attempt_seed, 2048, "low", pipe["family"], schema, False)
                         # the look read off the request is no wish of the user's: an editor told it demands it in words
+                        if cls.H3:
+                            whole = _h3_repair_audio(_h3_repair_sections(_h3_headings(value, mode), pipe, mode), pipe, mode)
+                            lost = _missing_speech(prompt.get("speech") or (), " ".join(re.findall(r"(?s)<d>(.*?)</d>", value)))
+                            return (_h3_issues(whole, mode, context) + [f'spoken line missing, write it word for word inside its <d> tags: "{line}"' for line in lost]
+                                    + writer_agent.faults(ask, requested, value, facts, names, bool(picture_count), looks=False))
                         return validation_issues(value, pipe["family"]) + (tag_writer.faults(ask, requested, given, facts, names) if "tags" in given
                                                                            else writer_agent.faults(ask, requested, value, facts + ([briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT else []), names, bool(picture_count)))
 
                     try:
-                        text, steps = writer_agent.run(turn, _agent_task(pipe, prompt, context, preset, requested, system_base, style_prefix, style_direction, images,
-                                                                        picture_count, read, length_words, seed, check))
+                        if cls.H3:
+                            task = writer_agent.Task(system_base.replace(service.OUTPUT_GUARD + _NO_REASONING, "").strip() + "\n\n# This clip" + user_text[noted:],
+                                                     _clip_request(requested, pipe["settings"].get("parts", {}).get("story", "")), check=check,
+                                                     spellings=lambda names: "The prompt introduces each name in these words: " + "; ".join(writer_agent._called(*pair) for pair in names) + ".")
+                        else:
+                            task = _agent_task(pipe, prompt, context, preset, requested, system_base, style_prefix, style_direction, images,
+                                               picture_count, read, length_words, seed, check)
+                        text, steps = writer_agent.run(turn, task)
                         thought, stepped = json.dumps(steps, ensure_ascii=False), True
                     except ValueError as error:
                         say(f"writer: {error}; writing it in one go instead.", "warn")

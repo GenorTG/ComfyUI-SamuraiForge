@@ -192,9 +192,9 @@ def _unmarked(text):
     return re.sub(r"\*\*(.+?)\*\*", r"\1", re.sub(r"(?m)^\s*```\w*\s*$", "", text)).strip()
 
 
-def faults(ask, request, draft, facts, names, pictures=False):
+def faults(ask, request, draft, facts, names, pictures=False, looks=True):
     """What does not hold in a prompt. `ask(system, user, schema)` is one writer call in a fresh context that replies in JSON.
-    With `pictures` the draft may speak of people only the pictures show."""
+    Without `looks` the prompt describes known characters too: a video model knows few of them. With `pictures` the draft may speak of people only the pictures show."""
     verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + f"\n\n# Prompt\n{draft}", _VERDICT), ("facts",)) or {}
     said = " ".join(draft.lower().split())
     return ([f'the prompt does not say "{lost}": introduce them as "{_called(name, source)}", in the sentence that says who they are, not as a thing or a sign in the scene'
@@ -203,5 +203,5 @@ def faults(ask, request, draft, facts, names, pictures=False):
                for line in verdict.get("facts", []) if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(facts)]
             + [f'{person.get("who")} is not in the request: take them out' for person in verdict.get("people", []) if person.get("asked") == "no" and not pictures]
             + [f'the image model knows how {person["who"]} looks and the request gives nothing on it, take this out: "{person["looks"]}"' for person in verdict.get("people", [])
-               if str(person.get("looks") or "").strip() and any(name.lower() in str(person.get("who")).lower() for name, _ in names)]
+               if looks and str(person.get("looks") or "").strip() and any(name.lower() in str(person.get("who")).lower() for name, _ in names)]
             + _texts(verdict.get("clashes", [])))
