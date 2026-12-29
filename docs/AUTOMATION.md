@@ -45,7 +45,9 @@ The Director node keeps its whole state in three JSON strings:
 - `items`: the assets, each `{"id", "kind": "image"|"video"|"audio", "file", "name", "description", "enabled", "ref",
   "role"}`. `role` is `first`, `last`, `identity` (the new person in an edit), `source` (the video to edit) or
   `continue`; `ref: true` makes it a reference in `ref2v` (up to 9 pictures, 3 videos, 3 sounds). Files are names in
-  ComfyUI's `input` folder.
+  ComfyUI's `input` folder. A person made of many pictures is one `image` item with `pictures`: `[{"file", "note", "on", "pin"}]`; `note` says what
+  the picture shows, and empty lets the writer look. `slots` is `""`, `"random"` or a number,
+  `pick` is `""` (best for the video) or `"random"`.
 
 Each run plans its clips from the seed (the same seed keeps the plan), writes each clip's prompt as it renders and
 joins them. Clip lengths are 3 to 14 s.

@@ -31,6 +31,7 @@ from .console import say
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif"}
 THEMES = ("female", "male", "group", "people", "nsfw", "animals", "scenery", "objects", "other")
 SUBJECT_THEMES = {"animal": "animals", "landscape": "scenery", "building": "scenery", "object": "objects", "vehicle": "objects", "food": "objects", "text": "other"}
+PEOPLE = "people"  # input/people/<name>: the saved people of v2/people_store.py
 MAX_SIDE = 768
 
 PROMPT = """You catalogue pictures for a personal library, so that each one can be found again by what it shows. Many are of adults, nude or having sex; say what is there in plain words. Look at the picture and answer with ONE JSON object and nothing else:
@@ -263,7 +264,7 @@ def _tag_worker(model, names):
                 # the user's own tags, a person's name above all, outlive a new look at the picture
                 own = store.get(name, {}).get("own", [])
                 if own:
-                    entry.update(own=own, tags=list(dict.fromkeys([*own, *entry["tags"]]))[:30])
+                    entry.update(own=own, tags=list(dict.fromkeys([*own, *entry["tags"]]))[:50])
                 store[name] = entry
                 save_tags(store)
         _set(done=len(names), message="Cancelled" if _job["cancel"] else "Done")
@@ -308,6 +309,9 @@ def _plan(names, include_subfolders):
     for name in chosen:
         entry = known.get(name)
         if not entry or not (include_subfolders or "/" not in name):
+            continue
+        # a saved person's pictures stay together in their own folder
+        if name.count("/") >= 2 and name.split("/")[0] == PEOPLE:
             continue
         if name.split("/")[0] != entry["theme"]:
             plan.append((name, entry["theme"]))

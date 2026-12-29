@@ -3,6 +3,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
 import { cropImage, openLibrary, openMediaLibrary, previewFocus, still as thumbnail, upload, viewUrl } from "./samuraiforge_refs.js";
+import { openPeople, savePerson, savedPeople } from "./samuraiforge_people.js";
 import { h3Size } from "./samuraiforge_format_v2.js";
 import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { Stamps, stampNow, tellChat } from "./samuraiforge_works.js";
@@ -333,6 +334,51 @@ function director(node) {
     measure(item, state.durations, lengthKnown);
     select(clips ? { type: "clip", id: clips.at(-1).id } : { type: "asset", id: item.id });
   }
+  /** Adds pictures to a person's set; without an id a new set is made of them. Returns the set's id. */
+  function addPictures(files, id = null) {
+    const { assets } = read();
+    let item = assets.find((entry) => entry.id === id);
+    if (!item) {
+      if (assets.filter((entry) => entry.kind === "image" && entry.ref !== false && !entry.role && entry.enabled !== false).length >= LIMITS.image) return say(`MiniMax H3 takes at most ${LIMITS.image} pictures at once.`);
+      item = { id: newId(), kind: "image", file: files[0], name: `person ${assets.filter((entry) => entry.pictures).length + 1}`, description: "", enabled: true, ref: true, pictures: [] };
+      assets.push(item);
+    }
+    const held = new Set(item.pictures.map((entry) => entry.file));
+    item.pictures.push(...[...new Set(files)].filter((file) => !held.has(file)).map((file) => ({ file, note: "", on: true })));
+    item.file = (item.pictures[0] || item).file;
+    commit({ assets });
+    select({ type: "asset", id: item.id });
+    refresh();
+    return item.id;
+  }
+  /** Puts a saved person into the scene with every picture; one that is already here gets the saved pictures anew. */
+  function usePerson(person) {
+    const { assets } = read(), here = assets.find((entry) => entry.pictures && entry.saved === person.name);
+    const pictures = person.pictures.map((entry) => ({ ...entry, on: here?.pictures.find((held) => held.file === entry.file)?.on ?? true }));
+    if (here) Object.assign(here, { pictures, file: pictures[0].file });
+    else {
+      const id = addPictures(pictures.map((entry) => entry.file));
+      if (!id) return;
+      const model = read();
+      Object.assign(model.assets.find((entry) => entry.id === id), { name: person.name, description: person.description, saved: person.name, pictures });
+      commit({ assets: model.assets });
+      return drawInspector(read());
+    }
+    commit({ assets });
+    refresh();
+    drawInspector(read());
+  }
+  function pickPictures(id = null) {
+    let set = id;
+    openLibrary("Click every picture of this person, or paste and drop them here. Close when done.",
+      (name, status) => { set = addPictures([name], set) || set; status.textContent = `Added ${name.split("/").pop()}. Click more or Close.`; },
+      async (files, status) => { set = addPictures(await uploaded(files), set) || set; status.textContent = `Added ${files.length}. Click more or Close.`; });
+  }
+  async function uploaded(files) {
+    const names = [];
+    for (const file of files) if (kindOf(file) === "image") names.push(await upload(file));
+    return names.filter(Boolean);
+  }
   // a clip put down before its file's length was known is cut to it once it is
   function lengthKnown(item) {
     const model = read();
@@ -359,6 +405,8 @@ function director(node) {
       const model = read(), item = model.assets.find((entry) => entry.id === id);
       if (!item || item.file === file) return;
       item.file = file;
+      // in a person's set the new file takes the place of the first picture
+      if (item.pictures) item.pictures = [{ file, note: "", on: true }, ...item.pictures.slice(1)];
       // the uncropped original and the kept stretches belonged to the file that leaves
       delete item.original;
       delete item.keep;
@@ -1041,16 +1089,29 @@ function director(node) {
     else thumb.append(faceOf(item));
     const words = element("div", "min-width:0;flex:1");
     const uses = model.clips.filter((clip) => clip.asset === item.id).length;
-    const tags = [item.ref !== false ? `<${KINDS[item.kind][0] === "Voice" ? "Audio" : KINDS[item.kind][0]} ${number}>` : "", item.kind === "image" && item.ref !== false && cropOf(item) ? `cut to: ${CROPS.find(([focus]) => focus === cropOf(item))?.[1].toLowerCase() || cropOf(item)}` : "", uses ? `${uses} on timeline` : ""].filter(Boolean).join(" · ");
+    const tags = [item.pictures ? `person · ${item.pictures.filter((entry) => entry.on !== false).length} pictures` : item.ref !== false ? `<${KINDS[item.kind][0] === "Voice" ? "Audio" : KINDS[item.kind][0]} ${number}>` : "", item.kind === "image" && item.ref !== false && cropOf(item) ? `cut to: ${CROPS.find(([focus]) => focus === cropOf(item))?.[1].toLowerCase() || cropOf(item)}` : "", uses ? `${uses} on timeline` : ""].filter(Boolean).join(" · ");
     words.append(element("div", "font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis", { textContent: item.name }),
       element("div", `${HINT};white-space:nowrap;overflow:hidden;text-overflow:ellipsis`, { textContent: item.description || "no description" }),
       element("div", "color:#8fd0ff;font-size:12px", { textContent: tags || "not used" }));
-    const swap = button("⇄", "Put another file here; name, description and place stay", (event) => { event.stopPropagation(); replaceAsset(item.id); }, BUTTON + ";padding:2px 7px;flex:none");
+    const swap = item.pictures ? button("+", "Add more pictures of this person", (event) => { event.stopPropagation(); pickPictures(item.id); }, BUTTON + ";padding:2px 7px;flex:none")
+      : button("⇄", "Put another file here; name, description and place stay", (event) => { event.stopPropagation(); replaceAsset(item.id); }, BUTTON + ";padding:2px 7px;flex:none");
+    if (item.pictures) takesPictures(card, item.id);
     card.append(thumb, words, swap);
     if (item.enabled === false) card.style.opacity = ".45";
     card.addEventListener("dragstart", (event) => event.dataTransfer.setData(ASSET, item.id));
     card.addEventListener("click", () => select({ type: "asset", id: item.id }));
     return pressable(card, item.id);
+  }
+  /** Pictures dropped on this element go into the person's set. */
+  function takesPictures(target, id) {
+    target.addEventListener("dragover", (event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); });
+    target.addEventListener("drop", async (event) => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const names = await uploaded(event.dataTransfer.files);
+      if (names.length) addPictures(names, id);
+    });
   }
   let libraryMade = "";
   function drawLibrary(model) {
@@ -1061,13 +1122,14 @@ function director(node) {
     // references belong to the References mode; the other modes take their inputs in the writing pane
     const referencing = mode() === "ref2v";
     bar.append(element("b", "margin-right:auto", { textContent: referencing ? "Assets" : "Timeline media" }),
-      ...(referencing ? Object.entries(KINDS).map(([kind, [label]]) => button(`+ ${label}`, `Add a ${label.toLowerCase()} as a reference`, () => pick(kind, null))) : []));
+      ...(referencing ? Object.entries(KINDS).map(([kind, [label]]) => button(`+ ${label}`, `Add a ${label.toLowerCase()} as a reference`, () => pick(kind, null))) : []),
+      ...(referencing ? [button("+ Person", "One person from many pictures: other angles, distances and clothes. Name them once; each run uses the pictures that fit the video best", () => openPeople({ onUse: usePerson, onNew: () => pickPictures() }))] : []));
     const list = element("div", "flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;padding:0 7px 7px");
     const numbers = {};
     const group = (title, hint, items, ref) => {
       list.append(element("div", "font:600 12px sans-serif;margin-top:4px;opacity:.9", { textContent: title }));
       for (const item of items) {
-        if (ref && item.enabled !== false) numbers[item.kind] = (numbers[item.kind] || 0) + 1;
+        if (ref && item.enabled !== false && !item.pictures) numbers[item.kind] = (numbers[item.kind] || 0) + 1;
         list.append(assetCard(item, model, numbers[item.kind]));
       }
       if (!items.length) list.append(element("div", `${HINT};border:1px dashed #fff3;border-radius:6px;padding:9px`, { textContent: hint }));
@@ -1076,6 +1138,7 @@ function director(node) {
       const counts = Object.keys(LIMITS).map((kind) => `${model.assets.filter((item) => item.kind === kind && item.ref !== false && !item.role && item.enabled !== false).length}/${LIMITS[kind]} ${KINDS[kind][0].toLowerCase()}s`).join(" · ");
       group(`References for the whole video (${counts})`, "Characters, places, styles and voices. Add them here, name them and describe them.",
         model.assets.filter((item) => item.ref !== false && !item.role), true);
+      if (model.assets.some((item) => item.pictures)) list.append(element("div", HINT, { textContent: `A person's pictures share the places the single pictures leave free: ${LIMITS.image} in all.` }));
     }
     group("Timeline media: only where it is placed", "Files dropped on a track appear here.", model.assets.filter((item) => item.ref === false && !item.role), false);
     list.append(element("div", HINT, { textContent: referencing ? "Drag a card onto a track to pin it to a moment. Drop files here to add references." : "Drop files on a track to pin them to a moment." }));
@@ -1572,6 +1635,64 @@ function director(node) {
     return page;
   }
 
+  /** A person's pictures: each can be switched off, described or taken out. */
+  function pictureSet(item, update) {
+    const box = element("div", "display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px");
+    // read anew each time: a note typed since this page was drawn is not in `item`
+    const held = () => read().assets.find((entry) => entry.id === item.id).pictures;
+    const change = (index, changes, key) => update({ pictures: held().map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) }, key);
+    item.pictures.forEach((entry, index) => {
+      const tile = element("div", "position:relative;display:flex;flex-direction:column;gap:3px;min-width:0");
+      const face = element("img", `width:100%;height:92px;object-fit:cover;border-radius:5px;cursor:pointer;opacity:${entry.on === false ? 0.3 : 1}`, { src: viewUrl(entry.file), loading: "lazy", title: `${entry.file}\nClick to ${entry.on === false ? "use it again" : "leave it out"}` });
+      face.addEventListener("click", () => { change(index, { on: entry.on === false }); drawInspector(read()); });
+      const pin = button(entry.pin ? "★" : "☆", "Always use this picture; the others fill the slots that are left", () => { change(index, { pin: !entry.pin }); drawInspector(read()); }, BUTTON + ";position:absolute;top:3px;left:3px;padding:0 6px");
+      const out = button("×", "Take this picture out of the set; the file stays", () => {
+        const pictures = held().filter((_, at) => at !== index);
+        update({ pictures, file: (pictures[0] || item).file });
+        drawInspector(read());
+      }, BUTTON + ";position:absolute;top:3px;right:3px;padding:0 6px");
+      tile.append(face, pin, out, element("input", FIELD + ";padding:3px 5px;font-size:11px", { value: entry.note || "", placeholder: "seen by the writer", title: "What it shows, such as: from behind, full body, red coat. Empty: the writer looks at it",
+        oninput: (event) => change(index, { note: event.target.value }, `note${item.id}${index}`) }));
+      box.append(tile);
+    });
+    takesPictures(box, item.id);
+    return box;
+  }
+
+  function personPage(item, update, name) {
+    const used = item.pictures.filter((entry) => entry.on !== false).length;
+    const choice = (value, options, change) => {
+      const list = element("select", FIELD);
+      list.append(...options.map(([key, label]) => new Option(label, key)));
+      list.value = String(value);
+      list.addEventListener("change", () => change(list.value));
+      return list;
+    };
+    const saveIt = async () => {
+      try {
+        const now = read().assets.find((entry) => entry.id === item.id);
+        const { person, went } = await savePerson({ name: now.name, description: now.description || "", pictures: now.pictures.map(({ file, note: shows, pin }) => ({ file, note: shows, pin })) });
+        const pictures = now.pictures.map((entry) => ({ ...entry, file: went[entry.file] }));
+        update({ saved: person.name, name: person.name, pictures, file: (pictures[0] || now).file });
+        drawInspector(read());
+        say(`Saved to input/people/${person.name}.`);
+      } catch (error) { say(error.message); }
+    };
+    const again = async () => {
+      const person = (await savedPeople()).find((entry) => entry.name === item.saved);
+      if (person?.pictures.length) usePerson(person); else say(`${item.saved} is not among the saved people any more.`);
+    };
+    return [heading(`Person: ${used} of ${item.pictures.length} pictures switched on`), row("name", name),
+      note("Call them by this name in your prompt. Mix angles, distances and clothes: the writer looks at every picture and picks the ones this video needs."),
+      row("picture slots", choice(item.slots || "", [["", "share evenly"], ["random", "random share each run"], ...Array.from({ length: LIMITS.image }, (_, index) => [index + 1, `${index + 1}`])], (value) => update({ slots: value }))),
+      row("which pictures", choice(item.pick || "", [["", "the best for this video"], ["random", "random each run (★ always)"]], (value) => update({ pick: value }))),
+      pictureSet(item, update), button(item.saved ? "Save changes to this saved person" : "Save this person for other workflows", "Copies the pictures to input/people under this name, with the description, notes and stars", saveIt),
+      ...(item.saved ? [button("Load the saved pictures again", "Brings in pictures added to this person since", again)] : []), button("+ Add pictures…", "Or drop them on the pictures above", () => pickPictures(item.id)),
+      heading("Description"), area(item.description, "What to keep about this person in every picture. Clothes come from your prompt.", 80, (value) => update({ description: value }, `about${item.id}`)),
+      tick("Enabled", item.enabled !== false, (value) => update({ enabled: value })),
+      heading("What the model sees of them"), cropButtons(item), button("Delete person", "Removes the set; the picture files stay", remove)];
+  }
+
   function assetPage(model, item) {
     const index = model.assets.findIndex((entry) => entry.id === item.id);
     const update = (changes, key = "") => {
@@ -1584,6 +1705,7 @@ function director(node) {
       drawLibrary(read());
     };
     const name = element("input", FIELD, { value: item.name, oninput: (event) => update({ name: event.target.value }, `name${item.id}`) });
+    if (item.pictures) return personPage(item, update, name);
     const preview = element(item.kind === "image" ? "img" : item.kind, "width:100%;max-height:150px;object-fit:contain;flex:none", { src: viewUrl(item.file), controls: item.kind !== "image" });
     const cropping = item.kind === "image" ? [button("Crop by hand…", "Cut the picture yourself; a cut copy is saved next to the original and used here", async () => {
       const path = await cropImage(item.file);
@@ -1591,7 +1713,12 @@ function director(node) {
       drawInspector(read());
     }), ...(item.original ? [button("Back to the uncropped picture", item.original, () => { update({ file: item.original, original: undefined }); drawInspector(read()); })] : [])] : [];
     const swap = button(`Replace ${KINDS[item.kind][0].toLowerCase()}…`, "Put another file here; name, description and place stay", () => replaceAsset(item.id));
-    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, swap, ...cropping, row("name", name), heading("Description"),
+    const more = item.kind === "image" && item.ref !== false ? [button("Add more pictures of this person…", "Makes this a person with many pictures: other angles, distances and clothes", () => {
+      update({ pictures: [{ file: item.file, note: "", on: true }], original: undefined });
+      drawInspector(read());
+      pickPictures(item.id);
+    })] : [];
+    const page = [heading(`${KINDS[item.kind][0]} asset`), preview, swap, ...more, ...cropping, row("name", name), heading("Description"),
       area(item.description, "What it shows or sounds like: who this is, what to keep. The prompt and the writer use it.", 80, (value) => update({ description: value }, `about${item.id}`)),
       tick("Reference for the whole video", item.ref !== false, (value) => update({ ref: value })),
       tick("Enabled", item.enabled !== false, (value) => update({ enabled: value })),

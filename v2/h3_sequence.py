@@ -147,7 +147,7 @@ def writer_brief(pipe, index, clips, overlap, seen=""):
     descriptions += [item["description"] for item in pipe["settings"].get("references", {}).get("descriptions", [])
                      if item.get("description") and item.get("name") in part.get("refs", [item.get("name")])]
     if descriptions:
-        lines.append("Reference descriptions:\n" + "\n".join(descriptions))
+        lines.append("Reference descriptions:\n" + "\n".join(dict.fromkeys(descriptions)))
     new_scene = parts["plan"][index].get("new_scene", False)
     if clips and parts.get("outline"):
         # the plan's request already opens on the last instant of the clip before; its finished prompt here is copied by a small writer, lines and all

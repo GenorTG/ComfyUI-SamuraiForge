@@ -19,7 +19,7 @@ from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
 from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
 from .refs import ReferenceManager, parse, _load
-from . import edit_loras, focus, h3_plan, h3_runs, media, randomize
+from . import edit_loras, focus, h3_plan, h3_runs, media, people, randomize
 from .. import frame_buffer, lora_loader
 from ..console import say
 
@@ -430,7 +430,7 @@ class H3Director(io.ComfyNode):
             raise ValueError(f"Unknown Director mode {mode}.")
         clips = timeline_clips(saved.get("timeline", {}).get("clips", []), {item["id"]: item for item in entries if "id" in item})
         # an asset is a reference for the whole video unless it was only put on a track
-        referenced = capped([item for item in free if item.get("ref", True)]) if mode == "ref2v" else []
+        referenced = capped([item for item in free if item.get("ref", True) and people.pictures(item) != []]) if mode == "ref2v" else []
         if first_frame is None and mode in ("i2v", "fl2v") and role("first"):
             first_frame = load(role("first"))[0][:1]
         if last_frame is None and mode in ("fl2v", "l2v") and role("last"):
@@ -463,8 +463,18 @@ class H3Director(io.ComfyNode):
         if mode == "continue" and source_video is None and not any(clip.get("use") == "continue" for clip, _ in clips):
             raise ValueError("Add the video to continue to the scene.")
 
+        writer = settings_for(H3PromptWriter, saved.get("writer", {}))
+        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
+            *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
+                                            "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom",
+                                            "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning"))))
+        pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
+
         if referenced:
-            pipe = ReferenceManager.execute(pipe, items=json.dumps(referenced), sam3_checkpoint=sam3_checkpoint).args[0]
+            # a set of pictures of one person takes the places the single pictures and the remembered frames leave
+            places = LIMITS["image"] - int(saved.get("continuity", {}).get("memory_frames") or 0)
+            spread = h3_plan.spread_people(pipe, referenced, places, saved.get("auto", {}).get("script", ""), seed, writer_model, load) if any(people.pictures(item) for item in referenced) else referenced
+            pipe = ReferenceManager.execute(pipe, items=json.dumps(spread), sam3_checkpoint=sam3_checkpoint).args[0]
         opening = first_frame
         if opening is None and edit_source is not None:
             opening = load(edit_source)[0][:1]
@@ -495,12 +505,6 @@ class H3Director(io.ComfyNode):
         negative, target = notes.get("negative", ""), notes.get("negative_goes_to", NEGATIVE_TARGETS[0])
         pipe = _store_prompt(pipe, "idea", "", "" if target == "writer only" else negative,
                              "" if target == "encoder only" else negative, soundscape=notes.get("soundscape", ""), music=notes.get("music", "N/A"))
-        writer = settings_for(H3PromptWriter, saved.get("writer", {}))
-        pipe = evolve(pipe, section="writer_llm", settings=_writer_choice(
-            *(writer.get(name) for name in ("writer_llm", "llm_quantization", "llm_context_size", "llm_local_path", "llm_mmproj_path",
-                                            "llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom",
-                                            "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning"))))
-        pipe = evolve(pipe, section="writer_options", settings={name: writer[name] for name in WRITER_OPTIONS if name in writer})
 
         pipe = H3SamplingSettings.execute(pipe, seed=seed, **settings_for(H3SamplingSettings, saved.get("sampling", {}))).args[0]
         upscale = settings_for(H3UpscaleSettings, saved.get("upscale", {}))

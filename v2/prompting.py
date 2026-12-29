@@ -412,6 +412,57 @@ async def _actions(request):
     return web.json_response(_action_catalog())
 
 
+def _person_sets(described):
+    """The pictures that show one person, set by set: {name: [entries]}, for people with more than one."""
+    sets = {}
+    for entry in described:
+        if entry.get("person"):
+            sets.setdefault(entry["person"], []).append(entry)
+    return {name: entries for name, entries in sets.items() if len(entries) > 1}
+
+
+def _shown(entry):
+    return f"<Picture {entry['index']}>" + (f" ({entry['view']})" if entry.get("view") else "")
+
+
+def _sets_note(described):
+    """What the writer is told about people who come in several pictures."""
+    note = ""
+    for name, entries in _person_sets(described).items():
+        worn = next((entry for entry in entries if entry.get("clothes")), None)
+        note += (f"\n\n# {name}, one person in {len(entries)} pictures\n" + ", ".join(map(_shown, entries)) + f" all show {name}. Define {name} once, as one <Subject N> whose line names all of these pictures, "
+                 "and never as several people. Take face, hair, skin and body from them, each side from the picture that shows it. "
+                 f"The pictures were taken on different days, so the clothes in them are not {name}'s clothes in this video. " +
+                 (f"In this video {name} wears what <Picture {worn['index']}> shows: {worn['clothes']}. Write that, and no garment of the other pictures." if worn else
+                  f"{name} wears exactly what the request says, whatever the pictures show; only when it says nothing, what <Picture {entries[0]['index']}> shows."))
+    return note
+
+
+def _without_sets(pipe, context, people, images):
+    """The pictures the writer looks at. It knows a person who comes in several from the facts: a small writer that sees them
+    writes the clothes in them, whatever the request says."""
+    known = {entry["index"] for entries in _person_sets(context["descriptions"]).values() if entries[0]["index"] in people for entry in entries}
+    if not known or context["video_count"] or context.get("writer_reference"):
+        return images
+    left = [(number, image) for number, image in enumerate(pipe["artifacts"].get("reference_images") or [], 1) if number not in known]
+    return [_contact_sheet([image[0] if image.ndim == 4 else image for _, image in left], [f"Picture {number}" for number, _ in left])] if left else []
+
+
+def _cite_sets(text, described):
+    """A person's line names every picture of them: one it leaves out would be tied to nobody."""
+    section = re.search(r"(?ms)^subject_definitions:.*?(?=^\w+:\s*$|\Z)", text)
+    if section is None:
+        return text
+    body = section.group()
+    for name, entries in _person_sets(described).items():
+        subjects = [line for line in body.split("\n") if re.match(r"\W*<Subject \d+>", line)]
+        line = next((line for line in subjects if any(f"<Picture {entry['index']}>" in line for entry in entries)), None) or next((line for line in subjects if name.lower() in line.lower()), None)
+        left = [entry for entry in entries if f"<Picture {entry['index']}>" not in body]
+        if line and left:
+            body = body.replace(line, f"{line.rstrip()} {'The same person' if len(left) < len(entries) else name} is shown in {', '.join(map(_shown, left))}.", 1)
+    return text[:section.start()] + body + text[section.end():]
+
+
 def _ref_subjects(pipe, people={}):
     """Bind every picture to a subject: a cock picture belongs to the man above it, never a third body. `people` is what each picture was seen to show, by its number."""
     described = pipe["settings"].get("references", {}).get("descriptions") or []
@@ -419,8 +470,11 @@ def _ref_subjects(pipe, people={}):
     earlier = [f"<Picture {entry['index']}> is {entry['description']}" for entry in described if entry.get("memory")]
     if not pictures:
         return "\n".join(["subject_definitions:", "<Subject 1> is the referenced person.", *earlier])
-    lines, index = [], 0
+    lines, index, sets = [], 0, _person_sets(pictures)
     for entry in pictures:
+        same = sets.get(entry.get("person"), [entry])
+        if entry is not same[0]:
+            continue
         detail = (entry.get("description") or "").strip()
         number = entry.get("index")
         if re.search(r"\b(penis|cock|shaft|dick)\b", detail, re.I):
@@ -436,16 +490,18 @@ def _ref_subjects(pipe, people={}):
         line += f": {detail}. " if detail else ". "
         if number in people:
             line += f"The picture shows {people[number]}. "
-        line += f"Use <Picture {number}> only for face, hair and body."
+        if len(same) > 1:
+            line += f"The same person is shown in {', '.join(map(_shown, same[1:]))}. "
+        line += "Use " + " and ".join(f"<Picture {one['index']}>" for one in same) + " only for face, hair and body."
         lines.append(line)
     return "subject_definitions:\n" + "\n".join(lines + earlier)
 
 
 def _ref_retention(pipe):
     described = pipe["settings"].get("references", {}).get("descriptions") or []
-    lines, index = [], 0
+    lines, index, sets = [], 0, _person_sets(described)
     for entry in described:
-        if entry.get("kind") != "image" or entry.get("memory"):
+        if entry.get("kind") != "image" or entry.get("memory") or entry is not sets.get(entry.get("person"), [entry])[0]:
             continue
         detail = entry.get("description") or ""
         if re.search(r"\b(penis|cock|shaft|dick)\b", detail, re.I):
@@ -1503,6 +1559,9 @@ _PHOTO_STAYS = ("in-place", "add object", "remove object", "restyle")
 _LOOK = ("Describe the person in this picture as one line of plain facts, only what is clearly visible: woman or man; skin tone; hair colour by its own name (black, dark brown, auburn, copper, ash blonde), cut, length and any streak; how high the forehead is; eye colour; brows; nose; "
          "teeth and anything worn on them; facial hair; every mole or scar with its exact place next to the nearest feature (for example beside the corner of the mouth); freckles; build when the body shows. "
          "No clothes, no background, no guesses. Give sides as seen in the picture. Only the line. If the picture shows no person's face, reply only: none")
+# a drawn or furry character has no face of a person to _LOOK
+_LOOK_CHARACTER = ("Describe the character in this picture as one line of plain facts, only what is clearly visible: what it is; face, eyes, nose and mouth; hair, fur or skin with its colours; ears, horns, wings or tail; build. "
+                   "No clothes, no background, no pose. Only the line.")
 # asked together with the rest, rings are missed or invented
 _LOOK_MARKS = ("Look closely at the face in this picture and list only its special marks: a beard, moustache or stubble with its colour, what is worn on the teeth or a gap between them, each ring or stud and where it sits, each clear mole or scar and the nearest feature, "
                "freckles and where. If there are none, answer: none. Only what is clearly visible, sides as seen in the picture, nothing about what is absent, no clothes, no background. Answer with one comma-separated line only.")
@@ -1517,7 +1576,10 @@ _SEEN = OrderedDict()
 def _people(encoder, service, config, images, descriptions, seed):
     """What each reference picture of a person shows, by picture number; a picture is looked at once and its facts serve every part."""
     people = {}
-    numbers = [entry["index"] for entry in descriptions if entry.get("kind") == "image" and not entry.get("memory")] or range(1, len(images) + 1)
+    # one look at a person who comes in several pictures: the first is the clearest of the face
+    more = [entry for entries in _person_sets(descriptions).values() for entry in entries[1:]]
+    firsts = [entries[0]["index"] for entries in _person_sets(descriptions).values()]
+    numbers = [entry["index"] for entry in descriptions if entry.get("kind") == "image" and not entry.get("memory") and entry not in more] or range(1, len(images) + 1)
     for number in [number for number in numbers if number <= len(images)]:
         image = images[number - 1]
         image = image[:1] if image.ndim == 4 else image.unsqueeze(0)
@@ -1532,6 +1594,8 @@ def _people(encoder, service, config, images, descriptions, seed):
             missed = [pattern for pattern in (_BEARD, _TEETH) if not any(pattern.search(fact) for fact in look)]
             _SEEN[key] = ", ".join([fact for fact in look if not _RING.search(fact) and not re.match(r"(?i)clean[- ]shaven", fact)]
                                    + [mark for mark in marks if _RING.search(mark) or any(pattern.search(mark) for pattern in missed)])
+            if len(_SEEN[key].split()) <= 5 and number in firsts:
+                _SEEN[key] = " ".join(_write(encoder, service, config, "You describe pictures exactly as asked, with nothing else in the reply.", _LOOK_CHARACTER, [image], None, seed, 200, "low")[0].split())
             while len(_SEEN) > KEPT_PROMPTS:
                 _SEEN.popitem(last=False)
         if len(_SEEN[key].split()) > 5:
@@ -2136,11 +2200,14 @@ class ImagePromptWriter(io.ComfyNode):
             if cls.H3:
                 people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
             if cls.H3:
-                user_text += " They belong in that person's <Subject N> line: the reply starts with the heading subject_definitions: and keeps all its sections."
+                user_text += "\n\nThe marks belong in that person's <Subject N> line: the reply starts with the heading subject_definitions: and keeps all its sections."
                 if people:
                     user_text += ("\n\n# What the pictures show, checked\n" + "\n".join(f"<Picture {number}>: {facts}" for number, facts in people.items())
                                   + "\nThese facts are right: take colours, marks and their places from here word for word, and give none of them another colour or place; what is not listed is written as the picture shows it. Where the user's own words differ, the user's words win. Each line belongs to the person in that picture alone: anyone else in the video gets a different face, hair and skin, and none of these marks.")
         user_text += _liquid_note(requested, pipe["family"]) + _saliva_note(requested, pipe["family"] == "anima")
+        if cls.H3 and mode == "ref2va":
+            user_text += _sets_note(context["descriptions"])
+            images = _without_sets(pipe, context, people, images)
         # an edit that moves people into a new picture is a whole new scene; one that changes a photo in place stays short
         new_scene = not cls.H3 and picture_count and pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS and prompt.get("source") == "idea"
         if new_scene and not length_words:
@@ -2159,7 +2226,7 @@ class ImagePromptWriter(io.ComfyNode):
         agentic = plan_steps and prompt.get("source") == "idea" and not (cls.H3 and explicit and read["sex"] != "none")
         if cls.H3 and agentic:
             say(" H3 writer: the clip planned in steps.")
-            known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
+            known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}{', ' + entry['view'] if entry.get('view') else ''}{', in ' + entry['clothes'] + ' as in this video' if entry.get('clothes') else ''}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
             known += [f"What picture {number} shows: {facts}" for number, facts in people.items()]
             try:
                 planned, _ = video_steps.plan(
@@ -2199,7 +2266,12 @@ class ImagePromptWriter(io.ComfyNode):
                             return _step_write(encoder, service, writer_model, system, user, [], attempt_seed, 2048, "low", pipe["family"], schema, False)
                         # the look read off the request is no wish of the user's: an editor told it demands it in words
                         if cls.H3:
-                            whole = _h3_repair_audio(_h3_repair_sections(_h3_headings(value, mode), pipe, mode), pipe, mode)
+                            headed = _h3_headings(value, mode)
+                            # the repair fills a left-out section with a line that says nothing, so those are named first
+                            gone = [name for name in picture_sections if not re.search(rf"(?m)^{name}:\s*\S", headed)]
+                            if gone:
+                                return [f"the section {name}: is missing; the prompt has these sections in this order: {', '.join(picture_sections)}" for name in gone]
+                            whole = _h3_repair_audio(_h3_repair_sections(headed, pipe, mode), pipe, mode)
                             lost = _missing_speech(prompt.get("speech") or (), " ".join(re.findall(r"(?s)<d>(.*?)</d>", value)))
                             return (_h3_issues(whole, mode, context) + [f'spoken line missing, write it word for word inside its <d> tags: "{line}"' for line in lost]
                                     + writer_agent.faults(ask, requested, value, facts, names, bool(picture_count), looks=False))
@@ -2299,7 +2371,7 @@ class ImagePromptWriter(io.ComfyNode):
                             # the dedicated sound call wins over the audio sections the picture call wrote on the side
                             text = re.split(r"(?m)^(?:overall_soundscape|non_diegetic_music):", text)[0].rstrip() + "\n\n" + audio_text.strip()
                     text = _with_accent(text, accent)
-                    text = _cite_pictures(_h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode), people)
+                    text = _cite_sets(_cite_pictures(_h3_repair_audio(_h3_repair_sections(text, pipe, mode), pipe, mode), people), context["descriptions"])
                 request = json.dumps({"system": system, "user": user_text, "context": context}, ensure_ascii=False)
                 def check(value):
                     if not checks:

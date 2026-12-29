@@ -48,6 +48,27 @@ the plan, each prompt, each finished clip. Untick them to let it run through.
 Drag a clip's edge to change its length, drag it to reorder. Drop pictures, videos or sound on the tracks to pin them to
 a moment. **Replace** swaps the file behind a reference or frame and keeps its name, description and place.
 
+## One person from many pictures
+
+In **References**, **+ Person** makes one named person out of as many pictures as you like. Drop them in, name the person, and
+use that name in your prompt.
+
+- MiniMax H3 takes **9 pictures** in all. Single pictures and remembered frames (**Joining parts**) come first; people share
+  the places that are left.
+- **+ Person** opens your saved people. **Use** drops one in with every picture. **Only for this scene** picks pictures
+  without saving anybody.
+- Put in as many pictures as you like. **Picture slots** says how many of them a run uses: an even share, a random share, or
+  a number. **Which pictures** is the best for the video, or random each run. ★ pictures are always used. The same seed
+  draws the same pictures.
+- With more pictures than places, the writer looks at each one and picks for this video: a clear face first, then the other
+  angles, the full body and the clothes your prompt asks for. Its pictures are looked at once and remembered until a restart.
+- Click a picture to leave it out. Type under one to say yourself what it shows.
+- 4 to 8 different views do more than 20 alike ones. More pictures also make each step slower.
+
+**Saved people** live in `input/people/<name>`, outside your workflows. Open them from **+ Person** or from **People** in the
+sidebar's Inputs tab: upload or drop a whole batch, add tags and a description. Tagging again keeps their name and tags, and
+**Organize** never moves their pictures. Pictures you copy into the folder by hand count too.
+
 ## Settings
 
 | Tab | What is in it | Template |

@@ -6,9 +6,9 @@ import re
 import comfy.model_management
 from server import PromptServer
 
-from . import h3_runs, randomize
+from . import h3_runs, people, randomize
 from .agentic_writer import _json
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _drop_clauses, _people, _services, _step_write, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _drop_clauses, _model_label, _people, _services, _step_write, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
 from ..console import say
 
 CAST = """You read a video prompt and list who is in it. For every person, animal or character that acts, write one line:
@@ -422,6 +422,28 @@ def seen_end(pipe, images, seed, writer_model):
         return ""
 
 
+def spread_people(pipe, items, places, request, seed, writer_model, load):
+    """The references with every set of pictures of one person spread out, the ones to use picked by the writer model."""
+    items = people.present(items)
+    try:
+        model = _writer(pipe, writer_model)
+    except ValueError:
+        return people.expand(items, places, request, seed=seed)
+    service = _services()
+    encoder = service.SAMURAI_PromptEnhancer()
+    encoder.resident = {}
+
+    def ask(system, text, file):
+        if file is None:
+            return _step_write(encoder, service, model, system, text, [], seed % (2**32 - 1) or 1, 300, "low", "minimax_h3", people._CHOICE, False)
+        picture = load({"id": f"person {file}", "kind": "image", "file": file})[0][:1]
+        return _write(encoder, service, model, system, text, [picture], None, seed % (2**32 - 1) or 1, 80, "low")[0]
+    try:
+        return people.expand(items, places, request, ask, _model_label(model), seed)
+    finally:
+        encoder.release()
+
+
 FRAME = "Describe this picture in three or four plain sentences: who is in it, their face, hair and clothes, what they are doing, where they are, the light and how the shot is framed. Only what is visible."
 
 
@@ -457,10 +479,10 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
                 seen = " ".join(ask(FRAME, [], [frame[:1]], 0, 300).split())
                 shared.append(f"The {which} frame of the video is a given picture: {seen} {rule}: its people, clothes, place, light and framing are these, and no others are invented in their place.")
         described = pipe["settings"].get("references", {}).get("descriptions", [])
-        people = _people(encoder, service, model, pipe["artifacts"].get("reference_images") or [], described, seed % (2**32 - 1) or 1)
+        seen = _people(encoder, service, model, pipe["artifacts"].get("reference_images") or [], described, seed % (2**32 - 1) or 1)
         entries = {entry["index"]: entry for entry in described if entry.get("kind") == "image"}
         # the user's own description of a reference comes before what the writer sees in it
-        looks = {entries[number]["name"]: entries[number].get("description", "").strip() or facts for number, facts in people.items() if number in entries}
+        looks = {entries[number]["name"]: entries[number].get("description", "").strip() or facts for number, facts in seen.items() if number in entries}
         request = [f"Clips: {count}, each about {lengths[0]:g} seconds, {sum(lengths):g} seconds in all.", *shared,
                    "How the people in the reference pictures look:\n" + "\n".join(f"{name}: {look}" for name, look in looks.items()) if looks else "",
                    "Video prompt:\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1)), rejected]

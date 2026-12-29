@@ -7,7 +7,7 @@ import json
 from comfy_api.latest import io
 
 from .contracts import schema, PIPE, ensure_pipe, evolve
-from . import focus, media
+from . import focus, media, people
 from .h3 import DIRTY, grown, video_at_24
 from ..console import say
 
@@ -77,10 +77,11 @@ class ReferenceManager(io.ComfyNode):
     def fingerprint_inputs(cls, items="[]", **kwargs):
         stamps = []
         for item in parse(items):
-            try:
-                stamps.append(media.changed(item.get("file", "")))
-            except (ValueError, OSError):
-                stamps.append("missing")
+            for file in [item.get("file", ""), *(entry["file"] for entry in people.pictures(item) or [])]:
+                try:
+                    stamps.append(media.changed(file))
+                except (ValueError, OSError):
+                    stamps.append("missing")
         return "|".join(stamps)
 
     @classmethod
@@ -106,7 +107,7 @@ class ReferenceManager(io.ComfyNode):
                 # a row can outlive its file (deleted or replaced): skip it instead of failing the whole run
                 say(f"reference {item.get('file')!r} skipped: {error}", "warn")
                 continue
-            entries.append({**entry, "name": item.get("name") or "", "description": item.get("description", "")})
+            entries.append({**entry, "name": item.get("name") or "", "description": item.get("description", ""), **{name: item[name] for name in ("person", "view", "clothes") if item.get(name)}})
         for batch in _sockets(extra_images):
             entries += [{"kind": "image", "data": batch[index:index + 1], "name": "", "description": ""} for index in range(batch.shape[0])]
         entries += [{"kind": "video", "data": frames, "audio": None, "fps": extra_video_fps, "name": "", "description": ""} for frames in _sockets(extra_videos)]
@@ -127,7 +128,7 @@ class ReferenceManager(io.ComfyNode):
         descriptions = []
         for entry in entries:
             numbers[entry["kind"]] += 1
-            descriptions.append({"name": entry["name"], "kind": entry["kind"], "description": entry["description"], "index": numbers[entry["kind"]]})
+            descriptions.append({"name": entry["name"], "kind": entry["kind"], "description": entry["description"], "index": numbers[entry["kind"]], **{name: entry[name] for name in ("person", "view", "clothes") if entry.get(name)}})
         images = [entry["data"] for entry in entries if entry["kind"] == "image"]
         image_masks = [entry.get("mask") for entry in entries if entry["kind"] == "image"]
         videos = [entry for entry in entries if entry["kind"] == "video"]

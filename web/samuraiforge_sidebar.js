@@ -5,6 +5,7 @@ import { profilesView } from "./samuraiforge_api_profiles.js";
 import { versionsView } from "./samuraiforge_versions.js";
 import { settingsView } from "./samuraiforge_settings.js";
 import { createLibraryTools } from "./samuraiforge_library.js";
+import { openPeople } from "./samuraiforge_people.js";
 
 const TAB_ID = "samuraiforge-browser";
 const NSFW_KEY = "samuraiforge.browser.nsfw";
@@ -282,6 +283,9 @@ export function createPanel() {
       nsfwLabel.append(nsfw, "Show NSFW");
       bar.append(nsfwLabel);
       bar.append(button(state.toolsOpen ? "Library tools ▴" : "Library tools ▾", () => { state.toolsOpen = !state.toolsOpen; localStorage.setItem(TOOLS_KEY, state.toolsOpen ? "1" : "0"); load(name); }));
+      const people = button("People", () => openPeople({ onClose: () => load(name) }));
+      people.title = "Saved people: all pictures of somebody in one folder, with tags, ready for the Director";
+      bar.append(people);
       statePart.shown = data.files.filter((file) => file.kind === "image").map((file) => file.path);
     }
     view.append(bar);
