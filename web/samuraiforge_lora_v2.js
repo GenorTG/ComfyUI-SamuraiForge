@@ -474,7 +474,14 @@ function buildUI(node) {
   search.addEventListener("input", () => { query = search.value; render(); });
   const list = el("div", {}, {});
   list.className = "pflora-list";
-  list.addEventListener("wheel", (event) => { if (performance.now() - lastNumberWheel < 500) event.preventDefault(); }, { passive: false, capture: true });
+  list.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    if (performance.now() - lastNumberWheel < 500) return;
+    // two thirds of the browser's own step, which jumps too far in a list of short rows; deltaY is read before
+    // deltaMode, so Firefox answers in pixels
+    const step = event.deltaY;
+    list.scrollTop += step * (event.deltaMode === 1 ? 16 : 1) * 2 / 3;
+  }, { passive: false, capture: true });
   const status = el("div", {}, {});
   status.className = "pflora-status";
   panel.append(family, bar, search, list, status);
