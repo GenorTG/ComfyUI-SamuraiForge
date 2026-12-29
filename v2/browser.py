@@ -527,6 +527,9 @@ async def _analyse_start(request):
     models = image_library.vision_models()
     if not models:
         return web.json_response({"error": "No local vision model with an mmproj was found in the model folders."}, status=400)
+    # the vision model would load beside the run's models
+    if PromptServer.instance.prompt_queue.get_tasks_remaining():
+        return web.json_response({"started": False, "error": "ComfyUI is running; analyse when the queue is empty."}, status=409)
     with _job_lock:
         if _job["running"]:
             return web.json_response({"started": False, "error": "Another analysis is running."}, status=409)

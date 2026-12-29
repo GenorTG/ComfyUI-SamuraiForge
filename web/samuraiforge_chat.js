@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { REFUSED } from "./samuraiforge_runs.js";
 import { asksForRun, Changes, forgetRoles, instructions, lacking, finalOf, lastResult, learnLoras, onlyReads, packNodes, perform, promptKind, promptRules, readActions, seen, shotOf, shrunk, state, turns, unseenReferences, withoutCalls, writes, writesPrompt } from "./samuraiforge_agent.js";
 import { checkLabel, checkRequest, decide } from "./samuraiforge_check.js";
 import { guidedRefine, guidedWork } from "./samuraiforge_guided.js";
@@ -487,7 +488,7 @@ function buildChat() {
       // a local model needs the GPU the run is using; an API model can talk meanwhile
       if (awaiting && !outside()) {
         status.textContent = "Waiting for the run to finish…";
-        await new Promise((done, stop) => { landed = done; controller.signal.addEventListener("abort", () => stop(new DOMException("", "AbortError"))); });
+        await new Promise((done, stop) => { landed = done; controller.signal.addEventListener("abort", () => { landed = null; stop(new DOMException("", "AbortError")); }); });
       }
       if (here.task === "loras") {
         await talkLoras(here, controller.signal, text);
@@ -854,7 +855,15 @@ function buildChat() {
     if (chat.task === "workflow") {
       // in the input folder, so the model can use the picture as a reference
       const names = [];
-      for (const entry of pictures) names.push(entry.name || await upload(entry.file));
+      try {
+        for (const entry of pictures) names.push(entry.name || await upload(entry.file));
+      } catch (error) {
+        input.value = text;
+        attached = pictures;
+        paintTray();
+        status.textContent = error.message;
+        return;
+      }
       for (const name of names) seen.add(name);
       if (names.length) told = `${text}\n\n[Attached, in the input folder as: ${names.join(", ")}]`;
     }
@@ -938,7 +947,8 @@ function buildChat() {
     // the result belongs to the chat that asked for the run, whichever is open by now
     const target = awaiting.id === chat.id ? chat : awaiting;
     awaiting = null;
-    const loop = target.refine;
+    // a message waiting for this run has set up its own refine: this result is only noted
+    const waiting = Boolean(landed), loop = waiting ? null : target.refine;
     if (loop && target === chat && refine.box.checked && text === "The run finished." && loop.run < loop.runs) {
       let result = null;
       try { result = await lastResult(); } catch { /* the usual note says the run is done */ }
@@ -979,7 +989,7 @@ function buildChat() {
         return;
       }
     }
-    delete target.refine;
+    if (!waiting) delete target.refine;
     let shot = null;
     try { if (file) shot = await shotOf(file); } catch { /* a file that is gone */ }
     add({ role: "user", kind: "action", text: `[${text}${shot ? ` Its result is attached: ${shot.words}.` : ""}]`, shown: text, ...(shot ? { pictures: [shot.picture], videos: [shot.video || ""] } : {}) }, target);
@@ -988,6 +998,14 @@ function buildChat() {
     landed?.();
     landed = null;
   };
+  window.addEventListener(REFUSED, () => {
+    if (!awaiting) return;
+    delete awaiting.refine;
+    awaiting = null;
+    status.textContent = "ComfyUI refused the run; its error shows on the page.";
+    landed?.();
+    landed = null;
+  });
   api.addEventListener("execution_start", () => { checking = null; made = null; });
   api.addEventListener("execution_success", () => finished("The run finished.", made));
   api.addEventListener("execution_error", (event) => finished(`The run failed: ${event.detail?.exception_message || "see the console"}`));

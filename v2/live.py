@@ -185,8 +185,6 @@ def previewer_for(model, choice=None, frames=4):
     if latent_format.latent_rgb_factors is not None:
         say("live preview: using the latent colour table")
         return FactorFrames(latent_format, frames)
-        return latent_preview.Latent2RGBPreviewer(latent_format.latent_rgb_factors, latent_format.latent_rgb_factors_bias,
-                                                  latent_format.latent_rgb_factors_reshape)
     return None
 
 

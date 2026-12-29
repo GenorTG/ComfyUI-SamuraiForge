@@ -3,13 +3,15 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
+export const REFUSED = "samuraiforge-run-refused";
 const runs = new Map(), sending = new Set();
 let running = "";
 
 const queue = api.queuePrompt;
 api.queuePrompt = function (...args) {
   const graph = new WeakRef(app.graph), sent = queue.apply(this, args);
-  const known = sent.then((reply) => { if (reply?.prompt_id) runs.set(reply.prompt_id, graph); }, () => {}).finally(() => sending.delete(known));
+  // a refused run sends no execution event: whoever waits for one is told here
+  const known = sent.then((reply) => { if (reply?.prompt_id) runs.set(reply.prompt_id, graph); }, () => window.dispatchEvent(new CustomEvent(REFUSED))).finally(() => sending.delete(known));
   sending.add(known);
   return sent;
 };

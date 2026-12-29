@@ -1137,8 +1137,8 @@ def _starved(answer, request):
 
 _ALL_FACTS = ("Write the whole prompt: every fact above, none summarized or skipped. Do not hand the request back as it is: describe each person, garment, object and surface "
               "in it with its shape, material, texture, colour, light and position. Finish only when all of them are written, the framing and camera the request gives included.")
-_ALL_TAGS = ("Write the whole tag line: tags for every fact above, none merged or skipped, the framing and camera included. Then tag the visible details of each subject, "
-             "surface, background and light it names; even a short request needs at least 40 tags. Finish only when all of them are tagged.")
+_ALL_TAGS = ("Write one line of comma-separated tags and no sentence: a tag for every fact above, none merged or skipped, the framing and camera included, "
+             "then only the few that make the stated scene drawable.")
 _PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling every picture by its tag, say what stays unchanged, "
                  "then describe the finished picture.")
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
@@ -1962,6 +1962,9 @@ class ImagePromptWriter(io.ComfyNode):
         negative = (prompt.get("avoid") or "").strip()
         read = _read_request(encoder, service, writer_model, prompt, images[:1], int(seed))
         explicit, male, sized = read["explicit"], read["man"], read["sizes"]
+        # an anime model draws nothing else: a request that names no look was read as a photograph
+        if pipe["family"] == "anima" and read["look"] == "photo":
+            read["look"] = "anime"
         system_base = _system_text(service, preset, context, style_prefix, picture_sections if cls.H3 else None, negative, explicit, male, sized, length=length_words, seed=seed,
                                    brief=False, idea=prompt.get("text", "") if prompt.get("source") == "idea" else "", look=read["look"],
                                    request=" ".join(str(prompt.get(key, "")) for key in ("text", "camera", "shot", "angle")) if prompt.get("source") == "idea" and not cls.H3 else None)
@@ -1974,9 +1977,10 @@ class ImagePromptWriter(io.ComfyNode):
         directions = [f"{label} direction, binding: {value.strip()}" for label, value in (("Sound", prompt.get("soundscape", "")), ("Music", prompt.get("music", "")))
                       if cls.H3 and prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and value.strip() not in ("", "N/A")]
         if prompt.get("source") == "idea":
-            if not cls.H3:
-                what = "tags" if pipe["family"] == "anima" else "prompt"
-                user_text = (f"Write the {what} for this request. Every fact it states belongs in the {what}, in plain words. Build on it with fitting detail, never changing or contradicting it, and add no new main subject or action. "
+            if not cls.H3 and pipe["family"] == "anima":
+                user_text = "Write the tags for this request. Every fact it states gets its own tag, in the request's own words where they are tags.\n\nRequest:\n" + user_text
+            elif not cls.H3:
+                user_text = ("Write the prompt for this request. Every fact it states belongs in the prompt, in plain words. Build on it with fitting detail, never changing or contradicting it, and add no new main subject or action. "
                              "Where the request names an act or a pose but leaves out what a real photograph of it needs (who faces which way, what supports each body, where the hands and legs go, how high the camera stands and where, the light), "
                              "decide those with the natural arrangement for that act and state them as plain facts. "
                              "Where it says to keep something unchanged, keep it.\n\nRequest:\n" + user_text)
@@ -2072,7 +2076,8 @@ class ImagePromptWriter(io.ComfyNode):
                             invalidate=("positive", "negative"))
             encoder.release()
             return io.NodeOutput(result, saved["text"])
-        if not cls.H3 and plan_steps and prompt.get("source") == "idea":
+        tagged = pipe["family"] == "anima" and plan_steps and prompt.get("source") == "idea"
+        if not cls.H3 and not tagged and plan_steps and prompt.get("source") == "idea":
             say("writer: the picture planned in steps.")
             edit = bool(picture_count) and context.get("edit_mode") not in (None, "off")
             try:
@@ -2107,6 +2112,17 @@ class ImagePromptWriter(io.ComfyNode):
                 thinking_on = bool(thinking) and index == 0
                 text = ""
                 stepped = False
+                if tagged and index == 0:
+                    say("writer: the tags planned.")
+                    try:
+                        text, groups = image_steps.tags(
+                            lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
+                                                                                               top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
+                            "\n\n".join(filter(None, (requested, style_direction, lora_note(pipe)))), explicit, images, negative=negative)
+                        text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", text)))
+                        thought = json.dumps(groups, ensure_ascii=False)
+                    except ValueError as error:
+                        say(f"writer: {error}; writing it in one go instead.", "warn")
                 if cls.H3 and plan_steps and index == 0 and explicit and read["sex"] != "none":
                     say(" H3 writer: the clip written in steps.")
                     defined = _ref_subjects(pipe, people) if mode == "ref2va" else ""
@@ -2145,9 +2161,14 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _strip_notes_echo(text)
                 if pipe["family"] == "anima":
                     text = _clean_tags(text)
+                    # the model reads sentences beside tags, so the idea goes in as written: nothing a writer drops or rewords is lost
+                    idea = " ".join(prompt.get("text", "").split())
+                    if prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and not prompt.get("action") and text and idea:
+                        text = f"{text}, {idea}"
                 elif not cls.H3:
                     text = _drop_negations(text)
-                if prompt.get("source") == "idea" and checks and not cls.H3 and text.strip():
+                # the editor reads prose: it rewrites a tag line into sentences
+                if prompt.get("source") == "idea" and checks and not cls.H3 and pipe["family"] != "anima" and text.strip():
                     say("writer: a fresh look at the prompt.")
                     before = text
                     text, notes = reviewed(_write, encoder, service, writer_model, requested + "\n\nThe look: " + LOOK_WORDS[read["look"]], text, attempt_seed,

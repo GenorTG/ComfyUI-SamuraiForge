@@ -404,6 +404,9 @@ async def _tag_route(request):
     names = _targets(body.get("names") if isinstance(body.get("names"), list) else "all", bool(body.get("retag")))
     if not names:
         return web.json_response({"started": False, "message": "Nothing to tag."})
+    # the vision model would load beside the run's models
+    if PromptServer.instance.prompt_queue.get_tasks_remaining():
+        return web.json_response({"started": False, "message": "ComfyUI is running; tag when the queue is empty."}, status=409)
     try:
         started = _start("tag", _tag_worker, str(body.get("model", "")), names)
     except ValueError as error:

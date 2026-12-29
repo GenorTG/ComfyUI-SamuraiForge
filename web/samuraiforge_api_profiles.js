@@ -40,7 +40,7 @@ export function profilesView(onPick) {
   const status = element("div", "min-height:15px;color:#9fc7e4;overflow-wrap:anywhere");
   const add = button("+ Add a profile", "", () => edit("", {}), ";align-self:flex-start;background:#2d6da3");
   view.append(element("div", "opacity:.7;line-height:1.45", { textContent: "Connections to outside LLMs, for the Prompt Writer and the chat. Keys are stored encrypted on this server; workflows and pictures only hold the profile's name." }), list, add, form, status);
-  let data = { profiles: {} }, editing = null;
+  let data = { profiles: {} }, editing = null, envKey = false;
 
   const input = (props = {}) => {
     const field = element("input", FIELD, { type: "text", autocomplete: "off", spellcheck: false, ...props });
@@ -58,19 +58,20 @@ export function profilesView(onPick) {
   const guarded = (action) => async () => { try { await action(); } catch (error) { status.textContent = error.message; } };
   const load = button("Load models", "Ask the endpoint for its models, with the key above or the stored one", guarded(async () => {
     status.textContent = "Asking the endpoint…";
-    const response = await api.fetchApi("/samuraiforge/api/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: url.value.trim(), key: key.value.trim(), type: type.value, profile: editing || "" }) });
+    const response = await api.fetchApi("/samuraiforge/api/models", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: url.value.trim(), key: key.value.trim(), type: type.value, profile: editing || "", from_env: envKey }) });
     const answer = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(answer.error || `The endpoint returned ${response.status}.`);
     models.replaceChildren(...(answer.models || []).map((entry) => new Option(entry, entry)));
     status.textContent = answer.models?.length ? `It works: ${answer.models.length} models. Click the model field to pick one.` : "The endpoint answered but listed no models; type the name.";
     if (!model.value) model.focus();
   }));
-  const fromEnv = button("Key from .env", "Fill in the address and key from the pack's env file", guarded(async () => {
-    const env = await request("/env");
-    if (env.url) url.value = env.url;
-    key.value = env.key || "";
-    status.textContent = env.key ? "Filled in. Save to keep it." : `No key found in ${env.file}.`;
-  }));
+  const fromEnv = button("Key from .env", "Use the address and key in the pack's env file; the key stays on the server", () => {
+    if (data.env.url) url.value = data.env.url;
+    key.value = "";
+    key.placeholder = `from ${data.env.file}`;
+    envKey = true;
+    status.textContent = "Save to keep it.";
+  });
   const row = (label, ...fields) => {
     const line = element("label", "display:flex;flex-direction:column;gap:3px"), box = element("div", "display:flex;gap:5px");
     box.append(...fields);
@@ -84,6 +85,7 @@ export function profilesView(onPick) {
 
   function close() {
     editing = null;
+    envKey = false;
     key.value = "";
     form.style.display = "none";
     add.style.display = "";
@@ -91,6 +93,7 @@ export function profilesView(onPick) {
   }
   function edit(profile, entry) {
     editing = profile;
+    envKey = false;
     name.value = profile;
     url.value = entry.url || "";
     key.value = "";
@@ -109,7 +112,7 @@ export function profilesView(onPick) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     guarded(async () => {
-      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sampling: sampling.value, sees: sees.value }) });
+      const answer = await request("", { method: "POST", body: JSON.stringify({ name: name.value, rename_from: editing, url: url.value, key: key.value, type: type.value, model: model.value, sampling: sampling.value, sees: sees.value, from_env: envKey }) });
       const fresh = !editing, renamed = editing;
       close();
       status.textContent = `Saved ${answer.saved}.`;

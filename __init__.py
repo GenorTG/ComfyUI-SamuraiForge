@@ -1850,7 +1850,9 @@ try:
     async def _samuraiforge_api_models(request):
         data = await request.json()
         try:
-            models, kind = await asyncio.to_thread(_api_models, data.get("url", ""), data.get("key", "") or _api_profiles.key_for_url(data.get("profile", ""), data.get("url", "")), data.get("type", "auto"))
+            url = data.get("url", "")
+            stored = _api_profiles.env_key(url, _api_profiles.is_loopback(request)) if data.get("from_env") else _api_profiles.key_for_url(data.get("profile", ""), url)
+            models, kind = await asyncio.to_thread(_api_models, url, data.get("key", "") or stored, data.get("type", "auto"))
         except Exception as exc:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"models": models, "kind": kind})

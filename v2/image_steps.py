@@ -184,3 +184,45 @@ def written(notes, reference, orientation):
         lines.append("Position reference: " + reference)
     return ("# The plan, settled step by step\nWrite the prompt in the form your instructions give, with every fact of this plan in it. "
             "Where the plan and the request differ, the request wins.\n" + "\n".join(lines))
+
+
+TAGS_SYSTEM = """You turn a request into Danbooru/Gelbooru tags for an anime image model. Answer with only the JSON object, on one line.
+Every tag is lowercase, spaces instead of underscores, a few words at most: never a sentence.
+A tag keeps together the words that belong together (cherry tree, red scarf, sword in ground, looking at viewer): never one tag per word. The request is all that matters: keep its own words, and never trade one of its facts for another."""
+
+TAGS = """Reply as {"count": [], "character": [], "style": [], "asked": [], "added": []}
+- count: the subject count: 1girl, 1boy, 2girls, solo; no humans when there are no people.
+- character: names of the characters the request gives, else [].
+- style: the show, cartoon, film, game, studio, artist (@name), era and drawing style the request names, each as its own tag and none left out; for an era also the tag year NNNN, old, early, mid or recent. [] when it names none.
+- asked: tags for every fact the request states, in its order: looks, body, clothing, pose, action, expression, camera, place, light, style. Use the request's words where they already are tags,
+  and beside a word that names a kind or a role give the booru tags that draw it (fox girl: fox girl, fox ears, fox tail; witch: witch, witch hat, robe).
+  With two or more people, each one's own facts stay together in one short phrase that says whose they are (tall girl with red scarf, small girl with long black hair).
+- added: at most {extra} tags that only make the stated scene drawable (background shapes, light, framing). Nothing that changes the subject, the clothing, the act or the style, and no style, quality or medium tag the request does not name.
+Example. Request: a catgirl barista pouring coffee, looks surprised, rainy window behind her
+{"count": ["1girl", "solo"], "character": [], "style": [], "asked": ["cat girl", "cat ears", "cat tail", "barista", "apron", "pouring coffee", "holding coffee pot", "surprised", "open mouth", "window behind", "rain on window"], "added": ["cafe", "counter", "coffee cup", "steam", "indoors", "upper body"]}
+The example shows the form only: take nothing from it."""
+
+_TAG_GROUPS = ("count", "character", "style", "asked", "added")
+
+
+def tags(ask, request, explicit, pictures=(), extra=8, negative=""):
+    """An anime model's tag line, planned as tags so that no writer can answer in prose, and the groups it came in.
+    `ask` as in `plan`. Raises ValueError when the reply stays unusable."""
+    schema = {"type": "object", "properties": {name: {"type": "array", "maxItems": extra if name == "added" else 60, "items": {"type": "string", "maxLength": 60}} for name in _TAG_GROUPS}}
+    question = TAGS.replace("{extra}", str(extra))
+    if explicit:
+        question += ("\nNudity and sex are written with the plain booru tags (nude, breasts, nipples, pussy, penis, the act's own tag); "
+                     "a person the request gives no clothing is nude.")
+    if negative:
+        question += f"\nNever a tag for: {negative}"
+    user = f"# Request\n{request}\n\n# Step\n{question}"
+    for attempt in range(3):
+        found = agentic._json(ask(TAGS_SYSTEM, user, list(pictures), 1500, .2 + .2 * attempt, schema), _TAG_GROUPS)
+        if found is not None and all(isinstance(found[name], list) for name in _TAG_GROUPS) and found["asked"]:
+            found["added"] = found["added"][:extra]
+            line = [str(tag).strip().strip(",.") for name in _TAG_GROUPS for tag in found[name]]
+            # the first spelling of a tag is the one kept
+            unique = {tag.lower(): tag for tag in reversed(line) if tag}
+            return ", ".join(tag for tag in dict.fromkeys(unique.get(tag.lower()) for tag in line) if tag), found
+        user += "\n\nYour last reply could not be used: it must be one JSON object with lists of tags, and \"asked\" is not empty."
+    raise ValueError("the tag step gave no usable reply")

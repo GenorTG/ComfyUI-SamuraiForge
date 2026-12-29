@@ -107,13 +107,20 @@ def listing():
         profiles[name] = {"url": entry.get("url", ""), "has_key": bool(entry.get("key_enc")),
                           "type": entry.get("type", "auto"), "model": entry.get("model", ""),
                           "sampling": entry.get("sampling") if entry.get("sampling") in SAMPLING else "node", "sees": _sees(entry)}
-    # the env file's key is served only by the loopback-only /env route
+    # the env file's key stays on the server too: the page only asks for it to be used
     env = env_defaults()
     env["has_key"] = bool(env.pop("key", ""))
     return {"profiles": profiles, "none": NONE, "env": env}
 
 
-def save(body):
+def env_key(url, local):
+    """The env file's key for this address: only for the one written beside it, or, when the file names none, for a caller on this machine."""
+    env = env_defaults()
+    allowed = _same_address(env["url"], url) if env["url"] else local
+    return env["key"] if allowed else ""
+
+
+def save(body, local=False):
     name = str(body.get("name") or "").strip()
     if not name:
         raise ValueError("Give the profile a name.")
@@ -132,6 +139,10 @@ def save(body):
         if not _same_address(old.get("url"), url):
             raise ValueError("The address changed: enter the key again, so the stored one is not sent somewhere new.")
         key = show(old["key_enc"])
+    if not key and body.get("from_env"):
+        key = env_key(url, local)
+        if not key:
+            raise ValueError("The .env key only goes to the address written beside it.")
     if key and Fernet is None:
         raise ValueError("The key cannot be encrypted: the cryptography package is missing.")
     if before:
@@ -275,18 +286,10 @@ async def _list(request):
     return web.json_response(listing())
 
 
-@routes.get("/samuraiforge/v2/api-profiles/env")
-async def _env(request):
-    # the env file holds a plaintext key: only the local page may read it
-    if not is_loopback(request):
-        return web.json_response({"error": "The env key is only readable on this machine."}, status=403)
-    return web.json_response(env_defaults())
-
-
 @routes.post("/samuraiforge/v2/api-profiles")
 async def _save(request):
     try:
-        name = save(await request.json())
+        name = save(await request.json(), is_loopback(request))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response({**listing(), "saved": name})
