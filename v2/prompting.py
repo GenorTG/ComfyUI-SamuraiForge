@@ -693,7 +693,8 @@ class ImagePrompt(io.ComfyNode):
                 if notes:
                     text = "; ".join(notes)
                     say(f"edit mode {edit}: no request typed, using the picture descriptions as the request.")
-            label = "" if edit != "off" else _named_act(text, "h3" if cls.H3 else "image")
+            # a tag model gets the act by its own tag: the arrangement describes bodies, a camera and people nobody asked it for
+            label = "" if edit != "off" or pipe["family"] == "anima" else _named_act(text, "h3" if cls.H3 else "image")
             # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
             if label and not cls.H3 and shot == "auto":
                 shot = "full body"
@@ -2130,7 +2131,8 @@ class ImagePromptWriter(io.ComfyNode):
                         text, groups = image_steps.tags(
                             lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
                                                                                                top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
-                            "\n\n".join(filter(None, (requested, style_direction, lora_note(pipe)))), explicit, images, negative=negative,
+                            # only what the user asked for: notes about LoRAs would be read as things to draw
+                            "\n\n".join(filter(None, (requested, style_direction))), explicit, images, negative=negative,
                             known=tag_list.candidates(requested), spelled=tag_list.canonical, search=search)
                         text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", text)))
                         thought = json.dumps(groups, ensure_ascii=False)
@@ -2175,7 +2177,7 @@ class ImagePromptWriter(io.ComfyNode):
                 if pipe["family"] == "anima":
                     text = _clean_tags(text)
                     # the model reads sentences beside tags, so the idea goes in as written: nothing a writer drops or rewords is lost
-                    idea = " ".join(prompt.get("text", "").split())
+                    idea = " ".join(prompt.get("text", "").split(_CAMERA_NOTE_HEAD)[0].split())
                     if prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and not prompt.get("action") and text and idea:
                         text = f"{text}, {idea}"
                 elif not cls.H3:

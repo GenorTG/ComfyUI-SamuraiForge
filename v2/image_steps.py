@@ -191,32 +191,30 @@ TAGS_SYSTEM = """You turn a request into Danbooru/Gelbooru tags for an anime ima
 Every tag is lowercase, spaces instead of underscores, a few words at most: never a sentence.
 A tag keeps together the words that belong together (cherry tree, red scarf, sword in ground, looking at viewer): never one tag per word. The request is all that matters: keep its own words, and never trade one of its facts for another."""
 
-TAGS = """Reply as {"count": [], "character": [], "style": [], "asked": [], "added": []}
+TAGS = """Reply as {"count": [], "character": [], "style": [], "asked": []}
 - count: the subject count: 1girl, 1boy, 2girls, solo; no humans when there are no people.
 - character: names of the characters the request gives, else [].
 - style: the show, cartoon, film, game, studio, artist (@name), era and drawing style the request names, each as its own tag and none left out; for an era also the tag year NNNN, old, early, mid or recent. [] when it names none.
 - asked: tags for every fact the request states, in its order: looks, body, clothing, pose, action, expression, camera, place, light, style. Use the request's words where they already are tags,
   and beside a word that names a kind or a role give the booru tags that draw it (fox girl: fox girl, fox ears, fox tail; witch: witch, witch hat, robe).
   With two or more people, each one's own facts stay together in one short phrase that says whose they are (tall girl with red scarf, small girl with long black hair).
-- added: at most {extra} tags that only make the stated scene drawable (background shapes, light, framing). Nothing that changes the subject, the clothing, the act or the style, never a person, a body feature or a colour of one, and no style, quality or medium tag the request does not name.
+Tag only what the request says: no other person, character, act, pose, clothing, object, place, light or quality, however well it would fit.
 Example. Request: a catgirl barista pouring coffee, looks surprised, rainy window behind her
-{"count": ["1girl", "solo"], "character": [], "style": [], "asked": ["cat girl", "cat ears", "cat tail", "barista", "apron", "pouring coffee", "holding coffee pot", "surprised", "open mouth", "window behind", "rain on window"], "added": ["cafe", "counter", "indoors", "upper body"]}
+{"count": ["1girl", "solo"], "character": [], "style": [], "asked": ["cat girl", "cat ears", "cat tail", "barista", "apron", "pouring coffee", "holding coffee pot", "surprised", "open mouth", "window behind", "rain on window"]}
 The example shows the form only: take nothing from it."""
 
 LOOK_UP = """Reply as {"queries": []}: for each visual fact of the request (pose, hands, face, action, clothing, object, place, camera) one short plain description of what is seen, to look up in the tag list."""
 
-_LOOKS = re.compile(r"(?i)\b(?:hair|eyes|skin|breasts|1girl|1boy)\b")
-_TAG_GROUPS = ("count", "character", "style", "asked", "added")
+_TAG_GROUPS = ("count", "character", "style", "asked")
 
 
-def tags(ask, request, explicit, pictures=(), extra=4, negative="", known=(), spelled=str, search=None):
+def tags(ask, request, explicit, pictures=(), negative="", known=(), spelled=str, search=None):
     """An anime model's tag line, planned as tags so that no writer can answer in prose, and the groups it came in.
     `ask` as in `plan`. Raises ValueError when the reply stays unusable."""
-    schema = {"type": "object", "properties": {name: {"type": "array", "maxItems": extra if name == "added" else 60, "items": {"type": "string", "maxLength": 60}} for name in _TAG_GROUPS}}
-    question = TAGS.replace("{extra}", str(extra))
+    schema = {"type": "object", "properties": {name: {"type": "array", "maxItems": 60, "items": {"type": "string", "maxLength": 60}} for name in _TAG_GROUPS}}
+    question = TAGS
     if explicit:
-        question += ("\nNudity and sex are written with the plain booru tags (nude, breasts, nipples, pussy, penis, the act's own tag); "
-                     "a person the request gives no clothing is nude.")
+        question += "\nThe nudity and sex the request states are written with the plain booru tags, and no act, pose, body part or nudity it does not state."
     if negative:
         question += f"\nNever a tag for: {negative}"
     if known:
@@ -236,8 +234,9 @@ def tags(ask, request, explicit, pictures=(), extra=4, negative="", known=(), sp
     for attempt in range(3):
         found = agentic._json(ask(TAGS_SYSTEM, user, list(pictures), 1500, .2 + .2 * attempt, schema), _TAG_GROUPS)
         if found is not None and all(isinstance(found[name], list) for name in _TAG_GROUPS) and found["asked"]:
-            # looks are the request's to give: an extra one repaints a character the model already knows
-            found["added"] = [tag for tag in found["added"] if not _LOOKS.search(str(tag))][:extra]
+            # a character is only one the request names
+            words = set(re.findall(r"\w{3,}", request.lower()))
+            found["character"] = [name for name in found["character"] if words & set(re.findall(r"\w{3,}", str(name).lower()))]
             line = [str(tag).strip().strip(",.") for name in _TAG_GROUPS for tag in found[name]]
             line = [spelled(tag) for tag in line]
             # the first spelling of a tag is the one kept
