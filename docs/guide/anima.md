@@ -24,10 +24,18 @@ Anime and illustration from tags or plain words.
 | Second stage | off |
 | Prompt | raw |
 
+## The tag list
+
+On the first idea run the pack fetches Danbooru's public tag list and the tag definitions (about two minutes, once), so
+that "pulling down his eyelid" becomes `akanbe`. Nothing of yours is sent. **Sidebar → Settings → Update tag list**
+fetches newer tags. A tag helps only if your checkpoint learned it.
+
 ## Prompting
 
 - **Raw prompt:** tags as usual, for example
   `masterpiece, best quality, 1girl, adult woman, fennec ears, knit sweater, cozy cafe, window seat, soft light`
-- **Idea for writer:** describe the scene in a sentence and the writer turns it into Anima tags.
+- **Idea for writer:** describe the scene in a sentence. The writer looks each thing up in Danbooru's tag list, writes the
+  tags, and your own sentence is added after them, so nothing you said is dropped. Name the show, character, `@artist`,
+  era or style you want.
 
 40 steps matter: fewer can stretch limbs. Do not use the DRY writer presets here, they break comma tags.

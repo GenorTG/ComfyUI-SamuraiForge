@@ -24,7 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
-from . import agentic_writer, image_steps, video_steps
+from . import agentic_writer, image_steps, tag_list, video_steps
 from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
@@ -2114,11 +2114,24 @@ class ImagePromptWriter(io.ComfyNode):
                 stepped = False
                 if tagged and index == 0:
                     say("writer: the tags planned.")
+                    if not tag_list.STORE.is_file():
+                        try:
+                            tag_list.update(comfy.model_management.throw_exception_if_processing_interrupted)
+                        except (OSError, ValueError, KeyError) as error:
+                            say(f"tag list: not fetched ({error}); writing without it.", "warn")
+                    search = None
+                    if tag_list.STORE.is_file():
+                        try:
+                            tag_list.search(["smile"], comfy.model_management.throw_exception_if_processing_interrupted)
+                            search = tag_list.search
+                        except (OSError, ImportError, RuntimeError, ValueError) as error:
+                            say(f"tag list: not searched ({error}).", "warn")
                     try:
                         text, groups = image_steps.tags(
                             lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
                                                                                                top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
-                            "\n\n".join(filter(None, (requested, style_direction, lora_note(pipe)))), explicit, images, negative=negative)
+                            "\n\n".join(filter(None, (requested, style_direction, lora_note(pipe)))), explicit, images, negative=negative,
+                            known=tag_list.candidates(requested), spelled=tag_list.canonical, search=search)
                         text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", text)))
                         thought = json.dumps(groups, ensure_ascii=False)
                     except ValueError as error:

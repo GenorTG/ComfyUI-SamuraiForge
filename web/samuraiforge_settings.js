@@ -15,10 +15,28 @@ export function settingsView() {
   };
   const shortlist = element("input", FIELD + ";width:90px", { type: "number", min: 1, max: 50, step: 1 });
   const chatModel = element("select", FIELD);
+  const tags = element("button", FIELD + ";cursor:pointer;align-self:flex-start", { type: "button", textContent: "Update tag list" });
+  const tagState = element("span", "font-size:11px;opacity:.8");
   view.append(
     row("Auto LoRAs: LoRAs offered to the writer", "How many of your LoRAs closest in meaning to the prompt the writer may pick from, plus any whose trigger word the prompt names. More finds more, and costs a little more reading.", shortlist),
     row("New chats: model", "The model a new chat starts on. Unset, a new chat keeps the one picked last.", chatModel),
-    status);
+    row("Anime tags (Danbooru)", "The writer for Anima looks up tags, shows, characters, artists and styles in this list. It is fetched from danbooru.donmai.us on first use; update it for newer tags. Nothing of yours is sent.", tags),
+    tagState, status);
+  const showTags = (state) => { tagState.textContent = state.tags ? `${state.tags.toLocaleString()} tags, fetched ${new Date(state.updated * 1000).toLocaleDateString()}.` : "Not fetched yet."; };
+  tags.addEventListener("click", async (event) => {
+    event.preventDefault();
+    tags.disabled = true;
+    tagState.textContent = "Fetching from Danbooru, a minute or two…";
+    try {
+      const response = await api.fetchApi("/samuraiforge/v2/tags/update", { method: "POST" });
+      const answer = await response.json();
+      if (!response.ok) throw new Error(answer.error);
+      showTags(answer);
+    } catch (error) {
+      tagState.textContent = error.message;
+    }
+    tags.disabled = false;
+  });
 
   const save = async (values) => {
     try {
@@ -48,6 +66,7 @@ export function settingsView() {
       const local = (models.local || []).map((option) => [option, option.replace(/^\[gguf\]\s*/, "")]);
       shortlist.value = settings.auto_lora_shortlist;
       fill(chatModel, [...local, ...apis], settings.chat_model, "the one picked last");
+      showTags(await (await api.fetchApi("/samuraiforge/v2/tags")).json());
     } catch (error) {
       status.textContent = `Restart ComfyUI to use these settings (${error.message}).`;
     }

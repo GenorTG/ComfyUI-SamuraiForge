@@ -7,6 +7,7 @@ The family template then writes the prompt in its own form from those notes, so 
 """
 
 import json
+import re
 
 from . import agentic_writer as agentic
 
@@ -197,15 +198,18 @@ TAGS = """Reply as {"count": [], "character": [], "style": [], "asked": [], "add
 - asked: tags for every fact the request states, in its order: looks, body, clothing, pose, action, expression, camera, place, light, style. Use the request's words where they already are tags,
   and beside a word that names a kind or a role give the booru tags that draw it (fox girl: fox girl, fox ears, fox tail; witch: witch, witch hat, robe).
   With two or more people, each one's own facts stay together in one short phrase that says whose they are (tall girl with red scarf, small girl with long black hair).
-- added: at most {extra} tags that only make the stated scene drawable (background shapes, light, framing). Nothing that changes the subject, the clothing, the act or the style, and no style, quality or medium tag the request does not name.
+- added: at most {extra} tags that only make the stated scene drawable (background shapes, light, framing). Nothing that changes the subject, the clothing, the act or the style, never a person, a body feature or a colour of one, and no style, quality or medium tag the request does not name.
 Example. Request: a catgirl barista pouring coffee, looks surprised, rainy window behind her
-{"count": ["1girl", "solo"], "character": [], "style": [], "asked": ["cat girl", "cat ears", "cat tail", "barista", "apron", "pouring coffee", "holding coffee pot", "surprised", "open mouth", "window behind", "rain on window"], "added": ["cafe", "counter", "coffee cup", "steam", "indoors", "upper body"]}
+{"count": ["1girl", "solo"], "character": [], "style": [], "asked": ["cat girl", "cat ears", "cat tail", "barista", "apron", "pouring coffee", "holding coffee pot", "surprised", "open mouth", "window behind", "rain on window"], "added": ["cafe", "counter", "indoors", "upper body"]}
 The example shows the form only: take nothing from it."""
 
+LOOK_UP = """Reply as {"queries": []}: for each visual fact of the request (pose, hands, face, action, clothing, object, place, camera) one short plain description of what is seen, to look up in the tag list."""
+
+_LOOKS = re.compile(r"(?i)\b(?:hair|eyes|skin|breasts|1girl|1boy)\b")
 _TAG_GROUPS = ("count", "character", "style", "asked", "added")
 
 
-def tags(ask, request, explicit, pictures=(), extra=8, negative=""):
+def tags(ask, request, explicit, pictures=(), extra=4, negative="", known=(), spelled=str, search=None):
     """An anime model's tag line, planned as tags so that no writer can answer in prose, and the groups it came in.
     `ask` as in `plan`. Raises ValueError when the reply stays unusable."""
     schema = {"type": "object", "properties": {name: {"type": "array", "maxItems": extra if name == "added" else 60, "items": {"type": "string", "maxLength": 60}} for name in _TAG_GROUPS}}
@@ -215,12 +219,27 @@ def tags(ask, request, explicit, pictures=(), extra=8, negative=""):
                      "a person the request gives no clothing is nude.")
     if negative:
         question += f"\nNever a tag for: {negative}"
+    if known:
+        question += ("\nDanbooru has these tags for words of the request. Put into style or character, spelled exactly so, those the request means, "
+                     f"and no other of them: {', '.join(known)}")
+    if search:
+        # one look-up for each thing seen: a small writer handed one long list takes a handful of it
+        queries = {"type": "object", "properties": {"queries": {"type": "array", "maxItems": 14, "items": {"type": "string", "maxLength": 80}}}}
+        found = agentic._json(ask(TAGS_SYSTEM, f"# Request\n{request}\n\n# Step\n{LOOK_UP}", list(pictures), 700, .2, queries), ("queries",))
+        looked = [str(query) for query in (found or {}).get("queries", []) if str(query).strip()] + [request]
+        question += ("\nDanbooru tags near each thing of the request, with what each means:\n"
+                     + "\n".join(f"{query}:\n  " + "\n  ".join(hits) for query, hits in zip(looked, search(looked)))
+                     + "\nThe model knows these tags, not your wording. In asked, for every thing of the request write the listed tag that means it, spelled exactly so, "
+                     "in place of your own words (\"hand on own hip\", not \"hand on waist\"), and prefer one tag that says the whole of it. "
+                     "Your own words only where no listed tag means the thing; a listed tag that means something else is left out.")
     user = f"# Request\n{request}\n\n# Step\n{question}"
     for attempt in range(3):
         found = agentic._json(ask(TAGS_SYSTEM, user, list(pictures), 1500, .2 + .2 * attempt, schema), _TAG_GROUPS)
         if found is not None and all(isinstance(found[name], list) for name in _TAG_GROUPS) and found["asked"]:
-            found["added"] = found["added"][:extra]
+            # looks are the request's to give: an extra one repaints a character the model already knows
+            found["added"] = [tag for tag in found["added"] if not _LOOKS.search(str(tag))][:extra]
             line = [str(tag).strip().strip(",.") for name in _TAG_GROUPS for tag in found[name]]
+            line = [spelled(tag) for tag in line]
             # the first spelling of a tag is the one kept
             unique = {tag.lower(): tag for tag in reversed(line) if tag}
             return ", ".join(tag for tag in dict.fromkeys(unique.get(tag.lower()) for tag in line) if tag), found
