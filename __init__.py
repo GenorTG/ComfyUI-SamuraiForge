@@ -372,7 +372,8 @@ def _fits_schema(value, schema):
     """Whether parsed JSON has the keys, types and list sizes the schema asks for."""
     kind = schema.get("type")
     if kind == "object":
-        return isinstance(value, dict) and all(name in value and _fits_schema(value[name], part) for name, part in schema["properties"].items())
+        required = schema.get("required", schema["properties"])
+        return isinstance(value, dict) and all(_fits_schema(value[name], part) if name in value else name not in required for name, part in schema["properties"].items())
     if kind == "array":
         return (isinstance(value, list) and schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", len(value))
                 and all(_fits_schema(item, schema["items"]) for item in value))

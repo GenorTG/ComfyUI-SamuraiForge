@@ -1,6 +1,6 @@
 """A video clip planned in steps before it is written.
 
-As with the pictures, a small writer given the whole template at once keeps the rules it can quote and drops what it would
+A small writer given the whole template at once keeps the rules it can quote and drops what it would
 have to work out: what happens first, how long it takes, where the camera is while it does. Here it settles the start and
 end pictures, the subject, the camera, the action beat by beat and the place, each as a JSON reply that code only checks for
 form. The H3 template then writes the clip from those notes, so every mode keeps its own sections.
@@ -10,7 +10,21 @@ import json
 import re
 
 from . import agentic_writer as agentic
-from .image_steps import _TEXT, _TEXTS, _filled, _subject_problem
+
+_TEXT = {"type": "string"}
+_TEXTS = {"type": "array", "items": _TEXT}
+
+def _filled(found, names):
+    return next((f'"{name}" is empty' for name in names if not isinstance(found.get(name), str) or not found[name].strip()), "")
+
+
+def _subject_problem(found):
+    if not isinstance(found["people"], list) or not isinstance(found["things"], list):
+        return "people and things are lists"
+    if not all(isinstance(person, dict) and str(person.get("label", "")).strip() and isinstance(person.get("facts"), list) for person in found["people"]):
+        return 'every person has a "label" and a list of "facts"'
+    return _filled(found, ("main",))
+
 
 SYSTEM = """You plan one short video clip for a video model, one step at a time, before its prompt is written. Every turn asks for one step.
 Answer with only the JSON object that step asks for, on one line, and nothing else: no heading, no comment, no thinking aloud.

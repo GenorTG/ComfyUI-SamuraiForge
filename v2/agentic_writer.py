@@ -1,7 +1,7 @@
 """The agentic prompt writer: a prompt worked out in steps instead of in one go.
 
 This module holds what every step writer shares (the position lorebook, the JSON replies and their checks) and the writer of
-an explicit H3 clip in each of its modes; image_steps and video_steps plan the pictures and the other clips with it.
+an explicit H3 clip in each of its modes; video_steps plans the other clips with it.
 
 A small writer that gets every rule at once copies the rules it can quote and drops the geometry it would have to work out:
 hands on thighs while on all fours, a shaft that shows more as she sinks. Here the writer settles the pose, then the motion,

@@ -35,7 +35,7 @@ Save your own with **Save writer preset**.
 
 | Switch | What it does |
 | --- | --- |
-| **agentic writing (in steps)** | plans subjects, framing, poses and setting first, then writes. On by default |
+| **agentic writing (in steps)** | pictures: the writer looks up what it needs, writes, and fixes what a check finds added or dropped. Video: plans the clip in steps first. On by default |
 | **checks** | a fresh pass of the writer rereads the prompt for dropped or invented details |
 | **chat_check** | an extra model compares the result with your request and fixes it |
 | **thinking** | the model reasons before writing: better, slower |

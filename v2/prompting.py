@@ -24,7 +24,7 @@ from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
-from . import agentic_writer, image_steps, tag_list, video_steps
+from . import agentic_writer, tag_list, video_steps, writer_agent
 from . import randomize
 from . import settings as pack_settings
 from .. import lora_loader
@@ -694,14 +694,11 @@ class ImagePrompt(io.ComfyNode):
                     text = "; ".join(notes)
                     say(f"edit mode {edit}: no request typed, using the picture descriptions as the request.")
             # a tag model gets the act by its own tag: the arrangement describes bodies, a camera and people nobody asked it for
-            label = "" if edit != "off" or pipe["family"] == "anima" else _named_act(text, "h3" if cls.H3 else "image")
-            # two bodies in one pose are cropped to a detail unless the framing is asked for: default to everyone in frame
-            if label and not cls.H3 and shot == "auto":
-                shot = "full body"
+            # a picture writer looks an arrangement up itself; only the clip writer still gets it with the request
+            label = _named_act(text, "h3") if cls.H3 and edit == "off" else ""
             text += _camera_note(shot, angle)
             if label:
-                arrangement = _action_text(f"{'h3' if cls.H3 else 'image'}: {label}", ("", "", "") if cls.H3 else ("", ""), "", "auto")
-                text += _POSITION_REFERENCE + arrangement
+                text += _POSITION_REFERENCE + _action_text(f"h3: {label}", ("", "", ""), "", "auto")
         elif cls.H3 and source == "raw":
             text = _h3_sections(pipe, text, soundscape if audio else "", music if audio else "")
         if source == "raw" and style_direction:
@@ -1643,9 +1640,8 @@ FIX = """You correct a draft from an editor's notes. Reply with the whole correc
 - Never mention the notes, the request or the draft."""
 
 
-def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
-    """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
-    `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
+def faults(write, encoder, service, config, request, draft, seed, editor):
+    """What an editor in a fresh context, which does not know the text as its own, finds wrong with a draft."""
     # a cold editor with no repetition penalty can run its checklist round and round until the token limit
     reply, _ = write(encoder, service, config, editor, f"# Request\n{request}\n\n# Draft\n{draft}", [], None, seed % (2**32 - 1) or 1, 6000, .2, False, .9, 20, 1.05, 0.0)
     # the heading as asked, or as a model dresses it: "**Verdict:**", "## Verdict"
@@ -1655,6 +1651,19 @@ def reviewed(write, encoder, service, config, request, draft, seed, whole, edito
     verdict = reply[heading[-1].end():] if heading else ""
     # the editor is asked for at most three faults; past them it is repeating itself
     notes = [note for line in verdict.splitlines() if (note := line.strip(" -*#:\t")) and note.strip(".!").upper() != "OK"][:3]
+    return notes
+
+
+TAG_LINT = """You check a line of tags written for an anime image model against the request it was written from. You did not write it.
+Faults are only these: a fact of the request (person, act, pose, look, garment, object, place, style, camera) that no tag or sentence of the draft carries, and a tag that adds or changes a person, character, act, pose, expression, garment or body feature against the request.
+Background objects that belong to the requested place, light and framing are welcome. The sentence at the end of the draft is the request itself: the tags before it are what you judge.
+End with the heading VERDICT on a line of its own. Under it write one line per fault, at most three: the request's words it goes against in quotation marks, then what to change. With no fault write only OK."""
+
+
+def reviewed(write, encoder, service, config, request, draft, seed, whole, editor=LINT):
+    """The draft after an editor has read it: the same model in a fresh context, which does not know the text as its own, and a third one that puts its notes right.
+    `whole` tells whether a corrected text still has its form. Returns the text and the editor's notes. One round: a second one mostly takes back what the first put right."""
+    notes = faults(write, encoder, service, config, request, draft, seed, editor)
     if not notes:
         return draft, []
     fixed, _ = write(encoder, service, config, FIX, f"# Request\n{request}\n\n# Draft\n{draft}\n\n# Editor's notes\n" + "\n".join(f"- {note}" for note in notes),
@@ -1820,6 +1829,89 @@ def _request_key(*parts):
     return digest.hexdigest()
 
 
+_ANIMA_BRIEF = ("You write the prompt for an anime image model: one line of comma-separated Danbooru tags, lowercase with spaces, never a sentence. "
+                "In this order: the subject count (1girl, 1boy, 2girls, solo, no humans); the characters, show, artist (@name), era and drawing style the request names; "
+                "a tag for every fact the request states; then at most six tags for objects and scenery that belong to the place it names, none when it names no place. "
+                "A pose, act, expression, viewpoint, garment or body feature has a tag only when the request states it.")
+
+
+def _arrangement_guides(explicit):
+    """The saved arrangements of bodies: one guide that names them, and each of them read by its name."""
+    labels = [label for label in _store.labels("image") if explicit or not _store.nsfw("image", label)]
+    if not labels:
+        return []
+    return [writer_agent.Guide("arrangements", "how the bodies, hands and camera lie in a pose or sex act; lists the ones there is a guide for",
+                               lambda: "Read one of these with read_guide, only for a pose or act the request asks for:\n" + "\n".join(labels))] + [
+        writer_agent.Guide(label, "", lambda label=label: "For this arrangement; what the request states differently wins:\n" + _action_text(f"image: {label}", ("", ""), "", "auto"), False)
+        for label in labels]
+
+
+def _agent_task(pipe, prompt, context, preset, requested, system, style_direction, images, picture_count, explicit, length_words, check):
+    """What the writer agent works from: how the family's prompts are written, the request as the user wrote it, what
+    the user chose beside it, and the knowledge it may look up."""
+    family = pipe["family"]
+    edit = context.get("edit_mode", "off")
+    rules, choices = [], []
+    if family == "anima":
+        # the tag template asks for every kind of detail, and a small writer makes up what the request leaves out
+        if preset == "Anima Tags":
+            system = _ANIMA_BRIEF + (f" At most {length_words} tags." if length_words else "")
+    elif not length_words and preset not in ("MOSS Image Edit", "Krea 2 Edit"):
+        rules.append("Describe each person, garment and object of the request with its shape, material, colour, light and place in the frame.")
+    if family in ("minimax_image", "moss_image"):
+        if picture_count and preset != "MOSS Image Edit":
+            rules.append(_PICTURE_EDIT)
+    elif family != "anima":
+        rules.append(_ONE_FRAME)
+    if preset in _CLOSING:
+        rules.append(_CLOSING[preset])
+    if explicit:
+        rules.append("Nudity and sex the request states are written plainly. A person the request puts in clothes keeps them.")
+    if family == "krea2" and _krea_pose_locked(prompt.get("text", "")):
+        rules.append("This edit keeps the photo's pose: the subject is written in the exact pose, hand positions and framing of <Picture 1>.")
+    if family == "krea2" and edit in ("person into scene", "two people", "two references"):
+        rules.append("The prompt starts with one identity sentence per photo. " + _WHO.get(edit, "") + "Each names hair, eyes, face shape and at most three lasting marks. "
+                     "Clothes, pose, place and light come from the request, never from the photos.")
+    if picture_count and family != "anima" and edit not in _PHOTO_STAYS:
+        rules.append(_LIKENESS.strip())
+        if length_words == 0 and edit != "off":
+            rules.append(_develop_note(requested).split("\n", 2)[-1])
+    if family != "anima" and not _LIQUID.search(requested):
+        rules.append(_liquid_note(requested, family).strip())
+    if style_direction:
+        choices.append("Style: " + style_direction)
+    if prompt.get("brief"):
+        choices.append(_NOTES_HEAD + prompt["brief"])
+    if context.get("writer_reference"):
+        choices.append(context["writer_reference"] + "\nThe picture attached for this is a guide for writing only: never cite it or put it in the scene.")
+    guides = [] if family == "anima" or edit != "off" else _arrangement_guides(explicit)
+    for name, about, text in (("liquid", "how water, sweat or other liquid on a person reads", _liquid_note(requested, family) if _LIQUID.search(requested) else ""),
+                              ("drool", "how drool and saliva read", _saliva_note(requested, family == "anima")),
+                              ("cumshot", "how semen on a body is written", _CUMSHOT_NOTE if _CUMSHOT.search(requested) else ""),
+                              ("loras", "what the add-ons the user switched on change by themselves; read it, the user chose them", lora_note(pipe))):
+        if text:
+            guides.append(writer_agent.Guide(name, about, lambda text=text: text.strip()))
+    search = None
+    if family == "anima":
+        search = _tag_search()
+        known = tag_list.candidates(requested)
+        if known:
+            choices.append("Danbooru's spelling for names in the request, for those it means: " + ", ".join(known))
+    return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check)
+
+
+def _tag_search():
+    """The tag list's search by meaning, the list fetched on first use; None where it cannot be had."""
+    try:
+        if not tag_list.STORE.is_file():
+            tag_list.update(comfy.model_management.throw_exception_if_processing_interrupted)
+        tag_list.search(["smile"], comfy.model_management.throw_exception_if_processing_interrupted)
+    except (OSError, ImportError, RuntimeError, ValueError, KeyError) as error:
+        say(f"tag list: not used ({error}).", "warn")
+        return None
+    return tag_list.search
+
+
 class ImagePromptWriter(io.ComfyNode):
     H3 = False
 
@@ -1884,9 +1976,8 @@ class ImagePromptWriter(io.ComfyNode):
                                                 "people from reference pictures keep their subject labels). Every other clip is planned first: the given pictures, the subject, the camera, "
                                                 "the action beat by beat with the spoken lines, the place and light; the template then writes the prompt from that plan. Off: written in one go.")] if cls.H3 else
                       [io.Boolean.Input("plan_steps", default=True, optional=True,
-                                        tooltip="On: before writing, the writer plans the picture in steps: the subject and each person's facts, the framing for this frame's shape, "
-                                                "every pose, and the place and light (for an edit: what changes and what stays). The template then writes the prompt from that plan. "
-                                                "Off: written in one go.")]),
+                                        tooltip="On: the writer works on your request as an agent: it looks up what it needs (tags for Anima, pose arrangements, "
+                                                "what your LoRAs do), writes, has the prompt checked against your words and fixes what was dropped or added. Off: written in one go.")]),
                     io.Boolean.Input("chat_check", default=False, optional=True,
                                    tooltip="On: the written prompt goes to the sidebar chat before it is used, which compares it with your request and fixes what it lost or got wrong. "
                                            "The checker is the model picked in the chat. Needs the ComfyUI page open; without it the prompt is used as written."),
@@ -2077,18 +2168,7 @@ class ImagePromptWriter(io.ComfyNode):
                             invalidate=("positive", "negative"))
             encoder.release()
             return io.NodeOutput(result, saved["text"])
-        tagged = pipe["family"] == "anima" and plan_steps and prompt.get("source") == "idea"
-        if not cls.H3 and not tagged and plan_steps and prompt.get("source") == "idea":
-            say("writer: the picture planned in steps.")
-            edit = bool(picture_count) and context.get("edit_mode") not in (None, "off")
-            try:
-                planned, _ = image_steps.plan(
-                    lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, int(seed) % (2**32 - 1) or 1, tokens, heat,
-                                                                                       top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
-                    requested, context.get("orientation") or "square", explicit, edit, bool(new_scene), images if edit or new_scene else [])
-                user_text += "\n\n" + planned
-            except ValueError as error:
-                say(f"writer: {error}; writing it without a plan.", "warn")
+        agentic = not cls.H3 and plan_steps and prompt.get("source") == "idea"
         if cls.H3 and plan_steps and not (explicit and read["sex"] != "none") and prompt.get("source") == "idea":
             say(" H3 writer: the clip planned in steps.")
             known = [f"{entry.get('name') or 'reference'} ({entry.get('kind')} {entry.get('index')}): {entry.get('description') or 'no description'}" for entry in context["descriptions"]]
@@ -2113,29 +2193,31 @@ class ImagePromptWriter(io.ComfyNode):
                 thinking_on = bool(thinking) and index == 0
                 text = ""
                 stepped = False
-                if tagged and index == 0:
-                    say("writer: the tags planned.")
-                    if not tag_list.STORE.is_file():
-                        try:
-                            tag_list.update(comfy.model_management.throw_exception_if_processing_interrupted)
-                        except (OSError, ValueError, KeyError) as error:
-                            say(f"tag list: not fetched ({error}); writing without it.", "warn")
-                    search = None
-                    if tag_list.STORE.is_file():
-                        try:
-                            tag_list.search(["smile"], comfy.model_management.throw_exception_if_processing_interrupted)
-                            search = tag_list.search
-                        except (OSError, ImportError, RuntimeError, ValueError) as error:
-                            say(f"tag list: not searched ({error}).", "warn")
+                if agentic and index == 0:
+                    say("writer: at work on the request.")
+
+                    def turn(briefing, messages, transcript, schema):
+                        if writer_model.get("llm_backend") != "api" and not images:
+                            return _write(encoder, service, writer_model, briefing, "", [], None, attempt_seed, max_tokens, temperature, converse=lambda ask: ask(
+                                messages, schema, temperature, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0))
+                        return _write(encoder, service, writer_model, briefing, transcript, images, None, attempt_seed, max_tokens, temperature, False,
+                                      top_p, top_k, repetition_penalty, 0.0, min_p=min_p, family=pipe["family"])[0]
+
+                    def check(value):
+                        if not checks:
+                            return []
+                        found = validation_issues(value, pipe["family"])
+                        # the look read off the request is no wish of the user's: an editor told it demands it in words
+                        return found + faults(_write, encoder, service, writer_model, requested, value, attempt_seed, TAG_LINT if pipe["family"] == "anima" else PICTURE_LINT)
+
                     try:
-                        text, groups = image_steps.tags(
-                            lambda system, request, shown, tokens, heat, schema=None: _step_write(encoder, service, writer_model, system, request, shown, attempt_seed, tokens, heat,
-                                                                                               top_p, top_k, repetition_penalty, min_p, pipe["family"], schema, bool(thinking)),
-                            # only what the user asked for: notes about LoRAs would be read as things to draw
-                            "\n\n".join(filter(None, (requested, style_direction))), explicit, images, negative=negative,
-                            known=tag_list.candidates(requested), spelled=tag_list.canonical, search=search)
-                        text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", text)))
-                        thought = json.dumps(groups, ensure_ascii=False)
+                        text, steps = writer_agent.run(turn, _agent_task(pipe, prompt, context, preset, requested, system_base, style_direction, images,
+                                                                        picture_count, explicit, length_words, check))
+                        thought, stepped = json.dumps(steps, ensure_ascii=False), True
+                        if pipe["family"] == "anima":
+                            # the rating and the user's opening words are set here, not left to the writer
+                            tags = [tag.strip() for tag in text.split(",") if tag.strip().lower() not in ("safe", "sensitive", "nsfw", "explicit")]
+                            text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", *tags)))
                     except ValueError as error:
                         say(f"writer: {error}; writing it in one go instead.", "warn")
                 if cls.H3 and plan_steps and index == 0 and explicit and read["sex"] != "none":
@@ -2176,6 +2258,7 @@ class ImagePromptWriter(io.ComfyNode):
                     text = _strip_notes_echo(text)
                 if pipe["family"] == "anima":
                     text = _clean_tags(text)
+                    text = ", ".join(tag_list.canonical(tag) for tag in text.split(", ")) if tag_list.STORE.is_file() else text
                     # the model reads sentences beside tags, so the idea goes in as written: nothing a writer drops or rewords is lost
                     idea = " ".join(prompt.get("text", "").split(_CAMERA_NOTE_HEAD)[0].split())
                     if prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and not prompt.get("action") and text and idea:
@@ -2183,7 +2266,7 @@ class ImagePromptWriter(io.ComfyNode):
                 elif not cls.H3:
                     text = _drop_negations(text)
                 # the editor reads prose: it rewrites a tag line into sentences
-                if prompt.get("source") == "idea" and checks and not cls.H3 and pipe["family"] != "anima" and text.strip():
+                if prompt.get("source") == "idea" and checks and not cls.H3 and not stepped and pipe["family"] != "anima" and text.strip():
                     say("writer: a fresh look at the prompt.")
                     before = text
                     text, notes = reviewed(_write, encoder, service, writer_model, requested + "\n\nThe look: " + LOOK_WORDS[read["look"]], text, attempt_seed,
