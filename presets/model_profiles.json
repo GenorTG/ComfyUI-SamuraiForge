@@ -95,18 +95,18 @@
   ],
   "turbo": {
    "label": "8 steps",
-   "source": "turbo LoRA page: 8 steps, CFG 1; tested here: er_sde at strength 1 kept hands and objects right where the page's euler at 0.7 did not",
+   "source": "turbo LoRA page: v3 is the best one, CFG 1, normal scheduler, 8 steps at 2048x2048; tested here at 2 MP against the 8-step LoRA: truer colours, text and detail, and clean edits with euler",
    "turbo_files": [
-    "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors"
    ],
    "settings": {
     "steps": 8,
     "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
+    "sampler_name": "euler",
+    "scheduler": "normal",
     "refine_steps": 10,
     "refine_denoise": 0.5,
-    "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+    "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
     "turbo_strength": 1.0
    }
   }
@@ -125,7 +125,7 @@
   "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
   "turbo": {
    "label": "8 steps",
-   "source": "turbo LoRA page: 8 steps, CFG 1, euler, strength 0.7; tested here: strength 1 drew objects twice",
+   "source": "turbo LoRA page: 8 steps, CFG 1, euler, strength 0.7; tested here: strength 1 and the 4-step LoRA drew objects twice",
    "turbo_files": [
     "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
    ],

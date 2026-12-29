@@ -29,7 +29,8 @@ Detailed pictures that follow long prompts closely, and in-place edits.
 Picking a model on **Model** sets its sampler values for you. MOSS does best in one run straight at full size; if you
 switch the second stage on anyway, use a high denoise (0.5). For Hassaku, start the prompt with `masterpiece`.
 
-**Turbo:** put [MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) in `loras` and switch
+**Turbo:** put [moss_sft_4step_chk60000_rank_64_lora_comfyui](https://civitai.com/models/3006599?modelVersionId=3501275) (SNOFS) or
+[MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) (Hassaku) in `loras` and switch
 **turbo** on **Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler.
 
 ## Edit (`V2_moss_edit`)
