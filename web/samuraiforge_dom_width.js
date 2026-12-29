@@ -9,7 +9,10 @@ import { app } from "../../scripts/app.js";
 // painted sharp again, as the frontend does for its own node mode. The movement is read off the canvas when it draws:
 // the frontend's own layers lie over the canvas and take the mouse, and keys and buttons move it too.
 const style = document.createElement("style");
-style.textContent = ".samuraiforge-moving .dom-widget:has(> .samuraiforge-panel){will-change:transform,clip-path!important}";
+// Some browsers still paint late (Firefox on large panels); the setting leaves every HTML widget unpainted until the
+// canvas stops, so only the nodes themselves are seen moving.
+style.textContent = ".samuraiforge-moving .dom-widget:has(> .samuraiforge-panel){will-change:transform,clip-path!important}"
+  + ".samuraiforge-hide-moving.samuraiforge-moving .dom-widget{content-visibility:hidden}";
 document.head.append(style);
 let settle = 0, seen = "";
 function watch(canvas) {
@@ -28,6 +31,13 @@ function watch(canvas) {
 
 app.registerExtension({
   name: "Samurai Forge.DomWidgetWidth",
+  settings: [{
+    id: "SamuraiForge.HidePanelsWhileMoving",
+    name: "Hide node panels while the canvas moves (if they trail behind their nodes)",
+    type: "boolean",
+    defaultValue: false,
+    onChange: (on) => document.documentElement.classList.toggle("samuraiforge-hide-moving", !!on),
+  }],
   setup() {
     watch(app.canvas);
   },
