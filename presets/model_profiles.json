@@ -95,9 +95,10 @@
   ],
   "turbo": {
    "label": "8 steps",
-   "source": "turbo LoRA page: v3 is the best one, CFG 1, normal scheduler, 8 steps at 2048x2048; tested here at 2 MP against the 8-step LoRA: truer colours, text and detail, and clean edits with euler",
+   "source": "LoRA maker's page (lvladikov): trained at 4, 6 and 8 steps, CFG 1, euler, strength 1.0, on the noise levels ComfyUI's normal scheduler gives; tested here at 2 MP and on edits: truer than the 8-step LoRA",
    "turbo_files": [
-    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors"
+    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
+    "moss_sft_4step_rank_64_lora_comfyui.safetensors"
    ],
    "settings": {
     "steps": 8,
@@ -125,7 +126,7 @@
   "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
   "turbo": {
    "label": "8 steps",
-   "source": "turbo LoRA page: 8 steps, CFG 1, euler, strength 0.7; tested here: strength 1 and the 4-step LoRA drew objects twice",
+   "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7 for this file; euler + sgm_uniform tested here on three prompts: strength 1 and the 4-step LoRA drew objects twice",
    "turbo_files": [
     "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
    ],
