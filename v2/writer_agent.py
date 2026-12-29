@@ -138,12 +138,12 @@ def run(turn, task):
             if names and task.spellings:
                 result += f"\n\n{task.spellings(names)}".rstrip()
             elif names:
-                result += "\n\nThe prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + "."
+                result += "\n\nThe prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + ". The image model knows what they look like: give no hair, face, body or clothes of theirs that the request does not give."
         elif not facts:
             steps.append({"no facts": name})
             result = "Call list_facts first."
         elif name == "submit_prompt":
-            draft = task.text(given).strip()
+            draft = _unmarked(task.text(given))
             handed += 1
             faults = ["The prompt is empty."] if not draft else task.check(draft, given, facts, names) if task.check else []
             steps.append({"submit": handed, "faults": faults})
@@ -174,17 +174,22 @@ def run(turn, task):
 
 
 CHECK = """You check a prompt written for an image model against the facts of the request it was written from. You did not write it. You judge the picture the prompt alone would make.
-Reply with one JSON object: {"facts": [{"number": 1, "draft": "...", "state": "shown"}, ...], "people": [{"who": "...", "asked": "yes"}, ...], "clashes": []}
+Reply with one JSON object: {"facts": [{"number": 1, "draft": "...", "state": "shown"}, ...], "people": [{"who": "...", "asked": "yes", "looks": ""}, ...], "clashes": []}
 - "facts": one for each numbered fact, in order. "draft": the few words of the prompt that show it, copied, or "" when there are none. "state": "shown", "missing", or "different" when the prompt has something else in its place. Other words for the same thing count as shown.
-- "people": each person or character the prompt puts in the picture, also in the background. "asked": "yes" when the request has them, "no" when it does not.
+- "people": each person or character the prompt puts in the picture, also in the background. "asked": "yes" when the request has them, "no" when it does not. "looks": only for someone with a known name: the prompt's words on their hair, face, body or clothes that the request does not give, copied, else "".
 - "clashes": where the prompt contradicts itself or the request, or adds an act, a pose or a wetness of skin the request does not have, or a garment on someone the request has naked: the prompt's own words and what is wrong, in one line. At most two, usually empty. Matters of taste, and looks, clothes or things the request leaves open, are no clash."""
 
 _VERDICT = {"type": "object", "properties": {
     "facts": {"type": "array", "maxItems": 60, "items": {"type": "object", "properties": {
         "number": {"type": "integer"}, "draft": {"type": "string", "maxLength": 200}, "state": {"type": "string", "enum": ["shown", "missing", "different"]}}}},
     "people": {"type": "array", "maxItems": 12, "items": {"type": "object", "properties": {
-        "who": {"type": "string", "maxLength": 100}, "asked": {"type": "string", "enum": ["yes", "no"]}}}},
+        "who": {"type": "string", "maxLength": 100}, "asked": {"type": "string", "enum": ["yes", "no"]}, "looks": {"type": "string", "maxLength": 200}}}},
     "clashes": {"type": "array", "maxItems": 2, "items": {"type": "string", "maxLength": 240}}}}
+
+
+def _unmarked(text):
+    """The prompt without the code fence and bold marks a chat model puts around it; no word changes."""
+    return re.sub(r"\*\*(.+?)\*\*", r"\1", re.sub(r"(?m)^\s*```\w*\s*$", "", text)).strip()
 
 
 def faults(ask, request, draft, facts, names, pictures=False):
@@ -197,4 +202,6 @@ def faults(ask, request, draft, facts, names, pictures=False):
             + [f'"{facts[line["number"] - 1]}" is ' + ("missing" if line["state"] == "missing" else f'not what the prompt shows: "{line.get("draft", "")}"')
                for line in verdict.get("facts", []) if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(facts)]
             + [f'{person.get("who")} is not in the request: take them out' for person in verdict.get("people", []) if person.get("asked") == "no" and not pictures]
+            + [f'the image model knows how {person["who"]} looks and the request gives nothing on it, take this out: "{person["looks"]}"' for person in verdict.get("people", [])
+               if str(person.get("looks") or "").strip() and any(name.lower() in str(person.get("who")).lower() for name, _ in names)]
             + _texts(verdict.get("clashes", [])))

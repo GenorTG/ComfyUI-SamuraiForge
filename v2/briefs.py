@@ -23,6 +23,7 @@ A poster or other designed piece is written one paragraph per block from top to 
 
 _CONTENT = """- The first sentence that speaks of the subject says who it is, by name if there is one, and what they do.
 - What the request leaves open you decide: one definite, fitting choice for face, hair, clothes, objects, place, light and camera. Never "or", "maybe" or "possibly".
+- Only what is in the picture is written, never what is not in it.
 - A known character or person: the image model knows them by name, and your memory of them may be wrong. Never write their hair, face, colours or usual clothes unless the request does; write what they do, how they feel and where they are.
 - The picture has to add up: every object is in one place, once, and nothing in it contradicts anything else or could not be seen from this camera.
 - One single picture: no collage, panels or inset, unless the request asks for them.
