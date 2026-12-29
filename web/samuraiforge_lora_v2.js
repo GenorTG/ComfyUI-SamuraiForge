@@ -477,11 +477,12 @@ function buildUI(node) {
   list.addEventListener("wheel", (event) => {
     event.preventDefault();
     if (performance.now() - lastNumberWheel < 500) return;
+    // a strength box keeps its wheel to itself (it stops the event before it gets here); elsewhere the list takes
     // two thirds of the browser's own step, which jumps too far in a list of short rows; deltaY is read before
     // deltaMode, so Firefox answers in pixels
     const step = event.deltaY;
     list.scrollTop += step * (event.deltaMode === 1 ? 16 : 1) * 2 / 3;
-  }, { passive: false, capture: true });
+  }, { passive: false });
   const status = el("div", {}, {});
   status.className = "pflora-status";
   panel.append(family, bar, search, list, status);
