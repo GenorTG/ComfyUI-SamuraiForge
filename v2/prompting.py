@@ -1830,7 +1830,7 @@ def _request_key(*parts):
 
 
 _ANIMA_BRIEF = ("You write the prompt for an anime image model: one line of comma-separated Danbooru tags, lowercase with spaces, never a sentence. "
-                "In this order: the subject count (1girl, 1boy, 2girls, solo, no humans); the characters, show, artist (@name), era and drawing style the request names; "
+                "In this order: the rating (safe, or nsfw for nudity or sex); the subject count (1girl, 1boy, 2girls, solo, no humans); the characters, show, artist (@name), era and drawing style the request names; "
                 "a tag for every fact the request states; then at most six tags for objects and scenery that belong to the place it names, none when it names no place. "
                 "A pose, act, expression, viewpoint, garment or body feature has a tag only when the request states it.")
 
@@ -1846,7 +1846,7 @@ def _arrangement_guides(explicit):
         for label in labels]
 
 
-def _agent_task(pipe, prompt, context, preset, requested, system, style_direction, images, picture_count, explicit, length_words, check):
+def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, style_direction, images, picture_count, explicit, length_words, check):
     """What the writer agent works from: how the family's prompts are written, the request as the user wrote it, what
     the user chose beside it, and the knowledge it may look up."""
     family = pipe["family"]
@@ -1855,7 +1855,8 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_directio
     if family == "anima":
         # the tag template asks for every kind of detail, and a small writer makes up what the request leaves out
         if preset == "Anima Tags":
-            system = _ANIMA_BRIEF + (f" At most {length_words} tags." if length_words else "")
+            system = (_ANIMA_BRIEF + (f" At most {length_words} tags." if length_words else "")
+                      + (f" The line starts with: {style_prefix}." if style_prefix else ""))
     elif not length_words and preset not in ("MOSS Image Edit", "Krea 2 Edit"):
         rules.append("Describe each person, garment and object of the request with its shape, material, colour, light and place in the frame.")
     if family in ("minimax_image", "moss_image"):
@@ -2207,17 +2208,15 @@ class ImagePromptWriter(io.ComfyNode):
                         if not checks:
                             return []
                         found = validation_issues(value, pipe["family"])
+                        if pipe["family"] == "anima" and not re.search(r"(?i)(?:^|,)\s*(?:safe|sensitive|nsfw|explicit)\s*(?:,|$)", value):
+                            found.append("the rating tag is missing: safe, or nsfw for nudity or sex, at the start")
                         # the look read off the request is no wish of the user's: an editor told it demands it in words
                         return found + faults(_write, encoder, service, writer_model, requested, value, attempt_seed, TAG_LINT if pipe["family"] == "anima" else PICTURE_LINT)
 
                     try:
-                        text, steps = writer_agent.run(turn, _agent_task(pipe, prompt, context, preset, requested, system_base, style_direction, images,
+                        text, steps = writer_agent.run(turn, _agent_task(pipe, prompt, context, preset, requested, system_base, style_prefix, style_direction, images,
                                                                         picture_count, explicit, length_words, check))
                         thought, stepped = json.dumps(steps, ensure_ascii=False), True
-                        if pipe["family"] == "anima":
-                            # the rating and the user's opening words are set here, not left to the writer
-                            tags = [tag.strip() for tag in text.split(",") if tag.strip().lower() not in ("safe", "sensitive", "nsfw", "explicit")]
-                            text = ", ".join(filter(None, ((style_prefix or "").strip(" ,"), "nsfw" if explicit else "safe", *tags)))
                     except ValueError as error:
                         say(f"writer: {error}; writing it in one go instead.", "warn")
                 if cls.H3 and plan_steps and index == 0 and explicit and read["sex"] != "none":
@@ -2250,20 +2249,15 @@ class ImagePromptWriter(io.ComfyNode):
                                            dynatemp_range=dynatemp_range, dry_multiplier=dry_multiplier)
                         text = max(text, direct, key=lambda reply: len(reply.split()))
                 text = _strip_context_echo(text)
-                if pipe["family"] == "krea2" and not _krea_pose_locked(prompt.get("text", "")):
+                if pipe["family"] == "krea2" and not stepped and not _krea_pose_locked(prompt.get("text", "")):
                     text = _krea_pose_break(text)
                 if pipe["family"] in ("minimax_image", "moss_image") and picture_count:
                     text = _picture_tags(text)
                 if prompt.get("brief"):
                     text = _strip_notes_echo(text)
-                if pipe["family"] == "anima":
+                if pipe["family"] == "anima" and not stepped:
                     text = _clean_tags(text)
-                    text = ", ".join(tag_list.canonical(tag) for tag in text.split(", ")) if tag_list.STORE.is_file() else text
-                    # the model reads sentences beside tags, so the idea goes in as written: nothing a writer drops or rewords is lost
-                    idea = " ".join(prompt.get("text", "").split(_CAMERA_NOTE_HEAD)[0].split())
-                    if prompt.get("source") == "idea" and prompt.get("origin") != "advanced" and not prompt.get("action") and text and idea:
-                        text = f"{text}, {idea}"
-                elif not cls.H3:
+                elif pipe["family"] != "anima" and not cls.H3 and not stepped:
                     text = _drop_negations(text)
                 # the editor reads prose: it rewrites a tag line into sentences
                 if prompt.get("source") == "idea" and checks and not cls.H3 and not stepped and pipe["family"] != "anima" and text.strip():
@@ -2347,9 +2341,10 @@ class ImagePromptWriter(io.ComfyNode):
                 blemish = all(issue.startswith((
                     "negative wording", "a shot or action is timed after", "spoken line missing", "quoted text missing", "a line of another clip")) for issue in issues)
                 if (not issues or last and blemish) and (not conflict or last):
-                    if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
-                        text = _fix_clone_opener(text, requested, male)
-                    text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
+                    if not stepped:
+                        if pipe["family"] == "krea2" and preset.startswith("Krea 2 Edit"):
+                            text = _fix_clone_opener(text, requested, male)
+                        text = _ensure_change_first(text, requested, context.get("edit_mode", "off"))
                     writer = {"status": "valid", "model": _model_label(writer_model), "validation": issues, "attempts": records, "max_tokens": max_tokens, "length_words": length_words,
                               "context": context, "preset": preset, "seen": people, "picked": picked, **({"preset_mismatch": mismatch} if mismatch else {})}
                     if auto_loras:
