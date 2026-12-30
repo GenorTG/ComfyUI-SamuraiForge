@@ -3,10 +3,10 @@ import { api } from "../../scripts/api.js";
 import { parseLoras, serializeLoras } from "./samuraiforge_v2_presets.js";
 
 const NODE = "SAMURAI_V2_LORA_STACK";
-const SONG_FAMILIES = { "ACE-Step 1.5": "ace", "ACE Music Flash": "ace_flash", "YuE2": "yue2", "MiniMax Music 3": "minimax_music" };
+const SONG_FAMILIES = { "ACE-Step 1.5": "ace", "ACE Music Flash": "ace_flash", "YuE2": "yue2", "HeartMuLa": "heartmula", "MiniMax Music 3": "minimax_music" };
 const PIPE = "SAMURAI_V2_PIPE";
 
-const FAMILIES = { krea2: "Krea 2", moss_image: "MOSS Image", anima: "Anima", minimax_image: "MiniMax H3 Image", minimax_h3: "MiniMax H3", ace: "ACE-Step", ace_flash: "ACE Music Flash", yue2: "YuE2", minimax_music: "MiniMax Music 3" };
+const FAMILIES = { krea2: "Krea 2", moss_image: "MOSS Image", anima: "Anima", minimax_image: "MiniMax H3 Image", minimax_h3: "MiniMax H3", ace: "ACE-Step", ace_flash: "ACE Music Flash", yue2: "YuE2", heartmula: "HeartMuLa", minimax_music: "MiniMax Music 3" };
 
 const CSS = `
 .pflora-panel{display:flex;flex-direction:column;gap:5px;color:var(--input-text,#e7eef5);font:12px system-ui,sans-serif}

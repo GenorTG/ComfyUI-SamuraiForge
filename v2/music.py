@@ -1,7 +1,7 @@
 """Songs from an idea: one model node, a small director for each song model, and a player that saves.
 
 A director works from a song sheet: style, lyrics, speed, key, metre, language and length. Every part of it is typed by hand or
-left on auto, and the songwriter (song_writer.py) writes what was left open. The models themselves are ComfyUI's own."""
+left on auto, and the songwriter (song_writer.py) writes what was left open. The models are ComfyUI's own, but for HeartMuLa (heartmula.py)."""
 import asyncio
 import json
 import os
@@ -29,7 +29,7 @@ from comfy_api.latest import io, ui
 from comfy_extras import nodes_ace, nodes_audio, nodes_minimax_music, nodes_model_advanced, nodes_yue2
 
 from ..console import say
-from . import prompting, song_writer
+from . import heartmula, prompting, song_writer
 from .contracts import PIPE, ensure_pipe, evolve, new_pipe, require
 from .contracts import schema as nodes_schema
 from .shared import SAVE_FOLDER, expand_tokens
@@ -55,6 +55,8 @@ class File:
     path: str  # in the repo
     gigabytes: float
     others: str = ""  # a pattern of other names that do the same job, best first where several are on disk
+    parts: tuple = ()  # the files in the repo, or (repo, file), this one is made from
+    pack: object = None  # called with the downloaded parts and the path to write
 
 
 @dataclass(frozen=True)
@@ -71,6 +73,7 @@ class Song:
 
 _ACE = "Comfy-Org/ACE-Step-1.5"
 _MM = "Comfy-Org/MiniMax-Music-3"
+_HEART = "HeartMuLa/HeartMuLa-oss-3B-happy-new-year"
 SONGS = {song.key: song for song in (
     Song("ace_step", "ACE-Step 1.5",
          File("diffusion_models", "acestep_v1.5_turbo.safetensors", _ACE, "split_files/diffusion_models/acestep_v1.5_turbo.safetensors", 4.8, r"ace.?step.*1\.?5"),
@@ -105,6 +108,17 @@ Arrangement: the song section by section, in the order of the lyrics' tags: whic
 - No line of the lyrics and nothing of their story stands in it.
 - Section tags in the lyrics are plain: [Verse], [Chorus], [Bridge], [Outro]; what happens in a section stands in the Arrangement.""",
          {"style": 3000, "lyrics": 5000, "seconds": 360}),
+    Song("heartmula", "HeartMuLa",
+         File("diffusion_models", "heartmula_3b_happy_new_year_bf16.safetensors", _HEART, "", 15.8, r"heartmula",
+              (*(f"model-0000{index}-of-00004.safetensors" for index in range(1, 5)), ("HeartMuLa/HeartMuLaGen", "tokenizer.json")), lambda parts, target: heartmula.pack_model(parts[:4], parts[4], target)),
+         (), File("vae", "heartcodec_20260123.safetensors", "HeartMuLa/HeartCodec-oss-20260123", "", 6.6, r"heartcodec", tuple(f"model-0000{index}-of-00002.safetensors" for index in (1, 2)), heartmula.pack_codec), "",
+         """# Style
+Five to ten short tags, lower case, with a comma and no space between them: hip hop,rap,male,dark,trumpet,drums
+Every tag is an English word, for a song in any language; the language itself is no tag.
+In this order: the genre (one or two), the voice (male or female, and one word for its manner), the mood (one or two), the leading instruments (two or three).
+- Each tag is one common word or two. No sentences, no speed, no key, no production terms: the model does not know them.
+- Section tags in the lyrics are plain: [Intro], [Verse], [Prechorus], [Chorus], [Bridge], [Outro]. No numbers and no hints in them.""",
+         {"style": 200, "lyrics": 4000, "seconds": 360}),
 )}
 _BY_LABEL = {song.label: song for song in SONGS.values()}
 
@@ -150,8 +164,13 @@ def _download(song):
             say(f"downloading {file.name} ({file.gigabytes:g} GB) from huggingface.co/{file.repo}.")
             folder = Path(folder_paths.get_folder_paths(file.folder)[0])
             staging = folder / ".samuraiforge_download"
-            path = hf_hub_download(repo_id=file.repo, filename=file.path, local_dir=staging)
-            os.replace(path, folder / file.name)
+            wanted = [part if isinstance(part, tuple) else (file.repo, part) for part in file.parts or (file.path,)]
+            paths = [hf_hub_download(repo_id=repo, filename=name, local_dir=staging / repo.split("/")[-1]) for repo, name in wanted]
+            if file.pack:
+                _downloads[song.key] = {"busy": True, "text": f"packing {file.name}"}
+                file.pack(paths, staging / file.name)
+                paths = [staging / file.name]
+            os.replace(paths[0], folder / file.name)
             shutil.rmtree(staging, ignore_errors=True)
             folder_paths.cache_helper.clear()
         _downloads.pop(song.key, None)
@@ -228,7 +247,10 @@ class MusicModel(io.ComfyNode):
         song = _BY_LABEL[song_model]
         path, name = _picked(song.model, model_file, "model")
         embeddings = folder_paths.get_folder_paths("embeddings")
-        if song.vae is None:
+        if song.key == "heartmula":
+            model, decoder = heartmula.load(path, _picked(song.vae, vae, "codec")[0])
+            encoder = None
+        elif song.vae is None:
             model, encoder, decoder = comfy.sd.load_checkpoint_guess_config(path, embedding_directory=embeddings)[:3]
         else:
             clips = [_picked(file, text_encoder if file is song.clips[-1] else AUTO, "text encoder")[0] for file in song.clips]
@@ -239,7 +261,8 @@ class MusicModel(io.ComfyNode):
                                           api_model_custom, api_profile, api_fallback, api_reasoning, api_reasoning)
         pipe = evolve(new_pipe(song.key), "models", {"model": name, "song_model": song.label}, {"model": model, "clip": encoder, "vae": decoder})
         pipe = evolve(pipe, "writer_llm", choice, {"writer_clip": clip} if clip is not None else None)
-        return io.NodeOutput(pipe, model, encoder, decoder)
+        # the sockets are for ComfyUI's own nodes, which cannot use HeartMuLa's parts
+        return io.NodeOutput(pipe, *((None, None, None) if song.key == "heartmula" else (model, encoder, decoder)))
 
 
 _SHEETS = OrderedDict()  # the last written sheets, so a new take of a song does not write it again
@@ -309,6 +332,13 @@ class SongDirector(io.ComfyNode):
         return []
 
     @classmethod
+    def sampler_inputs(cls):
+        return [io.Int.Input("steps", default=0, min=0, max=200, tooltip="0 takes the number that fits the model file."),
+                io.Float.Input("cfg", default=0.0, min=0.0, max=20.0, step=0.1, tooltip="0 takes the value that fits the model file."),
+                io.Combo.Input("sampler_name", options=[AUTO, *comfy.samplers.KSampler.SAMPLERS], default=AUTO),
+                io.Combo.Input("scheduler", options=[AUTO, *comfy.samplers.KSampler.SCHEDULERS], default=AUTO)]
+
+    @classmethod
     def define_schema(cls):
         song = SONGS[cls.SONG]
         return nodes_schema("MUSIC", f"{cls.SONG.upper()}_DIRECTOR", f"{song.label} Director", description=cls.TITLE, inputs=[
@@ -331,10 +361,7 @@ class SongDirector(io.ComfyNode):
             io.Boolean.Input("checks", default=True, tooltip="A second look compares the written song with your idea and has mistakes put right."),
             io.Boolean.Input("sheet_only", default=False, tooltip="On: only write the song sheet, make no sound. Change what you want, then switch this off."),
             *cls.own_inputs(),
-            io.Int.Input("steps", default=0, min=0, max=200, tooltip="0 takes the number that fits the model file."),
-            io.Float.Input("cfg", default=0.0, min=0.0, max=20.0, step=0.1, tooltip="0 takes the value that fits the model file."),
-            io.Combo.Input("sampler_name", options=[AUTO, *comfy.samplers.KSampler.SAMPLERS], default=AUTO),
-            io.Combo.Input("scheduler", options=[AUTO, *comfy.samplers.KSampler.SCHEDULERS], default=AUTO),
+            *cls.sampler_inputs(),
         ], outputs=[Pipe.Output("pipe"), io.Audio.Output("audio"), io.String.Output(display_name="style"), io.String.Output(display_name="lyrics")])
 
     @classmethod
@@ -371,16 +398,22 @@ class SongDirector(io.ComfyNode):
         pipe = evolve(pipe, "song", shown, {"text": song_writer.text(sheet), "song_steps": steps_taken}, invalidate=("audio",))
         if sheet_only:
             return io.NodeOutput(pipe, None, sheet["style"], sheet["lyrics"], ui={"song": [shown]})
-        own_steps, own_cfg, own_sampler, own_scheduler = cls.sampling(pipe)
-        run = {"steps": steps or own_steps, "cfg": cfg or own_cfg, "sampler_name": own_sampler if sampler_name == AUTO else sampler_name, "scheduler": own_scheduler if scheduler == AUTO else scheduler}
         # a LoRA that was taught a word needs it in the style, as in the picture models
         words = [word.strip() for word in (pipe["artifacts"].get("lora_triggers") or "").split(",") if word.strip() and word.strip().lower() not in sheet["style"].lower()]
-        model, positive, latent, extra = cls.compose(pipe, {**sheet, "style": ", ".join([*words, sheet["style"]])}, int(seed), **own)
-        latent = nodes.common_ksampler(model, int(seed), run["steps"], run["cfg"], run["sampler_name"], run["scheduler"], positive, zeroed(positive), latent)[0]
-        audio = unclipped(nodes_audio.vae_decode_audio(require(pipe, "vae"), latent))
-        shown.update(extra, **run, length=round(audio["waveform"].shape[-1] / audio["sample_rate"], 1))
+        audio, extra = cls.play(pipe, {**sheet, "style": ", ".join([*words, sheet["style"]])}, int(seed), steps, cfg, sampler_name, scheduler, own)
+        audio = unclipped(audio)
+        shown.update(extra, length=round(audio["waveform"].shape[-1] / audio["sample_rate"], 1))
         pipe = evolve(pipe, "song", shown, {"audio": audio})
         return io.NodeOutput(pipe, audio, sheet["style"], sheet["lyrics"], ui={"song": [shown]})
+
+    @classmethod
+    def play(cls, pipe, sheet, seed, steps, cfg, sampler_name, scheduler, own):
+        """The sound of a finished sheet, and what else is worth noting about it."""
+        own_steps, own_cfg, own_sampler, own_scheduler = cls.sampling(pipe)
+        run = {"steps": steps or own_steps, "cfg": cfg or own_cfg, "sampler_name": own_sampler if sampler_name == AUTO else sampler_name, "scheduler": own_scheduler if scheduler == AUTO else scheduler}
+        model, positive, latent, extra = cls.compose(pipe, sheet, seed, **own)
+        latent = nodes.common_ksampler(model, seed, run["steps"], run["cfg"], run["sampler_name"], run["scheduler"], positive, zeroed(positive), latent)[0]
+        return nodes_audio.vae_decode_audio(require(pipe, "vae"), latent), {**extra, **run}
 
 
 class AceStepDirector(SongDirector):
@@ -434,10 +467,10 @@ def _torch_attention(model):
     return model
 
 
-def _language_model_inputs():
+def _language_model_inputs(top_p=0.95, top_k=100):
     return [io.Float.Input("music_temperature", default=1.0, min=0.05, max=2.0, step=0.05, advanced=True, tooltip="Lower is safer and repeats more, higher is more varied and makes more mistakes."),
-            io.Float.Input("music_top_p", default=0.95, min=0.01, max=1.0, step=0.01, advanced=True),
-            io.Int.Input("music_top_k", default=100, min=1, max=1000, advanced=True)]
+            *([io.Float.Input("music_top_p", default=top_p, min=0.01, max=1.0, step=0.01, advanced=True)] if top_p else []),
+            io.Int.Input("music_top_k", default=top_k, min=1, max=1000, advanced=True)]
 
 
 _ABC = "A score in ABC notation to play from, such as one you edited or the melody of another song (SheetSage2 Audio to ABC). Empty: the model writes its own."
@@ -514,6 +547,27 @@ class MiniMaxMusicDirector(SongDirector):
         return model, positive, nodes_minimax_music.EmptyMiniMaxMusic3LatentAudio.execute(played, 1).args[0], {}
 
 
+class HeartMuLaDirector(SongDirector):
+    SONG = "heartmula"
+    TITLE = "Makes a song with HeartMuLa from an idea, in many languages. Style tags and lyrics are typed by hand or written for you. The song finds its own speed, key and end."
+
+    @classmethod
+    def own_inputs(cls):
+        return _language_model_inputs(0.0, 50)
+
+    @classmethod
+    def sampler_inputs(cls):
+        return [io.Int.Input("steps", default=10, min=1, max=100, tooltip="Steps of the codec that turns the written song into sound."),
+                io.Float.Input("cfg", default=1.5, min=1.0, max=10.0, step=0.1, tooltip="How closely the song follows style and lyrics.")]
+
+    @classmethod
+    def play(cls, pipe, sheet, seed, steps, cfg, sampler_name, scheduler, own):
+        model, codec = require(pipe, "model", "vae")
+        ceiling = float(sheet["seconds"]) if "seconds" not in pipe["settings"]["song"]["written"] and sheet.get("seconds") else 240.0
+        tags = ",".join(tag.strip() for tag in sheet["style"].split(",") if tag.strip())
+        return heartmula.sing(model, codec, tags, sheet["lyrics"], ceiling, seed, cfg, own["music_temperature"], own["music_top_k"], steps), {"steps": steps, "cfg": cfg}
+
+
 FORMATS = {"mp3 320k": ("mp3", "320k"), "mp3 V0": ("mp3", "V0"), "flac": ("flac", ""), "opus 192k": ("opus", "192k")}
 
 
@@ -550,6 +604,7 @@ NODE_CLASS_MAPPINGS = {
     "SAMURAI_V2_MUSIC_MODEL": MusicModel,
     "SAMURAI_V2_MUSIC_ACE_FLASH_DIRECTOR": AceFlashDirector,
     "SAMURAI_V2_MUSIC_ACE_STEP_DIRECTOR": AceStepDirector,
+    "SAMURAI_V2_MUSIC_HEARTMULA_DIRECTOR": HeartMuLaDirector,
     "SAMURAI_V2_MUSIC_MINIMAX_MUSIC_DIRECTOR": MiniMaxMusicDirector,
     "SAMURAI_V2_MUSIC_YUE2_DIRECTOR": Yue2Director,
     "SAMURAI_V2_MUSIC_SAVE": SaveSong,

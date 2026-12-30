@@ -40,7 +40,7 @@ TEMPLATE_TITLES = {
     "Krea 2": {"V2_krea_t2i": "Text to Image", "V2_krea_edit": "Edit"},
     "MOSS": {"V2_moss_t2i": "Text to Image", "V2_moss_edit": "Edit"},
     "MiniMax H3 Image": {"V2_minimax_t2i": "Text to Image", "V2_minimax_edit": "Edit"},
-    "Music": {"V2_ace_flash_song": "Song with ACE Music Flash", "V2_ace_step_song": "Song with ACE-Step 1.5", "V2_minimax_song": "Song with MiniMax Music 3", "V2_yue2_song": "Song with YuE2"},
+    "Music": {"V2_ace_flash_song": "Song with ACE Music Flash", "V2_ace_step_song": "Song with ACE-Step 1.5", "V2_heartmula_song": "Song with HeartMuLa", "V2_minimax_song": "Song with MiniMax Music 3", "V2_yue2_song": "Song with YuE2"},
     "MiniMax H3 Video": {"V2_h3_long_video": "Director (every video mode)"},
 }
 KINDS = {"image": image_library.EXTENSIONS,

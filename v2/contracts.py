@@ -51,7 +51,7 @@ NODE_DESCRIPTIONS = {
     "SAMURAI_V2_LOAD_VIDEO": "Loads a reference video as frames plus its audio, with start/duration trim.",
     "SAMURAI_V2_LORA_STACK": "Loads a stack of LoRAs onto the model/clip from the pipe, with per-LoRA strength, per-layer targeting and optional rank limits.",
     "SAMURAI_V2_MASK_PREPARE": "Prepares a mask: invert, grow, feather.",
-    "SAMURAI_V2_MUSIC_MODEL": "Loads a song model (ACE Music Flash, ACE-Step 1.5, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.",
+    "SAMURAI_V2_MUSIC_MODEL": "Loads a song model (ACE Music Flash, ACE-Step 1.5, HeartMuLa, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.",
     "SAMURAI_V2_MUSIC_SAVE": "Plays the song and saves it as mp3, flac or opus, with its style and lyrics beside it.",
     "SAMURAI_V2_PERFORMANCE": "Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.",
     "SAMURAI_V2_PROMPT_INSPECT": "Prints the prompt text travelling on the pipe and reports its length and structure.",

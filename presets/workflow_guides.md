@@ -249,9 +249,16 @@ The writer downloads itself, with its vision file, the first time it is used. Ea
 - **timbre** takes a recording whose sound the song should have.
 - Steps, CFG, sampler and scheduler on 0 and `auto` follow the model file: turbo, SFT or a merge of both.
 
+=== heartmula
+
+**HeartMuLa** writes a song as one long take: vocals and band come out of the same model. Free for any use.
+- The style is five to ten short tags, such as `rap,male,dark,trumpet,drums`. It does not read sentences.
+- It finds speed, key and end by itself; `bpm`, `key` and `meter` only guide the lyrics. `seconds` sets the longest it may get.
+- `cfg` higher follows style and words more closely.
+
 === minimax_music
 
-**MiniMax Music 3** makes songs up to 6 minutes. It is the slowest of the four and needs about 16 GB of VRAM.
+**MiniMax Music 3** makes songs up to 6 minutes. It is the slowest and needs about 16 GB of VRAM.
 - It likes a long style text in three parts: Global Metadata, Vocal Details, Arrangement. The writer writes it that way.
 - The song ends by itself. `seconds` only sets the longest it may get.
 

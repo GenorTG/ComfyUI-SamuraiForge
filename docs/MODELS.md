@@ -24,6 +24,7 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 | ACE-Step 1.5 SFT, base | 50 | 7 | euler / simple, shift 3 | model card |
 | ACE-Step 1.5 merge of SFT and Turbo | 20 | 1 | er_sde / beta | tested |
 | YuE2 | 32 | 1 | dpm_2 / sgm_uniform | ComfyUI's template |
+| HeartMuLa | 10 (codec) | 1.5 | temperature 1, top k 50 | the authors' code |
 | MiniMax Music 3 | 30 | 1.7 | euler / simple | ComfyUI's template |
 
 ## Checkpoint profiles

@@ -179,7 +179,7 @@ Chooses the H3 second-pass upscale model and size (percent or megapixels).
 
 ### `SAMURAI_V2_MUSIC_MODEL` — Song Model · Music
 
-Loads a song model (ACE Music Flash, ACE-Step 1.5, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.
+Loads a song model (ACE Music Flash, ACE-Step 1.5, HeartMuLa, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.
 
 **Required:** `song_model`, `model_file`, `text_encoder`, `vae`  
 **Optional:** `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_profile`, `api_fallback`, `api_reasoning`  
@@ -199,6 +199,13 @@ Makes a song with ACE-Step 1.5 from an idea. Style, lyrics, speed, key and lengt
 
 **Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `composer`, `composer_cfg`, `composer_temperature`, `composer_top_p`, `shift`, `steps`, `cfg`, `sampler_name`, `scheduler`  
 **Optional:** `timbre`  
+**Outputs:** `pipe`, `audio`, `style`, `lyrics`
+
+### `SAMURAI_V2_MUSIC_HEARTMULA_DIRECTOR` — HeartMuLa Director · Music
+
+Makes a song with HeartMuLa from an idea, in many languages. Style tags and lyrics are typed by hand or written for you. The song finds its own speed, key and end.
+
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `music_temperature`, `music_top_k`, `steps`, `cfg`  
 **Outputs:** `pipe`, `audio`, `style`, `lyrics`
 
 ### `SAMURAI_V2_MUSIC_MINIMAX_MUSIC_DIRECTOR` — MiniMax Music 3 Director

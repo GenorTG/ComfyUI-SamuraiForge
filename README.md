@@ -35,10 +35,10 @@ adult-capable; what you make with it is your responsibility.
 | <img src="docs/images/samples/anima.jpg" width="90" alt=""> | **Anima** | anime and illustration | ~6 GB | [open](docs/guide/anima.md) |
 | <img src="docs/images/samples/minimax.jpg" width="90" alt=""> | **MiniMax H3 Image** | very large pictures, multi-picture edits | ~38 GB | [open](docs/guide/minimax-image.md) |
 | <img src="docs/images/samples/prompt_idea.jpg" width="90" alt=""> | **MiniMax H3 video** | long video with sound | ~46 GB | [open](docs/guide/video.md) |
-| | **Songs** (ACE Music Flash, ACE-Step 1.5, MiniMax Music 3, YuE2) | full songs with lyrics from an idea, English and Polish tested | 4-12 GB each | [open](docs/guide/music.md) |
+| | **Songs** (ACE Music Flash, ACE-Step 1.5, HeartMuLa, MiniMax Music 3, YuE2) | full songs with lyrics from an idea, English and Polish tested | 4-14 GB each | [open](docs/guide/music.md) |
 
 Templates: `V2_krea_t2i`, `V2_krea_edit`, `V2_moss_t2i`, `V2_moss_edit`, `V2_anima_t2i`, `V2_minimax_t2i`,
-`V2_minimax_edit`, `V2_h3_long_video`, `V2_ace_flash_song`, `V2_ace_step_song`, `V2_minimax_song`, `V2_yue2_song` in `example_workflows/`.
+`V2_minimax_edit`, `V2_h3_long_video`, `V2_ace_flash_song`, `V2_ace_step_song`, `V2_heartmula_song`, `V2_minimax_song`, `V2_yue2_song` in `example_workflows/`.
 
 ![The Krea 2 workflow](docs/images/ui/wf_krea_t2i.jpg)
 
