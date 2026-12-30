@@ -32,7 +32,7 @@ from ..console import say
 from . import prompting, song_writer
 from .contracts import PIPE, ensure_pipe, evolve, new_pipe, require
 from .contracts import schema as nodes_schema
-from .shared import expand_tokens
+from .shared import SAVE_FOLDER, expand_tokens
 
 Pipe = io.Custom(PIPE)
 AUTO = "auto"
@@ -265,14 +265,11 @@ def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creati
     def ask(system, user, shape):
         return prompting._step_write(encoder, service, config, system, user, [], seed, 3072, "low", "", shape, False)
 
-    def edit(system, user, shape):
-        return prompting._step_write(encoder, service, config, system, user, [], seed + 1, 4096, "low", "", shape, thinking)
-
     def unchecked(system, user, shape):
         return '{"facts": [], "faults": []}'
 
     try:
-        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, singer, song.brief, song.limits, instrumental, edit if checks else None)
+        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, singer, song.brief, song.limits, instrumental)
     finally:
         encoder.release()
     _SHEETS[key] = found
@@ -329,7 +326,7 @@ class SongDirector(io.ComfyNode):
             io.Int.Input("seed", default=1, min=0, max=2**32 - 1, control_after_generate=True, tooltip="Another seed is another take of the same song."),
             io.Boolean.Input("writer", default=True, tooltip="On: what you left open is written by the prompt helper picked on the Song Model node. Off: only what you typed is used."),
             io.Int.Input("writer_seed", default=1, min=0, max=2**32 - 1, tooltip="Another number writes another song from the same idea."),
-            io.Combo.Input("creativity", options=["low", "normal", "high"], default="normal"),
+            io.Combo.Input("creativity", options=["low", "normal", "high"], default="low", tooltip="low keeps grammar and rhymes clean, above all in other languages than English. writer_seed gives another song at any setting."),
             io.Boolean.Input("thinking", default=True, tooltip="Lets the writer think briefly before each step."),
             io.Boolean.Input("checks", default=True, tooltip="A second look compares the written song with your idea and has mistakes put right."),
             io.Boolean.Input("sheet_only", default=False, tooltip="On: only write the song sheet, make no sound. Change what you want, then switch this off."),
@@ -346,7 +343,7 @@ class SongDirector(io.ComfyNode):
 
     @classmethod
     def execute(cls, pipe, idea="", style="", lyrics="", singer="", vocals=AUTO, language=AUTO, bpm=0, key=AUTO, meter=AUTO, seconds=0, seed=1, writer=True, writer_seed=1,
-                creativity="normal", thinking=True, checks=True, sheet_only=False, steps=0, cfg=0.0, sampler_name=AUTO, scheduler=AUTO, **own):
+                creativity="low", thinking=True, checks=True, sheet_only=False, steps=0, cfg=0.0, sampler_name=AUTO, scheduler=AUTO, **own):
         song = SONGS[cls.SONG]
         ensure_pipe(pipe)
         if pipe["family"] != song.key:
@@ -525,13 +522,13 @@ class SaveSong(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("MUSIC", "SAVE", "Save Song", output=True, inputs=[
             Pipe.Input("pipe", optional=True), io.Audio.Input("audio", optional=True),
-            io.String.Input("filename_prefix", default="SamuraiForge/music/%date:yyyy-MM-dd%/%title%", tooltip="%title% is the song's name; the date and seed tokens of the other save nodes work too."),
+            io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%title%", tooltip="%title% is the song's name; the date and seed tokens of the other save nodes work too."),
             io.Combo.Input("format", options=list(FORMATS), default="mp3 320k"),
             io.Boolean.Input("save_sheet", default=True, tooltip="Writes style, lyrics and settings into a text file beside the song.")],
             outputs=[Pipe.Output("pipe"), io.Audio.Output("audio")])
 
     @classmethod
-    def execute(cls, pipe=None, audio=None, filename_prefix="SamuraiForge/music/%title%", format="mp3 320k", save_sheet=True):
+    def execute(cls, pipe=None, audio=None, filename_prefix=f"{SAVE_FOLDER}/%title%", format="mp3 320k", save_sheet=True):
         pipe = ensure_pipe(pipe)
         audio = audio if audio is not None else pipe["artifacts"].get("audio")
         if audio is None:

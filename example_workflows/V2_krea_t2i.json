@@ -1617,18 +1617,18 @@
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAVE",
         "samuraiforge_role": "save_image",
         "samuraiforge_v2_widget_values": {
-          "filename_prefix": "Samurai Forge/krea_t2i",
+          "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
           "save": true
         }
       },
       "widgets_values": [
-        "Samurai Forge/krea_t2i",
+        "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
         true
       ],
       "color": "#2f6475",
       "bgcolor": "#152d35",
       "widgets_values_named": {
-        "filename_prefix": "Samurai Forge/krea_t2i",
+        "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
         "save": true
       }
     },

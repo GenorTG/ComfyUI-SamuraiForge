@@ -18,6 +18,7 @@ import comfy.nested_tensor
 from comfy_api.latest import io
 from server import PromptServer
 from comfy_extras import nodes_minimax_h3 as core
+from .shared import SAVE_FOLDER, expand_tokens
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, patch_models, require
 from .. import frame_buffer, video_save
 from ..console import say
@@ -418,7 +419,7 @@ def save_first_pass(working, node_id, index):
     """Saves a part's first pass as a video before the second pass starts, so there is something to show if that one fails."""
     from . import h3
     first = h3.decode(working, **working["settings"].get("decode", {}))["artifacts"]
-    saved = video_save.SAMURAI_SaveVideo().save(first["images"], 24, f"video/SamuraiForge_first_pass_part{index + 1}", "h264 (cpu x264)", "fast",
+    saved = video_save.SAMURAI_SaveVideo().save(first["images"], 24, expand_tokens(f"{SAVE_FOLDER}/first_pass_part{index + 1}", working), "h264 (cpu x264)", "fast",
         "quality", 20, 40, "8", True, False, False, audio=first["audio"], audio_bitrate_kbps=192)["ui"]["images"][0]
     say(f"Part {index + 1}: first pass saved as {saved['filename']}.", "done")
     if node_id is not None and PromptServer.instance.client_id is not None:

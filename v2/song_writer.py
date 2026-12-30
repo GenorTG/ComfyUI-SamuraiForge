@@ -161,7 +161,8 @@ def form_faults(sheet, open_fields, limits, instrumental):
         numbers = [line for line in sung if re.search(r"\d", line)]
         if numbers:
             found.append(f'a singer reads digits wrong; write the number as words, or take the line out if it is a note and no lyric: "{numbers[0]}"')
-        notes = [line for line in sung if re.search(r"\([^)]*:[^)]*\)", line)]
+        # a backing vocal is short; a long one is the writer talking to itself
+        notes = [line for line in sung if re.search(r"\([^)]*:[^)]*\)", line) or any(len(part.split()) > 9 for part in re.findall(r"\(([^)]*)\)?", line))]
         if notes:
             found.append(f'everything outside [square brackets] is sung aloud, notes on the sound too; move it into the section tag or take it out: "{notes[0]}"')
         mixed = [word for line in sung for word in re.findall(r"\w+", line) if re.search(r"[A-Za-z]", word) and re.search(r"[\u0370-\u04ff\u3040-\u9fff]", word)]
@@ -200,44 +201,12 @@ def faults(ask, request, sheet, facts):
             + writer_agent._texts(verdict.get("faults", [])))
 
 
-EDITOR = """You are a lyricist whose mother tongue is {language}, and you go over the lyrics of somebody else before they are sung. You did not write them. Read them aloud line by line, as a listener of that country hears them.
-Reply with one JSON object: {{"lines": [{{"line": "...", "wrong": "...", "better": "..."}}, ...]}}
-- One entry for each line that has to change; "line" is copied exactly. Most lines stay.
-- What has to change: a word that does not exist in {language} or is foreign, a wrong ending, case or gender, a phrase no native would say, a line that means nothing, a note on instruments or mood that would be sung, a line that breaks the rhyme or is far longer than the lines around it.
-- "better" is the new line: the same meaning in natural, singable {language}, about as many syllables as its neighbours, rhyming where its neighbours rhyme. For a line that only is a note, "better" is "".
-- Rude, explicit or slang words are the song's own voice and stay."""
-_LINES = {"type": "object", "properties": {"lines": {"type": "array", "maxItems": 24, "items": {"type": "object", "properties": {
-    "line": {"type": "string", "maxLength": 200}, "wrong": {"type": "string", "maxLength": 120}, "better": {"type": "string", "maxLength": 200}}}}}}
-
-
-def polished(ask, sheet):
-    """(lyrics after a native lyricist went over them, what was changed)."""
-    if not sung_lines(sheet["lyrics"]):
-        return sheet["lyrics"], []
-    language = LANGUAGES.get(sheet.get("language"), "English")
-    verdict = _json(ask(EDITOR.format(language=language), f"# The song\n{sheet.get('title', '')}\nStyle: {sheet['style'][:300]}\n\n# Lyrics\n{sheet['lyrics']}", _LINES), ("lines",)) or {}
-    lines, changed = sheet["lyrics"].splitlines(), []
-    for entry in verdict.get("lines", []):
-        old, new = " ".join(str(entry.get("line") or "").split()), " ".join(str(entry.get("better") or "").split())
-        spots = [index for index, line in enumerate(lines) if old and " ".join(line.split()) == old]
-        # a line that grew has swallowed its neighbour
-        if not spots or old == new or old.startswith("[") or "[" in new or syllables(new) > syllables(old) + 4:
-            continue
-        # a chorus that comes back is changed everywhere
-        for index in spots:
-            lines[index] = new
-        changed.append({"was": old, "is": new, "why": str(entry.get("wrong") or "")})
-    gone = {index for index, line in enumerate(lines) if not line and sheet["lyrics"].splitlines()[index].strip()}
-    return "\n".join(line for index, line in enumerate(lines) if index not in gone), changed
-
-
 def _polish(request, language):
     return language == "pl" or not language and bool(re.search(r"(?i)\bpolish\b|\bpolsk|\bpo polsku\b|[ąćęłńśźż]", request))
 
 
-def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, edit=None):
-    """(sheet, what the writer did). `fixed` holds what the user set; `instrumental` is True, False, or None when the request decides.
-    `edit(system, user, schema)` is one more writer call, for the lyricist who goes over the words."""
+def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental):
+    """(sheet, what the writer did). `fixed` holds what the user set; `instrumental` is True, False, or None when the request decides."""
     open_fields = [name for name in FIELDS if name not in fixed]
     lyrics = INSTRUMENTAL if instrumental else LYRICS + ("" if fixed.get("language") == "en" else "\n" + FOREIGN) + ("\n" + POLISH if _polish(request, fixed.get("language")) else "")
     if instrumental is None:
@@ -264,9 +233,4 @@ def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, 
     task = writer_agent.Task("\n\n".join(brief), request, choices, check=check, submit=_tool(open_fields, limits), spellings=lambda names: _NAMES,
                              text=lambda given: json.dumps(given, ensure_ascii=False), how=HOW, listing=_LIST, guides=genre_guides())
     written, steps = writer_agent.run(turn, task)
-    sheet = sheet_of(json.loads(written))
-    # the writer models know English; in other languages they slip on endings and words
-    if edit and "lyrics" in open_fields and sheet["language"] != "en":
-        sheet["lyrics"], changed = polished(edit, sheet)
-        steps.append({"lyric editor": changed})
-    return sheet, steps
+    return sheet_of(json.loads(written)), steps

@@ -60,3 +60,9 @@ picture.
 | Versions | your workflow, one per finished run | sidebar |
 
 Your data is in `ComfyUI/models/SamuraiForge/`. Back up that folder to keep it.
+
+## Where files are saved
+
+Every save node sorts by family, model and day: `output/MOSS Image/<model file>/2026-12-30/t2i_<seed>_00001_.png`. Change it in
+**filename_prefix**. These words are filled in on each run: `%family_name%`, `%model%`, `%date:yyyy-MM-dd%`, `%mode%`, `%seed%`,
+`%source%`, `%category%`, `%action%`, and `%title%` on **Save Song**.

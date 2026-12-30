@@ -19,7 +19,7 @@ from comfy_extras.nodes_easycache import EasyCacheNode
 from .. import lora_loader, unified_loader as loader
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
 from .krea import _crop_to_mask, encode_grounded, patch_model
-from .shared import expand_tokens, retry_unloaded
+from .shared import SAVE_FOLDER, expand_tokens, retry_unloaded
 from ..console import say
 
 Pipe = io.Custom(PIPE)
@@ -725,14 +725,14 @@ class ImageSave(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return schema("SAVE", "Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
-                      io.String.Input("filename_prefix", default="SamuraiForgeV2",
-                                      tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
+                      io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%",
+                                      tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family_name%, %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
                       io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output.")],
                       outputs=[Pipe.Output("pipe"), io.Image.Output("images")],
                       output=True, hidden=[io.Hidden.prompt, io.Hidden.extra_pnginfo])
 
     @classmethod
-    def execute(cls, pipe=None, images=None, filename_prefix="SamuraiForgeV2", save=True):
+    def execute(cls, pipe=None, images=None, filename_prefix=f"{SAVE_FOLDER}/%mode%_%seed%", save=True):
         pipe = take(image_pipe(ensure_pipe(pipe)), images=images)
         images = require(pipe, "images")
         a = pipe["artifacts"]

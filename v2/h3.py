@@ -30,7 +30,7 @@ from . import live
 from .performance import chunk_attention, chunk_feed_forward, sol_model
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
 from .image import CLOSEST, SAME, closest_aspect, pick_random, snap
-from .shared import expand_tokens, free_vram, retry_unloaded
+from .shared import SAVE_FOLDER, expand_tokens, free_vram, retry_unloaded
 from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
 from .h3_sequence import H3Parts, H3Continuity, H3Sequence
@@ -1154,8 +1154,8 @@ class H3PreviewSave(io.ComfyNode):
         return schema("PREVIEW_SAVE", "Preview / Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
             io.Audio.Input("audio", optional=True), io.Boolean.Input("save", default=False, label_on="save file", label_off="preview only",
                                                                  tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
-            io.String.Input("filename_prefix", default="video/SamuraiForge_H3",
-                            tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
+            io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%",
+                            tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family_name%, %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
             io.Combo.Input("encoder_preset", options=[VISUALLY_LOSSLESS, "auto by size", "high quality", "balanced", "small file", "lossless-ish", "fast (GPU)", "compatible", "custom"], default=VISUALLY_LOSSLESS,
                            tooltip="visually lossless: looks the same as the render at a small size and plays in every browser: AV1 on an RTX 40+ card (about 2 MB a second at 1920x2560), h264 on older NVIDIA cards, else the CPU. "
                                    "custom uses the encoder widgets below as they are set."),
@@ -1199,7 +1199,7 @@ class H3PreviewSave(io.ComfyNode):
             [Pipe.Output("pipe"), io.Video.Output("video")], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, images=None, audio=None, save=False, filename_prefix="video/SamuraiForge_H3",
+    def execute(cls, pipe=None, images=None, audio=None, save=False, filename_prefix=f"{SAVE_FOLDER}/%mode%_%seed%",
                 encoder_preset="auto by size", codec="h265 (nvenc)", speed="slow", rate_control="quality",
                 quality=17, bitrate_mbit=40, bit_depth="10", pingpong=False, save_metadata=True,
                 audio_bitrate_kbps=320, film_grain=0.0, show_preview=True, loop_preview=True, autoplay_preview=True, audio_preset="high 320", playback="real time",
@@ -1297,11 +1297,11 @@ class H3FirstPassPreview(io.ComfyNode):
     def define_schema(cls):
         return schema("FIRST_PASS_PREVIEW", "First Pass Preview", [Pipe.Input("pipe", optional=True),
             io.Boolean.Input("enabled", default=True), io.Boolean.Input("save", default=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
-            io.String.Input("filename_prefix", default="video/SamuraiForge_H3_first_pass"),
+            io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%_first_pass"),
             io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP)], output=True)
 
     @classmethod
-    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix="video/SamuraiForge_H3_first_pass", decode_with=DECODE_VAE):
+    def execute(cls, pipe=None, enabled=False, save=True, filename_prefix=f"{SAVE_FOLDER}/%mode%_%seed%_first_pass", decode_with=DECODE_VAE):
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         # a single pass render has no first pass: the final is it
         if not enabled or not pipe["settings"].get("upscale", {}).get("enabled", False):

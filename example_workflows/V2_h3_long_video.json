@@ -466,14 +466,14 @@
         "samuraiforge_v2_widget_values": {
           "enabled": true,
           "save": false,
-          "filename_prefix": "video/SamuraiForge/h3_long_video_first_pass",
+          "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%_first_pass",
           "decode_with": "decode vae"
         }
       },
       "widgets_values": [
         true,
         false,
-        "video/SamuraiForge/h3_long_video_first_pass",
+        "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%_first_pass",
         "decode vae"
       ],
       "color": "#6a3a7a",
@@ -481,7 +481,7 @@
       "widgets_values_named": {
         "enabled": true,
         "save": false,
-        "filename_prefix": "video/SamuraiForge/h3_long_video_first_pass",
+        "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%_first_pass",
         "decode_with": "decode vae"
       }
     },
@@ -845,7 +845,7 @@
         "samuraiforge_role": "save_video",
         "samuraiforge_v2_widget_values": {
           "save": true,
-          "filename_prefix": "video/Samurai Forge/h3_long_video_second_pass",
+          "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
           "encoder_preset": "visually lossless (auto)",
           "codec": "h265 (cpu x265)",
           "speed": "slow",
@@ -873,7 +873,7 @@
       },
       "widgets_values": [
         true,
-        "video/Samurai Forge/h3_long_video_second_pass",
+        "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
         "visually lossless (auto)",
         "h265 (cpu x265)",
         "slow",
@@ -902,7 +902,7 @@
       "bgcolor": "#301a37",
       "widgets_values_named": {
         "save": true,
-        "filename_prefix": "video/Samurai Forge/h3_long_video_second_pass",
+        "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
         "encoder_preset": "visually lossless (auto)",
         "codec": "h265 (cpu x265)",
         "speed": "slow",

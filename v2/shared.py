@@ -13,7 +13,7 @@ from aiohttp import web
 from comfy_api.latest import io
 from server import PromptServer
 
-from .. import lora_loader
+from .. import families, lora_loader
 from . import action_store, auto_loras, edit_loras
 from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, metadata, require, take
 from .. import data_store
@@ -67,7 +67,11 @@ def expand_date_tokens(prefix, moment=None):
     return DATE_TOKEN.sub(fill, prefix)
 
 
-FILENAME_TOKENS = ("%family%", "%model%", "%mode%", "%source%", "%category%", "%action%", "%seed%")
+FILENAME_TOKENS = ("%family_name%", "%family%", "%model%", "%mode%", "%source%", "%category%", "%action%", "%seed%")
+
+
+# where every save node puts its files: the family, the model that made it, the day
+SAVE_FOLDER = "%family_name%/%model%/%date:yyyy-MM-dd%"
 
 
 def expand_tokens(prefix, pipe):
@@ -76,6 +80,7 @@ def expand_tokens(prefix, pipe):
     if not any(token in prefix for token in FILENAME_TOKENS):
         return prefix
     settings = pipe["settings"]
+    models = settings.get("models", {})
     prompt = settings.get("prompt", {})
     family, _, label = (prompt.get("action", "") if prompt.get("source") == "action" else "").partition(": ")
     known = bool(label) and action_store.has(family, label)
@@ -83,8 +88,9 @@ def expand_tokens(prefix, pipe):
     h3 = pipe["family"] == "minimax_h3"
     artifacts = pipe["artifacts"]
     values = {
+        "%family_name%": models.get("song_model") or (families.BY_KEY[pipe["family"]].label if pipe["family"] in families.BY_KEY else pipe["family"]),
         "%family%": pipe["family"],
-        "%model%": Path(re.sub(r"^\[[^\]]+\]\s*", "", str(settings.get("models", {}).get("model", "")))).stem,
+        "%model%": Path(re.sub(r"^\[[^\]]+\]\s*", "", str(models.get("model") or "unknown model"))).stem,
         "%mode%": settings.get("references", {}).get("mode", "t2v") if h3 else ("edit" if artifacts.get("krea_references") or artifacts.get("reference_images") else "t2i"),
         "%source%": prompt.get("source", ""),
         "%category%": action_store.get(family, label)["category"] if known else prompt.get("source", ""),
@@ -280,12 +286,12 @@ class PromptLibrary(io.ComfyNode):
 class SaveRunMetadata(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("SAVE", "METADATA", "Save Run Metadata", output=True, inputs=[Pipe.Input("pipe", optional=True), io.String.Input("filename_prefix", default="SamuraiForgeV2/run"),
+        return nodes_schema("SAVE", "METADATA", "Save Run Metadata", output=True, inputs=[Pipe.Input("pipe", optional=True), io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/run"),
                                                     io.Boolean.Input("include_text", default=False)],
                          outputs=[Pipe.Output(), io.String.Output("path")])
 
     @classmethod
-    def execute(cls, pipe=None, filename_prefix="SamuraiForgeV2/run", include_text=False):
+    def execute(cls, pipe=None, filename_prefix=f"{SAVE_FOLDER}/run", include_text=False):
         pipe = ensure_pipe(pipe)
         data = metadata(pipe)
         if not include_text:
