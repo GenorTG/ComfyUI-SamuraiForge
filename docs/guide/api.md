@@ -22,7 +22,7 @@ Sidebar → **API** → **+ Add a profile**.
 
 | Where | How |
 | --- | --- |
-| Image workflows | on **Prompt Writer**, switch on **api writer** and pick the profile |
+| Image workflows | on **Image Prompt Writer**, switch on **api writer** and pick the profile |
 | Director | **Settings → Prompt writer → Writer on an API** |
 | Chat | pick the profile in the model list |
 

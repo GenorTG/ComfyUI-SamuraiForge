@@ -1306,7 +1306,7 @@ def _test_settings(data):
     source, safetensors_model, gguf_model = _parse_model_option(data.get("model", ""))
     quantization = data.get("quantization", "auto")
     if source == "connected clip":
-        return {"ok": True, "message": "connected clip is verified when the Model node runs.", "settings": {}}
+        return {"ok": True, "message": "connected clip is verified when the Load Image Model node runs.", "settings": {}}
     if source == "GGUF":
         return _test_gguf(gguf_model)
     return _test_safetensors(safetensors_model, quantization)

@@ -21,13 +21,14 @@ The files in `example_workflows/` are UI-format graphs; the same templates are i
 
 | File | Makes | Main nodes to fill |
 | --- | --- | --- |
-| `V2_krea_t2i.json`, `V2_moss_t2i.json`, `V2_minimax_t2i.json`, `V2_anima_t2i.json` | a picture from text | Image Prompt `text`, Image Format, Sampling Settings `seed` |
-| `V2_krea_edit.json`, `V2_moss_edit.json`, `V2_minimax_edit.json`, `V2_anima_edit.json`, `V2_anima_character.json` | an edited picture | Image References (picture files), Image Prompt `text` and `edit_mode`, Krea Edit Prepare |
+| `V2_krea_t2i.json`, `V2_moss_t2i.json`, `V2_minimax_t2i.json`, `V2_anima_t2i.json` | a picture from text | Image Prompt `text`, Image & Video Size, Image Sampling Settings `seed` |
+| `V2_krea_edit.json`, `V2_moss_edit.json`, `V2_minimax_edit.json`, `V2_anima_edit.json`, `V2_anima_character.json` | an edited picture | Image References (picture files), Image Prompt `text` and `edit_mode`, Krea Edit Settings |
 | `V2_krea_character.json`, `V2_moss_character.json`, `V2_minimax_character.json` | the same character in a new picture | Same Character `items` (the avatar), `clothes`, `look`; Image Prompt `text` |
-| `V2_h3_long_video.json` | a MiniMax H3 video of any length | H3 Director `settings`, `notes`, `items`, `seed` |
+| `V2_h3_long_video.json` | a MiniMax H3 video of any length | Video Director `settings`, `notes`, `items`, `seed` |
 
-Image workflows run in this order and the page warns otherwise: Model > LoRA Stack > References > Format > Prompt >
-Prompt Writer > Sampling Settings > Encode > Sample > Latent Upscale > Refine > Decode > Save > Preview. The pipe carries
+Image workflows run in this order and the page warns otherwise: Load Image Model > LoRA Stack > Image References > Image & Video Size > Image Prompt >
+Image Prompt Writer > Image Sampling Settings > Encode Image Prompt > Generate Image > Upscale Before Image Second Pass >
+Image Second Pass > Decode Image > Save Image > Result Preview. The pipe carries
 everything between them ([PIPE.md](PIPE.md)); do not wire models around it.
 
 To queue one, convert it to the API format (as the ComfyUI page does with "Export (API)"), set the inputs and POST it to
@@ -35,13 +36,13 @@ To queue one, convert it to the API format (as the ComfyUI page does with "Expor
 
 ## Prompts
 
-- Image Prompt / H3 Prompt `source`: `raw` encodes `text` as written; `idea` has the writer turn it into the model's
+- Image Prompt / Video Prompt `source`: `raw` encodes `text` as written; `idea` has the writer turn it into the model's
   prompt; `advanced` builds it from the subject, camera and style fields. In `idea`, `{a|b|c}` picks one option by seed
   and `[what to vary]` has the writer choose.
 - `negative` and `negative_goes_to`: `writer and encoder`, `encoder only` or `writer only`. The writer steers around it;
   the encoder uses it as the CFG negative (no effect at CFG 1 unless Krea NAG is on).
 - Edit prompts name the pictures: Krea uses Picture A and B, MiniMax uses `<Picture 1>`, `<Picture 2>`, …
-- **Prompt Inspect** shows the encoded prompt; **Run Inspect** writes a report of what ran.
+- **Final Prompt Report** shows the encoded prompt; **Run Report & Versions** writes a report of what ran.
 
 ## The Director (H3 video)
 

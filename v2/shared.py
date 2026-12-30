@@ -134,7 +134,7 @@ async def preview_decoders(request):
 class WorkflowPresets(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PRESETS", "", "Workflow Presets", description="Saves what the nodes before it hold under a name, switches between saved works and starts empty ones. The pipe passes through unchanged.",
+        return nodes_schema("PRESETS", "", "Saved Prompts & Settings", description="Saves what the nodes before it hold under a name, switches between saved works and starts empty ones. The pipe passes through unchanged.",
                          inputs=[Pipe.Input("pipe", optional=True), io.String.Input("preset_name", default=""),
                                  io.String.Input("presets", default='{"schema_version":2,"presets":{}}', multiline=True),
                                  io.Boolean.Input("include_text", default=False)], outputs=[Pipe.Output()])
@@ -152,7 +152,8 @@ def used_seeds(pipe):
     attempts = pipe["artifacts"].get("writer", {}).get("attempts") or [{}]
     seeds = {"LoRA stack": settings.get("loras", {}).get("seed"), "Prompt writer": attempts[-1].get("seed"),
              "Sampling": sampling.get("seed", sampling.get("first", {}).get("seed")),
-             "Second pass": sampling.get("refine", {}).get("seed", sampling.get("refine_seed_used"))}
+             "Second pass": sampling.get("refine", {}).get("seed", sampling.get("refine_seed_used")),
+             "Song": settings.get("song", {}).get("seed"), "Song writer": settings.get("song", {}).get("writer_seed")}
     # as text: a 64-bit seed does not survive a browser number
     return {stage: str(seed) for stage, seed in seeds.items() if seed is not None}
 
@@ -189,7 +190,7 @@ class LoraStack(io.ComfyNode):
         if state.get("silenced"):
             items = [{**item, "on": False} for item in items]
         state = {**state, "items": items}
-        # the edit LoRA is the Model node's (or Krea Edit Prepare's): a row left from an older workflow must not put it on twice
+        # the edit LoRA is the Load Image Model node's (or Krea Edit Settings'): a row left from an older workflow must not put it on twice
         edit = pipe["artifacts"].get("edit_lora")
         if edit:
             state["items"] = [item for item in state["items"] if not edit_loras.same(item.get("name"), edit)]

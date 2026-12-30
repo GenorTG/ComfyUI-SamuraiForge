@@ -59,7 +59,7 @@ def _with_lora(model, kind, name, strength):
 
 
 def _edit_lora(family, mode, picked):
-    """The edit LoRA the Model node puts on for this job, downloaded when it is the stock one; Krea's is on Edit Prepare."""
+    """The edit LoRA the Load Image Model node puts on for this job, downloaded when it is the stock one; Krea's is on Krea Edit Settings."""
     if family not in ("moss_image", "minimax_image", "anima") or mode == "off" or picked == "off":
         return ""
     if picked != "auto":
@@ -88,7 +88,7 @@ def with_edit_lora(pipe, mode):
 class ImageModel(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("MODEL", "Model", [
+        return schema("MODEL", "Load Image Model", [
             io.Combo.Input("family", options=list(FAMILIES)),
             io.Combo.Input("model", options=loader._tagged(loader.MODEL_SOURCES) or ["(no models found)"]),
             io.Combo.Input("clip", options=[loader.BAKED] + loader._tagged(loader.CLIP_SOURCES)),
@@ -97,7 +97,7 @@ class ImageModel(io.ComfyNode):
             io.Combo.Input("optimize_for", options=["balanced", "quality", "speed"]),
             io.Combo.Input("clip_device", options=["default", "cpu"]),
             io.Combo.Input("second_model", options=["(same as first)", *(loader._tagged(loader.MODEL_SOURCES) or [])], optional=True, default="(same as first)",
-                           tooltip="Model for the second stage of the two stage refine. (same as first) keeps the model above; pick another checkpoint to finish with it instead of adding a second Model node."),
+                           tooltip="Model for the second stage of the two stage refine. (same as first) keeps the model above; pick another checkpoint to finish with it instead of adding a second Load Image Model node."),
             io.Boolean.Input("edit_model", default=False, optional=True,
                              tooltip="On for edit workflows: the Prompt node then offers the edit modes of this family and picks the matching edit LoRA. Off is a text-to-image setup."),
             io.Combo.Input("edit_mode", options=list(EDIT_MODES), default="off", optional=True,
@@ -160,7 +160,7 @@ class ImageModel(io.ComfyNode):
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
                                                        "edit_mode": mode, **speed},
-                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj, **({"edit_lora": edit, "edit_lora_by": "the Model node"} if edit else {})})
+                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj, **({"edit_lora": edit, "edit_lora_by": "the Load Image Model node"} if edit else {})})
         if second_model and second_model != "(same as first)" and second_model != model:
             # only the diffusion model: the encoder and VAE of the first are shared
             stage2 = loader.SAMURAI_Loader().load(
@@ -232,7 +232,7 @@ GENERIC = {
 SIZING = ("megapixels", "presets", "generic", "custom")
 CLOSEST = "closest to input"
 ASPECT_TOOLTIP = ("closest to input: the listed ratio and orientation nearest to the reference picture, taken from the image input or from "
-                  "the Load nodes ahead of this one. With a mask connected, the ratio of the area Edit Prepare's crop_to_mask cuts out.")
+                  "the Load nodes ahead of this one. With a mask connected, the ratio of the area Krea Edit Settings' crop_to_mask cuts out.")
 
 
 def reference_inputs():
@@ -295,7 +295,7 @@ def snap(value, step):
 
 
 def h3_video_format(pipe, sizing, preset, aspect, megapixels, orientation, width, height, image, mask, seed, divisible_by, seconds):
-    """The one Format node for MiniMax H3 video; the shared implementation lives with the H3 stages."""
+    """The one Image & Image & Video Size node for MiniMax H3 video; the shared implementation lives with the H3 stages."""
     from .h3 import format_video
     return format_video(pipe, sizing, preset, aspect, megapixels, orientation, width, height, image, mask, seed, divisible_by, seconds)
 
@@ -303,7 +303,7 @@ def h3_video_format(pipe, sizing, preset, aspect, megapixels, orientation, width
 class ImageFormat(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("FORMAT", "Format", [Pipe.Input("pipe", optional=True),
+        return schema("FORMAT", "Image & Video Size", [Pipe.Input("pipe", optional=True),
             io.Model.Input("model", optional=True),
             io.Combo.Input("sizing", options=list(SIZING), default="megapixels",
                            tooltip="How the size is chosen: a family or generic resolution list, aspect ratio + megapixels, or exact width and height."),
@@ -370,7 +370,7 @@ class ImageFormat(io.ComfyNode):
 class ImageSamplingSettings(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SAMPLING_SETTINGS", "Sampling Settings", [Pipe.Input("pipe", optional=True),
+        return schema("SAMPLING_SETTINGS", "Image Sampling Settings", [Pipe.Input("pipe", optional=True),
             io.Model.Input("model", optional=True), io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True),
             io.Int.Input("steps", default=10, min=1, max=10000,
                          tooltip="Steps of the first pass at the lower resolution. With the second stage on, Refine continues after the upscale; total steps = this + refine steps."),
@@ -379,7 +379,7 @@ class ImageSamplingSettings(io.ComfyNode):
             io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple"),
             io.Float.Input("denoise", default=1.0, min=0.0, max=1.0, step=0.05),
             io.Float.Input("refine_denoise", default=0.25, min=0.0, max=1.0,
-                           tooltip="Denoise of the Refine node's pass after Latent Upscale. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic.", step=0.05),
+                           tooltip="Denoise of the Image Second Pass node's pass, after Upscale Before Image Second Pass. 0.20 to 0.25 keeps the first pass; around 0.5 recovers a plain bicubic.", step=0.05),
             io.Int.Input("refine_steps", default=4, min=1, max=1000,
                          tooltip="Steps actually run in the second stage. 'continue schedule' stops the first pass after 'steps' and continues the same plan here; 're-noise' denoises the enlarged latent again at refine_denoise; 'two stage' restarts from fresh noise at stage2_start, where it uses this many steps of its own plan (4 is plenty on turbo and lcm checkpoints, 8 or more tends to flatten detail)."),
             io.Boolean.Input("use_nag", default=False, tooltip="For models run at cfg 1, which ignore a negative: normalized attention guidance keeps it out anyway. A model with a real cfg above 1 uses the encoded negative directly, so leave this off."),
@@ -552,13 +552,13 @@ def refine(pipe, latent, prompt=None):
 class ImageEncode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("ENCODE", "Encode", [Pipe.Input("pipe", optional=True),
+        return schema("ENCODE", "Encode Image Prompt", [Pipe.Input("pipe", optional=True),
             io.Model.Input("model", optional=True), io.Combo.Input("task", options=["t2i", "edit"]),
             io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text when no prompt stage is chained."),
             io.Int.Input("clip_skip", default=-1, min=-24, max=-1, step=1,
                          tooltip="Encoder layer stop: -1 uses the last layer, -2 skips one, -3 two. Older anime checkpoints are trained with -2."),
             io.Clip.Input("clip", optional=True), io.Vae.Input("vae", optional=True),
-            io.Latent.Input("latent", optional=True), io.Boolean.Input("pipe_format", default=True, tooltip="On: take the size from the Format node when one is chained."),
+            io.Latent.Input("latent", optional=True), io.Boolean.Input("pipe_format", default=True, tooltip="On: take the size from the Image & Image & Video Size node when one is chained."),
             io.Int.Input("width", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
             io.Int.Input("height", default=1024, min=16, max=nodes.MAX_RESOLUTION, step=16),
             io.Int.Input("batch_size", default=1, min=1, max=4096),
@@ -600,8 +600,8 @@ class ImageEncode(io.ComfyNode):
         if task == "edit" and pipe["family"] == "krea2":
             if not refs:
                 raise ValueError(
-                    "Krea edit encoding needs Krea Edit Prepare first. Its pipe input and output must be on the same line as "
-                    "Encode (Sampling Settings -> Krea Edit Prepare -> Encode); a disconnected Prepare means its placement, "
+                    "Krea edit encoding needs Krea Edit Settings first. Its pipe input and output must be on the same line as "
+                    "Encode Image Prompt (Image Sampling Settings -> Krea Edit Settings -> Encode Image Prompt); a disconnected Krea Edit Settings means its placement, "
                     "boost and mask settings would be ignored, so the run stops here instead.")
             seen = artifacts["krea_text_references"][:allowance] if allowance else artifacts["krea_text_references"]
             pos, neg = (encode_grounded(clip, text, seen, pipe["settings"]["krea_edit"]["grounding_px"]) for text in (positive, negative))
@@ -650,7 +650,7 @@ class ImageEncode(io.ComfyNode):
             raise ValueError("This edit needs an edit LoRA: set edit_lora on Model to auto.")
         else:
             if refs:
-                raise ValueError("A prepared Krea edit pipe requires task=edit; branch before Edit Prepare for T2I.")
+                raise ValueError("A prepared Krea edit pipe requires task=edit; branch before Krea Edit Settings for T2I.")
             pos, neg = (clip.encode_from_tokens_scheduled(clip.tokenize(text)) for text in (positive, negative))
         if latent is None:
             fmt = pipe["settings"].get("format") if pipe_format else None
@@ -667,7 +667,7 @@ class ImageEncode(io.ComfyNode):
 class ImageSample(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SAMPLE", "Sample", [Pipe.Input("pipe", optional=True),
+        return schema("SAMPLE", "Generate Image", [Pipe.Input("pipe", optional=True),
             io.Conditioning.Input("positive", optional=True), io.Conditioning.Input("negative", optional=True),
             io.Latent.Input("latent", optional=True, tooltip="Override only; the pipe's latent is used when this is empty. "
                                                            "Steps, cfg, sampler, scheduler, denoise and seed come from Sampling Settings."),
@@ -734,7 +734,7 @@ class ImageSample(io.ComfyNode):
 class ImageDecode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("DECODE", "Decode", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
+        return schema("DECODE", "Decode Image", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
             io.Latent.Input("latent", optional=True),
             io.Float.Input("output_scale", default=1.0, min=0.25, max=1.0, step=0.05, optional=True, display_name="resize after decode",
                            tooltip="Shrinks the decoded picture with lanczos; 1 keeps its size. 0.5 after a large render keeps its detail in a quarter of the pixels, "
@@ -755,7 +755,7 @@ class ImageDecode(io.ComfyNode):
 class ImageSave(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SAVE", "Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
+        return schema("SAVE", "Save Image", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
                       io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%",
                                       tooltip="Prefix for the saved file. Tokens expand per run: %date:yyyy-MM-dd%, %date:yyyy-MM-dd_HH-mm-ss%, %date:yyyy%, %date:MM%, %date:dd%, plus %family_name%, %family%, %model%, %mode%, %source%, %category%, %action% and %seed% from the run."),
                       io.Boolean.Input("save", default=True, optional=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output.")],
@@ -772,7 +772,7 @@ class ImageSave(io.ComfyNode):
         saved = saver.save_images(images, expand_tokens(filename_prefix, pipe), prompt=getattr(hidden, "prompt", None),
                                   extra_pnginfo=getattr(hidden, "extra_pnginfo", None))["ui"]["images"]
         views = {"final": dict(saved[0], kind="image")}
-        # the first pass for the Preview node to compare, decoded only when a second stage made something to compare it with
+        # the first pass for the Result Preview node to compare, decoded only when a second stage made something to compare it with
         if pipe["settings"].get("sampling", {}).get("second_stage") and a.get("vae") is not None and a.get("first_pass_latent") is not None:
             first = nodes.VAEDecode().decode(a["vae"], a["first_pass_latent"])[0][:1]
             if first.shape[1:3] != images.shape[1:3]:

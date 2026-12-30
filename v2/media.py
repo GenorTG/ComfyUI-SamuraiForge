@@ -215,7 +215,7 @@ class VideoCleanup(io.ComfyNode):
 class FrameInterpolate(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("FRAME", "INTERPOLATE", "Frame Interpolate", inputs=[Pipe.Input("pipe", optional=True), io.Boolean.Input("enabled", default=False),
+        return nodes_schema("FRAME", "INTERPOLATE", "Frame Interpolation", inputs=[Pipe.Input("pipe", optional=True), io.Boolean.Input("enabled", default=False),
                                  io.Int.Input("multiplier", default=2, min=2, max=8),
                                  io.Combo.Input("model_name", options=list(_checkpoints()) + [BLEND]),
                                  io.Int.Input("batch_size", default=0, min=0, max=240),
@@ -270,7 +270,7 @@ class ImageScale(io.ComfyNode):
 class MaskPrepare(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("MASK", "PREPARE", "Mask Prepare", inputs=[io.Mask.Input("mask"), io.Boolean.Input("invert", default=False),
+        return nodes_schema("MASK", "PREPARE", "Adjust Mask", inputs=[io.Mask.Input("mask"), io.Boolean.Input("invert", default=False),
                                  io.Int.Input("grow", default=0, min=-128, max=128),
                                  io.Int.Input("feather", default=0, min=0, max=128)], outputs=[io.Mask.Output()])
 
@@ -303,7 +303,7 @@ class ImageComposite(io.ComfyNode):
 class ImageResult(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("IMAGE", "RESULT", "Image Result", description="Set the final image after compositing or other standard IMAGE processing.",
+        return nodes_schema("IMAGE", "RESULT", "Replace Final Image", description="Set the final image after compositing or other standard IMAGE processing.",
                          inputs=[Pipe.Input("pipe", optional=True), io.Image.Input("images")],
                          outputs=[Pipe.Output(), io.Image.Output("images")])
 
@@ -316,7 +316,7 @@ class ImageResult(io.ComfyNode):
 class Preview(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PREVIEW", "", "Preview", output=True, inputs=[Pipe.Input("pipe", optional=True)],
+        return nodes_schema("PREVIEW", "", "Result Preview", output=True, inputs=[Pipe.Input("pipe", optional=True)],
                             description="The workflow's one viewer: the sampling live while it runs, then each saved pass (first pass, final, "
                                         "full size when the final is downscaled) with a wipe to compare two, videos playing in step. With it in the workflow the samplers show no preview of their own.")
 

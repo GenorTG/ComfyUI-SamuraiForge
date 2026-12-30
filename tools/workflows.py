@@ -375,10 +375,22 @@ def fit_slots(data):
 
 
 FRONTEND = {}
-# the image Sampling Settings hold both stages' settings, so the old first-pass titles misled
-IMAGE_TITLES = {"SAMURAI_V2_IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
-                "SAMURAI_V2_IMAGE_SAMPLE": ("Sample First", "Sample"),
-                "SAMURAI_V2_IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale")}
+# titles the pack gave its nodes before every name said what the node does; one of these is replaced by the node's present name
+OLD_TITLES = {
+    "IMAGE_MODEL": ("Model", "Image Model"), "IMAGE_FORMAT": ("Format", "Image Format"), "IMAGE_SAMPLING_SETTINGS": ("Sampling First", "Sampling Settings"),
+    "IMAGE_ENCODE": ("Encode",), "IMAGE_SAMPLE": ("Sample First", "Sample"), "IMAGE_LATENT_UPSCALE": ("Second Stage: Upscale and Refine", "Latent Upscale"),
+    "IMAGE_REFINE": ("Refine",), "IMAGE_DECODE": ("Decode",), "IMAGE_SAVE": ("Save",), "IMAGE_PROMPT": ("Prompt",), "IMAGE_PROMPT_WRITER": ("Prompt Writer",),
+    "IMAGE_CHARACTER": (), "IMAGE_REFERENCES": ("References",), "IMAGE_RESULT": ("Image Result",), "KREA_EDIT_PREPARE": ("Edit Prepare", "Krea Edit Prepare"),
+    "H3_MODEL": ("Model", "Video Model"), "H3_REFERENCES": ("References",), "H3_REFERENCES_MANAGER": ("Reference Manager", "References"), "H3_PARTS": ("Parts",),
+    "H3_CONTINUITY": ("Continuity",), "H3_ENCODE": ("Encode",), "H3_SAMPLING_SETTINGS": ("Sampling Settings",), "H3_SAMPLE": ("Sample First Pass",),
+    "H3_UPSCALE_SETTINGS": ("Upscale Settings",), "H3_LATENT_UPSCALE": ("Latent Upscale",), "H3_REFINE": ("Refine",), "H3_DECODE": ("Decode",),
+    "H3_SOURCE_CLIP": ("Source Clip",), "H3_JOIN": ("Join",), "H3_SEQUENCE": ("Sequence",), "H3_DIRECTOR": ("Director",), "H3_PREVIEW_SAVE": ("Preview / Save",),
+    "H3_FIRST_PASS_PREVIEW": ("First Pass Preview",), "H3_SPEEDUP": ("Experimental Speedup",), "H3_PROMPT": ("H3 Prompt", "Prompt"), "H3_PROMPT_WRITER": ("H3 Prompt Writer", "Prompt Writer"),
+    "MUSIC_MODEL": ("Song Model",), "MUSIC_ACE_FLASH_DIRECTOR": ("ACE Music Flash Director",), "MUSIC_ACE_STEP_DIRECTOR": ("ACE-Step 1.5 Director",),
+    "MUSIC_HEARTMULA_DIRECTOR": ("HeartMuLa Director",), "MUSIC_MINIMAX_MUSIC_DIRECTOR": ("MiniMax Music 3 Director",), "MUSIC_YUE2_DIRECTOR": ("YuE2 Director",), "MUSIC_SAVE": (),
+    "LORA_STACK": ("Loras",), "PRESETS": ("Presets", "Workflow Presets"), "PREVIEW": ("Preview",), "RUN_INSPECT": ("Run Inspect",), "PROMPT_INSPECT": ("Prompt Review", "Prompt Inspect"),
+    "PROMPT_WRITER_REFERENCE": ("Writer Reference",), "PERFORMANCE": ("Performance",), "PREVIEW_SETTINGS": ("Live Preview",), "MASK_PREPARE": ("Mask Prepare",),
+    "FRAME_INTERPOLATE": ("Optional Rife", "Frame Interpolate"), "VIDEO_CLEANUP": ("Optional Cleanup",)}
 
 
 def add_refine_nodes(catalogue, data):
@@ -396,7 +408,7 @@ def add_refine_nodes(catalogue, data):
             continue
         x, y = list(upscale["pos"].values()) if isinstance(upscale["pos"], dict) else upscale["pos"]
         height = upscale["size"][1] if not isinstance(upscale["size"], dict) else upscale["size"]["1"]
-        editor.add("SAMURAI_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90), title="Refine")
+        editor.add("SAMURAI_V2_IMAGE_REFINE", [x, y + height + GAP + TITLE_HEIGHT], name="refine", size=(372, 90))
         refine = editor.node("refine")
         refine["outputs"][0]["links"], refine["outputs"][1]["links"] = [], []
         for link in later:
@@ -411,7 +423,7 @@ def add_refine_nodes(catalogue, data):
 
 
 def place_refine(data):
-    """A Refine node is as big as the Sample node, so the preview of its sampling has the same room, and stands to the right of
+    """An Image Second Pass node is as big as the Generate Image node, so the preview of its sampling has the same room, and stands to the right of
     its Latent Upscale on the same line. Whatever lay to the right moves over, Decode and the like stay under the upscale."""
     moved = 0
     samples = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_IMAGE_SAMPLE" and not isinstance(node["size"], dict)]
@@ -485,13 +497,15 @@ def fit_groups(data):
     return done
 
 
-def retitle_image_stages(data):
-    """Renames the shipped titles of the image sampling nodes; a title you typed stays."""
+def retitle(catalogue, data):
+    """Gives nodes under a title of the pack their present name; a title you typed stays."""
     done = 0
     for node in data["nodes"]:
-        old, new = IMAGE_TITLES.get(node.get("type"), (None, None))
-        if old and node.get("title") == old:
-            node["title"] = new
+        kind, title = str(node.get("type")), str(node.get("title", ""))
+        name = catalogue.info.get(kind, {}).get("display_name")
+        # nodes added by hand carried their family after a dot
+        if name and title != name and title.split(" · ")[0] in (*OLD_TITLES.get(kind.removeprefix("SAMURAI_V2_"), ()), name) and kind.removeprefix("SAMURAI_V2_") in OLD_TITLES:
+            node["title"] = name
             done += 1
     return done
 
@@ -607,8 +621,8 @@ def upgrade(catalogue, data):
     if fit_slots(data):
         changes.append("empty panel slots added so the page reads every value")
     changes += add_refine_nodes(catalogue, data)
-    if retitle_image_stages(data):
-        changes.append("image sampling nodes retitled")
+    if retitle(catalogue, data):
+        changes.append("nodes given their present names")
     if place_refine(data) | fit_heights(data):
         changes.append(f"{tidy(data)} nodes moved to make room for taller ones")
     if colour_refine(data) | fit_groups(data):
@@ -822,7 +836,7 @@ def put_in_order(catalogue, data):
         job = saved_value(prompt, "edit_mode") if prompt else None
         if job and job != saved_value(model, "edit_mode"):
             editor.set(model["id"], "edit_mode", job)
-            notes.append(f"Edit job {job!r} now set on the Model node.")
+            notes.append(f"Edit job {job!r} now set on the Load Image Model node.")
         if fmt and (saved_value(prompt, "edit_frame") if prompt else None) != "custom size" and saved_value(model, "edit_frame") != "custom size":
             editor.set(fmt["id"], "sizing", "megapixels")
             editor.set(fmt["id"], "aspect", "closest to input")
@@ -915,7 +929,7 @@ def widen(data, kind, width):
     return done
 
 
-# ---- the H3 Director ----
+# ---- the Video Director ----
 
 DIRECTOR = "SAMURAI_V2_H3_DIRECTOR"
 # multipart node -> the section of the Director's settings its values go to; None carries nothing there
@@ -941,7 +955,7 @@ def short(node):
 def merge_director(catalogue, data):
     """Replaces the nodes of a multipart chain with one Director holding their values, wired and arranged in their place."""
     if DIRECTOR not in catalogue.info:
-        raise Refused("This ComfyUI has no H3 Director. Restart it after updating the pack.")
+        raise Refused("This ComfyUI has no Video Director. Restart it after updating the pack.")
     editor = Editor(catalogue, data)
     ends = [node for node in data["nodes"] if node.get("type") == "SAMURAI_V2_H3_SEQUENCE"]
     if len(ends) != 1:
@@ -1015,7 +1029,7 @@ def merge_director(catalogue, data):
 
     sampling = values.get("H3_SAMPLING_SETTINGS", {})
     board = values.get("REFERENCES_MANAGER", {}) if active("REFERENCES_MANAGER") else {}
-    editor.add(DIRECTOR, [0, 0], name="director", size=DIRECTOR_SIZE, title="Director")
+    editor.add(DIRECTOR, [0, 0], name="director", size=DIRECTOR_SIZE)
     director = editor.node("director")
     director["properties"]["samuraiforge_role"] = "director"
     director["color"], director["bgcolor"] = "#2a6b5f", "#1b403a"

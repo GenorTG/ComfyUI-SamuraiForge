@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make room for the turbo settings of the image Model node in saved workflows, and give the previews room of their own.
+"""Make room for the turbo settings of the Load Image Model node in saved workflows, and give the previews room of their own.
 
     python tools/fit_model_node.py BACKUP_DIR WORKFLOW.json [WORKFLOW.json ...]
 

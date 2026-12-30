@@ -15,9 +15,11 @@ a song.
 
 ## From an idea
 
-1. Open a **Music** template in the sidebar. **Song Model** shows what is missing and downloads it.
+1. Open a **Music** template in the sidebar. **Load Song Model** shows what is missing and downloads it.
 2. Write the **idea**: what it is about, who sings, the style, the speed, the language.
-3. Run. The writer makes the song sheet, the model plays it, **Save Song** plays and saves it.
+3. Run. The writer makes the song sheet (singer, style, lyrics, speed, key), the model plays it, **Save Song** plays and saves it.
+
+What was written shows in grey in the empty fields and in full on the song sheet below them.
 
 > a boom bap track about a baker on the night shift, gritty male rapper, dusty jazz piano loop, hard drums
 
@@ -31,6 +33,7 @@ What you type or set stays exactly as it is. Only what is empty, `0` or `auto` i
 | You want | Do this |
 | --- | --- |
 | your own lyrics, the rest automatic | paste them into **lyrics** |
+| a certain voice | type it into **singer**: `raspy older man`, `two women in harmony` |
 | a fixed speed or key | set **bpm**, **key** |
 | change one line of a written song | **Put it all into the fields**, edit, run |
 | another take of the same song | change **seed** |
@@ -41,6 +44,15 @@ What you type or set stays exactly as it is. Only what is empty, `0` or `auto` i
 
 **Lyrics** need section tags on their own lines: `[Verse 1]`, `[Chorus]`, `[Breakdown]`, `[Outro]`. (Round brackets) are
 backing vocals. Write numbers as words.
+
+## Switching between songs and settings
+
+**Saved Prompts & Settings** keeps the whole song under a name: idea, singer, style, lyrics, LoRAs, sampling and seeds. A click on
+another one opens it, **New** starts an empty song with the same settings, and the open one is saved on every run. Saved songs are
+listed per song model.
+
+**Run Report & Versions** shows what was written, what the check had put right, and every setting of the run. Each run is also kept
+in the sidebar's **Versions** tab, to go back to.
 
 ## How each model wants its style
 
@@ -56,7 +68,7 @@ The writer follows the makers' own guides. For a style typed by hand:
 
 ## The writer model
 
-It is picked on **Song Model**: a local model or your API profile. Gemma 4 12B wrote clearly better lyrics than the 9B Qwen
+It is picked on **Load Song Model**: a local model or your API profile. Gemma 4 12B wrote clearly better lyrics than the 9B Qwen
 in our tests. In Polish the Qwen makes words up; Gemma writes correct, singable Polish with a stiff line or a loose rhyme here
 and there, rap more than pop. For Polish rap worth keeping, use an API profile with a large model or go over the lines by hand.
 
@@ -70,7 +82,7 @@ into **abc**, where you can change notes and chords, or paste the score of anoth
 
 ## The saved file
 
-Title, style, lyrics and settings are written into the song file's tags; a music player shows them. **save_sheet** off leaves them out.
+Title, singer, style, lyrics and settings are written into the song file's tags; a music player shows them. **save_sheet** off leaves them out.
 
 MiniMax Music 3 likes to put single instruments far left or right. **even_stereo** on its director moves them toward the middle.
 

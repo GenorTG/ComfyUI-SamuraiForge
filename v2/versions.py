@@ -1,6 +1,6 @@
 """Versions: every finished run leaves a snapshot of its whole workflow, so any earlier state can be opened again.
 
-Run Inspect records them. They live in `models/SamuraiForge/versions`, encrypted like works and chats, as two files each: a
+Run Report & Versions records them. They live in `models/SamuraiForge/versions`, encrypted like works and chats, as two files each: a
 small card for the list (thumbnail, model, LoRAs, seed) and the workflow with its run report.
 """
 import asyncio
@@ -60,13 +60,14 @@ def record(pipe, report, workflow):
     settings, artifacts = pipe["settings"], pipe["artifacts"]
     models, sampling, size = settings.get("models") or {}, settings.get("sampling") or {}, settings.get("format") or {}
     # a video has its sampling per pass
-    first = sampling.get("first") or sampling
+    song = settings.get("song") or {}
+    first = song or sampling.get("first") or sampling
     key = str(time.time_ns() // 1_000_000)
     card = {"id": key, "workflow": str(workflow.get("id") or ""), "saved": time.time(), "name": "", "pinned": False, "family": pipe["family"],
             "edit": edit_mode(pipe), "model": _short(models.get("model") or models.get("model_name") or ""),
             "loras": [f"{_short(item.get('name'))} {item.get('model', 1)}" for item in ((settings.get("loras") or {}).get("loras") or {}).get("items", []) if item.get("on", True)],
-            "size": f"{size['width']}×{size['height']}" if size.get("width") else "", "seed": first.get("seed"), "steps": first.get("steps"),
-            "text": str((settings.get("prompt") or {}).get("text") or artifacts.get("text") or "")[:300], "thumb": _thumb(artifacts.get("images"))}
+            "size": f"{size['width']}×{size['height']}" if size.get("width") else f"{song['length']} s" if song.get("length") else "", "seed": first.get("seed"), "steps": first.get("steps"),
+            "text": " · ".join(filter(None, (song.get("title"), song.get("singer"), song.get("style"))))[:300] if song else str((settings.get("prompt") or {}).get("text") or artifacts.get("text") or "")[:300], "thumb": _thumb(artifacts.get("images"))}
     _write(_file(key, "version"), {"workflow": workflow, "report": report})
     _write(_file(key, "card"), card)
     _trim(card["workflow"])

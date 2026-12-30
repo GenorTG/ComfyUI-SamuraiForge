@@ -1,4 +1,4 @@
-// The H3 Director's timeline: the prompt track (one block per rendered part) over picture, video, audio and sound tracks.
+// The Video Director's timeline: the prompt track (one block per rendered part) over picture, video, audio and sound tracks.
 import { still, viewUrl, waveform } from "./samuraiforge_refs.js";
 import { C, keepFocus, pressable } from "./samuraiforge_theme.js";
 

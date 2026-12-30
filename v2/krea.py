@@ -258,7 +258,7 @@ from ..console import say
 
 Pipe = io.Custom(PIPE)
 
-# the last reference latents of each VAE: a new seed upstream reruns Edit Prepare on the same pictures, and encoding loads the VAE
+# the last reference latents of each VAE: a new seed upstream reruns Krea Edit Settings on the same pictures, and encoding loads the VAE
 _LATENTS = WeakKeyDictionary()
 KEPT_LATENTS = 8
 
@@ -611,7 +611,7 @@ def patch_model(model, negative, sources, edit, sampling):
         if sampling.get("use_nag") and any(branch != 0 for branch in options.get("cond_or_uncond", [0])):
             raise ValueError("Krea NAG needs the positive CFG branch only.")
         if attention_mask is not None or ref_latents:
-            raise ValueError("Use Krea Edit Prepare for references; this adapter does not consume native reference conditioning or text masks.")
+            raise ValueError("Use Krea Edit Settings for references; this adapter does not consume native reference conditioning or text masks.")
         return _forward(executor.class_obj, x, timesteps, context, sources, negative_context, edit, sampling, options)
 
     patched = model.clone()
@@ -622,8 +622,8 @@ def patch_model(model, negative, sources, edit, sampling):
 class KreaEditPrepare(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("KREA", "EDIT_PREPARE", "Edit Prepare", inputs=[Pipe.Input("pipe", optional=True),
-                io.Image.Input("image", optional=True, tooltip="Optional override: the Reference node's pictures reach this through the pipe."),
+        return nodes_schema("KREA", "EDIT_PREPARE", "Krea Edit Settings", inputs=[Pipe.Input("pipe", optional=True),
+                io.Image.Input("image", optional=True, tooltip="Optional override: the Image References node's pictures reach this through the pipe."),
                 io.Image.Input("image_b", optional=True), io.Mask.Input("mask", optional=True, tooltip="Identity area of the first reference (for example face, hair and neck). The text encoder then sees only this area on grey, so clothes and room do not carry over; the reference weight applies to it alone."), io.Mask.Input("mask_b", optional=True, tooltip="The same for the second reference."),
                 io.Int.Input("grounding_px", default=768, min=256, max=2048, step=64, tooltip="Size the text encoder sees each reference at. Higher keeps more of the likeness (try 1024 for people); lower follows the prompt more."),
                 io.Boolean.Input("crop_to_mask", default=False, tooltip="Crop each masked reference to its mask with a margin before use: the face gets the whole reference grid and nothing else of the photo (clothes, room, arms) is left to copy."),
@@ -641,13 +641,13 @@ class KreaEditPrepare(io.ComfyNode):
     def execute(cls, pipe=None, image=None, image_b=None, mask=None, mask_b=None, grounding_px=768, crop_to_mask=False, fit_mode="fit", edit_lora="auto", position_a="aligned", position_b="aligned", ref_boost_a=1.0, ref_boost_b=1.0, mask_boost_a=1.0, mask_boost_b=1.0):
         pipe = ensure_pipe(pipe, family="krea2")
         if pipe["family"] != "krea2":
-            raise ValueError("Krea Edit Prepare requires a krea2 pipe and an identity edit LoRA on the model.")
+            raise ValueError("Krea Edit Settings requires a krea2 pipe and an identity edit LoRA on the model.")
         require(pipe, "vae", "model")
         fmt = pipe["settings"].get("format")
         if fmt is None:
-            raise ValueError("Set Image Format before Krea Edit Prepare.")
+            raise ValueError("Connect Image & Video Size before Krea Edit Settings.")
         if image is None:
-            # the Reference node already loaded them: no picture wires needed on this node
+            # the Image References node already loaded them: no picture wires needed on this node
             piped = pipe["artifacts"].get("reference_images") or []
             piped_masks = pipe["artifacts"].get("reference_masks") or []
             image = piped[0] if piped else None
@@ -655,7 +655,7 @@ class KreaEditPrepare(io.ComfyNode):
             mask = piped_masks[0] if piped_masks else None
             mask_b = piped_masks[1] if len(piped_masks) > 1 else None
         if image is None:
-            raise ValueError("Krea Edit Prepare needs a picture: add one to the Reference node, or connect its image here.")
+            raise ValueError("Krea Edit Settings needs a picture: add one to the Image References node, or connect its image here.")
         allowance = picture_allowance(pipe)
         references = [image] + ([image_b] if image_b is not None else [])
         masks = [mask, mask_b][:len(references)]
@@ -696,7 +696,7 @@ class KreaEditPrepare(io.ComfyNode):
 
 
 def prepare_character(pipe):
-    """The reference setup of the "same character" preset, for a line with a Same Character node and no Edit Prepare."""
+    """The reference setup of the "same character" preset, for a line with a Same Character node and no Krea Edit Settings."""
     settings = krea_presets.presets()["same-character"]["settings"]
     # a mask is there when the clothes are new: with the rest of the avatar in view its clothes are copied all the same
     return KreaEditPrepare.execute(pipe=pipe, **{**settings, "crop_to_mask": True}).args[0]
@@ -716,7 +716,7 @@ def _apply_edit_lora(pipe, mode, choice):
     model, clip, triggers, report = lora_loader.SAMURAI_LoraLoader().load(
         model, state, 0, True, clip=pipe["artifacts"].get("clip"))
     say(f"krea prepare: edit LoRA {name} ({choice}, mode {mode})")
-    return evolve(pipe, artifacts={"model": model, "clip": clip, "edit_lora": name, "edit_lora_by": "Krea Edit Prepare",
+    return evolve(pipe, artifacts={"model": model, "clip": clip, "edit_lora": name, "edit_lora_by": "Krea Edit Settings",
                                    "lora_triggers": ", ".join(filter(None, (pipe["artifacts"].get("lora_triggers"), triggers))),
                                    "lora_report": "\n".join(filter(None, (pipe["artifacts"].get("lora_report"), "prepare edit LoRA:", report)))},
                   invalidate=("positive", "negative", "latent", "images"))

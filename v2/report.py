@@ -1,6 +1,6 @@
-"""Prompt Inspect and Run Inspect: one markdown report of what the model was given and why.
+"""Final Prompt Report and Run Report & Versions: one markdown report of what the model was given and why.
 
-Prompt Inspect sits after the writer and shows what is on the pipe there; Run Inspect sits at the end and adds the settings
+Final Prompt Report sits after the writer and shows what is on the pipe there; Run Report & Versions sits at the end and adds the settings
 the run used. The page draws the markdown as one white-on-black report.
 """
 import json
@@ -10,14 +10,14 @@ from comfy_api.latest import io, ui
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require
 from .prompting import validation_issues
-from . import versions
+from . import song_writer, versions
 from ..console import say
 
 Pipe = io.Custom(PIPE)
 SECRET = re.compile(r"key|token|secret|password|url|profile", re.I)
 # shown in sections of their own, or text that does not belong in a settings list
 NOT_SETTINGS = {"text", "negative", "avoid", "brief", "plan", "story", "descriptions", "loras", "items", "speech", "facts", "context", "soundscape", "music",
-                "subject_1", "subject_2", "subject_3", "notes", "idea_advanced", "origin"}
+                "subject_1", "subject_2", "subject_3", "notes", "idea_advanced", "origin", "style", "lyrics", "singer", "title", "abc"}
 
 
 def _short(name):
@@ -45,14 +45,14 @@ def _loras(pipe, writer):
     edit = pipe["artifacts"].get("edit_lora")
     models = pipe["settings"].get("models") or {}
     if models.get("turbo_lora"):
-        lines.append(f"- **{_short(models['turbo_lora'])}** · strength {models['turbo_strength']} · turbo LoRA, put on by the Model node")
+        lines.append(f"- **{_short(models['turbo_lora'])}** · strength {models['turbo_strength']} · turbo LoRA, put on by the Load Image Model node")
     for item in items:
         role = f"edit LoRA for `{edit_mode(pipe)}`" if item.get("name") == edit else "LoRA stack"
         lines.append(f"- **{_short(item.get('name'))}** · strength {item.get('model', 1)} · {role}")
     if edit and not any(item.get("name") == edit for item in items):
         lines.append(f"- **{_short(edit)}** · strength 1 · edit LoRA, put on by {pipe['artifacts'].get('edit_lora_by', 'the edit stage')}")
     if not edit and pipe["family"] == "krea2" and edit_mode(pipe) != "off":
-        lines.append("- Edit LoRA: chosen on **Krea Edit Prepare**, which runs after this point; **Run Inspect** at the end names it.")
+        lines.append("- Edit LoRA: chosen on **Krea Edit Settings**, which runs after this point; **Run Report & Versions** at the end names it.")
     for entry in writer.get("auto_loras") or []:
         lines.append(f"- **{_short(entry.get('name'))}** · strength {entry.get('strength')} · picked by the writer: {entry.get('why') or 'no reason given'}")
     triggers = str(pipe["artifacts"].get("lora_triggers") or "").strip()
@@ -74,7 +74,26 @@ def _settings(pipe):
     return lines
 
 
+def _song(song):
+    """The song sheet, which parts of it were written, and what the writer had to put right."""
+    written = [name for name in song.get("written") or [] if song.get(name)]
+    facts = [f"**{name}** {song[key]}{' s' if key == 'length' else ''}" for name, key in (("Language", "language"), ("BPM", "bpm"), ("Key", "key"), ("Meter", "meter"), ("Length", "length"), ("Seed", "seed"), ("Writer seed", "writer_seed")) if song.get(key)]
+    lines = [f"## {song.get('title') or 'Untitled song'}", " · ".join(facts), "", "## Singer", song.get("singer") or ("Not named." if song_writer.sung_lines(song.get("lyrics", "")) else "None: an instrumental."), "",
+             "## Style", *_fence(song.get("style", "")), "", "## Lyrics", *_fence(song.get("lyrics") or "none"), ""]
+    if song.get("abc"):
+        lines += ["## Score", *_fence(song["abc"]), ""]
+    lines += ["## How the song was written", f"Written from the idea: {', '.join(written)}." if written else "Everything was typed by hand.", ""]
+    drafts = [step for step in song.get("writing") or [] if "submit" in step]
+    for number, step in enumerate(drafts, 1):
+        lines += [f"### Draft {number} of {len(drafts)}", *([f"- {fault}" for fault in step.get("faults") or []] or ["Accepted without a fault."]), ""]
+    return lines
+
+
 def markdown(pipe, title, settings=False):
+    song = pipe["settings"].get("song")
+    if song:
+        lines = [f"# {title}", f"**Model** {(pipe['settings'].get('models') or {}).get('song_model') or pipe['family']}", "", *_song(song), "## LoRAs", *_loras(pipe, {}), ""]
+        return "\n".join(lines + (["## Settings of this run", *_settings(pipe)] if settings else [])).strip()
     text = pipe["artifacts"].get("text")
     writer = pipe["artifacts"].get("writer") or {}
     prompt = pipe["settings"].get("prompt") or {}
@@ -128,7 +147,7 @@ def markdown(pipe, title, settings=False):
 class PromptInspect(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PROMPT", "INSPECT", "Prompt Inspect",
+        return nodes_schema("PROMPT", "INSPECT", "Final Prompt Report",
                             inputs=[Pipe.Input("pipe", optional=True), io.String.Input("text", optional=True, force_input=True)],
                             outputs=[Pipe.Output("pipe"), io.String.Output("report")], output=True)
 
@@ -145,7 +164,7 @@ class PromptInspect(io.ComfyNode):
 class RunInspect(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("RUN", "INSPECT", "Run Inspect", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")],
+        return nodes_schema("RUN", "INSPECT", "Run Report & Versions", output=True, inputs=[Pipe.Input("pipe", optional=True)], outputs=[Pipe.Output(), io.String.Output(display_name="report")],
                             hidden=[io.Hidden.extra_pnginfo])
 
     @classmethod

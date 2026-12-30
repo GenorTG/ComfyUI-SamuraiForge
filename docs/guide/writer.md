@@ -31,4 +31,4 @@ It downloads on first use, with its vision file. **Add Hugging Face model…** a
 | **auto LoRAs** | the writer picks fitting LoRAs from your list ([LoRAs](loras.md)) |
 | **length_words** | cap the length; 0 is uncapped |
 
-Set **Writer Reference** to show the writer a picture that nothing else in the workflow sees.
+Set **Picture for the Prompt Writer** to show the writer a picture that nothing else in the workflow sees.

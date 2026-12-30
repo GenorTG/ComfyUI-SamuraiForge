@@ -34,7 +34,7 @@ def schema(key, title, inputs, outputs=None):
 class H3Parts(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("PARTS", "Parts", [Pipe.Input("pipe", optional=True),
+        return schema("PARTS", "Video Story Parts", [Pipe.Input("pipe", optional=True),
             io.String.Input("parts_json", default='[{"text":"", "seconds":5}]', multiline=True),
             io.Combo.Input("seed_policy", options=["increment", "fixed", "explicit"], default="increment"),
             io.String.Input("story", default="", multiline=True, optional=True,
@@ -84,7 +84,7 @@ class H3Parts(io.ComfyNode):
 class H3Continuity(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("CONTINUITY", "Continuity", [Pipe.Input("pipe", optional=True),
+        return schema("CONTINUITY", "Video Clip Continuity", [Pipe.Input("pipe", optional=True),
             io.Combo.Input("mode", options=["independent", "last_frame", "continue"], default="continue"),
             io.Int.Input("carried_frames", default=22, min=1, max=124, tooltip="How much of the previous part's ending the next one replays and goes on from. H3 takes 5, 22, 39, 56 and so on; other numbers count as the one below."),
             io.Combo.Input("carry", options=["guide rows", "held in place"], default="guide rows", optional=True,
@@ -776,9 +776,9 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
 class H3Sequence(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("H3", "SEQUENCE", "Sequence", [Pipe.Input("pipe", optional=True),
+        return nodes_schema("H3", "SEQUENCE", "Generate Video Parts", [Pipe.Input("pipe", optional=True),
             io.Int.Input("max_parts", default=0, min=0, max=10000, tooltip="0 runs all remaining parts; a limit renders that many new parts and stops, and the next run goes on."),
-            io.Boolean.Input("save_first_pass", default=True, tooltip="Keep each part's decoded first pass, joined like the result, for First Pass Preview. Only kept when a second pass runs."),
+            io.Boolean.Input("save_first_pass", default=True, tooltip="Keep each part's decoded first pass, joined like the result, for Video First Pass Preview. Only kept when a second pass runs."),
             io.Boolean.Input("prompts_only", default=False, optional=True, tooltip="Write every part's prompt and stop before sampling: a fast test of the writer and the templates."),
             Pipe.Input("resume", optional=True), Writer.Input("writer_model", optional=True),
             io.String.Input("run_name", default="", optional=True,

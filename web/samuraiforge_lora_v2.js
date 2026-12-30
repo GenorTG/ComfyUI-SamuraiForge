@@ -175,7 +175,7 @@ function edit(node, action, refresh = true) {
   if (refresh) node.samuraiforgeV2Refresh?.();
 }
 
-// the stock MOSS edit LoRA, which the Model node puts on: older workflows still list it here
+// the stock MOSS edit LoRA, which the Load Image Model node puts on: older workflows still list it here
 const MODEL_NODE_LORA = /(^|\/)moss_image_edit_lora(_rank_64)?_bf16\.safetensors$/i;
 
 // a LoRA that has left the folders must not haunt the list: drop stack entries without a file on disk

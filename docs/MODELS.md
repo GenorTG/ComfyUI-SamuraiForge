@@ -2,8 +2,8 @@
 
 What each model family runs with in Samurai Forge, which edit jobs it offers and what those jobs set. The numbers are the
 ones shipped in `presets/model_profiles.json` and the example workflows; "tested" means judged on our own runs, "assumed"
-means the maker gave no numbers and the family's defaults are used. Picking a checkpoint on the **Model** node writes its
-profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-profiles)).
+means the maker gave no numbers and the family's defaults are used. Picking a checkpoint on the **Load Image Model** node writes its
+profile into **Image Sampling Settings** (see [V2.md, Model profiles](V2.md#model-profiles)).
 
 ## Families at a glance
 
@@ -53,18 +53,18 @@ Things that matter more than they look:
   smear. Resolution decides small detail, not the quantisation; its VAE works on 16-pixel cells.
 - **MOSS, Anima and MiniMax H3 Image** run once, straight at full size: their templates have no Latent Upscale and no Refine.
   Only **Krea 2** draws in two passes. The nodes stay in the pack; when MOSS is refined anyway, it needs the high 0.50 denoise.
-- **Eros Max v1.0** can flicker without sparse attention: **Performance** `sparse_attention` on, `keep_percent` 10.
+- **Eros Max v1.0** can flicker without sparse attention: **Speed & Memory Settings** `sparse_attention` on, `keep_percent` 10.
 - **Size grid:** `divisible_by` (default 32) rounds every size; the video Format offers 32 and 64.
 
 ## Edit jobs
 
-The **Model** node's `edit_model` switch turns a workflow into an edit, and the Prompt's `edit_mode` picks the job. The job
+The **Load Image Model** node's `edit_model` switch turns a workflow into an edit, and the Prompt's `edit_mode` picks the job. The job
 picks the edit LoRA (downloaded on first use), where each picture is placed and the writer's template.
 
 ### Krea 2
 
 `general edit` LoRA: in-place, add object, remove object, swap background, restyle, two references. `identity edit` LoRA:
-person into scene, two people. Picture A is the one edited; two-picture jobs take Picture B. **Edit Prepare** sets how
+person into scene, two people. Picture A is the one edited; two-picture jobs take Picture B. **Krea Edit Settings** sets how
 strongly each picture is copied and offers these presets:
 
 | Preset | Jobs | Mask (A, B) | ref_boost A / B | Position A / B | Notes |

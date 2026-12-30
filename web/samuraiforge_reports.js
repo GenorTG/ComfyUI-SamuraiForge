@@ -1,4 +1,4 @@
-// Prompt Inspect, Run Inspect and Show Text: the node's markdown report, white on black, in one scrolling view.
+// Final Prompt Report, Run Report & Versions and Show Text: the node's markdown report, white on black, in one scrolling view.
 import { app } from "../../scripts/app.js";
 
 const TYPES = new Set(["SAMURAI_V2_PROMPT_INSPECT", "SAMURAI_V2_RUN_INSPECT", "SAMURAI_V2_SHOW_TEXT"]);

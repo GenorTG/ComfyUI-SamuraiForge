@@ -28,7 +28,7 @@ def input_images():
 class WriterReference(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PROMPT", "WRITER_REFERENCE", "Writer Reference",
+        return nodes_schema("PROMPT", "WRITER_REFERENCE", "Picture for the Prompt Writer",
             description="A picture for the prompt writer alone. Wire it in front of the Prompt node: the writer looks at it while it writes, "
                         "and nothing else in the workflow ever sees it. Say in the instructions what to take from it, for example the framing, "
                         "the positions of the people or the mood.",

@@ -63,7 +63,7 @@ def _pictures_allowed(pipe):
 class ReferenceManager(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("REFERENCES", "MANAGER", "Reference Manager",
+        return schema("REFERENCES", "MANAGER", "Video Reference List",
                       description="Ordered picture, video and voice references, each with a name and an optional description. Row order sets the <Picture N>/<Video N>/<Audio N> numbering; media from sockets follows the rows.",
                       inputs=[Pipe.Input("pipe", optional=True),
                               io.String.Input("items", default="[]", multiline=True),

@@ -1,4 +1,4 @@
-"""Krea Edit Prepare presets: the edit LoRA, positions, boosts and which part of each picture is masked, per job.
+"""Krea Edit Settings presets: the edit LoRA, positions, boosts and which part of each picture is masked, per job.
 
 presets/krea_edit_presets.json is shipped. models/SamuraiForge/krea_edit_presets.json holds what you save from the node and
 wins over a shipped one of the same name. A preset never holds a picture, its name or its description.

@@ -1,4 +1,4 @@
-// The H3 Director: assets, a monitor, an inspector and a timeline for a long video, over the node's saved text widgets.
+// The Video Director: assets, a monitor, an inspector and a timeline for a long video, over the node's saved text widgets.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { keptSeconds, keptWords, openTrim } from "./samuraiforge_trim.js";
@@ -224,7 +224,7 @@ function director(node) {
     const follows = shapeFrom();
     const shape = follows ? `the shape of ${follows}` : custom ? "a shape set by hand" : aspect === "1:1" ? "1:1 square" : `${aspect} ${get("format", "orientation")}`;
     const size = (area) => follows ? `about ${+Number(area).toFixed(2)} MP` : at(area);
-    const lines = upstream("format") ? ["Size: set in the Format node."] : [`Size: ${shape}; ${two ? `first pass ${size(first)}, second pass ends at about ${+finalArea().toFixed(2)} MP, the size of the finished video` : `one pass at ${size(first)}, the size of the finished video`}; rendered at ${FPS} frames a second.`];
+    const lines = upstream("format") ? ["Size: set in the Image & Image & Video Size node."] : [`Size: ${shape}; ${two ? `first pass ${size(first)}, second pass ends at about ${+finalArea().toFixed(2)} MP, the size of the finished video` : `one pass at ${size(first)}, the size of the finished video`}; rendered at ${FPS} frames a second.`];
     for (const part of SECTIONS) {
       if (part.sizes || part.title === "Live preview") continue;
       const shown = part.fields.filter(([key, name]) => !upstream(key) && !/_path$/.test(name) && (SHOWN[`${key}.${name}`]?.(get) ?? true) && !(name.startsWith("refine_") && !two) && !["", undefined, null].includes(get(key, name)));
@@ -541,7 +541,7 @@ function director(node) {
   }
   const VIEWS = [["write", "Write", "The video prompt: every run plans it into clips from its seed", { view: "plan", centre: "write" }],
     ["watch", "Monitor", "The picture at the playhead and the last finished video", { view: "plan", centre: "watch" }],
-    ["live", "Run", "The plan, and each part as soon as it is made. The sampling itself shows in the Preview node.", { view: "live", centre: "watch" }],
+    ["live", "Run", "The plan, and each part as soon as it is made. The sampling itself shows in the Result Preview node.", { view: "live", centre: "watch" }],
     ["settings", "Settings", "Size, sampling, second pass, joining parts, the prompt writer and the run", { view: "plan", centre: "settings" }]];
   const viewNow = () => (state.centre === "watch" && state.view === "live" ? "live" : state.centre);
   const viewTabs = VIEWS.map(([key, label, tip, shown]) => [key, button(label, tip, () => { stop(); Object.assign(state, shown); refresh(); })]);
@@ -2082,7 +2082,7 @@ function director(node) {
   return self;
 }
 
-// the server keeps the last sampling frames past a page refresh; the Preview node must not replay them
+// the server keeps the last sampling frames past a page refresh; the Result Preview node must not replay them
 const resetLiveStore = () => api.fetchApi("/samuraiforge/live/clear", { method: "POST" }).catch(() => {});
 
 app.registerExtension({

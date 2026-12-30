@@ -1,4 +1,4 @@
-"""The H3 Director: a long video laid out on a timeline.
+"""The Video Director: a long video laid out on a timeline.
 
 Parts are its prompt track, one render each. Pictures, videos and sounds are assets: a reference applies to the whole video,
 a clip on a track is pinned to its moment. It runs the same stages a multipart chain does, so a part renders and resumes the same way.
@@ -370,7 +370,7 @@ def fill_blanks(pipe, referenced, planned):
 class H3Director(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("H3", "DIRECTOR", "Director",
+        return schema("H3", "DIRECTOR", "Video Director",
                       description="A long MiniMax H3 video on a timeline: parts with their prompts, reference assets, pictures, videos and sounds pinned to moments, "
                                   "and every setting for rendering, joining, writing and review.",
                       inputs=[Pipe.Input("pipe", optional=True),
@@ -409,7 +409,7 @@ class H3Director(io.ComfyNode):
             if saved.get("scene", {}).get("mode") == "edit":
                 speedup = dict(speedup, sol_attention=False)
             pipe = H3Speedup.execute(pipe, **settings_for(H3Speedup, speedup)).args[0]
-        # one preview only: an upstream Live Preview node has already patched the sampler, so the
+        # one preview only: an upstream Live Preview Settings node has already patched the sampler, so the
         # Director's saved copy must not patch it again (two decoders drawing two different frame sets)
         if saved.get("preview") and not pipe["settings"].get("preview"):
             pipe = PreviewSettings.execute(pipe, **settings_for(PreviewSettings, saved["preview"])).args[0]
@@ -592,7 +592,7 @@ class H3Director(io.ComfyNode):
                 prompts.append({"artifacts": {"text": text, "writer": prompted["artifacts"].get("writer")}})
             return io.NodeOutput(evolve(pipe, artifacts={"sequence_report": report}), None, None, "\n\n".join(report),
                                  ui={"samuraiforge_prompts": [entry["artifacts"]["text"] for entry in prompts]})
-        # the first pass is decoded and kept only when a First Pass Preview node is there to show it
+        # the first pass is decoded and kept only when a Video First Pass Preview node is there to show it
         shown = next((entry["inputs"] for entry in (cls.hidden.prompt if cls.hidden and cls.hidden.prompt else {}).values()
                       if entry.get("class_type") == "SAMURAI_V2_H3_FIRST_PASS_PREVIEW" and entry["inputs"].get("enabled", True)), None)
         result, images, audio, report = run_sequence(node_id, pipe, run["max_parts"], shown is not None, resume, writer_model, run["run_name"],

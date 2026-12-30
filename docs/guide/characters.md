@@ -10,8 +10,8 @@ new poses, clothes and places. It works for photos, anime, drawings and 3D.
 ## In three steps
 
 1. Sidebar **Samurai Forge → Templates → Krea 2 (or MOSS, MiniMax H3 Image, Anima) → Same Character**.
-2. Put the avatar on the **Same Character** node (on Anima: **References**): **+ Picture**, or **Saved character…**.
-3. Write the *new picture* in **Prompt** and press **Run**.
+2. Put the avatar on the **Same Character** node (on Anima: **Image References**): **+ Picture**, or **Saved character…**.
+3. Write the *new picture* in **Image Prompt** and press **Run**.
 
 The node sets the edit job, the edit LoRA and how strongly the avatar is copied. Two choices are yours:
 
@@ -71,12 +71,12 @@ workflow, keep only the ones that are really the same person, and save all of th
 
 ## The LoRAs behind it
 
-Leave **edit_lora** on Model at `auto`; it picks these and downloads them the first time.
+Leave **edit_lora** on Load Image Model at `auto`; it picks these and downloads them the first time.
 
 | Model | Same character | Edit | Tried and not used |
 | --- | --- | --- | --- |
 | Krea 2 | identity edit LoRA | the LoRA of the job | |
-| MOSS | [SnapRef v4](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4) | the stock edit LoRA | armV5: only recolouring worked, and only with **moss_edit_format** `ai-toolkit` on Encode. Without SnapRef no edit LoRA kept a face |
+| MOSS | [SnapRef v4](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4) | the stock edit LoRA | armV5: only recolouring worked, and only with **moss_edit_format** `ai-toolkit` on Encode Image Prompt. Without SnapRef no edit LoRA kept a face |
 | MiniMax H3 Image | Reference fidelity | Reference fidelity | off works about as well: the model does this by itself |
 | Anima | [SnapRef v3](https://huggingface.co/0ppxnhximxr/snapref-v3) | [AnimaEdit v4](https://civitai.com/models/3041608) | AnimaEdit also keeps a character, with a richer background and looser clothes |
 

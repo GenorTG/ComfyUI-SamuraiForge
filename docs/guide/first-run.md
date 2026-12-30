@@ -11,11 +11,11 @@ lists them too. **Krea 2 → Text to Image** is a good first one.
 
 The note on the left of every template lists its model, text encoder and VAE, the folder each file goes in and a
 download link. Put the files there and press **R** in ComfyUI to refresh the lists. If you named or sorted a file
-differently, pick it on the **Model** node.
+differently, pick it on the **Load Image Model** node.
 
 ## 3. Type and run
 
-Write what you want in **Prompt** and press **Run**. **Preview** shows the picture forming, then the result.
+Write what you want in **Image Prompt** and press **Run**. **Result Preview** shows the picture forming, then the result.
 
 ![The Krea 2 text to image workflow](../images/ui/wf_krea_t2i.jpg)
 
@@ -31,5 +31,5 @@ Every image workflow reads left to right in coloured groups:
 
 ## 4. Let the writer help
 
-On **Prompt**, switch from **Raw prompt** to **Idea for writer** and type something short. A local model writes the full
+On **Image Prompt**, switch from **Raw prompt** to **Idea for writer** and type something short. A local model writes the full
 prompt (it downloads itself the first time, about 6 GB). See [raw, idea or advanced](prompting.md).

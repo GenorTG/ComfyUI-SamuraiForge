@@ -53,8 +53,11 @@ function modelPanel(node) {
 
 /* ---------------------------------------------------------------- director */
 
-const LABELS = { title: "Title", style: "Style", lyrics: "Lyrics", language: "Language", bpm: "BPM", key: "Key", meter: "Meter", seconds: "Seconds", abc: "Score" };
-const EMPTY = { style: "", lyrics: "", language: "auto", bpm: 0, key: "auto", meter: "auto", seconds: 0, abc: "" };
+const LABELS = { title: "Title", style: "Style", lyrics: "Lyrics", singer: "Singer", language: "Language", bpm: "BPM", key: "Key", meter: "Meter", seconds: "Seconds", abc: "Score" };
+const EMPTY = { style: "", lyrics: "", singer: "", language: "auto", bpm: 0, key: "auto", meter: "auto", seconds: 0, abc: "" };
+
+const HINTS = { idea: "The song you want: what it is about, who sings, the style, the speed, the language…", style: "Style: empty = written from the idea",
+  lyrics: "Lyrics: empty = written from the idea", singer: "Singer: empty = written from the idea", abc: "Score (ABC): empty = the model writes its own" };
 
 function setField(node, name, value) {
   const target = widget(node, name);
@@ -76,15 +79,23 @@ function directorPanel(node) {
     const open = openFields(values).map((name) => LABELS[name].toLowerCase());
     state.textContent = !open.length ? "Everything is set by hand." : widget(node, "writer").value ? `Written for you: ${open.join(", ")}.` : `Open, and the writer is off: ${open.join(", ")}.`;
   };
+  // an empty field shows in grey what was written for it, and stays open for the next song
+  const hints = (song) => {
+    for (const [name, text] of Object.entries(HINTS)) {
+      const field = widget(node, name)?.inputEl;
+      if (field) field.placeholder = song?.[name] ? `Written for this song: ${song[name]}` : text;
+    }
+  };
   const draw = () => {
     const song = node.properties.samuraiforge_song;
     keep.disabled = !song;
     keep.style.opacity = song ? 1 : 0.5;
     sheet.replaceChildren();
+    hints(song);
     if (!song) return sheet.append(element("span", { textContent: "The song sheet shows here after a run: title, style, lyrics and settings." }, HINT));
     const facts = [song.language, song.bpm && `${song.bpm} BPM`, song.key, song.meter, song.length ? `${song.length} s` : song.seconds && `${song.seconds} s planned`].filter(Boolean).join(" · ");
     sheet.append(element("div", { textContent: song.title || "Untitled" }, "font-weight:600;font-size:15px"), element("div", { textContent: facts }, `color:${C.accent}`));
-    for (const name of ["style", "lyrics", "abc"]) {
+    for (const name of ["singer", "style", "lyrics", "abc"]) {
       if (!song[name]) continue;
       const use = element("button", { textContent: "Keep", title: `Copies the ${LABELS[name].toLowerCase()} into its field` }, `${BUTTON};padding:1px 8px`);
       use.onclick = () => { setField(node, name, song[name]); describe(); };
@@ -105,9 +116,6 @@ function directorPanel(node) {
     if (!target) continue;
     after(target, "callback", describe);
     target.inputEl?.addEventListener("input", describe);
-  }
-  for (const [name, text] of [["idea", "The song you want: what it is about, who sings, the style, the speed, the language…"], ["style", "Style: empty = written from the idea"], ["lyrics", "Lyrics: empty = written from the idea"], ["abc", "Score (ABC): empty = the model writes its own"]]) {
-    if (widget(node, name)?.inputEl) widget(node, name).inputEl.placeholder = text;
   }
   node.addDOMWidget("song_sheet", "samuraiforge_v2", root, { serialize: false, getMinHeight: () => 300 });
   node.samuraiforgeSong = () => { describe(); draw(); };

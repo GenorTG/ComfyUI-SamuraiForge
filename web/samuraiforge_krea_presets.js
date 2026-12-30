@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { fitPictures } from "./samuraiforge_edit_mode_ui.js";
 
-// Krea Edit Prepare presets: one pick sets the edit LoRA, positions and boosts here, the edit job on Model and the mask of each picture on References.
+// Krea Edit Settings presets: one pick sets the edit LoRA, positions and boosts here, the edit job on Load Image Model and the mask of each picture on Image References.
 export const ROUTE = "/samuraiforge/v2/krea-edit-presets";
 const FIELDS = ["grounding_px", "crop_to_mask", "fit_mode", "edit_lora", "position_a", "position_b", "ref_boost_a", "ref_boost_b", "mask_boost_a", "mask_boost_b"];
 const PICK = "Pick a preset…";

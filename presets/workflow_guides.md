@@ -1,42 +1,42 @@
 === krea_t2i
 # Krea 2: text to image
-1. Type what you want in **Prompt**.
-2. Queue. **Preview** shows the sampling live, then the result.
+1. Type what you want in **Image Prompt**.
+2. Queue. **Result Preview** shows the sampling live, then the result.
 
 === krea_edit
 # Krea 2: edit
-1. Pick the job in the **Edit** row of **Prompt**: `in-place`, `add object`, `person into scene`, `two people` and more.
-2. Put the picture to edit on **References** as Picture A. Two-picture jobs take Picture B too.
-3. Say what changes in **Prompt** and queue. **Format** `closest to input` keeps picture A's shape.
+1. Pick the job in the **Edit** row of **Image Prompt**: `in-place`, `add object`, `person into scene`, `two people` and more.
+2. Put the picture to edit on **Image References** as Picture A. Two-picture jobs take Picture B too.
+3. Say what changes in **Image Prompt** and queue. **Image & Video Size** `closest to input` keeps picture A's shape.
 
-**Edit Prepare** picks the edit LoRA and how strongly each picture is copied (`ref_boost` 2 is a good start). The edit LoRAs download by themselves the first time a job needs them.
+**Krea Edit Settings** picks the edit LoRA and how strongly each picture is copied (`ref_boost` 2 is a good start). The edit LoRAs download by themselves the first time a job needs them.
 
-**Two people in a new scene:** pick the preset at the bottom of **Edit Prepare**. `new scene, new outfits` masks face and hair, so the prompt decides the clothes. `keep their clothes` masks the whole person. Name each outfit in the prompt and say how much of the body shows.
+**Two people in a new scene:** pick the preset at the bottom of **Krea Edit Settings**. `new scene, new outfits` masks face and hair, so the prompt decides the clothes. `keep their clothes` masks the whole person. Name each outfit in the prompt and say how much of the body shows.
 
 === anima_t2i
 # Anima: text to image
-1. Type tags or a plain description in **Prompt**. With `source` on `idea`, the writer turns a description into Anima tags.
+1. Type tags or a plain description in **Image Prompt**. With `source` on `idea`, the writer turns a description into Anima tags.
 2. Queue.
 
 === moss_t2i
 # MOSS Image: text to image
-1. Type what you want in **Prompt**.
+1. Type what you want in **Image Prompt**.
 2. Queue.
 
 === krea_character
 # Krea 2: the same character in new pictures
 1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. Krea reads one picture, the first.
 2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
-3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
-4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+3. In **Image Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Image & Video Size** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
 
 Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
 
 **Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.
 
-This node does the work of **Edit Prepare**: identity LoRA, reference strength and placement are set for you. With new clothes it shows Krea the head only (needs a SAM3 checkpoint; without one the whole avatar is used).
+This node does the work of **Krea Edit Settings**: identity LoRA, reference strength and placement are set for you. With new clothes it shows Krea the head only (needs a SAM3 checkpoint; without one the whole avatar is used).
 
-**Anime avatars:** pick an anime Krea checkpoint on **Model**. The photographic one keeps the face and draws the rest as a photo.
+**Anime avatars:** pick an anime Krea checkpoint on **Load Image Model**. The photographic one keeps the face and draws the rest as a photo.
 
 | You see | Try |
 |---|---|
@@ -47,7 +47,7 @@ This node does the work of **Edit Prepare**: identity LoRA, reference strength a
 
 === moss_edit
 # MOSS Image: edit a picture
-**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Model** (`auto`), not in the LoRA list, and downloads by itself the first time.
+**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Load Image Model** (`auto`), not in the LoRA list, and downloads by itself the first time.
 
 ## What to type
 Plain words are enough. One or two changes at a time work best.
@@ -60,7 +60,7 @@ Plain words are enough. One or two changes at a time work best.
 Put lettering in "quotes". Say *which* one when there are several: `the woman on the left`. What you don't mention stays.
 
 ## Using more pictures
-1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.
+1. **Picture 1 is always the one being edited.** Drag the cards on **Image References** to change the order.
 2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 4.
 3. Say what comes from which: `put the jacket from image 2 on her`, `dress the woman in image 1 in the dress from image 2`.
 
@@ -75,11 +75,11 @@ A clear picture of just the thing works best. If it shows a person too, set **fo
 | Wrong letters | fewer words, another seed. MiniMax H3 Image is better at lettering |
 | A new pose is ignored | this LoRA hardly moves people; use MiniMax H3 Image or Krea |
 
-**Prompt Review** shows the instruction that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `image 1`, `image 2`.
+**Final Prompt Report** shows the instruction that was really used. To write it yourself, set `source` on **Image Prompt** to `raw` and call the pictures `image 1`, `image 2`.
 
 === anima_edit
 # Anima: edit a picture
-**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Model** (`auto`) and downloads by itself the first time.
+**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Load Image Model** (`auto`) and downloads by itself the first time.
 
 - `change her skirt to yellow`
 - `give him round glasses`
@@ -89,9 +89,9 @@ Picture 1 is the one being edited. Up to 2 more can lend a thing: `she wears the
 
 === anima_character
 # Anima: the same character in new pictures
-1. Put the avatar on **References**: **+ Picture**, **Library** or **Saved character…**. Up to 3 pictures of the same character.
-2. In **Prompt**, write the new picture: what the character does, how much of the body shows, every garment, the place and the light.
-3. Press **Run**. **Model** is set to *person into scene* with the SnapRef adapter, which downloads by itself the first time.
+1. Put the avatar on **Image References**: **+ Picture**, **Library** or **Saved character…**. Up to 3 pictures of the same character.
+2. In **Image Prompt**, write the new picture: what the character does, how much of the body shows, every garment, the place and the light.
+3. Press **Run**. **Load Image Model** is set to *person into scene* with the SnapRef adapter, which downloads by itself the first time.
 
 - `she walks along a mountain ridge in a red rain jacket and grey trousers, full body`
 - `he reads in a small cafe, waist up, in a green coat over a white shirt`
@@ -100,15 +100,15 @@ Name every garment: what you leave out can come from the avatar. Always start fr
 
 === minimax_t2i
 # MiniMax H3 Image: text to image
-1. Type what you want in **Prompt**. Long, concrete descriptions work best; put any lettering in quotes.
+1. Type what you want in **Image Prompt**. Long, concrete descriptions work best; put any lettering in quotes.
 2. Queue.
 
 === moss_character
 # MOSS Image: the same character in new pictures
 1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. Up to 4 pictures of the same character.
 2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
-3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
-4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+3. In **Image Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Image & Video Size** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
 
 Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
 
@@ -123,7 +123,7 @@ Example: `She sits by a cafe window reading a paperback, waist up, three-quarter
 
 === minimax_edit
 # MiniMax H3 Image: edit a picture
-**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.
+**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.
 
 ## What to type
 Plain words are enough, several changes at once are fine.
@@ -135,10 +135,10 @@ Plain words are enough, several changes at once are fine.
 Put lettering in "quotes"; this model is good at it. Say *which* one when there are several people. What you don't mention stays.
 
 ## Using more pictures
-1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.
+1. **Picture 1 is always the one being edited.** Drag the cards on **Image References** to change the order.
 2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 16.
 3. Say what comes from which: `she wears the jacket from picture 2`, `put the lamp from picture 3 on the table`.
-4. Pick the job in the **Edit** row of **Prompt**:
+4. Pick the job in the **Edit** row of **Image Prompt**:
 
 | Edit | Use it to |
 |---|---|
@@ -155,16 +155,16 @@ The **description** on a card tells the writer what to take from it: `only the j
 | Too much changed | say what stays: `keep her pose and the background` |
 | The wrong thing was taken from picture 2 | fill in its **description** or **focus** |
 | A swapped person looks mixed | `character swap`, and name what they keep: `he still sits and holds the cup` |
-| Too slow or out of memory | a smaller size in **Format**; 4 MP is the smallest it likes |
+| Too slow or out of memory | a smaller size in **Image & Video Size**; 4 MP is the smallest it likes |
 
-**Prompt Review** shows the prompt that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.
+**Final Prompt Report** shows the prompt that was really used. To write it yourself, set `source` on **Image Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.
 
 === minimax_character
 # MiniMax H3 Image: the same character in new pictures
 1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. More pictures of the same character help: front, side, full body.
 2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
-3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
-4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+3. In **Image Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Image & Video Size** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
 
 Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
 
@@ -223,10 +223,10 @@ SNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentence
 
 Edits: 30 steps, CFG 5, `euler` / `simple`, 2 MP; that is the `edit` profile of SNOFS.
 
-Hassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Model** sets its sampler values.
+Hassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Load Image Model** sets its sampler values.
 
 ## Turbo
-Switch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.
+Switch **turbo** on **Load Image Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.
 
 - SNOFS and edits: the 4-step v3 LoRA at strength 1, run with 8 steps, CFG 1, `euler` / `normal`. Its maker, [lvladikov](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA), trained it for 4, 6 and 8 steps up to 1824x1024; 4 is the fastest. Keep the strength at 1: more doubles the edges. Above 2 MP write long prompts.
 - Hassaku: the 8-step LoRA by [lodestones](https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd) at strength 0.7, 8 steps, CFG 1, `euler` / `sgm_uniform`.
@@ -242,15 +242,15 @@ Switch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten tim
 Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).
 
 ## Settings
-6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Format**.
+6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Image & Video Size**.
 
 === image_common
 ## How the workflow runs
-The nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.
+The nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.
 
-- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.
-- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).
-- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under "compare with…", and move the mouse to wipe between them.
+- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.
+- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).
+- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under "compare with…", and move the mouse to wipe between them.
 
 === h3_director
 # MiniMax H3: the Director
@@ -282,11 +282,11 @@ Base models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Co
 ## Settings
 8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3. Second pass: 3 steps, `lcm` / `simple`, start sigma 0.9035 (with video shift 12 this is what a denoise of about 0.4 starts at; a sigma of 0.4 would barely change the enlarged video). **Speed**: Sol attention on the first pass only, attention `comfy kitchen int8`.
 
-The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the frame rate to 48 fps. **Preview / Save** with `visually lossless (auto)` keeps every detail and plays everywhere; `downscaled_copy` adds a sharper half-size copy.
+The 2x decode VAE makes the final 4× the refine area. RIFE then doubles the frame rate to 48 fps. **Save Video** with `visually lossless (auto)` keeps every detail and plays everywhere; `downscaled_copy` adds a sharper half-size copy.
 
 === writer
 ## Prompt writer
-`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.
+`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.
 
 | Writer | Use | Get it |
 |---|---|---|
@@ -299,21 +299,23 @@ The writer downloads itself, with its vision file, the first time it is used. Ea
 
 ## LoRAs and presets
 - **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
-- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.
+- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.
 - **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on.
 
 === song
 # A song from an idea
 1. Write the song you want in **idea**: what it is about, who sings, the style, the speed, the language.
-2. Queue. The prompt helper writes style, lyrics, speed and key, then the song is made and plays on **Save Song**.
+2. Queue. The prompt helper writes singer, style, lyrics, speed and key, then the song is made and plays on **Save Song**.
 
 **By hand, or half and half:** whatever you type or set yourself is kept as it is; only what stays empty, 0 or `auto` is written for you. `Put it all into the fields` copies the written song up, so you can change a line and queue again. `Everything back to auto` empties the fields.
 
 - **Another take** of the same song: change `seed`. **Another song** from the same idea: change `writer_seed`.
+- **Who sings:** leave **singer** empty and the writer picks a voice from the idea, shown in grey in the field; or type it: `raspy older man`.
+- **Switch between songs and settings:** **Saved Prompts & Settings** keeps each song under a name, with its idea, lyrics, model settings and seeds. **New** starts an empty one. **Run Report & Versions** lists what was written and used, and keeps every run in the sidebar's Versions tab.
 - **Read before you listen:** switch `sheet_only` on. The words are written, no sound is made.
 - **Your lyrics:** put section tags in square brackets on their own line: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]`. (Round brackets) are backing vocals.
 - **No writer at all:** switch `writer` off and type style and lyrics.
-- **Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics.
+- **Load Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics.
 
 === ace_flash
 
@@ -324,7 +326,7 @@ The writer downloads itself, with its vision file, the first time it is used. Ea
 
 === ace_step
 
-**ACE-Step 1.5** sings more than 50 languages, Polish among them, and takes ACE-Step LoRAs on **Loras**.
+**ACE-Step 1.5** sings more than 50 languages, Polish among them, and takes ACE-Step LoRAs on **LoRA Stack**.
 - `seconds` is exact here: long lyrics in a short song get rushed.
 - `composer` plans the song before it is played. Off is faster and looser.
 - **timbre** takes a recording whose sound the song should have.

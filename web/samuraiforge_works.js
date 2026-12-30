@@ -13,6 +13,9 @@ const EMPTY = {
   SAMURAI_V2_PROMPT_WRITER_REFERENCE: { enabled: false, instructions: "" },
 };
 EMPTY.SAMURAI_V2_H3_PROMPT = EMPTY.SAMURAI_V2_IMAGE_PROMPT;
+for (const song of ["ACE_FLASH", "ACE_STEP", "HEARTMULA", "MINIMAX_MUSIC", "YUE2"]) {
+  EMPTY[`SAMURAI_V2_MUSIC_${song}_DIRECTOR`] = { idea: "", style: "", lyrics: "", singer: "", vocals: "auto", language: "auto", bpm: 0, key: "auto", meter: "auto", seconds: 0, abc: "" };
+}
 const BAR = "display:flex;gap:4px;flex-wrap:wrap;align-items:center";
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);
 
@@ -48,6 +51,9 @@ async function request(options, query = "") {
 
 // the family and the job of a workflow: only works made in the same kind of workflow are offered
 function kindOf(nodes) {
+  // each song model has a director of its own, so its works fit no other song workflow
+  const song = nodes.map((node) => /^SAMURAI_V2_MUSIC_(.+)_DIRECTOR$/.exec(typeOf(node))?.[1]).find(Boolean);
+  if (song) return `song ${song.toLowerCase()}`;
   const model = nodes.find((node) => widget(node, "family")) || nodes.find((node) => /_MODEL$/.test(typeOf(node)));
   const family = model ? widget(model, "family")?.value || typeOf(model).replace("SAMURAI_V2_", "").toLowerCase() : "workflow";
   return family + (nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_CHARACTER") ? " character" : nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_REFERENCES") ? " edit" : "");
@@ -70,6 +76,8 @@ export function applyWork(graph, nodes, saved) {
       if (target.type === "combo" && Array.isArray(target.options?.values) && !target.options.values.includes(value)) continue;
       target.value = value;
     }
+    // the written song belongs to the work it was written for
+    if (/^SAMURAI_V2_MUSIC_.+_DIRECTOR$/.test(entry.type)) node.properties.samuraiforge_song = entry.song || null;
     // the node's own panels redraw the way they do when a workflow is loaded
     node.onConfigure?.(node.serialize());
   }
@@ -186,11 +194,11 @@ export function worksUI(node) {
     nameRow.style.display = mode ? "flex" : "none";
     nameDone.textContent = mode === "new" ? "Start empty" : "Save";
     nameInput.value = "";
-    status.textContent = mode === "new" ? "The prompt and pictures start empty; model, LoRAs and settings stay." : "";
+    status.textContent = mode === "new" ? "The prompt, pictures or song start empty; model, LoRAs and settings stay." : "";
     if (mode) nameInput.focus();
   }
   async function begin(name, empty) {
-    if (empty) applyWork(node.graph, nodesNow(), captured().filter(({ type }) => EMPTY[type]).map((entry) => ({ ...entry, widgets: EMPTY[entry.type] })));
+    if (empty) applyWork(node.graph, nodesNow(), captured().filter(({ type }) => EMPTY[type]).map((entry) => ({ role: entry.role, type: entry.type, widgets: EMPTY[entry.type] })));
     await save(name, true);
     const from = current.value && `works/${current.value}`;
     current.value = name;

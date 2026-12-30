@@ -97,7 +97,7 @@
           "links": []
         }
       ],
-      "title": "Model",
+      "title": "Load Image Model",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
         "samuraiforge_role": "model",
@@ -240,7 +240,7 @@
           "links": []
         }
       ],
-      "title": "Loras",
+      "title": "LoRA Stack",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_LORA_STACK",
         "samuraiforge_role": "loras",
@@ -380,7 +380,7 @@
           "links": []
         }
       ],
-      "title": "Format",
+      "title": "Image & Video Size",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
         "samuraiforge_role": "format",
@@ -549,7 +549,7 @@
           "links": []
         }
       ],
-      "title": "Prompt",
+      "title": "Image Prompt",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
         "samuraiforge_role": "prompt",
@@ -812,7 +812,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Writer",
+      "title": "Image Prompt Writer",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
         "samuraiforge_role": "prompt_writer",
@@ -944,7 +944,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Review",
+      "title": "Final Prompt Report",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
         "samuraiforge_role": "prompt_review",
@@ -1060,7 +1060,7 @@
           "links": []
         }
       ],
-      "title": "Encode",
+      "title": "Encode Image Prompt",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
         "samuraiforge_role": "encode",
@@ -1245,7 +1245,7 @@
           ]
         }
       ],
-      "title": "Sampling Settings",
+      "title": "Image Sampling Settings",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
         "samuraiforge_role": "sampling_first",
@@ -1385,7 +1385,7 @@
           "links": []
         }
       ],
-      "title": "Sample",
+      "title": "Generate Image",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
         "samuraiforge_role": "sample_first",
@@ -1446,7 +1446,7 @@
           "links": []
         }
       ],
-      "title": "Decode",
+      "title": "Decode Image",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
         "samuraiforge_role": "decode",
@@ -1583,7 +1583,7 @@
           ]
         }
       ],
-      "title": "Presets",
+      "title": "Saved Prompts & Settings",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PRESETS",
         "samuraiforge_role": "presets",
@@ -1640,7 +1640,7 @@
           "links": []
         }
       ],
-      "title": "Run Inspect",
+      "title": "Run Report & Versions",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
         "samuraiforge_role": "run_inspect",
@@ -1671,10 +1671,10 @@
       ],
       "size": [
         900,
-        1296
+        1308
       ],
       "widgets_values": [
-        "# MiniMax H3 Image: edit a picture\n**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.\n\n## What to type\nPlain words are enough, several changes at once are fine.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `she sits on the bench now and holds a coffee`\n- `take the headphones off the man on the left`\n\nPut lettering in \"quotes\"; this model is good at it. Say *which* one when there are several people. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 16.\n3. Say what comes from which: `she wears the jacket from picture 2`, `put the lamp from picture 3 on the table`.\n4. Pick the job in the **Edit** row of **Prompt**:\n\n| Edit | Use it to |\n|---|---|\n| `in-place` | change things in picture 1, with or without other pictures (start here) |\n| `combine references` | build one new picture from several: a person, a place, an outfit |\n| `character swap` | replace a person in picture 1 with the one from picture 2 |\n| `place or prop` | put something into a place from another picture |\n\nThe **description** on a card tells the writer what to take from it: `only the jacket`. **focus** on a card cuts that thing out, so nothing else of the picture is used.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Too much changed | say what stays: `keep her pose and the background` |\n| The wrong thing was taken from picture 2 | fill in its **description** or **focus** |\n| A swapped person looks mixed | `character swap`, and name what they keep: `he still sits and holds the cup` |\n| Too slow or out of memory | a smaller size in **Format**; 4 MP is the smallest it likes |\n\n**Prompt Review** shows the prompt that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Format**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+        "# MiniMax H3 Image: edit a picture\n**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.\n\n## What to type\nPlain words are enough, several changes at once are fine.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `she sits on the bench now and holds a coffee`\n- `take the headphones off the man on the left`\n\nPut lettering in \"quotes\"; this model is good at it. Say *which* one when there are several people. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **Image References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 16.\n3. Say what comes from which: `she wears the jacket from picture 2`, `put the lamp from picture 3 on the table`.\n4. Pick the job in the **Edit** row of **Image Prompt**:\n\n| Edit | Use it to |\n|---|---|\n| `in-place` | change things in picture 1, with or without other pictures (start here) |\n| `combine references` | build one new picture from several: a person, a place, an outfit |\n| `character swap` | replace a person in picture 1 with the one from picture 2 |\n| `place or prop` | put something into a place from another picture |\n\nThe **description** on a card tells the writer what to take from it: `only the jacket`. **focus** on a card cuts that thing out, so nothing else of the picture is used.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Too much changed | say what stays: `keep her pose and the background` |\n| The wrong thing was taken from picture 2 | fill in its **description** or **focus** |\n| A swapped person looks mixed | `character swap`, and name what they keep: `he still sits and holds the cup` |\n| Too slow or out of memory | a smaller size in **Image & Video Size**; 4 MP is the smallest it likes |\n\n**Final Prompt Report** shows the prompt that was really used. To write it yourself, set `source` on **Image Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Image & Video Size**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
       ]
     },
     {
@@ -1921,7 +1921,7 @@
           ]
         }
       ],
-      "title": "Preview",
+      "title": "Result Preview",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PREVIEW"
       },

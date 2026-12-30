@@ -117,13 +117,15 @@ Both from *"an old sailor and his dog on a morning ferry"*. [Which to use](docs/
 
 All nodes are under **🔮 Samurai Forge**; each input is described in [docs/NODES.md](docs/NODES.md).
 
-- **Image:** Model, Same Character, Image References, Format, Image Prompt, Image Prompt Writer, Sampling Settings, Encode,
-  Sample, Latent Upscale, Refine, Decode, Save; **Krea 2:** Edit Prepare.
-- **MiniMax H3:** Video Model, Director, Sampling Settings, Upscale Settings, First Pass Preview,
-  Preview / Save, Experimental Speedup.
-- **Prompts:** Prompt Inspect, Writer Reference.
-- **Shared:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Preview, Live Preview,
-  Workflow Presets, Run Inspect, Frame Interpolate, Video Cleanup; **Performance:** Performance.
+- **Image:** Load Image Model, Same Character, Image References, Image & Video Size, Image Prompt, Image Prompt Writer,
+  Image Sampling Settings, Encode Image Prompt, Generate Image, Upscale Before Image Second Pass, Image Second Pass, Decode Image,
+  Save Image; **Krea 2:** Krea Edit Settings.
+- **MiniMax H3 video:** Load Video Model, Video Director, Video Sampling Settings, Video Upscale Settings, Video First Pass Preview,
+  Save Video, Video Speedups (Experimental).
+- **Songs:** Load Song Model, one Song Director for each song model, Save Song.
+- **For every workflow:** LoRA Stack, Single LoRA, Load Reference Image, Load Reference Video, Picture for the Prompt Writer,
+  Final Prompt Report, Result Preview, Live Preview Settings, Saved Prompts & Settings, Run Report & Versions, Frame Interpolation,
+  Video Cleanup, Speed & Memory Settings.
 
 ## More
 

@@ -45,7 +45,7 @@ class SameCharacter(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("IMAGE", "CHARACTER", "Same Character",
             description="Draws the character of a picture in a new picture. Put the avatar here and write the new picture in Prompt: pose, clothes, place, framing. "
-                        "Takes the place of Image References and, on Krea 2, of Edit Prepare. Always start from the original avatar, never from a result.",
+                        "Takes the place of Image References and, on Krea 2, of Krea Edit Settings. Always start from the original avatar, never from a result.",
             inputs=[Pipe.Input("pipe", optional=True),
                     io.String.Input("items", default="[]", multiline=True),
                     io.Combo.Input("clothes", options=CLOTHES, default=CLOTHES[0],

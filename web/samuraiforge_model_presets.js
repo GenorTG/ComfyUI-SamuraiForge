@@ -219,7 +219,7 @@ function showButtons(controls) {
 function refresh(node) {
   const controls = node.samuraiforgeModelPresets;
   if (!controls) return;
-  // saved sets in a Presets node name image checkpoints only
+  // saved sets in a Saved Prompts & Settings node name image checkpoints only
   const presetsNode = controls.field === "model" ? node.graph?._nodes?.find((entry) => typeOf(entry) === PRESET_NODE) : null;
   const current = widget(node, controls.field)?.value || "";
   const entry = presetsNode && widget(presetsNode, "presets");
@@ -387,7 +387,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   save.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
     const turbo = turboOn(node), settings = currentSettings(node, turbo);
-    if (!settings) return report("no single Sampling Settings node in this workflow to read");
+    if (!settings) return report("no single Image Sampling Settings node in this workflow to read");
     const name = window.prompt(turbo ? "Turbo profile name" : "Profile name", turbo ? "turbo" : "profile");
     if (!name) return;
     const response = await api.fetchApi("/samuraiforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, name, settings, turbo }) });

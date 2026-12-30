@@ -103,7 +103,8 @@ export function capturePreset(nodes, includeText = false, uuid) {
         widgets.loras = parseLoras(loras);
       } else if (["string", "number", "boolean"].includes(typeof widget.value)) widgets[widget.name] = widget.value;
     }
-    return { role, type: typeOf(node), widgets };
+    const song = node.properties.samuraiforge_song;
+    return { role, type: typeOf(node), widgets, ...(song && includeText ? { song } : {}) };
   }) };
 }
 

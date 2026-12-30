@@ -48,7 +48,7 @@ function pictures(workflow) {
 
 export function versionsView() {
   const view = element("div", "display:flex;flex-direction:column;gap:8px");
-  const note = element("div", "opacity:.65;line-height:1.4", { textContent: "Every finished run with a Run Inspect node at its end is kept here: prompt, pictures, models, LoRAs and all settings. Click one to switch the open workflow to it." });
+  const note = element("div", "opacity:.65;line-height:1.4", { textContent: "Every finished run with a Run Report & Versions node at its end is kept here: prompt, pictures, models, LoRAs and all settings. Click one to switch the open workflow to it." });
   const search = element("input", FIELD + ";flex:1;min-width:0", { type: "search", placeholder: "Search prompt, model, LoRA, seed…" });
   const only = element("input", "", { type: "checkbox", checked: true }), onlyLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap");
   const bar = element("div", "display:flex;gap:8px;align-items:center"), status = element("div", "min-height:15px;font-size:11px;color:#9fc7e4;overflow-wrap:anywhere"), list = element("div", "display:flex;flex-direction:column;gap:6px");

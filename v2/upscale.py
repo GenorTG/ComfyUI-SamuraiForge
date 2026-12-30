@@ -217,7 +217,7 @@ def upscale_latent(pipe, latent, method, scale):
 class ImageLatentUpscale(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Latent Upscale",
+        return nodes_schema("IMAGE", "LATENT_UPSCALE", "Upscale Before Image Second Pass",
                             [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
                              io.Combo.Input("method", options=METHODS, default="auto",
                                             tooltip="auto picks the learned upscaler of the model's family (SesquiLSR Wan 2.1 for Anima and Krea 2, Flux 2 for MOSS, the H3 latent upscaler for MiniMax H3 Image). bicubic always works. Without the SesquiLSR weights the method falls back to bicubic."),
@@ -254,7 +254,7 @@ class ImageLatentUpscale(io.ComfyNode):
 class ImageRefine(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("IMAGE", "REFINE", "Refine",
+        return nodes_schema("IMAGE", "REFINE", "Image Second Pass",
                             [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                              io.Model.Input("refine_model", optional=True,
                                             tooltip="A second model for the refine pass, for example a different Krea 2 turbo checkpoint: the first pass runs the pipe's model, this one finishes it. The schedule still spans both passes."),

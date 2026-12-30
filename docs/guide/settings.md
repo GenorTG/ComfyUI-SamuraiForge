@@ -2,7 +2,7 @@
 
 ## Sampling Settings
 
-<img src="../images/ui/node_sampling_settings.jpg" width="260" alt="Sampling Settings node">
+<img src="../images/ui/node_sampling_settings.jpg" width="260" alt="Image Sampling Settings node">
 
 One node holds steps, CFG, sampler, scheduler and the **second stage**: sample small, upscale the latent, sample again.
 You get a bigger picture in less time and keep the first pass's composition.
@@ -17,10 +17,10 @@ Exceptions: MOSS and MiniMax Image have their own values ([MOSS](moss.md), [Mini
 
 ## Model profiles
 
-The **Model** node remembers settings per checkpoint. Picking a model writes its profile into Sampling Settings; prompts
+The **Load Image Model** node remembers settings per checkpoint. Picking a model writes its profile into Image Sampling Settings; prompts
 and LoRAs stay as they are.
 
-<img src="../images/ui/node_model.jpg" width="320" alt="Model node with its profile menu">
+<img src="../images/ui/node_model.jpg" width="320" alt="Load Image Model node with its profile menu">
 
 - **Save as…** keeps your current values as your profile for this model.
 - **Set default** chooses which profile is applied; **Delete** removes one of yours.
@@ -32,8 +32,8 @@ Shipped values per checkpoint: [MODELS.md](../MODELS.md).
 
 For a model you run with a speed LoRA some of the time. Off by default; turbo profiles are yours to make, none are shipped.
 
-1. On **Model**, switch **turbo** on and pick **turbo_lora** and **turbo_strength**.
-2. Set steps, CFG, sampler and the rest on **Sampling Settings**.
+1. On **Load Image Model**, switch **turbo** on and pick **turbo_lora** and **turbo_strength**.
+2. Set steps, CFG, sampler and the rest on **Image Sampling Settings**.
 3. Press **Save as…**. While turbo is on this saves a turbo profile, LoRA and strength included; your normal profiles stay as they are.
 
 - Switching **turbo** brings the matching profile: the turbo one with its LoRA, or your normal one. Without a saved normal
@@ -42,20 +42,20 @@ For a model you run with a speed LoRA some of the time. Off by default; turbo pr
 - The LoRA goes on before the LoRA Stack, and on **second_model** too. Do not also switch it on in the stack, or it counts twice.
 - With turbo off the LoRA is not loaded. Switching turbo loads the model again.
 
-Workflows saved before turbo open with it off. `tools/fit_model_node.py BACKUP_DIR FILE...` moves the nodes below the taller Model node down
+Workflows saved before turbo open with it off. `tools/fit_model_node.py BACKUP_DIR FILE...` moves the nodes below the taller Load Image Model node down
 (in the GitHub repository, not in the registry package).
 
-## Format
+## Picture size
 
-Pick a named size at the bottom of **Format**, or set aspect and megapixels. `closest to input` follows your reference
+Pick a named size at the bottom of **Image & Video Size**, or set aspect and megapixels. `closest to input` follows your reference
 picture.
 
 ## Saved works and presets
 
 | Thing | Keeps | Where |
 | --- | --- | --- |
-| **Presets** node | your works: prompt, pictures and settings; **New** clears prompt and pictures, keeps settings | each image and video workflow |
-| Edit preset | job, LoRA, strengths, masks | Krea Edit Prepare |
+| **Saved Prompts & Settings** node | your works: prompt, pictures or song, and settings; **New** clears prompt, pictures and song, keeps settings | each image and song workflow |
+| Edit preset | job, LoRA, strengths, masks | Krea Edit Settings |
 | Scene | a whole video project | Director top bar |
 | Versions | your workflow, one per finished run | sidebar |
 

@@ -97,7 +97,7 @@
           "links": []
         }
       ],
-      "title": "Model",
+      "title": "Load Image Model",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
         "samuraiforge_role": "model",
@@ -240,7 +240,7 @@
           "links": []
         }
       ],
-      "title": "Loras",
+      "title": "LoRA Stack",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_LORA_STACK",
         "samuraiforge_role": "loras",
@@ -380,7 +380,7 @@
           "links": []
         }
       ],
-      "title": "Format",
+      "title": "Image & Video Size",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
         "samuraiforge_role": "format",
@@ -549,7 +549,7 @@
           "links": []
         }
       ],
-      "title": "Prompt",
+      "title": "Image Prompt",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
         "samuraiforge_role": "prompt",
@@ -812,7 +812,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Writer",
+      "title": "Image Prompt Writer",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
         "samuraiforge_role": "prompt_writer",
@@ -944,7 +944,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Review",
+      "title": "Final Prompt Report",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
         "samuraiforge_role": "prompt_review",
@@ -1060,7 +1060,7 @@
           "links": []
         }
       ],
-      "title": "Encode",
+      "title": "Encode Image Prompt",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
         "samuraiforge_role": "encode",
@@ -1245,7 +1245,7 @@
           ]
         }
       ],
-      "title": "Sampling Settings",
+      "title": "Image Sampling Settings",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
         "samuraiforge_role": "sampling_first",
@@ -1385,7 +1385,7 @@
           "links": []
         }
       ],
-      "title": "Sample",
+      "title": "Generate Image",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
         "samuraiforge_role": "sample_first",
@@ -1446,7 +1446,7 @@
           "links": []
         }
       ],
-      "title": "Decode",
+      "title": "Decode Image",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
         "samuraiforge_role": "decode",
@@ -1583,7 +1583,7 @@
           ]
         }
       ],
-      "title": "Presets",
+      "title": "Saved Prompts & Settings",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PRESETS",
         "samuraiforge_role": "presets",
@@ -1640,7 +1640,7 @@
           "links": []
         }
       ],
-      "title": "Run Inspect",
+      "title": "Run Report & Versions",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
         "samuraiforge_role": "run_inspect",
@@ -1671,10 +1671,10 @@
       ],
       "size": [
         900,
-        943
+        955
       ],
       "widgets_values": [
-        "# MiniMax H3 Image: the same character in new pictures\n1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. More pictures of the same character help: front, side, full body.\n2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.\n3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.\n4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.\n\nExample: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.\n\nStart at 4 MP. Faces get less exact far above 9 MP.\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |\n| The style changed | set **look**, and use a checkpoint made for that style |\n\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Format**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+        "# MiniMax H3 Image: the same character in new pictures\n1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. More pictures of the same character help: front, side, full body.\n2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.\n3. In **Image Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.\n4. Pick the shape on **Image & Video Size** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.\n\nExample: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.\n\nStart at 4 MP. Faces get less exact far above 9 MP.\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |\n| The style changed | set **look**, and use a checkpoint made for that style |\n\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Image & Video Size**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
       ]
     },
     {
@@ -1707,7 +1707,7 @@
           ]
         }
       ],
-      "title": "Preview",
+      "title": "Result Preview",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PREVIEW"
       },
@@ -1745,7 +1745,7 @@
           ]
         }
       ],
-      "title": "Same Character · Image",
+      "title": "Same Character",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_IMAGE_CHARACTER"
       },

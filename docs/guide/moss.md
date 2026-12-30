@@ -25,18 +25,18 @@ Detailed pictures that follow long prompts closely, and in-place edits.
 | Sampler / scheduler | `er_sde` / `simple` | `euler` / `sgm_uniform` |
 | Size | 2 MP | 1 MP |
 
-Picking a model on **Model** sets its sampler values for you. MOSS does best in one run straight at full size, so the
+Picking a model on **Load Image Model** sets its sampler values for you. MOSS does best in one run straight at full size, so the
 template has no second stage. For Hassaku, start the prompt with `masterpiece`.
 
 **Turbo:** put [moss_sft_4step_chk60000_rank_64_lora_comfyui](https://civitai.com/models/3006599?modelVersionId=3501275) (SNOFS) or
 [MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) (Hassaku) in `loras` and switch
-**turbo** on **Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler.
+**turbo** on **Load Image Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler.
 
 ## Edit (`V2_moss_edit`)
 
 1. Put the picture on **Image References**.
 2. Say what changes in plain words, such as *change her skirt to yellow*, and run. The writer makes the full instruction.
-   The edit LoRA has its own row on **Model**, apart from the LoRA list. On `auto` it is always on and downloads by itself
+   The edit LoRA has its own row on **Load Image Model**, apart from the LoRA list. On `auto` it is always on and downloads by itself
    the first time, or press **Download** there.
 3. To take something from another picture, add it after the first one and name it: *put the jacket from image 2 on her*.
    Picture 1 is always the one being edited; later pictures keep their own shape.
@@ -51,5 +51,5 @@ idea for the writer. Turbo downloads by itself. Without it, use 30 steps, CFG 5 
 
 ## The same character again (`V2_moss_character`)
 
-Put the avatar on **Same Character**, write the new picture in **Prompt**, run. It reads up to 4 pictures of the same character.
+Put the avatar on **Same Character**, write the new picture in **Image Prompt**, run. It reads up to 4 pictures of the same character.
 [How to keep a character, and which model to pick](characters.md)

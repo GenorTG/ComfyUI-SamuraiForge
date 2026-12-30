@@ -82,7 +82,7 @@ export function seedRows(nodes) {
 }
 
 // which of the seeds a run reports belongs to which node
-const STAGES = [["LoRA stack", /LORA_STACK$/], ["Prompt writer", /PROMPT_WRITER$/], ["Sampling", /SAMPLING_SETTINGS$/]];
+const STAGES = [["LoRA stack", /LORA_STACK$/], ["Prompt writer", /PROMPT_WRITER$/], ["Sampling", /SAMPLING_SETTINGS$/], ["Song", /MUSIC_.+_DIRECTOR$/]];
 
 function seedPanel(node) {
   const box = element("div");
@@ -512,7 +512,7 @@ const SIZES = {
   SAMURAI_V2_H3_PREVIEW_SAVE: [440, 430],
 };
 
-// with the size taken from the pipe's Format node, the node's own size settings only confuse: show them when that is turned off
+// with the size taken from the pipe's Image & Image & Video Size node, the node's own size settings only confuse: show them when that is turned off
 // moss_edit_format only means something for MOSS Image: follow the pipe to the model and hide it otherwise
 function upstreamFamily(node) {
   const seen = new Set();

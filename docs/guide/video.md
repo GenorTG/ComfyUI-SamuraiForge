@@ -103,4 +103,4 @@ Pick the video and what to do. The matching LoRA downloads by itself. **Trim…*
 
 ![The video workflow](../images/ui/wf_h3_video.jpg)
 
-After the Director: first pass preview, optional cleanup, RIFE (24 → 48 fps) and **Preview / Save**.
+After the Director: first pass preview, optional cleanup, RIFE (24 → 48 fps) and **Save Video**.

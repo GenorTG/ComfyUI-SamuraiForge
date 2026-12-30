@@ -137,7 +137,7 @@ Every tag is an English word, for a song in any language; the language itself is
 The kinds of tag the model was taught on, in this order, the most used first:
 1. the genre, one: pop, rock, metal, rap, hip-hop, r&b, electronic, dance, house, folk, country, jazz, soul, ballad
 2. the timbre, one: soft, warm, clear, bright, deep, raspy, powerful, breathy
-3. the voice: male or female
+3. the voice: exactly the word male or female, never man, woman, boy or young man; how the singer sounds is the timbre tag
 4. the mood, one or two: energetic, aggressive, dark, happy, sad, romantic, calm, hopeful, confident
 5. the instruments, one or two, by their plain names: piano, drums, electric guitar, acoustic guitar, synthesizer, drum machine, bass, strings
 6. the scene, one, which also carries the speed: workout, driving, party or club for a fast song; cafe, study, night or meditation for a slow one
@@ -175,7 +175,7 @@ def missing(song):
 def _picked(file, pick, what):
     name = on_disk(file) if pick in ("", AUTO, None) else pick
     if not name:
-        raise ValueError(f"The {what} {file.name} ({file.gigabytes:g} GB) is not on this machine. Press Download on the Music Model node, or get it from huggingface.co/{file.repo}.")
+        raise ValueError(f"The {what} {file.name} ({file.gigabytes:g} GB) is not on this machine. Press Download on the Load Song Model node, or get it from huggingface.co/{file.repo}.")
     return folder_paths.get_full_path_or_raise(file.folder, name), name
 
 
@@ -253,7 +253,7 @@ def _writer_inputs():
 class MusicModel(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("MUSIC", "MODEL", "Song Model", inputs=[
+        return nodes_schema("MUSIC", "MODEL", "Load Song Model", inputs=[
             io.Combo.Input("song_model", options=list(_BY_LABEL), default="ACE Music Flash",
                            tooltip="Which model makes the song. The director behind it has to be the one of the same name."),
             io.Combo.Input("model_file", options=_musical("diffusion_models", "checkpoints"), default=AUTO, tooltip="auto finds the file of the song model by its name."),
@@ -293,12 +293,12 @@ class MusicModel(io.ComfyNode):
 _SHEETS = OrderedDict()  # the last written sheets, so a new take of a song does not write it again
 
 
-def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creativity, thinking, checks):
+def written_sheet(pipe, song, request, fixed, instrumental, seed, creativity, thinking, checks):
     """The sheet with every open part written, and what the writer did."""
     config = prompting.writer_from_pipe(pipe)
     if not config:
-        raise ValueError("No writer model is picked on the Song Model node. Pick one, or switch the director's writer off.")
-    key = json.dumps([song.key, request, fixed, singer, instrumental, seed, creativity, thinking, checks, {name: value for name, value in config.items() if isinstance(value, (str, int, float))}], sort_keys=True, default=str)
+        raise ValueError("No writer model is picked on the Load Song Model node. Pick one, or switch the director's writer off.")
+    key = json.dumps([song.key, request, fixed, instrumental, seed, creativity, thinking, checks, {name: value for name, value in config.items() if isinstance(value, (str, int, float))}], sort_keys=True, default=str)
     if key in _SHEETS:
         _SHEETS.move_to_end(key)
         return _SHEETS[key]
@@ -316,7 +316,7 @@ def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creati
         return '{"facts": [], "faults": []}'
 
     try:
-        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, singer, song.brief, song.limits, instrumental, song.hints)
+        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, song.brief, song.limits, instrumental, song.hints)
     finally:
         encoder.release()
     _SHEETS[key] = found
@@ -365,12 +365,12 @@ class SongDirector(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         song = SONGS[cls.SONG]
-        return nodes_schema("MUSIC", f"{cls.SONG.upper()}_DIRECTOR", f"{song.label} Director", description=cls.TITLE, inputs=[
+        return nodes_schema("MUSIC", f"{cls.SONG.upper()}_DIRECTOR", f"{song.label} Song Director", description=cls.TITLE, inputs=[
             Pipe.Input("pipe"),
             io.String.Input("idea", default="", multiline=True, tooltip="What the song is about, who sings it, how it sounds, how fast, in which language. Everything you leave on auto below is written from this."),
             io.String.Input("style", default="", multiline=True, tooltip=f"How the song sounds: genre, instruments, voice, production. Empty: written from the idea. {song.label} reads up to {song.limits['style']} characters."),
             io.String.Input("lyrics", default="", multiline=True, tooltip="The words, with section tags such as [Verse 1] and [Chorus]. Empty: written from the idea."),
-            io.String.Input("singer", default="", tooltip="The voice, such as: raspy older man, or two girls in harmony. Empty: taken from the idea."),
+            io.String.Input("singer", default="", multiline=True, tooltip="Who sings and how, such as: raspy older man, or two women in harmony. Empty: written from the idea."),
             io.Combo.Input("vocals", options=[AUTO, "sung", "instrumental"], default=AUTO),
             io.Combo.Input("language", options=ENGLISH_FIRST, default=AUTO, tooltip="The language that is sung. auto takes it from the idea."),
             io.Int.Input("bpm", default=0, min=0, max=300, tooltip="Beats per minute. 0 is auto."),
@@ -378,7 +378,7 @@ class SongDirector(io.ComfyNode):
             io.Combo.Input("meter", options=[AUTO, *song_writer.METERS], default=AUTO),
             io.Int.Input("seconds", default=0, min=0, max=song.limits["seconds"], tooltip="Length of the song. 0 is auto."),
             io.Int.Input("seed", default=1, min=0, max=2**32 - 1, control_after_generate=True, tooltip="Another seed is another take of the same song."),
-            io.Boolean.Input("writer", default=True, tooltip="On: what you left open is written by the prompt helper picked on the Song Model node. Off: only what you typed is used."),
+            io.Boolean.Input("writer", default=True, tooltip="On: what you left open is written by the prompt helper picked on the Load Song Model node. Off: only what you typed is used."),
             io.Int.Input("writer_seed", default=1, min=0, max=2**32 - 1, tooltip="Another number writes another song from the same idea."),
             io.Combo.Input("creativity", options=["low", "normal", "high"], default="low", tooltip="low keeps grammar and rhymes clean, above all in other languages than English. writer_seed gives another song at any setting."),
             io.Boolean.Input("thinking", default=True, tooltip="Lets the writer think briefly before each step."),
@@ -398,24 +398,26 @@ class SongDirector(io.ComfyNode):
         song = SONGS[cls.SONG]
         ensure_pipe(pipe)
         if pipe["family"] != song.key:
-            raise ValueError(f"This is the {song.label} Director. Pick {song.label} on the Song Model node, or use the director of the model picked there.")
+            raise ValueError(f"This is the {song.label} Song Director. Pick {song.label} on the Load Song Model node, or use the director of the model picked there.")
         instrumental = None if vocals == AUTO else vocals == "instrumental"
         fixed = {name: value for name, value in {
             "language": "" if language == AUTO else language.rsplit("(", 1)[-1].rstrip(")"), "bpm": bpm, "key": "" if key == AUTO else key, "meter": "" if meter == AUTO else meter,
-            "style": style.strip(), "lyrics": lyrics.strip(), "seconds": seconds}.items() if value}
+            "singer": singer.strip(), "style": style.strip(), "lyrics": lyrics.strip(), "seconds": seconds}.items() if value}
         idea = idea.strip()
         if not (idea or fixed.get("style") or fixed.get("lyrics")):
             raise ValueError("Write an idea for the song, or its style or lyrics.")
-        steps_taken, open_fields = [], [name for name in song_writer.FIELDS if name not in fixed]
-        if writer and open_fields != ["title"]:
+        steps_taken, open_fields = [], [name for name in song_writer.FIELDS if name not in fixed and not (name == "singer" and instrumental)]
+        if writer and set(open_fields) - {"title", "singer"}:
             request = idea or ("A song for the finished lyrics." if fixed.get("lyrics") else "A song in the finished style.")
-            sheet, steps_taken = written_sheet(pipe, song, request, fixed, singer.strip(), instrumental, int(writer_seed) % (2**32 - 1) or 1, creativity, thinking, checks)
+            sheet, steps_taken = written_sheet(pipe, song, request, fixed, instrumental, int(writer_seed) % (2**32 - 1) or 1, creativity, thinking, checks)
         else:
             open_fields = []
             if not fixed.get("style"):
                 raise ValueError("The writer is off, so the style has to be typed.")
-            sheet = {**fixed, "style": ", ".join(filter(None, (fixed["style"], singer.strip())))}
-        sheet = {"title": "", "lyrics": "", **sheet}
+            sheet = fixed
+        sheet = {"title": "", "lyrics": "", "singer": "", **sheet}
+        if not song_writer.sung_lines(sheet["lyrics"]) and "singer" in open_fields:
+            sheet["singer"] = ""
         if not song_writer.sung_lines(sheet["lyrics"]) and vocals == "sung":
             raise ValueError("The song should be sung but has no words. Type lyrics or switch the writer on.")
         shown = {**sheet, "written": open_fields, "seed": str(seed), "writer_seed": str(writer_seed), "writing": steps_taken}
@@ -424,7 +426,9 @@ class SongDirector(io.ComfyNode):
             return io.NodeOutput(pipe, None, sheet["style"], sheet["lyrics"], ui={"song": [shown]})
         # a LoRA that was taught a word needs it in the style, as in the picture models
         words = [word.strip() for word in (pipe["artifacts"].get("lora_triggers") or "").split(",") if word.strip() and word.strip().lower() not in sheet["style"].lower()]
-        audio, extra = cls.play(pipe, {**sheet, "style": ", ".join([*words, sheet["style"]])}, int(seed), steps, cfg, sampler_name, scheduler, own)
+        # the models hear of the singer through the style alone: one you typed knows nothing of the singer field
+        voice = [sheet["singer"]] if fixed.get("style") and sheet["singer"] and sheet["singer"].lower() not in sheet["style"].lower() else []
+        audio, extra = cls.play(pipe, {**sheet, "style": ", ".join([*words, sheet["style"], *voice])}, int(seed), steps, cfg, sampler_name, scheduler, own)
         audio = unclipped(audio)
         shown.update(extra, length=round(audio["waveform"].shape[-1] / audio["sample_rate"], 1))
         pipe = evolve(pipe, "song", shown, {"audio": audio})
@@ -629,7 +633,7 @@ class SaveSong(io.ComfyNode):
         saved = ui.AudioSaveHelper.save_audio(audio, prefix, io.FolderType.output, cls, kind, quality or "128k")
         if save_sheet and song.get("style") and not comfy_args.disable_metadata:
             path = Path(folder_paths.get_output_directory()) / saved[0]["subfolder"] / saved[0]["filename"]
-            notes = ", ".join(f"{name}: {song[name]}" for name in ("language", "bpm", "key", "meter", "seed", "writer_seed") if song.get(name))
+            notes = ", ".join(f"{name}: {song[name]}" for name in ("singer", "language", "bpm", "key", "meter", "seed", "writer_seed") if song.get(name))
             song_audio.write_tags(path, song.get("title") or "song", song["style"], song.get("lyrics", ""), notes)
         return io.NodeOutput(pipe, audio, ui={"song_files": [dict(entry) for entry in saved], "song_title": [song.get("title", "")]})
 
@@ -644,5 +648,5 @@ NODE_CLASS_MAPPINGS = {
     "SAMURAI_V2_MUSIC_YUE2_DIRECTOR": Yue2Director,
     "SAMURAI_V2_MUSIC_SAVE": SaveSong,
 }
-NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_MUSIC_MODEL": "Song Model · Music", "SAMURAI_V2_MUSIC_SAVE": "Save Song · Music",
-                              **{f"SAMURAI_V2_MUSIC_{key.upper()}_DIRECTOR": f"{song.label} Director · Music" for key, song in SONGS.items()}}
+NODE_DISPLAY_NAME_MAPPINGS = {"SAMURAI_V2_MUSIC_MODEL": "Load Song Model", "SAMURAI_V2_MUSIC_SAVE": "Save Song",
+                              **{f"SAMURAI_V2_MUSIC_{key.upper()}_DIRECTOR": f"{song.label} Song Director" for key, song in SONGS.items()}}

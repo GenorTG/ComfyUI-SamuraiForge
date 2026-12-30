@@ -44,7 +44,7 @@ DECODE_VAE = "decode vae"
 # H3 is trained on about 124 to 362 frames, which the carried ones share with the new ones
 MAX_CARRIED = 124
 DECODE_CHOICES = [DECODE_VAE, "video vae"]
-DECODE_TOOLTIP = ("decode vae: the Video Model's decode_vae_name (the video VAE when it says same); a wired vae input is not used then. "
+DECODE_TOOLTIP = ("decode vae: the Load Video Model's decode_vae_name (the video VAE when it says same); a wired vae input is not used then. "
                   "video vae: the main video VAE, or the one wired into vae.")
 
 
@@ -66,7 +66,7 @@ def grown(kind, name):
 class H3Model(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("MODEL", "Video Model", [
+        return schema("MODEL", "Load Video Model", [
             io.Combo.Input("model_name", options=loader._tagged(loader.MODEL_SOURCES) or ["(no models found)"]),
             io.Combo.Input("clip_name", options=loader._tagged(loader.CLIP_SOURCES) or ["(no models found)"]),
             io.Combo.Input("vae_name", options=loader._vae_names() or ["(no models found)"]),
@@ -144,7 +144,7 @@ def format_video(pipe, sizing="custom", preset="minimax h3 1 -> 2 MP 4:3", aspec
 class H3References(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("REFERENCES", "References", [Pipe.Input("pipe", optional=True), io.Combo.Input("mode", options=MODES, default="t2v"),
+        return schema("REFERENCES", "Video Mode & References", [Pipe.Input("pipe", optional=True), io.Combo.Input("mode", options=MODES, default="t2v"),
             io.Combo.Input("ref_image_size", options=["match", "max"], default="match"),
             io.Combo.Input("frame_fit", options=["match first frame", "crop to workflow aspect"], default="match first frame",
                            tooltip="Match first frame sizes the video from the frame, so nothing is stretched or cut. Crop keeps the format size."),
@@ -358,13 +358,13 @@ def encode(pipe, seconds=0.0):
 class H3Encode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("ENCODE", "Encode", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
+        return schema("ENCODE", "Encode Video Prompt", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
             io.String.Input("text", optional=True, force_input=True, tooltip="Prompt text when no prompt stage is chained."),
             io.Int.Input("clip_skip", default=-1, min=-24, max=-1, step=1,
                          tooltip="Encoder layer stop: -1 uses the last layer, -2 skips one, -3 two. Older anime checkpoints are trained with -2."),
             io.Clip.Input("clip", optional=True), io.Vae.Input("vae", optional=True), io.Latent.Input("latent", optional=True),
             io.Float.Input("seconds", default=0.0, min=0.0, max=3600, step=0.1, optional=True,
-                           tooltip="Clip length in seconds when the Format node carries no length (image-style Format). 0 uses the format's own length; the Director sets each part's length itself.")], [Pipe.Output("pipe"),
+                           tooltip="Clip length in seconds when the Image & Video Size node carries no length (sized as an image). 0 uses the format's own length; the Director sets each part's length itself.")], [Pipe.Output("pipe"),
             io.Conditioning.Output("positive"), io.Conditioning.Output("negative"), io.Latent.Output("latent")])
 
     @classmethod
@@ -491,7 +491,7 @@ def preview_callback(model, steps, x0_output=None, size=768, quality=80, fps=10,
 
 
 def sparse(pipe, model, first):
-    """The model a pass samples with: Sol where Experimental Speedup asks for it on this pass."""
+    """The model a pass samples with: Sol where Video Speedups (Experimental) asks for it on this pass."""
     speedup = pipe["settings"].get("speedup", {})
     sol = speedup.get("sol_attention") and speedup.get("sol_when") in ("both passes", "first pass only" if first else "second pass only")
     return sol_model(model, speedup) if sol else model
@@ -617,7 +617,7 @@ class H3SamplingSettings(io.ComfyNode):
             io.Combo.Input("refine_sampler", options=[SAME, *comfy.samplers.KSampler.SAMPLERS], default=SAME),
             io.Combo.Input("refine_scheduler", options=list(dict.fromkeys([SAME, "linear from start", *comfy.samplers.KSampler.SCHEDULERS, "beta57"])), default=SAME),
             io.Float.Input("start_sigma", default=0.9035, min=0.001, max=1.0, step=0.01, tooltip="The noise level the second pass starts from. Not a denoise share: at video shift 12, denoise 0.4 is sigma 0.89, and sigma 0.4 is only the last 5% of the schedule. 0.9035 is the usual start.")]
-        return schema("SAMPLING_SETTINGS", "Sampling Settings", inputs)
+        return schema("SAMPLING_SETTINGS", "Video Sampling Settings", inputs)
 
     @classmethod
     def execute(cls, pipe=None, seed=0, steps=8, cfg=1.0, sampler_name="euler", scheduler="beta57",
@@ -644,10 +644,10 @@ def refine_sample(pipe, **settings):
 class H3Sample(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SAMPLE", "Sample First Pass", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
+        return schema("SAMPLE", "Generate Video First Pass", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
             io.Conditioning.Input("positive", optional=True), io.Conditioning.Input("negative", optional=True),
             io.Latent.Input("latent", optional=True),
-            io.Boolean.Input("pipe_settings", default=True, tooltip="On: use the Sampling Settings node when one is chained. Off: use the widgets here."),
+            io.Boolean.Input("pipe_settings", default=True, tooltip="On: use the Video Sampling Settings node when one is chained. Off: use the widgets here."),
             io.Int.Input("seed", optional=True, force_input=True,
                          tooltip="Connected seed for this call. Unconnected takes the seed from Sampling Settings."),
             io.Int.Input("steps", default=8, min=1, max=10000),
@@ -672,7 +672,7 @@ class H3Sample(io.ComfyNode):
 class H3Refine(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("REFINE", "Refine", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
+        return schema("REFINE", "Video Second Pass", [Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
             io.Latent.Input("latent", optional=True), io.Boolean.Input("enabled", default=True)],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
@@ -688,7 +688,7 @@ class H3Refine(io.ComfyNode):
 class H3UpscaleSettings(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("UPSCALE_SETTINGS", "Upscale Settings", [Pipe.Input("pipe", optional=True),
+        return schema("UPSCALE_SETTINGS", "Video Upscale Settings", [Pipe.Input("pipe", optional=True),
             io.Combo.Input("upscale_model", options=folder_paths.get_filename_list("latent_upscale_models") or ["(no models found)"], default=find_h3_model()),
             io.Boolean.Input("enabled", default=False, tooltip="On: upscale the first pass, then refine it with the refine settings from Sampling Settings."),
             io.Combo.Input("mode", options=["megapixels", "percent simplified", "percent per side", "format preset"], default="megapixels",
@@ -708,7 +708,7 @@ class H3UpscaleSettings(io.ComfyNode):
 class H3LatentUpscale(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("LATENT_UPSCALE", "Latent Upscale", [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
+        return schema("LATENT_UPSCALE", "Upscale Before Video Second Pass", [Pipe.Input("pipe", optional=True), io.Latent.Input("latent", optional=True),
             io.Boolean.Input("enabled", default=True)],
             [Pipe.Output("pipe"), io.Latent.Output("latent")])
 
@@ -811,7 +811,7 @@ def decode(pipe, tile_size=256, frames_per_pass=0, output_device="auto", audio_n
 class H3Decode(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("DECODE", "Decode", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
+        return schema("DECODE", "Decode Video & Sound", [Pipe.Input("pipe", optional=True), io.Vae.Input("vae", optional=True),
             io.Latent.Input("latent", optional=True), io.Int.Input("tile_size", default=256, min=0, max=4096, step=16),
             io.Int.Input("frames_per_pass", default=0, min=0, max=4096),
             io.Combo.Input("output_device", options=["auto", "gpu", "cpu"], default="auto"),
@@ -968,9 +968,9 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
     left, la = require(previous, "images", "audio")
     right, ra = require(current, "images", "audio")
     if previous["settings"]["format"]["fps"] != current["settings"]["format"]["fps"]:
-        raise ValueError("Join requires matching frame rates; use Frame Interpolate first.")
+        raise ValueError("Join Video Clips requires matching frame rates; use Frame Interpolation first.")
     if left.shape[1:] != right.shape[1:]:
-        raise ValueError("Join requires matching decoded dimensions.")
+        raise ValueError("Join Video Clips requires matching decoded dimensions.")
     n = min(max(0, overlap_frames), left.shape[0], right.shape[0])
     kept = left.shape[0] - n
     total = kept + right.shape[0]
@@ -1011,7 +1011,7 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
             channels = max(lw.shape[1], rw.shape[1])
             lw, rw = (wave.expand(-1, channels, -1) if wave.shape[1] == 1 else wave for wave in (lw, rw))
         if rw.shape[:2] != lw.shape[:2]:
-            raise ValueError(f"Join requires matching audio batch and channel counts, got {tuple(lw.shape[:2])} and {tuple(rw.shape[:2])}.")
+            raise ValueError(f"Join Video Clips requires matching audio batch and channel counts, got {tuple(lw.shape[:2])} and {tuple(rw.shape[:2])}.")
 
         # Align both audio tracks to their video clocks before splicing.
         def fit(wave, length):
@@ -1034,7 +1034,7 @@ def join(previous, current, overlap_frames=0, transition="crossfade", level=True
 class H3SourceClip(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("SOURCE_CLIP", "Source Clip", [Pipe.Input("pipe", optional=True)],
+        return schema("SOURCE_CLIP", "Source Video Clip", [Pipe.Input("pipe", optional=True)],
             [Pipe.Output("pipe"), io.Image.Output("images"), io.Audio.Output("audio")])
 
     @classmethod
@@ -1056,7 +1056,7 @@ class H3SourceClip(io.ComfyNode):
 class H3Join(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("JOIN", "Join", [Pipe.Input("pipe", optional=True), Pipe.Input("previous", optional=True),
+        return schema("JOIN", "Join Video Clips", [Pipe.Input("pipe", optional=True), Pipe.Input("previous", optional=True),
             io.Image.Input("images", optional=True), io.Audio.Input("audio", optional=True),
             io.Boolean.Input("use_source", default=False),
             io.Int.Input("overlap_frames", default=0, min=0, max=36000),
@@ -1151,7 +1151,7 @@ def shrunk(images, mode, megapixels, sharpen, method="auto", upscaler=None):
 class H3PreviewSave(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("PREVIEW_SAVE", "Preview / Save", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
+        return schema("PREVIEW_SAVE", "Save Video", [Pipe.Input("pipe", optional=True), io.Image.Input("images", optional=True),
             io.Audio.Input("audio", optional=True), io.Boolean.Input("save", default=False, label_on="save file", label_off="preview only",
                                                                  tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
             io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%",
@@ -1186,7 +1186,7 @@ class H3PreviewSave(io.ComfyNode):
             io.Float.Input("downscaled_sharpen", default=0.25, min=0.0, max=1.0, step=0.05, optional=True,
                            tooltip="Light unsharp mask on the smaller copy; 0 is off."),
             io.Boolean.Input("save_downscaled", default=True, optional=True, label_on="save file", label_off="preview only", display_name="save downscaled copy",
-                             tooltip="Off: the smaller copy is only shown in the Preview node and goes to ComfyUI's temp folder. It is also not saved when save is off."),
+                             tooltip="Off: the smaller copy is only shown in the Result Preview node and goes to ComfyUI's temp folder. It is also not saved when save is off."),
             io.Combo.Input("downscale_method", options=DOWNSCALE_METHODS, default="auto", optional=True, display_name="downscale method",
                            tooltip="How the copy is made smaller. Auto: area for half per side, bicubic for megapixels. Area averages pixels; nearest-exact keeps them hard. "
                                    "Upscale model draws the frames larger with the model below first, then averages them down: slower, often more detail."),
@@ -1249,7 +1249,7 @@ class H3PreviewSave(io.ComfyNode):
         video = InputImpl.VideoFromFile(path)
         views = {"final": dict(item, kind="video")}
         shown_type = io.FolderType.output if save else io.FolderType.temp
-        # a downscaled copy is the run's result and the Preview node opens on it; the full video stays a view to compare
+        # a downscaled copy is the run's result and the Result Preview node opens on it; the full video stays a view to compare
         if downscaled_copy != "off":
             upscaler = nodes_upscale_model.UpscaleModelLoader.execute(downscale_model).args[0] if downscale_method == "upscale model" else None
             target = "half per side" if downscaled_copy == "half per side" else f"{downscaled_megapixels} MP"
@@ -1295,7 +1295,7 @@ class H3PreviewSave(io.ComfyNode):
 class H3FirstPassPreview(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return schema("FIRST_PASS_PREVIEW", "First Pass Preview", [Pipe.Input("pipe", optional=True),
+        return schema("FIRST_PASS_PREVIEW", "Video First Pass Preview", [Pipe.Input("pipe", optional=True),
             io.Boolean.Input("enabled", default=True), io.Boolean.Input("save", default=True, label_on="save file", label_off="preview only", tooltip="Off: preview only. The file goes to ComfyUI's temp folder, which is emptied when ComfyUI starts, and nothing is saved to output."),
             io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%mode%_%seed%_first_pass"),
             io.Combo.Input("decode_with", options=DECODE_CHOICES, default=DECODE_VAE, optional=True, tooltip=DECODE_TOOLTIP)], output=True)
@@ -1325,7 +1325,7 @@ class H3FirstPassPreview(io.ComfyNode):
         codec = "h264 (nvenc)" if video_save.opens("h264_nvenc") else "h264 (cpu x264)"
         saved = H3PreviewSave.execute(preview, save=save, filename_prefix=filename_prefix, encoder_preset="custom", codec=codec, speed="fastest",
                                       quality=20, bit_depth="8", audio_bitrate_kbps=192, show_preview=False)
-        # shown in the Preview node only: the job's asset in ComfyUI's queue is the final video
+        # shown in the Result Preview node only: the job's asset in ComfyUI's queue is the final video
         views = {**pipe["artifacts"].get("views", {}), "first pass": saved.args[0]["artifacts"]["views"]["final"]}
         return io.NodeOutput(evolve(pipe, artifacts={"views": views}))
 

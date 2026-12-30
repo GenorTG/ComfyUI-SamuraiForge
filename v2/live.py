@@ -51,7 +51,7 @@ PREVIEW_NODE = "SAMURAI_V2_PREVIEW"
 
 
 def step_callback(model, total, prompt):
-    """ComfyUI's preview under the sampler, or only its progress bar when the workflow has a Preview node to show the sampling."""
+    """ComfyUI's preview under the sampler, or only its progress bar when the workflow has a Result Preview node to show the sampling."""
     if any(node.get("class_type") == PREVIEW_NODE for node in (prompt or {}).values()):
         bar = comfy.utils.ProgressBar(total)
         return lambda step, x0, x, steps: bar.update_absolute(step + 1, steps)

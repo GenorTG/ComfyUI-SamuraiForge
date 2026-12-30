@@ -34,7 +34,7 @@
 | Out of memory | Lower megapixels, switch the second stage off, **Free VRAM+RAM**, raise feed-forward chunks |
 | MiniMax pictures are smeary after refine | Use 3 steps at 0.50 or 2 at 0.333 |
 | Small text and faces soft on MiniMax | Its VAE works on 16-pixel cells; render larger |
-| Eros Max v1.0 video flickers | Its maker advises 10% sparse attention (Performance node, `sparse_attention` on, `keep_percent` 10) |
+| Eros Max v1.0 video flickers | Its maker advises 10% sparse attention (Speed & Memory Settings node, `sparse_attention` on, `keep_percent` 10) |
 | A negative prompt does nothing | At CFG 1 it cannot; send it to the writer |
 | MOSS shows no sampling preview | Update to 4.4.1 or later |
 | MOSS edit changes nothing (LoRA file named `…rank_64…`) | Update to 4.4.2 or later |

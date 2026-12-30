@@ -99,7 +99,7 @@ function attachReferences(node, row) {
     const items = (() => {
       try { return JSON.parse(widget(refs, "items")?.value || "[]"); } catch { return []; }
     })();
-    // positions in the list as the References node keeps it, so an edit lands on the picture it was typed for
+    // positions in the list as the Image References node keeps it, so an edit lands on the picture it was typed for
     const images = items.filter((item) => item?.kind).map((item, at) => Object.assign({}, item, { at }))
       .filter((item) => item.kind === "image" && item.enabled !== false && String(item.slot || "") !== "none");
     const family = widget(upstreamModel(node), "family")?.value || "";
@@ -170,8 +170,8 @@ function attachPrompt(node) {
   node.samuraiforgeEditPanel = true;
   const row = element("div", {}, "display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:2px 0");
   const label = element("span", { textContent: "Edit" }, "font-size:12px;opacity:.7;flex:0 0 auto");
-  // the job is stored on the Model node, which runs first; this menu is only its handle where you write the prompt
-  const mode = element("select", { title: "What this edit does (kept on the Model node). The output frame is set on Format: 'closest to input' fits picture A." }, FIELD);
+  // the job is stored on the Load Image Model node, which runs first; this menu is only its handle where you write the prompt
+  const mode = element("select", { title: "What this edit does (kept on the Load Image Model node). The output frame is set on Image & Video Size: 'closest to input' fits picture A." }, FIELD);
   row.append(label, mode);
   column.prepend(row);
 

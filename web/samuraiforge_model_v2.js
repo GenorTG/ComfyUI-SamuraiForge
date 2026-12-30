@@ -278,7 +278,7 @@ function reorder(node, rowWidget, afterWidget) {
   node.widgets.splice(node.widgets.indexOf(afterWidget) + 1, 0, rowWidget);
 }
 
-/** The edit LoRA of a MOSS edit has its own row on the Model node: which one runs, and whether it is on this machine. */
+/** The edit LoRA of a MOSS edit has its own row on the Load Image Model node: which one runs, and whether it is on this machine. */
 function editRow(node) {
   const picked = widget(node, "edit_lora");
   if (!picked) return null;

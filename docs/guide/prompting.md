@@ -1,6 +1,6 @@
 # Raw prompt, idea or Idea Advanced
 
-The **Prompt** node has three ways to say what you want.
+The **Image Prompt** node has three ways to say what you want.
 
 <img src="../images/ui/node_prompt.jpg" width="340" alt="The Prompt node">
 
@@ -10,7 +10,7 @@ The **Prompt** node has three ways to say what you want.
 | **Idea for writer** | a writer model turns a short idea into a full prompt in the model's own style | you have a subject and want the details filled in |
 | **Idea Advanced** | you add subjects, actions, camera, lighting and spoken lines as separate items; the writer combines them | several people or things must not get mixed up |
 
-**Prompt Inspect** always shows exactly what was encoded, so you can learn from the writer and tweak.
+**Final Prompt Report** always shows exactly what was encoded, so you can learn from the writer and tweak.
 
 ## The same words, both ways
 

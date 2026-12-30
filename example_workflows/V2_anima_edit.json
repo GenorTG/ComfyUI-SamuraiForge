@@ -100,7 +100,7 @@
           "links": []
         }
       ],
-      "title": "Model",
+      "title": "Load Image Model",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -252,7 +252,7 @@
           "links": []
         }
       ],
-      "title": "Loras",
+      "title": "LoRA Stack",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -396,7 +396,7 @@
           "links": []
         }
       ],
-      "title": "Format",
+      "title": "Image & Video Size",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -570,7 +570,7 @@
           "links": []
         }
       ],
-      "title": "Prompt",
+      "title": "Image Prompt",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -836,7 +836,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Writer",
+      "title": "Image Prompt Writer",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -974,7 +974,7 @@
           "links": []
         }
       ],
-      "title": "Prompt Review",
+      "title": "Final Prompt Report",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1093,7 +1093,7 @@
           "links": []
         }
       ],
-      "title": "Encode",
+      "title": "Encode Image Prompt",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1281,7 +1281,7 @@
           ]
         }
       ],
-      "title": "Sampling Settings",
+      "title": "Image Sampling Settings",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1425,7 +1425,7 @@
           "links": []
         }
       ],
-      "title": "Sample",
+      "title": "Generate Image",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1489,7 +1489,7 @@
           "links": []
         }
       ],
-      "title": "Decode",
+      "title": "Decode Image",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1632,7 +1632,7 @@
           ]
         }
       ],
-      "title": "Presets",
+      "title": "Saved Prompts & Settings",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1692,7 +1692,7 @@
           "links": []
         }
       ],
-      "title": "Run Inspect",
+      "title": "Run Report & Versions",
       "properties": {
         "cnr_id": "ComfyUI-Samurai Forge",
         "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
@@ -1714,7 +1714,7 @@
       ],
       "size": [
         900,
-        818
+        830
       ],
       "flags": {},
       "order": 1,
@@ -1727,7 +1727,7 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# Anima: edit a picture\n**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Model** (`auto`) and downloads by itself the first time.\n\n- `change her skirt to yellow`\n- `give him round glasses`\n- `put her on a rainy street at night`\n\nPicture 1 is the one being edited. Up to 2 more can lend a thing: `she wears the scarf from image 2`. This adapter draws the picture anew while it reads yours, so small things nobody named can shift a little. Anime and drawings only; for photos use Krea 2 or MOSS.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n## Settings\n40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: Anima does worse with a split low-size run and refine, so this workflow has no second stage.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+        "# Anima: edit a picture\n**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Load Image Model** (`auto`) and downloads by itself the first time.\n\n- `change her skirt to yellow`\n- `give him round glasses`\n- `put her on a rainy street at night`\n\nPicture 1 is the one being edited. Up to 2 more can lend a thing: `she wears the scarf from image 2`. This adapter draws the picture anew while it reads yours, so small things nobody named can shift a little. Anime and drawings only; for photos use Krea 2 or MOSS.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n## Settings\n40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: Anima does worse with a split low-size run and refine, so this workflow has no second stage.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
       ],
       "widgets_values_named": {
         "text": ""
@@ -1979,7 +1979,7 @@
           ]
         }
       ],
-      "title": "Preview",
+      "title": "Result Preview",
       "properties": {
         "Node name for S&R": "SAMURAI_V2_PREVIEW"
       },

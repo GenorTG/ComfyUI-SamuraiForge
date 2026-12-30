@@ -16,11 +16,11 @@ The pipe is a single line: one output feeds exactly one input, one input takes e
 `tools/` and the shipped templates use this order, and `scripts` in `docs` follow it:
 
 ```
-Model → Format → LoRA Stack → Load Image(s) → Image References
-      → Prompt Writer Reference → Prompt → Prompt Writer
-      → Prompt Inspect → Sampling Settings → Krea Edit Prepare
-      → Encode → Sample → Latent Upscale → Refine → Decode → Save
-      → Preview → Presets → Run Inspect
+Load Image Model → LoRA Stack → Load Reference Image(s) → Image References
+      → Image & Video Size → Picture for the Prompt Writer → Image Prompt → Image Prompt Writer
+      → Final Prompt Report → Image Sampling Settings → Krea Edit Settings
+      → Encode Image Prompt → Generate Image → Upscale Before Image Second Pass → Image Second Pass
+      → Decode Image → Save Image → Result Preview → Saved Prompts & Settings → Run Report & Versions
 ```
 
 Two rules make this robust:
@@ -31,8 +31,8 @@ Two rules make this robust:
   mode, and it feeds the encoder.
 
 If a workflow has the pipe wired in a different order, stages still read what they need from
-`artifacts`, but a stage that carries settings must be on the line. Krea Edit Prepare is one of them:
-Encode refuses to guess, because running without it would silently ignore the placement, boost and
+`artifacts`, but a stage that carries settings must be on the line. Krea Edit Settings is one of them:
+Encode Image Prompt refuses to guess, because running without it would silently ignore the placement, boost and
 mask values the user set. The message names the line to restore instead.
 
 ## What "invalidate" means
@@ -49,7 +49,7 @@ Prompt node is set to `raw`, the text is yours, so it is never dropped.
 |---|---|---|
 | Load Image/Video/Audio | `positive`, `negative`, `latent`, `images`, `audio`, plus `text`/`writer` when the writer produced the prompt | the encoded conditioning was made from the old picture |
 | Image References | same as above, plus the prepared `krea_*` artifacts | placement and masks change |
-| Krea Edit Prepare | `positive`, `negative`, `latent`, `images` | new references mean new conditioning |
+| Krea Edit Settings | `positive`, `negative`, `latent`, `images` | new references mean new conditioning |
 | Encoder | `images` | new latent |
 | Sampler | `images` | new samples |
 | Sampling Settings | `images` | new seed or steps |

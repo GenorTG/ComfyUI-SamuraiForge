@@ -91,7 +91,7 @@ def chunk_attention(model, groups, rows=8192, threshold=32768):
 class Performance(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PERFORMANCE", "", "Performance", inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
+        return nodes_schema("PERFORMANCE", "", "Speed & Memory Settings", inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                  io.Combo.Input("attention", options=["as loaded", "pytorch attention", "comfy kitchen attention"]),
                                  io.Int.Input("ffn_chunks", default=2, min=1, max=64, tooltip="MiniMax H3 feed-forward chunks; other families retain their implementation."),
                                  io.Boolean.Input("sparse_attention", default=False, tooltip="Video Sparse Attention from 20% of the schedule on. Only for VSA-trained MiniMax H3 checkpoints (FastH3-VSA); others lose quality. Leave Sol attention off with it."),
@@ -142,7 +142,7 @@ class Performance(io.ComfyNode):
 class PreviewSettings(io.ComfyNode):
     @classmethod
     def define_schema(cls):
-        return nodes_schema("PREVIEW", "SETTINGS", "Live Preview", description="Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_approx to watch a decoded video preview while sampling.",
+        return nodes_schema("PREVIEW", "SETTINGS", "Live Preview Settings", description="Live sampling preview override. For MiniMax H3, select taeh3 from models/vae_approx to watch a decoded video preview while sampling.",
                          inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                  io.Boolean.Input("enabled", default=False, tooltip="Patch the sampler to send live preview frames to this node."),
                                  io.Boolean.Input("override_default_preview", default=True, tooltip="Hide ComfyUI's own single-frame node preview while sampling; Samurai Forge's live preview and the progress bar stay."),
@@ -180,7 +180,7 @@ class H3Speedup(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         backends = ["as loaded", *(label for label, name in BACKENDS.items() if get_attention_function(name, None) is not None)]
-        return nodes_schema("H3", "SPEEDUP", "Experimental Speedup", description="Optional MiniMax H3 speedups, all off by default. Place it after Performance and Live Preview and before Encode, with no model wire into Encode, Sample or Refine. Compare the same seed with it bypassed.",
+        return nodes_schema("H3", "SPEEDUP", "Video Speedups (Experimental)", description="Optional MiniMax H3 speedups, all off by default. Place it after Speed & Memory Settings and Live Preview Settings and before Encode Video Prompt, with no model wire into the encode, first pass or second pass nodes. Compare the same seed with it bypassed.",
                             inputs=[Pipe.Input("pipe", optional=True), io.Model.Input("model", optional=True),
                                     io.Boolean.Input("sol_attention", default=False, tooltip="Sol-Attn block-sparse attention (ComfyUI's Model Sparse Attention, training-free). Skips low-scoring attention blocks, so the result differs from dense attention."),
                                     io.Combo.Input("sol_when", options=["both passes", "first pass only", "second pass only"], default="both passes",
@@ -190,7 +190,7 @@ class H3Speedup(io.ComfyNode):
                                     io.Float.Input("sol_end_percent", default=1.0, min=0.0, max=1.0, step=0.01),
                                     io.Int.Input("sol_extra_tokens", default=256, min=0, max=256, step=64, tooltip="Extra top-scoring tokens kept per block. 256 is closest to dense."),
                                     io.Combo.Input("attention_backend", options=backends, default="as loaded", tooltip="Dense attention implementation, also used wherever sparse attention is inactive. The int8 and Sage backends are approximations."),
-                                    io.Boolean.Input("keep_models_for_first_pass", default=False, tooltip="First Pass Preview decodes without unloading the sampling model first, so the refine pass need not load it again. Same output; may be slower or run low on VRAM with a large decode VAE."),
+                                    io.Boolean.Input("keep_models_for_first_pass", default=False, tooltip="Video First Pass Preview decodes without unloading the sampling model first, so the refine pass need not load it again. Same output; may be slower or run low on VRAM with a large decode VAE."),
                                     io.Boolean.Input("log_to_console", default=True, tooltip="Print whether each attention shape really ran sparse, and why not.")],
                             outputs=[Pipe.Output(), io.Model.Output("model")])
 
@@ -199,7 +199,7 @@ class H3Speedup(io.ComfyNode):
                 attention_backend="as loaded", keep_models_for_first_pass=False, log_to_console=True, model=None):
         pipe = evolve(ensure_pipe(pipe, family="minimax_h3", model=model), artifacts={"model": model} if model is not None else None)
         if pipe["family"] != "minimax_h3":
-            raise ValueError("Experimental Speedup is for MiniMax H3.")
+            raise ValueError("Video Speedups (Experimental) is for MiniMax H3.")
         artifacts = {"model": require(pipe, "model")}
         if attention_backend != "as loaded":
             function = get_attention_function(BACKENDS.get(attention_backend), None)
@@ -212,7 +212,7 @@ class H3Speedup(io.ComfyNode):
                 return model
             artifacts = patch_models(pipe, backend)
         if sol_attention and pipe["settings"].get("performance", {}).get("sparse_attention"):
-            raise ValueError("Turn off sparse_attention on the Performance node to use Sol attention: one sparse method at a time.")
+            raise ValueError("Turn off sparse_attention on the Speed & Memory Settings node to use Sol attention: one sparse method at a time.")
 
         settings = {"sol_attention": sol_attention, "sol_when": sol_when, "sol_tau": sol_tau, "sol_start_percent": sol_start_percent, "sol_end_percent": sol_end_percent,
                     "sol_extra_tokens": sol_extra_tokens, "attention_backend": attention_backend, "keep_models_for_first_pass": keep_models_for_first_pass,

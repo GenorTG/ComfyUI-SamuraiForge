@@ -1,4 +1,4 @@
-// Image References and Same Character: the same reference cards as the Reference Manager, pictures only.
+// Image References and Same Character: the same reference cards as the Video Reference List, pictures only.
 import { app } from "../../scripts/app.js";
 import { referenceBoard } from "./samuraiforge_refs.js";
 

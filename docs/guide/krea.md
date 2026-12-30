@@ -29,13 +29,13 @@ Fast photographic pictures, and edits of pictures you give it.
 ## Edit (`V2_krea_edit`)
 
 1. Put the picture on **Image References** (**+ Picture** or **Library**). A second picture is used by two-picture jobs.
-2. Pick the job in the **Edit** row of **Prompt**: in-place, add object, remove object, swap background, restyle,
+2. Pick the job in the **Edit** row of **Image Prompt**: in-place, add object, remove object, swap background, restyle,
    person into scene, two people, two references.
 3. Say what changes and run. The edit LoRA for the job downloads by itself.
 
 ![Krea 2 edit workflow](../images/ui/wf_krea_edit.jpg)
 
-**Edit Prepare** decides how strongly each picture is kept. Its **preset** list sets job, LoRA, strengths and masks
+**Krea Edit Settings** decides how strongly each picture is kept. Its **preset** list sets job, LoRA, strengths and masks
 together, and you can save your own.
 
 | Preset | Use it for |
@@ -51,7 +51,7 @@ idea for the writer.
 
 ## The same character again (`V2_krea_character`)
 
-Put the avatar on **Same Character**, write the new picture in **Prompt**, run. With new clothes Krea is shown the head only, so the old outfit stays out.
+Put the avatar on **Same Character**, write the new picture in **Image Prompt**, run. With new clothes Krea is shown the head only, so the old outfit stays out.
 [How to keep a character, and which model to pick](characters.md)
 
 ## Tips

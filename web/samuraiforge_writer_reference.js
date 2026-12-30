@@ -1,4 +1,4 @@
-// Writer Reference: the picture is picked like the pack's other loaders — preview, library modal, upload or paste.
+// Picture for the Prompt Writer: the picture is picked like the pack's other loaders — preview, library modal, upload or paste.
 import { app } from "../../scripts/app.js";
 import { chooseFrame, openLibrary, upload, uploadPicture, viewUrl } from "./samuraiforge_refs.js";
 import { pasteNode, readClipboard } from "./samuraiforge_paste.js";

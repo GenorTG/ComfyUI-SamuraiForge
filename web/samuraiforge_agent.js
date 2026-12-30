@@ -48,7 +48,7 @@ const board = () => {
 };
 const pictures = (node) => json(widget(node, "items")?.value || "[]", []);
 const director = () => packNodes().find((node) => node.samuraiforgeDirector)?.samuraiforgeDirector;
-/** Where the open workflow keeps its named pieces of work: the Director's scenes, or the Workflow Presets node's works. */
+/** Where the open workflow keeps its named pieces of work: the Director's scenes, or the Saved Prompts & Settings node's works. */
 const works = () => director()?.works || packNodes().find((node) => node.samuraiforgeWorks)?.samuraiforgeWorks;
 const off = (node) => node.mode === 2 || node.mode === 4;
 const WRITER_PICTURE = `${PREFIX}PROMPT_WRITER_REFERENCE`;
@@ -122,7 +122,7 @@ function setupOf() {
 function kindOf() {
   if (!packNodes().length) return "No Samurai Forge workflow is open. list_saved shows the user's workflows and the templates; open_workflow opens one and new_workflow makes one.";
   const brief = director()?.brief();
-  if (brief) return `This is the Samurai Forge video workflow (MiniMax H3 Director). ${VIDEO_MODES[brief.mode] ? `Mode: ${VIDEO_MODES[brief.mode]}.` : "No mode is picked in it yet."}${brief.mode === "t2v" ? " It has no references and needs none." : ""}`;
+  if (brief) return `This is the Samurai Forge video workflow (MiniMax Video Director). ${VIDEO_MODES[brief.mode] ? `Mode: ${VIDEO_MODES[brief.mode]}.` : "No mode is picked in it yet."}${brief.mode === "t2v" ? " It has no references and needs none." : ""}`;
   const thing = family() === "minimax_h3" ? "video" : "picture", model = family() ? ` (${family()})` : "";
   return usesReferences() ? `This is a Samurai Forge ${thing} workflow that works from references${model}.` : `This is a Samurai Forge text-to-${thing} workflow${model}: the ${thing} is made from the words alone. It has no references and needs none.`;
 }

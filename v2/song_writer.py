@@ -15,7 +15,7 @@ LANGUAGES = {"en": "English", "pl": "Polish", "af": "Afrikaans", "ar": "Arabic",
              "sr": "Serbian", "sk": "Slovak", "es": "Spanish", "sw": "Swahili", "sv": "Swedish", "tl": "Tagalog", "th": "Thai", "tr": "Turkish", "uk": "Ukrainian", "vi": "Vietnamese"}
 KEYS = [f"{root} {quality}" for quality in ("major", "minor") for root in ("C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")]
 METERS = ["4/4", "3/4", "6/8", "2/4"]
-FIELDS = ("title", "language", "bpm", "key", "meter", "style", "lyrics", "seconds")
+FIELDS = ("title", "language", "singer", "bpm", "key", "meter", "style", "lyrics", "seconds")
 BPM = (30, 300)
 
 HOW = """# Your task
@@ -67,6 +67,12 @@ SETTINGS = """# Settings
 - seconds: about 4 for each sung line (2 for rap and very fast songs), and 10 to 15 for each intro, solo and outro. A full song with two verses and three choruses takes 150 to 240."""
 
 
+SINGER = """# Singer
+Decide who sings before you write style and lyrics. The request decides; what it leaves open you pick to fit genre and story.
+- singer: woman or man first, then age, register and manner, and for more than one voice who has which part. "woman, low and smoky, half spoken in the verses" or "young man, raspy rapper; a choir of women in the chorus".
+- The music model reads only style and lyrics, so the style carries this same voice in its own form, age and manner included, and the lyrics are told from this person's side."""
+
+
 GENRES = Path(__file__).resolve().parents[1] / "presets" / "song_genres.md"
 
 
@@ -80,6 +86,7 @@ def _tool(open_fields, limits):
     shapes = {
         "title": {"type": "string", "description": "The song's name, in the language of the song."},
         "language": {"type": "string", "enum": list(LANGUAGES), "description": "The code of the language that is sung: en, pl, de. en for an instrumental."},
+        "singer": {"type": "string", "description": "Who sings and how, in 4 to 20 English words, woman or man first. Empty only for a song without singing."},
         "bpm": {"type": "integer", "description": "Beats per minute."},
         "key": {"type": "string", "enum": KEYS, "description": 'Such as "A minor".'},
         "meter": {"type": "string", "enum": METERS, "description": "The time signature."},
@@ -144,7 +151,7 @@ def rhyme_faults(sheet):
 
 def text(sheet):
     """The sheet as a person reads it."""
-    head = [f"{name}: {sheet[name]}" for name in ("title", "language", "bpm", "key", "meter", "seconds") if sheet.get(name)]
+    head = [f"{name}: {sheet[name]}" for name in ("title", "language", "singer", "bpm", "key", "meter", "seconds") if sheet.get(name)]
     return "\n".join(head) + f"\n\n# Style\n{sheet.get('style', '')}\n\n# Lyrics\n{sheet.get('lyrics', '')}"
 
 
@@ -164,6 +171,8 @@ def form_faults(sheet, open_fields, limits, instrumental):
     if "seconds" in open_fields and not 10 <= sheet["seconds"] <= limits["seconds"]:
         found.append(f"seconds {sheet['seconds']} is not between 10 and {limits['seconds']}")
     sung = sung_lines(sheet["lyrics"])
+    if "singer" in open_fields and sung and not sheet["singer"].strip():
+        found.append("the singer is empty; say who sings: woman or man, then age, register and manner")
     if "lyrics" in open_fields and sheet["lyrics"].strip():
         if not re.search(r"(?m)^\s*\[[^\]]+\]\s*$", sheet["lyrics"]):
             found.append("the lyrics have no section tags such as [Verse 1] and [Chorus] on lines of their own")
@@ -192,6 +201,8 @@ def form_faults(sheet, open_fields, limits, instrumental):
     tags = [tag.strip() for tag in sheet["style"].split(",") if tag.strip()]
     if limits.get("tags") and "style" in open_fields and (len(tags) > limits["tags"] or any(len(tag.split()) > 2 for tag in tags)):
         found.append(f"the style has to be at most {limits['tags']} tags of one or two words each; it has {len(tags)}: " + ", ".join(tags))
+    if limits.get("tags") and "style" in open_fields and sung and not {"male", "female"} & {tag.lower() for tag in tags}:
+        found.append('the style names no singer the model knows: one tag has to be "male" or "female", and the timbre another tag of one word')
     seconds = sheet.get("seconds")
     if seconds and sung and {"seconds", "lyrics"} & set(open_fields):
         if len(sung) * 1.5 > seconds:
@@ -204,17 +215,20 @@ def form_faults(sheet, open_fields, limits, instrumental):
 CHECK = """You check a song sheet written for a music model against the facts of the request it was written from. You did not write it. Judge the song that comes out of this sheet alone: its style says how it sounds, its lyrics are sung word for word, its settings give speed, key and length.
 Reply with one JSON object on one line: {"facts": ["1 | slow brushed drums | shown", "2 | | missing", ...], "faults": []}
 - "facts": one line for each numbered fact, in order: its number, the two to four words of the sheet that show it best, copied, or nothing when there are none, and then "shown", "missing", or "different" when the sheet has something else in its place. The same thing in other words or in the song's language counts as shown, and so does something unwanted that is left out.
-- "faults": what a listener would stumble over, the worst first, at most three and usually none. Each quotes the line and says what is wrong: a line in another language than the song's or not correct in it, a line that makes no sense, words that are no lyrics but would be sung, a section named but not written out, a style that contradicts the request, the lyrics or itself. Taste is no fault, and neither is anything rude or explicit."""
+- "faults": what a listener would stumble over, the worst first, at most three and usually none. Each quotes the line and says what is wrong: a line in another language than the song's or not correct in it, a line that makes no sense, words that are no lyrics but would be sung, a sung section that is named but not written out (an [Intro], [Solo], [Outro] or other instrumental passage rightly has no words), a style that contradicts the request, the lyrics or itself. Taste is no fault, and neither is anything rude or explicit."""
+TAGS = """
+This music model reads its style as a handful of single common tags. Of a singer they can say "male" or "female" and one timbre such as raspy, deep, soft or powerful, of a genre the nearest common one: a fact given in that short form is shown."""
 _VERDICT = {"type": "object", "properties": {
     "facts": {"type": "array", "items": {"type": "string", "maxLength": 100}},
     "faults": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 240}}}}
 
 
-def faults(ask, request, sheet, facts):
+def faults(ask, request, sheet, facts, tags=False):
     """What a reader in a fresh context finds wrong with the sheet."""
     schema = {**_VERDICT, "properties": {**_VERDICT["properties"], "facts": {**_VERDICT["properties"]["facts"], "maxItems": len(facts)}}}
     listed = "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1))
-    verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n{listed}\n\n# Song sheet\n{text(sheet)}", schema), ("facts",)) or {}
+    system = CHECK + TAGS if tags else CHECK
+    verdict = _json(ask(system, f"# Request\n{request}\n\n# Facts\n{listed}\n\n# Song sheet\n{text(sheet)}", schema), ("facts",)) or {}
     return ([f'"{facts[number - 1]}" is ' + ("missing" if state == "missing" else f'not what the sheet has: "{quote}"')
              for number, quote, state in writer_agent._verdicts(verdict.get("facts", [])) if state != "shown" and 0 < number <= len(facts)]
             + writer_agent._texts(verdict.get("faults", [])))
@@ -224,15 +238,16 @@ def _polish(request, language):
     return language == "pl" or not language and bool(re.search(r"(?i)\bpolish\b|\bpolsk|\bpo polsku\b|[ąćęłńśźż]", request))
 
 
-def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, hints):
+def write(turn, ask, request, fixed, style_brief, limits, instrumental, hints):
     """(sheet, what the writer did). `fixed` holds what the user set; `instrumental` is True, False, or None when the request decides."""
-    open_fields = [name for name in FIELDS if name not in fixed]
+    open_fields = [name for name in FIELDS if name not in fixed and not (name == "singer" and instrumental)]
+    singer = fixed.get("singer")
     lyrics = (INSTRUMENTAL if instrumental else LYRICS).format(tags=HINTS if hints else PLAIN)
     if not instrumental:
         lyrics += ("" if fixed.get("language") == "en" else "\n" + FOREIGN) + ("\n" + POLISH if _polish(request, fixed.get("language")) else "")
     if instrumental is None:
         lyrics += "\n- Only when the request wants no singing: the lyrics are nothing but section tags."
-    brief = [part for part, wanted in ((style_brief, "style" in open_fields), (lyrics, "lyrics" in open_fields), (SETTINGS, {"bpm", "key", "meter", "seconds"} & set(open_fields))) if wanted]
+    brief = [part for part, wanted in ((SINGER, "singer" in open_fields), (style_brief, "style" in open_fields), (lyrics, "lyrics" in open_fields), (SETTINGS, {"bpm", "key", "meter", "seconds"} & set(open_fields))) if wanted]
     choices = [f"{name}: {fixed[name]}" for name in ("title", "bpm", "key", "meter", "seconds") if name in fixed]
     if "language" in fixed:
         choices.append(f"Language that is sung: {LANGUAGES[fixed['language']]}")
@@ -243,13 +258,15 @@ def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, 
     choices += [f"The {name}, finished:\n{fixed[name]}" for name in ("style", "lyrics") if name in fixed]
 
     def sheet_of(given):
-        return {**given, **fixed}
+        return {"singer": "", **given, **fixed}
 
     def check(draft, given, facts, names):
         sheet = sheet_of(given)
         found = form_faults(sheet, open_fields, limits, instrumental)
         # a sheet the model cannot use is put right before anybody reads it
-        return found or (rhyme_faults(sheet) if "lyrics" in open_fields else []) + faults(ask, f"{request}\nSinger: {singer}" if singer else request, sheet, facts + ([f"the singer: {singer}"] if singer else []))
+        # the music model hears of the singer only through the style, so the reader must not find the voice in the singer's line
+        heard = {**sheet, "singer": ""} if "style" in open_fields else sheet
+        return found or (rhyme_faults(sheet) if "lyrics" in open_fields else []) + faults(ask, f"{request}\nSinger: {singer}" if singer else request, heard, facts + ([f"the singer: {singer}"] if singer else []), bool(limits.get("tags")))
 
     task = writer_agent.Task("\n\n".join(brief), request, choices, check=check, submit=_tool(open_fields, limits), spellings=lambda names: _NAMES,
                              text=lambda given: json.dumps(given, ensure_ascii=False), how=HOW, listing=_LIST, guides=genre_guides())

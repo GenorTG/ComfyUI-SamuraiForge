@@ -691,7 +691,7 @@ class ImagePrompt(io.ComfyNode):
 
     @classmethod
     def define_schema(cls):
-        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT", "H3 Prompt" if cls.H3 else "Image Prompt", inputs=[Pipe.Input("pipe", optional=True), io.Combo.Input("source", options=["raw", "idea", "advanced"], default="raw"),
+        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT", "Video Prompt" if cls.H3 else "Image Prompt", inputs=[Pipe.Input("pipe", optional=True), io.Combo.Input("source", options=["raw", "idea", "advanced"], default="raw"),
                     io.String.Input("text", default="", multiline=True, tooltip="With idea: {a|b|c} picks one option and [what to vary] has the writer pick something fitting, both by seed."), io.String.Input("text_in", optional=True, force_input=True),
                     io.String.Input("negative", default="", multiline=True),
                     io.String.Input("subject_1", default="", multiline=True),
@@ -723,7 +723,7 @@ class ImagePrompt(io.ComfyNode):
     def execute(cls, pipe=None, source="raw", text="", negative="", subject_1="", subject_2="", subject_3="",
                 camera="auto", notes="", text_in=None, soundscape="", music="N/A", generation=None,
                 shot="auto", angle="auto", idea_advanced="", negative_goes_to=NEGATIVE_TARGETS[0], style="none", **retired):
-        # retired: edit_mode and edit_frame of workflows saved before the Model and Format nodes owned them
+        # retired: edit_mode and edit_frame of workflows saved before the Model and Image & Image & Video Size nodes owned them
         pipe = ensure_pipe(pipe, family="minimax_h3" if cls.H3 else "image")
         edit = edit_mode(pipe)
         target = negative_goes_to if negative_goes_to in NEGATIVE_TARGETS else NEGATIVE_TARGETS[0]
@@ -734,7 +734,7 @@ class ImagePrompt(io.ComfyNode):
         if text_in:
             text = text_in
         if cls.H3 and pipe["family"] != "minimax_h3":
-            raise ValueError("H3 Prompt requires a minimax_h3 pipe.")
+            raise ValueError("Video Prompt requires a minimax_h3 pipe.")
         if source == "advanced":
             # written out as a request, then handled by the writer like any idea
             request, facts, speech = _advanced.compose(idea_advanced, audio, text_in or "", soundscape, music)
@@ -2094,7 +2094,7 @@ class ImagePromptWriter(io.ComfyNode):
 
     @classmethod
     def define_schema(cls):
-        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT_WRITER", "H3 Prompt Writer" if cls.H3 else "Image Prompt Writer",
+        return nodes_schema("H3" if cls.H3 else "IMAGE", "PROMPT_WRITER", "Video Prompt Writer" if cls.H3 else "Image Prompt Writer",
             inputs=[Pipe.Input("pipe", optional=True), Writer.Input("writer_model", optional=True),
                     io.Combo.Input("writer_preset", options=["auto", *_services().SAMURAI_PRESETS], default="auto",
                            tooltip="Template for this writer call. Auto follows the pipe family and its references; a pick is used for this call only and leaves the pipe settings alone."),
@@ -2135,7 +2135,7 @@ class ImagePromptWriter(io.ComfyNode):
                                    tooltip="on: an endpoint that does not answer at all is replaced by the local model. off: fail. A reachable endpoint returning an error always fails."),
                     io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
-                                           "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Prompt Inspect."),
+                                           "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Final Prompt Report."),
                     *([io.Boolean.Input("plan_steps", default=True, optional=True,
                                         tooltip="On: the writer works the clip out in steps instead of in one go. An explicit sex clip is written part by part from the position lorebook: "
                                                 "the entries it needs, the pose, the motion and the beats first, then the paragraph, in every mode (a given first or last frame is read for the pose, "
@@ -2190,7 +2190,7 @@ class ImagePromptWriter(io.ComfyNode):
         if writer_model.get("llm_backend") != "api" and not writer_model.get("source"):
             raise ValueError("Pick a writer model or switch the writer backend to api.")
         if cls.H3 and pipe["family"] != "minimax_h3":
-            raise ValueError("H3 Prompt Writer requires a minimax_h3 pipe.")
+            raise ValueError("Video Prompt Writer requires a minimax_h3 pipe.")
         attempts = (int(retries) if retries not in (None, "", "off") else 0) + 1
         images, video, mode, context, picture_count = _writer_context(pipe, cls.H3)
         service = _services()
@@ -2803,4 +2803,4 @@ NODE_CLASS_MAPPINGS = {
     "SAMURAI_V2_H3_PROMPT_WRITER": H3PromptWriter,
 }
 NODE_DISPLAY_NAME_MAPPINGS = dict(zip(NODE_CLASS_MAPPINGS,
-    ("Writer Model", "Image Prompt", "Image Prompt Writer", "H3 Prompt", "H3 Prompt Writer"), strict=True))
+    ("Writer Model", "Image Prompt", "Image Prompt Writer", "Video Prompt", "Video Prompt Writer"), strict=True))

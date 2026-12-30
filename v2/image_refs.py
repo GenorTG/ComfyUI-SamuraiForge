@@ -1,6 +1,6 @@
 """Image-edit references: ordered pictures with names and descriptions, optional SAM3 focus per picture,
 and one shared mask refinement. Krea 2 takes the first two pictures and their masks through its own
-Edit Prepare; MOSS Image and MiniMax H3 Image read every picture from the pipe."""
+Krea Edit Settings; MOSS Image and MiniMax H3 Image read every picture from the pipe."""
 import json
 
 import torch
@@ -84,7 +84,7 @@ class ImageReferences(io.ComfyNode):
                 fill_holes=False, clear_disconnected=False, min_island=0.5, sam3_checkpoint="auto"):
         pipe = ensure_pipe(pipe)
         if pipe["family"] == "minimax_h3":
-            raise ValueError("Image References is for image models; the H3 video path uses the Reference Manager.")
+            raise ValueError("Image References is for image models; the H3 video path uses the Video Reference List.")
         entries, loaded = [], {}
         listed = [item for item in parse(items) if item.get("enabled") is not False and str(item.get("slot") or "") != "none"]
         # a row can be parked in "none" while still loaded: ten pictures in the list, one or two in the run
@@ -92,7 +92,7 @@ class ImageReferences(io.ComfyNode):
         ordered = listed
         if any(slot in ("a", "b") for slot in slots):
             ordered = [item for slot in ("a", "b") for item in listed if str(item.get("slot") or "") == slot]
-        # a job for one picture gets one: the writer, Edit Prepare and the encoder all read what this node passes on
+        # a job for one picture gets one: the writer, Krea Edit Settings and the encoder all read what this node passes on
         allowance = picture_allowance(pipe) or None
         ordered = ordered[:allowance]
         for item in ordered:
