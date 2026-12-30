@@ -22,6 +22,7 @@ from server import PromptServer
 import comfy.model_management
 import comfy.samplers
 import comfy.sd
+from comfy.cli_args import args as comfy_args
 import node_helpers
 from comfy.ldm.modules.attention import ComfyAttention, attention_pytorch
 from comfy.text_encoders.ace_music_flash import SAMPLING_DEFAULTS
@@ -29,7 +30,7 @@ from comfy_api.latest import io, ui
 from comfy_extras import nodes_ace, nodes_audio, nodes_minimax_music, nodes_model_advanced, nodes_yue2
 
 from ..console import say
-from . import heartmula, prompting, song_writer
+from . import heartmula, prompting, song_audio, song_writer
 from .contracts import PIPE, ensure_pipe, evolve, new_pipe, require
 from .contracts import schema as nodes_schema
 from .shared import SAVE_FOLDER, expand_tokens
@@ -535,6 +536,16 @@ class MiniMaxMusicDirector(SongDirector):
     SAMPLING = (30, 1.7, "euler", "simple")
 
     @classmethod
+    def sampler_inputs(cls):
+        return [*super().sampler_inputs(), io.Boolean.Input("even_stereo", default=True, tooltip="MiniMax often puts an instrument far on one side. On: it is moved toward the middle. Off: the song stays as the model made it.")]
+
+    @classmethod
+    def play(cls, pipe, sheet, seed, steps, cfg, sampler_name, scheduler, own):
+        even = own.pop("even_stereo")
+        audio, extra = super().play(pipe, sheet, seed, steps, cfg, sampler_name, scheduler, own)
+        return song_audio.even_stereo(audio) if even else audio, extra
+
+    @classmethod
     def own_inputs(cls):
         return [io.Float.Input("composer_cfg", default=1.7, min=0.0, max=20.0, step=0.1, advanced=True, tooltip="How closely the composer follows style and lyrics."),
                 io.Int.Input("composer_top_k", default=50, min=1, max=1000, advanced=True)]
@@ -578,7 +589,7 @@ class SaveSong(io.ComfyNode):
             Pipe.Input("pipe", optional=True), io.Audio.Input("audio", optional=True),
             io.String.Input("filename_prefix", default=f"{SAVE_FOLDER}/%title%", tooltip="%title% is the song's name; the date and seed tokens of the other save nodes work too."),
             io.Combo.Input("format", options=list(FORMATS), default="mp3 320k"),
-            io.Boolean.Input("save_sheet", default=True, tooltip="Writes style, lyrics and settings into a text file beside the song.")],
+            io.Boolean.Input("save_sheet", default=True, tooltip="Writes title, style, lyrics and settings into the song file, where music players show them.")],
             outputs=[Pipe.Output("pipe"), io.Audio.Output("audio")])
 
     @classmethod
@@ -593,9 +604,10 @@ class SaveSong(io.ComfyNode):
         prefix = expand_tokens(filename_prefix.replace("%title%", title[:80]).replace("%seed%", str(song.get("seed", ""))), pipe)
         kind, quality = FORMATS[format]
         saved = ui.AudioSaveHelper.save_audio(audio, prefix, io.FolderType.output, cls, kind, quality or "128k")
-        if save_sheet and song.get("style"):
+        if save_sheet and song.get("style") and not comfy_args.disable_metadata:
             path = Path(folder_paths.get_output_directory()) / saved[0]["subfolder"] / saved[0]["filename"]
-            path.with_suffix(".txt").write_text(song_writer.text(song) + "\n", encoding="utf-8")
+            notes = ", ".join(f"{name}: {song[name]}" for name in ("language", "bpm", "key", "meter", "seed", "writer_seed") if song.get(name))
+            song_audio.write_tags(path, song.get("title") or "song", song["style"], song.get("lyrics", ""), notes)
         return io.NodeOutput(pipe, audio, ui={"song_files": [dict(entry) for entry in saved], "song_title": [song.get("title", "")]})
 
 

@@ -56,5 +56,11 @@ words and wrong grammar back to the writer. **checks** off skips it. **creativit
 ACE Music Flash and YuE2 write a score in ABC notation before they play. It shows under the song sheet. **Keep** copies it
 into **abc**, where you can change notes and chords, or paste the score of another song.
 
+## The saved file
+
+Title, style, lyrics and settings are written into the song file's tags; a music player shows them. **save_sheet** off leaves them out.
+
+MiniMax Music 3 likes to put single instruments far left or right. **even_stereo** on its director moves them toward the middle.
+
 HeartMuLa runs on our own code (`v2/heartmula.py`), without extra packages. Its Download button fetches 22 GB of the authors' files and packs
 them into two files of 14 GB together. Its style is a handful of tags, and speed and key are up to the model.

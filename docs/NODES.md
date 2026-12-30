@@ -212,7 +212,7 @@ Makes a song with HeartMuLa from an idea, in many languages. Style tags and lyri
 
 Makes a song of up to six minutes with MiniMax Music 3 from an idea. Style, lyrics, speed and key are typed by hand or written for you.
 
-**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `composer_cfg`, `composer_top_k`, `steps`, `cfg`, `sampler_name`, `scheduler`  
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `composer_cfg`, `composer_top_k`, `steps`, `cfg`, `sampler_name`, `scheduler`, `even_stereo`  
 **Outputs:** `pipe`, `audio`, `style`, `lyrics`
 
 ### `SAMURAI_V2_MUSIC_YUE2_DIRECTOR` — YuE2 Director · Music
