@@ -42,6 +42,18 @@ What you type or set stays exactly as it is. Only what is empty, `0` or `auto` i
 **Lyrics** need section tags on their own lines: `[Verse 1]`, `[Chorus]`, `[Breakdown]`, `[Outro]`. (Round brackets) are
 backing vocals. Write numbers as words.
 
+## How each model wants its style
+
+The writer follows the makers' own guides. For a style typed by hand:
+
+| Model | Style | Notes inside lyric tags |
+| --- | --- | --- |
+| [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/Tutorial.md) | descriptors; speed and key only in their fields | one: `[Chorus - anthemic]` |
+| [ACE Music Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/PROMPTING.md) | genre, voice, instruments, mood, production, speed; about 350 characters | one: `[Verse 1 - whispered, piano only]` |
+| [YuE2](https://github.com/multimodal-art-projection/YuE/blob/main/docs/generation.md) | language, voice, genre, BPM, instruments, in one line | none |
+| [MiniMax Music 3](https://github.com/MiniMax-AI/MiniMax-Music3/tree/main/skills/music-caption-rewriter) | `Global Metadata`, `Vocal Details`, `Arrangement` with fixed labels, 350 words and more | none |
+| [HeartMuLa](https://github.com/HeartMuLa/heartlib) | five to eight tags: genre, timbre, `female` or `male`, mood, instruments, scene | none |
+
 ## The writer model
 
 It is picked on **Song Model**: a local model or your API profile. Gemma 4 12B wrote clearly better lyrics than the 9B Qwen

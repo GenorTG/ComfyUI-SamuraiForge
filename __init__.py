@@ -225,14 +225,16 @@ def _writer_console(stage):
 
 
 def _hard_loop(text):
-    """Only the unmistakable loops, used to stop a running sampler without cutting good text."""
+    """Only the unmistakable loops, used to stop a running sampler without cutting good text: a song writes its chorus out every time,
+    so a loop is text that repeats and brings nothing new any more."""
     normalized = re.sub(r"\s+", " ", text.lower()).strip()[-6000:]
     words = re.findall(r"\w+", normalized)
     if len(words) < 80:
         return False
     grams = [" ".join(words[i:i + 12]) for i in range(len(words) - 11)]
     counts = Counter(grams)
-    return any(count >= 4 for count in counts.values())
+    recent = grams[-120:]
+    return max(counts.values()) >= 4 and sum(counts[gram] > 1 for gram in recent) > 0.9 * len(recent)
 
 
 def _is_repetitive_text(text):

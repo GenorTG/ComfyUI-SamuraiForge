@@ -41,7 +41,7 @@ ENGLISH_FIRST = [AUTO, *(f"{name} ({code})" for code, name in song_writer.LANGUA
 
 _STYLE = """# Style
 {form}
-In this order: genre and subgenre, mood, the lead instruments by name, drums and groove, the voice (woman or man, age, register, manner: "raspy male baritone, half spoken"), the production, and how the song grows from its start to its last chorus.
+In this order: genre and subgenre; the voice, woman or man first, then register and manner ("raspy female alto, fast rapped flow"); the lead instruments by name, drums and groove; the mood and how it changes; the production{speed}.
 - Words for what is heard: "palm-muted guitars", "brushed snare", "warm Rhodes", "sub-heavy 808". Empty praise (epic, amazing, beautiful) says nothing.
 - One clear direction. Two styles that fight each other are written as a change: "starts as a piano ballad, turns into punk at the first chorus".
 - The story of the song stays out of it; that is what the lyrics are for.
@@ -70,6 +70,7 @@ class Song:
     clip_type: str
     brief: str
     limits: dict
+    hints: bool = False  # whether its section tags may say how the section sounds
 
 
 _ACE = "Comfy-Org/ACE-Step-1.5"
@@ -81,45 +82,68 @@ SONGS = {song.key: song for song in (
          (File("text_encoders", "qwen_0.6b_ace15.safetensors", _ACE, "split_files/text_encoders/qwen_0.6b_ace15.safetensors", 1.2),
           File("text_encoders", "qwen_1.7b_ace15.safetensors", _ACE, "split_files/text_encoders/qwen_1.7b_ace15.safetensors", 3.7, r"qwen_(4|1\.7)b_ace15")),
          File("vae", "ace_1.5_vae.safetensors", _ACE, "split_files/vae/ace_1.5_vae.safetensors", 0.34), "ACE",
-         _STYLE.format(form="Comma-separated descriptors or short dense phrases, 200 to 450 characters.",
-                       more="- Speed, key, metre and length stay out of it: they have their own fields."),
-         {"style": 512, "lyrics": 4096, "seconds": 600}),
+         _STYLE.format(form="Comma-separated descriptors or short dense phrases, 200 to 450 characters.", speed="",
+                       more='- Speed in BPM, key, metre and length stay out of it: they have their own fields. A word such as "fast-paced" or "laid-back" that agrees with them helps.\n'
+                            "- 6 to 10 syllables a line sing best, and what a tag says agrees with the style."),
+         {"style": 512, "lyrics": 4096, "seconds": 600}, hints=True),
     Song("ace_flash", "ACE Music Flash",
          File("checkpoints", "ace_music_v1_flash_int8_convrot.safetensors", "Comfy-Org/ACE-Music-V1-Flash", "checkpoints/ace_music_v1_flash_int8_convrot.safetensors", 6.9, r"ace.?music.*flash"),
          (), None, "",
-         _STYLE.format(form="One paragraph of plain sentences or a list of descriptors, 250 to 600 characters.",
+         _STYLE.format(form="One paragraph of plain sentences or a list of descriptors, 250 to 600 characters.", speed="; the speed in BPM",
                        more='- A song in another language than English names it: "Polish-language vocals".\n- The tags in the lyrics shape each section best: [Chorus - full band, stacked harmonies], [Verse 1 - whispered, piano only].'),
-         {"style": 1200, "lyrics": 2800, "seconds": 600}),
+         {"style": 1200, "lyrics": 2800, "seconds": 600}, hints=True),
     Song("yue2", "YuE2",
          File("checkpoints", "yue2_3b_int8_convrot.safetensors", "Comfy-Org/YuE2", "checkpoints/yue2_3b_int8_convrot.safetensors", 4.0, r"yue2"),
          (), None, "",
-         _STYLE.format(form="One or two short lines of descriptors, 100 to 350 characters, the sung language first and the genre once more at the end.",
-                       more="- Section tags in the lyrics are plain: [verse], [chorus], [bridge], [outro], without hints."),
+         """# Style
+One line of descriptors with commas, 100 to 350 characters, in this order: the sung language, the voice (woman or man first, then its manner), the genre, the speed in BPM, three to five instruments by name, one or two words on mood or production.
+Such as: English, warm female vocal, contemporary pop, 96 BPM, piano, rounded electric bass, restrained drums, clear diction
+- For rap the voice says so: "fast female rap vocal".
+- The story of the song stays out of it, and so do key and metre.""",
          {"style": 1000, "lyrics": 5000, "seconds": 900}),
     Song("minimax_music", "MiniMax Music 3",
          File("diffusion_models", "minimax_music3_dit_int8_convrot.safetensors", _MM, "diffusion_models/minimax_music3_dit_int8_convrot.safetensors", 2.5, r"minimax_music"),
          (File("text_encoders", "minimax_music3_text_encoder_pruned_int8_convrot.safetensors", _MM, "text_encoders/minimax_music3_text_encoder_pruned_int8_convrot.safetensors", 9.2, r"minimax_music3_text_encoder"),),
          File("vae", "minimax_music3_dav.safetensors", _MM, "vae/minimax_music3_dav.safetensors", 0.22), "MINIMAX",
          """# Style
-Three paragraphs in English, 150 to 300 words together, each starting with its label:
-Global Metadata: genre and subgenres, speed in BPM, key, the sung language, how the mood moves from start to end, the overall sound and production.
-Vocal Details: who sings, timbre, register and manner, harmonies and backing vocals, effects on the voice. For an instrumental: that nobody sings, and which instrument leads.
-Arrangement: the song section by section, in the order of the lyrics' tags: which instruments enter, change and leave, the groove, the transitions.
-- Words for what is heard: "palm-muted guitars", "brushed snare", "warm Rhodes". Empty praise says nothing.
-- No line of the lyrics and nothing of their story stands in it.
-- Section tags in the lyrics are plain: [Verse], [Chorus], [Bridge], [Outro]; what happens in a section stands in the Arrangement.""",
-         {"style": 3000, "lyrics": 5000, "seconds": 360}),
+The music model was taught on descriptions of one fixed form. Write this form in English, 350 to 550 words, every label as it stands here, each on a line of its own:
+Global Metadata
+Basic Attributes: bpm is 150. key is E, and scale is minor. Hip-Hop / Trap.
+Global Emotional Progression: the mood at the start, in the verses, in the chorus and at the end, and how the energy moves.
+Application Scenarios & Imagery: two or three scenes this music would fit.
+Sonics & Production Profile: width, loudness, low and high end, texture.
+Vocal Details
+Vocal Gender & Timbre: Singer A (Female). The vocalist possesses ... register and timbre. A second voice is Singer B (Male), with the part each one has. For an instrumental: Instrumental, no vocals; and which instrument leads.
+Vocal Style: how the words are delivered in the verses and in the chorus. For rap: a rapid-fire, rhythmic rap flow with precise articulation; and that the verses are rapped.
+Harmony/Backing Vocals: who doubles or answers the lead, and where.
+Vocal FX: reverb, compression, saturation, delay.
+Arrangement
+Instrument Lifecycle Description (Primary/Secondary Layering):
+Primary: the instrument that carries the song, and from where to where.
+Secondary: the others, and in which section each enters, changes and leaves.
+Groove & Foundation Progression: drums and bass, the feel of the beat, and how it develops from section to section.
+Embellishments, Textures & Spatial FX: fills, risers, transitions, what sits wide and what in the middle.
+- The facts of this song replace the ones above: bpm, key, genre and singer are those of your sheet.
+- Every line pulls the same way. For a fast song each line that touches on energy, delivery or groove says fast; for a rapped one no line says sung or melodic, unless the request wants a sung chorus.
+- Words for what is heard: "palm-muted guitars", "brushed snare", "warm Rhodes". No line of the lyrics and nothing of their story stands in it.""",
+         {"style": 6000, "lyrics": 5000, "seconds": 360}),
     Song("heartmula", "HeartMuLa",
          File("diffusion_models", "heartmula_3b_happy_new_year_bf16.safetensors", _HEART, "", 15.8, r"heartmula",
               (*(f"model-0000{index}-of-00004.safetensors" for index in range(1, 5)), ("HeartMuLa/HeartMuLaGen", "tokenizer.json")), lambda parts, target: heartmula.pack_model(parts[:4], parts[4], target)),
          (), File("vae", "heartcodec_20260123.safetensors", "HeartMuLa/HeartCodec-oss-20260123", "", 6.6, r"heartcodec", tuple(f"model-0000{index}-of-00002.safetensors" for index in (1, 2)), heartmula.pack_codec), "",
          """# Style
-Five to ten short tags, lower case, with a comma and no space between them: hip hop,rap,male,dark,trumpet,drums
+Five to eight short tags, lower case, with a comma and no space between them: rap,powerful,female,energetic,drum machine,synthesizer,workout
 Every tag is an English word, for a song in any language; the language itself is no tag.
-In this order: the genre (one or two), the voice (male or female, and one word for its manner), the mood (one or two), the leading instruments (two or three).
-- Each tag is one common word or two. No sentences, no speed, no key, no production terms: the model does not know them.
-- Section tags in the lyrics are plain: [Intro], [Verse], [Prechorus], [Chorus], [Bridge], [Outro]. No numbers and no hints in them.""",
-         {"style": 200, "lyrics": 4000, "seconds": 360}),
+The kinds of tag the model was taught on, in this order, the most used first:
+1. the genre, one: pop, rock, metal, rap, hip-hop, r&b, electronic, dance, house, folk, country, jazz, soul, ballad
+2. the timbre, one: soft, warm, clear, bright, deep, raspy, powerful, breathy
+3. the voice: male or female
+4. the mood, one or two: energetic, aggressive, dark, happy, sad, romantic, calm, hopeful, confident
+5. the instruments, one or two, by their plain names: piano, drums, electric guitar, acoustic guitar, synthesizer, drum machine, bass, strings
+6. the scene, one, which also carries the speed: workout, driving, party or club for a fast song; cafe, study, night or meditation for a slow one
+- Each tag is one common word or two. No sentences, no BPM, no key, no production terms: the model does not know them.
+- The sections of the lyrics are called [Intro], [Verse], [Prechorus], [Chorus], [Bridge] and [Outro], without numbers.""",
+         {"style": 200, "lyrics": 4000, "seconds": 360, "tags": 8}),
 )}
 _BY_LABEL = {song.label: song for song in SONGS.values()}
 
@@ -293,7 +317,7 @@ def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creati
         return '{"facts": [], "faults": []}'
 
     try:
-        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, singer, song.brief, song.limits, instrumental)
+        found = song_writer.write(turn, ask if checks else unchecked, request, fixed, singer, song.brief, song.limits, instrumental, song.hints)
     finally:
         encoder.release()
     _SHEETS[key] = found
@@ -305,8 +329,8 @@ def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creati
 def with_facts(style, sheet):
     """The style with the speed, key and language a model has no field for, where the text does not give them already."""
     low = style.lower()
-    facts = [f"{sheet['bpm']} BPM"] if sheet.get("bpm") and not re.search(rf"\b{sheet['bpm']}\s*bpm", low) else []
-    facts += [sheet[name] for name in ("key", "meter") if sheet.get(name) and sheet[name].lower() not in low]
+    facts = [f"{sheet['bpm']} BPM"] if sheet.get("bpm") and not re.search(rf"\b{sheet['bpm']}\s*bpm|\bbpm is {sheet['bpm']}\b", low) else []
+    facts += [sheet[name] for name in ("key", "meter") if sheet.get(name) and sheet[name].lower() not in low.replace(", and scale is", "")]
     language = song_writer.LANGUAGES.get(sheet.get("language"), "")
     if language and song_writer.sung_lines(sheet.get("lyrics", "")) and language.lower() not in low:
         facts.append(f"sung in {language}")
