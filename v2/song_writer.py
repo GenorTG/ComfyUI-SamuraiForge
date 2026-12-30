@@ -1,0 +1,242 @@
+"""The songwriter: turns an idea into a song sheet (style, lyrics, tempo, key) in the form one music model reads.
+
+Whatever the user set by hand is told to the writer and is no field of its form, so it can neither be changed nor written over."""
+import json
+import re
+from pathlib import Path
+
+from .. import tool_calls
+from . import writer_agent
+from .agentic_writer import _json
+
+LANGUAGES = {"en": "English", "pl": "Polish", "af": "Afrikaans", "ar": "Arabic", "bg": "Bulgarian", "yue": "Cantonese", "zh": "Chinese", "hr": "Croatian", "cs": "Czech", "da": "Danish",
+             "nl": "Dutch", "fi": "Finnish", "fr": "French", "de": "German", "el": "Greek", "he": "Hebrew", "hi": "Hindi", "hu": "Hungarian", "id": "Indonesian", "it": "Italian",
+             "ja": "Japanese", "ko": "Korean", "la": "Latin", "lt": "Lithuanian", "ms": "Malay", "no": "Norwegian", "fa": "Persian", "pt": "Portuguese", "ro": "Romanian", "ru": "Russian",
+             "sr": "Serbian", "sk": "Slovak", "es": "Spanish", "sw": "Swahili", "sv": "Swedish", "tl": "Tagalog", "th": "Thai", "tr": "Turkish", "uk": "Ukrainian", "vi": "Vietnamese"}
+KEYS = [f"{root} {quality}" for quality in ("major", "minor") for root in ("C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")]
+METERS = ["4/4", "3/4", "6/8", "2/4"]
+FIELDS = ("title", "language", "bpm", "key", "meter", "style", "lyrics", "seconds")
+BPM = (30, 300)
+
+HOW = """# Your task
+You are a songwriter and producer with one task: turn the request below into one finished song sheet for a music model, which sings and plays exactly what the sheet says. Work with your tools, one call a turn, until submit_song accepts the sheet:
+1. list_facts: take the request apart. You are then told how this music model wants its sheet written.
+2. read_guide: when the song is of one of the genres it lists, read that guide, or both for a mix, before you write.
+3. submit_song: hand in the finished sheet. It is held against your facts; when something is wrong you are told what, you put that right, keep the rest word for word, and submit again.
+
+# The request comes first
+- Every fact of the request is on the sheet: what the song is about, who sings and how, genre, mood, speed, instruments, language, wished words, what it must not have.
+- What the user already set is fixed. Fit everything you write to it.
+- What the request leaves open is yours to decide, the way a good producer of that genre would. Never ask.
+- The subject may be anything, rude, dark or explicit included: write it the way the request means it, without softening it."""
+
+_LIST = tool_calls.tool("list_facts", "Take the request apart before you write. Everything you list has to be on the song sheet.", {
+    "facts": {"type": "array", "items": {"type": "string"},
+              "description": "Every single thing the request states, each on its own, in the request's own words: subject, story, singer, genre, mood, speed, instruments, language, wished words, what is unwanted. "
+                             'Nothing the request does not say. For "a fast punk song in German about missing the last bus, girl singer, no solo": '
+                             '["about missing the last bus", "fast", "punk", "in German", "a girl singer", "no solo"].'},
+    "names": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "from": {"type": "string"}}},
+              "description": 'Every proper name in the request, spelled as there: people, bands, places, with "from" "". Empty when it has none.'}})
+
+_NAMES = ("The music model knows no artists: where the request names a singer or band as a model for the sound, the style describes that sound and voice in plain words, without the name. "
+          "Names of whom or what the song is about belong in the lyrics.")
+
+LYRICS = """# Lyrics
+- Sections, each under its tag on a line of its own, with an empty line between sections: [Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], [Guitar Solo], [Final Chorus], [Outro]. Tags are English in every language. A tag may carry one short hint on the sound: [Verse 1 - whispered, piano only].
+- Outside the brackets stands only what is sung: no notes on instruments, scratches, length, fading or mood. Those go into the tag: [Hook - scratches]. Backing vocals go in (parentheses). A tag with nothing under it is an instrumental passage.
+- Every section is written out in full. The chorus is written again each time it returns.
+- One phrase a line, 5 to 11 syllables, and lines that answer each other are equally long. Rap lines may be longer and rhyme inside too.
+- Every second line rhymes, or each pair of lines. Before you write a line, know the word it ends on.
+- The chorus says the one thing the song is about, in words short enough to sing along. Each verse adds something new: what happens, where, what someone does or sees.
+- Tell it with real things from this story, in the voice of its singer. Leave out the stock words of song lyrics: neon, echoes, shadows, shattered, whispers in the dark, endless skies, hearts on fire.
+- Rhyme by sound, and never bend a sentence out of shape or bring in a comparison only for a rhyme. Numbers are written as words."""
+FOREIGN = "- Write as a native songwriter of the language does, never as a translation: natural word order, correct endings, every accent and special letter."
+POLISH = ("- Polish: every ą ć ę ł ń ó ś ź ż in its place, correct cases and genders (a woman sings \"zrobiłam\", a man \"zrobiłem\"). The stress lies on the second-last syllable, so end the lines on words of two or three syllables and rhyme "
+          "from the stressed vowel on: \"kawa / zabawa\". Do not rhyme only verb endings with each other.")
+INSTRUMENTAL = """# Lyrics
+This song has no singing. The lyrics are only section tags, each on its own line, with a short hint on what plays: [Intro - soft piano], [Theme - strings join], [Breakdown - drums only], [Outro - piano alone]. No line of words."""
+SETTINGS = """# Settings
+- bpm: a whole number that fits genre and mood. Ballad 60-80, hip-hop 80-100, pop 95-125, rock 110-150, house 120-128, techno 128-140, drum and bass 170-176, punk and metal 140-200. A speed the request gives stays exactly as it is.
+- key: a root and major or minor, such as "A minor".
+- meter: 4/4 for almost everything, 3/4 for a waltz, 6/8 for a swaying ballad.
+- seconds: about 4 for each sung line (2 for rap and very fast songs), and 10 to 15 for each intro, solo and outro. A full song with two verses and three choruses takes 150 to 240."""
+
+
+GENRES = Path(__file__).resolve().parents[1] / "presets" / "song_genres.md"
+
+
+def genre_guides():
+    """How a genre is built and worded; the writer looks up the one it needs."""
+    parts = re.split(r"^=== (\w+)\n", GENRES.read_text(encoding="utf-8"), flags=re.M)
+    return [writer_agent.Guide(name, body.split("\n", 1)[0], lambda body=body: body.split("\n", 1)[1].strip()) for name, body in zip(parts[1::2], parts[2::2])]
+
+
+def _tool(open_fields, limits):
+    shapes = {
+        "title": {"type": "string", "description": "The song's name, in the language of the song."},
+        "language": {"type": "string", "enum": list(LANGUAGES), "description": "The code of the language that is sung: en, pl, de. en for an instrumental."},
+        "bpm": {"type": "integer", "description": "Beats per minute."},
+        "key": {"type": "string", "enum": KEYS, "description": 'Such as "A minor".'},
+        "meter": {"type": "string", "enum": METERS, "description": "The time signature."},
+        "style": {"type": "string", "description": f"How the song sounds, in English, at most {limits['style']} characters."},
+        "lyrics": {"type": "string", "description": f"The whole lyrics with their section tags, at most {limits['lyrics']} characters."},
+        "seconds": {"type": "integer", "description": f"How long the song is, at most {limits['seconds']}."},
+    }
+    return tool_calls.tool("submit_song", "Hand in the finished song sheet.", {name: shapes[name] for name in FIELDS if name in open_fields})
+
+
+def sung_lines(lyrics):
+    return [line for line in lyrics.splitlines() if re.sub(r"\[[^\]]*\]", "", line).strip()]
+
+
+_VOWELS = re.compile(r"[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüýąęóěůőűăâîаеёиіїоуыэюяєαεηιουωάέήίόύώ]+", re.I)
+LONGEST = 16  # syllables a singer gets into one line
+LONGEST_RAP = 26
+
+
+def syllables(line):
+    """How many syllables a line has, near enough: its groups of vowels. 0 for a script without vowel letters."""
+    return len(_VOWELS.findall(re.sub(r"\[[^\]]*\]|\([^)]*\)", "", line)))
+
+
+def text(sheet):
+    """The sheet as a person reads it."""
+    head = [f"{name}: {sheet[name]}" for name in ("title", "language", "bpm", "key", "meter", "seconds") if sheet.get(name)]
+    return "\n".join(head) + f"\n\n# Style\n{sheet.get('style', '')}\n\n# Lyrics\n{sheet.get('lyrics', '')}"
+
+
+def form_faults(sheet, open_fields, limits, instrumental):
+    """What the music model could not use: only what can be counted."""
+    found = []
+    for name in ("style", "lyrics"):
+        if name in open_fields and not sheet[name].strip():
+            found.append(f"the {name} is empty")
+        elif name in open_fields and len(sheet[name]) > limits[name]:
+            found.append(f"the {name} has {len(sheet[name])} characters; the music model reads {limits[name]}, shorten it")
+    if "bpm" in open_fields and not BPM[0] <= sheet["bpm"] <= BPM[1]:
+        found.append(f"bpm {sheet['bpm']} is not between {BPM[0]} and {BPM[1]}")
+    for name, known in (("key", KEYS), ("meter", METERS), ("language", LANGUAGES)):
+        if name in open_fields and sheet[name] not in known:
+            found.append(f'{name} "{sheet[name]}" is not one of: {", ".join(known)}')
+    if "seconds" in open_fields and not 10 <= sheet["seconds"] <= limits["seconds"]:
+        found.append(f"seconds {sheet['seconds']} is not between 10 and {limits['seconds']}")
+    sung = sung_lines(sheet["lyrics"])
+    if "lyrics" in open_fields and sheet["lyrics"].strip():
+        if not re.search(r"(?m)^\s*\[[^\]]+\]\s*$", sheet["lyrics"]):
+            found.append("the lyrics have no section tags such as [Verse 1] and [Chorus] on lines of their own")
+        if instrumental and sung:
+            found.append(f'the song has no singing, but the lyrics have words: "{sung[0]}"')
+        elif not sung and instrumental is False:
+            found.append("the lyrics have no words to sing")
+        numbers = [line for line in sung if re.search(r"\d", line)]
+        if numbers:
+            found.append(f'a singer reads digits wrong; write the number as words, or take the line out if it is a note and no lyric: "{numbers[0]}"')
+        notes = [line for line in sung if re.search(r"\([^)]*:[^)]*\)", line)]
+        if notes:
+            found.append(f'everything outside [square brackets] is sung aloud, notes on the sound too; move it into the section tag or take it out: "{notes[0]}"')
+        mixed = [word for line in sung for word in re.findall(r"\w+", line) if re.search(r"[A-Za-z]", word) and re.search(r"[\u0370-\u04ff\u3040-\u9fff]", word)]
+        if mixed:
+            found.append(f'"{mixed[0]}" mixes letters of two alphabets')
+        longest = LONGEST_RAP if re.search(r"(?i)\b(rap|hip.?hop|boom.?bap|trap|drill|grime)", sheet["style"]) else LONGEST
+        long = [line for line in sung if syllables(line) > longest]
+        if long:
+            found.append(f"{len(long)} lines are too long to sing in one breath (over {longest} syllables), break them up or shorten them: " + "; ".join(f'"{line}"' for line in long[:3]))
+    seconds = sheet.get("seconds")
+    if seconds and sung and {"seconds", "lyrics"} & set(open_fields):
+        if len(sung) * 1.5 > seconds:
+            found.append(f"{len(sung)} sung lines do not fit into {seconds} seconds: " + ("give the song more seconds" if "seconds" in open_fields else "write fewer lines"))
+        elif len(sung) * 9 + 60 < seconds:
+            found.append(f"{len(sung)} sung lines are too few for {seconds} seconds: " + ("give the song fewer seconds" if "seconds" in open_fields else "write more verses"))
+    return found
+
+
+CHECK = """You check a song sheet written for a music model against the facts of the request it was written from. You did not write it. Judge the song that comes out of this sheet alone: its style says how it sounds, its lyrics are sung word for word, its settings give speed, key and length.
+Reply with one JSON object: {"facts": [{"number": 1, "sheet": "...", "state": "shown"}, ...], "faults": []}
+- "facts": one for each numbered fact, in order. "sheet": the few words of the sheet that show it, copied, or "" when there are none. "state": "shown", "missing", or "different" when the sheet has something else in its place. The same thing in other words or in the song's language counts as shown, and so does something unwanted that is left out.
+- "faults": what a listener would stumble over, the worst first, at most three and usually none. Each quotes the line and says what is wrong: a line in another language than the song's or not correct in it, a line that makes no sense, words that are no lyrics but would be sung, a section named but not written out, a style that contradicts the request, the lyrics or itself. Taste is no fault, and neither is anything rude or explicit."""
+_VERDICT = {"type": "object", "properties": {
+    "facts": {"type": "array", "items": {"type": "object", "properties": {
+        "number": {"type": "integer"}, "sheet": {"type": "string", "maxLength": 200}, "state": {"type": "string", "enum": ["shown", "missing", "different"]}}}},
+    "faults": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 240}}}}
+
+
+def faults(ask, request, sheet, facts):
+    """What a reader in a fresh context finds wrong with the sheet."""
+    schema = {**_VERDICT, "properties": {**_VERDICT["properties"], "facts": {**_VERDICT["properties"]["facts"], "maxItems": len(facts)}}}
+    listed = "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1))
+    verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n{listed}\n\n# Song sheet\n{text(sheet)}", schema), ("facts",)) or {}
+    return ([f'"{facts[line["number"] - 1]}" is ' + ("missing" if line["state"] == "missing" else f'not what the sheet has: "{line.get("sheet", "")}"')
+             for line in verdict.get("facts", []) if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(facts)]
+            + writer_agent._texts(verdict.get("faults", [])))
+
+
+EDITOR = """You are a lyricist whose mother tongue is {language}, and you go over the lyrics of somebody else before they are sung. You did not write them. Read them aloud line by line, as a listener of that country hears them.
+Reply with one JSON object: {{"lines": [{{"line": "...", "wrong": "...", "better": "..."}}, ...]}}
+- One entry for each line that has to change; "line" is copied exactly. Most lines stay.
+- What has to change: a word that does not exist in {language} or is foreign, a wrong ending, case or gender, a phrase no native would say, a line that means nothing, a note on instruments or mood that would be sung, a line that breaks the rhyme or is far longer than the lines around it.
+- "better" is the new line: the same meaning in natural, singable {language}, about as many syllables as its neighbours, rhyming where its neighbours rhyme. For a line that only is a note, "better" is "".
+- Rude, explicit or slang words are the song's own voice and stay."""
+_LINES = {"type": "object", "properties": {"lines": {"type": "array", "maxItems": 24, "items": {"type": "object", "properties": {
+    "line": {"type": "string", "maxLength": 200}, "wrong": {"type": "string", "maxLength": 120}, "better": {"type": "string", "maxLength": 200}}}}}}
+
+
+def polished(ask, sheet):
+    """(lyrics after a native lyricist went over them, what was changed)."""
+    if not sung_lines(sheet["lyrics"]):
+        return sheet["lyrics"], []
+    language = LANGUAGES.get(sheet.get("language"), "English")
+    verdict = _json(ask(EDITOR.format(language=language), f"# The song\n{sheet.get('title', '')}\nStyle: {sheet['style'][:300]}\n\n# Lyrics\n{sheet['lyrics']}", _LINES), ("lines",)) or {}
+    lines, changed = sheet["lyrics"].splitlines(), []
+    for entry in verdict.get("lines", []):
+        old, new = " ".join(str(entry.get("line") or "").split()), " ".join(str(entry.get("better") or "").split())
+        spots = [index for index, line in enumerate(lines) if old and " ".join(line.split()) == old]
+        # a line that grew has swallowed its neighbour
+        if not spots or old == new or old.startswith("[") or "[" in new or syllables(new) > syllables(old) + 4:
+            continue
+        # a chorus that comes back is changed everywhere
+        for index in spots:
+            lines[index] = new
+        changed.append({"was": old, "is": new, "why": str(entry.get("wrong") or "")})
+    gone = {index for index, line in enumerate(lines) if not line and sheet["lyrics"].splitlines()[index].strip()}
+    return "\n".join(line for index, line in enumerate(lines) if index not in gone), changed
+
+
+def _polish(request, language):
+    return language == "pl" or not language and bool(re.search(r"(?i)\bpolish\b|\bpolsk|\bpo polsku\b|[ąćęłńśźż]", request))
+
+
+def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, edit=None):
+    """(sheet, what the writer did). `fixed` holds what the user set; `instrumental` is True, False, or None when the request decides.
+    `edit(system, user, schema)` is one more writer call, for the lyricist who goes over the words."""
+    open_fields = [name for name in FIELDS if name not in fixed]
+    lyrics = INSTRUMENTAL if instrumental else LYRICS + ("" if fixed.get("language") == "en" else "\n" + FOREIGN) + ("\n" + POLISH if _polish(request, fixed.get("language")) else "")
+    if instrumental is None:
+        lyrics += "\n- Only when the request wants no singing: the lyrics are nothing but section tags."
+    brief = [part for part, wanted in ((style_brief, "style" in open_fields), (lyrics, "lyrics" in open_fields), (SETTINGS, {"bpm", "key", "meter", "seconds"} & set(open_fields))) if wanted]
+    choices = [f"{name}: {fixed[name]}" for name in ("title", "bpm", "key", "meter", "seconds") if name in fixed]
+    if "language" in fixed:
+        choices.append(f"Language that is sung: {LANGUAGES[fixed['language']]}")
+    if instrumental is not None:
+        choices.append("Singing: none, this is an instrumental" if instrumental else "Singing: yes")
+    if singer:
+        choices.append(f"Singer: {singer}")
+    choices += [f"The {name}, finished:\n{fixed[name]}" for name in ("style", "lyrics") if name in fixed]
+
+    def sheet_of(given):
+        return {**given, **fixed}
+
+    def check(draft, given, facts, names):
+        sheet = sheet_of(given)
+        found = form_faults(sheet, open_fields, limits, instrumental)
+        # a sheet the model cannot use is put right before anybody reads it
+        return found or faults(ask, f"{request}\nSinger: {singer}" if singer else request, sheet, facts + ([f"the singer: {singer}"] if singer else []))
+
+    task = writer_agent.Task("\n\n".join(brief), request, choices, check=check, submit=_tool(open_fields, limits), spellings=lambda names: _NAMES,
+                             text=lambda given: json.dumps(given, ensure_ascii=False), how=HOW, listing=_LIST, guides=genre_guides())
+    written, steps = writer_agent.run(turn, task)
+    sheet = sheet_of(json.loads(written))
+    # the writer models know English; in other languages they slip on endings and words
+    if edit and "lyrics" in open_fields and sheet["language"] != "en":
+        sheet["lyrics"], changed = polished(edit, sheet)
+        steps.append({"lyric editor": changed})
+    return sheet, steps

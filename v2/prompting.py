@@ -2271,11 +2271,7 @@ class ImagePromptWriter(io.ComfyNode):
                     say("writer: at work on the request.")
 
                     def turn(messages, tools):
-                        if writer_model.get("llm_backend") != "api" and not images:
-                            return _write(encoder, service, writer_model, messages[0]["content"], "", [], None, attempt_seed, max_tokens, converse=lambda ask: ask(
-                                [{**messages[0], "content": _UNCENSORED + messages[0]["content"]}, *messages[1:]], None, (attempt_seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0, creativity, tools))
-                        said = tool_calls.plain(messages, tools)
-                        return _write(encoder, service, writer_model, said[0]["content"], writer_agent.transcript(said), images, None, attempt_seed, max_tokens, creativity, family=pipe["family"])[0]
+                        return agent_turn(encoder, service, writer_model, messages, tools, images, attempt_seed, max_tokens, creativity, thinking, pipe["family"])
 
                     def check(value, given, facts, names):
                         if not checks:
@@ -2516,6 +2512,15 @@ class ImagePromptWriter(io.ComfyNode):
             return io.NodeOutput(result, text)
         finally:
             encoder.release()
+
+
+def agent_turn(encoder, service, config, messages, tools, images, seed, max_tokens, creativity, thinking, family=""):
+    """The next reply of a writer that works with tools; an API writer, or one that is shown pictures, gets the conversation as text."""
+    if config.get("llm_backend") != "api" and not images:
+        return _write(encoder, service, config, messages[0]["content"], "", [], None, seed, max_tokens, converse=lambda ask: ask(
+            [{**messages[0], "content": _UNCENSORED + messages[0]["content"]}, *messages[1:]], None, (seed + len(messages)) % (2**32 - 1) or 1, 256 if thinking else 0, creativity, tools))
+    said = tool_calls.plain(messages, tools)
+    return _write(encoder, service, config, said[0]["content"], writer_agent.transcript(said), images, None, seed, max_tokens, creativity, family=family)[0]
 
 
 def _step_write(encoder, service, config, system, request, pictures, seed, max_tokens, creativity, family, schema, thinking):

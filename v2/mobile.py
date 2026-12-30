@@ -20,7 +20,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 # role per V2 class suffix
 ROLES = {
-    "IMAGE_MODEL": "model", "H3_MODEL": "model", "WRITER_MODEL": "writer_model",
+    "IMAGE_MODEL": "model", "H3_MODEL": "model", "MUSIC_MODEL": "model", "WRITER_MODEL": "writer_model",
     "LORA_STACK": "loras", "SINGLE_LORA": "edit_lora",
     "IMAGE_FORMAT": "format", "H3_FORMAT": "format",
     "IMAGE_PROMPT": "prompt", "H3_PROMPT": "prompt",

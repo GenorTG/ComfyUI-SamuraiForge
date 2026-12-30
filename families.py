@@ -66,6 +66,9 @@ FAMILIES = (
     _family("cogvideox", "CogVideoX", "video", ("cogvideox",), ("CogVideoX",), "COGVIDEOX", ("t5xxl",), ("video",)),
     _family("kandinsky5", "Kandinsky 5", "video", ("kandinsky5", "kandinsky"), ("Kandinsky5",), "KANDINSKY5", ("qwen_vl", "clip_l"), ("video",)),
     _family("ace", "ACE-Step (audio)", "audio", ("acestep", "aceaudio", "ace"), ("ACEStep",), "ACE", ("text_encoder",), ("audio",)),
+    _family("ace_flash", "ACE Music Flash", "audio", ("acemusicflash", "acemusic", "acemusicv1flash"), ("AceMusicFlash",), "", (), ("audio",)),
+    _family("yue2", "YuE2", "audio", ("yue2", "yue23b"), ("YuE2",), "YUE2", (), ("audio",)),
+    _family("minimax_music", "MiniMax Music 3", "audio", ("minimaxmusic3", "minimaxmusic"), ("MiniMaxMusic3",), "MINIMAX", ("text_encoder",), ("audio",)),
     _family("stable_audio", "Stable Audio", "audio", ("stableaudio",), ("StableAudio",), "STABLE_AUDIO", ("t5",), ("audio",)),
 )
 BY_KEY = {family.key: family for family in FAMILIES}

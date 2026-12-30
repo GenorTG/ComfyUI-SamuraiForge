@@ -8,7 +8,7 @@ PIPE = "SAMURAI_V2_PIPE"
 VERSION = 2
 
 FAMILIES = {"IMAGE": "Image", "H3": "MiniMax H3", "KREA": "Krea 2", "ACE": "ACE-Step",
-            "PROMPT": "Prompts", "SHARED": "Shared", "MEDIA": "Media", "PERFORMANCE": "Performance", "MASK": "Mask"}
+            "PROMPT": "Prompts", "SHARED": "Shared", "MEDIA": "Media", "MUSIC": "Music", "PERFORMANCE": "Performance", "MASK": "Mask"}
 
 
 NODE_DESCRIPTIONS = {
@@ -51,6 +51,8 @@ NODE_DESCRIPTIONS = {
     "SAMURAI_V2_LOAD_VIDEO": "Loads a reference video as frames plus its audio, with start/duration trim.",
     "SAMURAI_V2_LORA_STACK": "Loads a stack of LoRAs onto the model/clip from the pipe, with per-LoRA strength, per-layer targeting and optional rank limits.",
     "SAMURAI_V2_MASK_PREPARE": "Prepares a mask: invert, grow, feather.",
+    "SAMURAI_V2_MUSIC_MODEL": "Loads a song model (ACE Music Flash, ACE-Step 1.5, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.",
+    "SAMURAI_V2_MUSIC_SAVE": "Plays the song and saves it as mp3, flac or opus, with its style and lyrics beside it.",
     "SAMURAI_V2_PERFORMANCE": "Applies the performance patch stack to a model: attention backend, FFN chunking, sparse attention and SLG layers.",
     "SAMURAI_V2_PROMPT_INSPECT": "Prints the prompt text travelling on the pipe and reports its length and structure.",
     "SAMURAI_V2_PROMPT_LIBRARY": "Stores named prompts in a local library and returns the chosen one on the pipe.",
@@ -108,6 +110,7 @@ def evolve(pipe, section=None, settings=None, artifacts=None, invalidate=()):
 
 
 _FAMILY_BY_MODEL = {"Krea2": "krea2", "MOSSImage": "moss_image", "Anima": "anima", "MiniMaxH3Image": "minimax_image",
+                    "ACEStep15": "ace_step", "AceMusicFlash": "ace_flash", "YuE2": "yue2", "MiniMaxMusic3": "minimax_music",
                     "MiniMaxH3": "minimax_h3", "MiniMaxH3VideoVAE": "minimax_h3"}
 
 

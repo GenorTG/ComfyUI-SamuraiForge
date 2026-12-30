@@ -13,6 +13,7 @@ Each page stands on its own. Start with the first two, then open what you need.
 - [Anima](anima.md): anime and illustration
 - [MiniMax H3 Image](minimax-image.md): very large pictures, multi-picture edits
 - [MiniMax H3 video: the Director](video.md): long videos with sound
+- [Songs](music.md): lyrics and music from an idea, four models
 
 **How things work**
 - [Raw prompt, idea or Idea Advanced](prompting.md)

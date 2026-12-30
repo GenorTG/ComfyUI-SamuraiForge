@@ -220,3 +220,44 @@ The writer downloads itself, with its vision file, the first time it is used. Ea
 - **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.
 - **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.
 - **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on.
+
+=== song
+# A song from an idea
+1. Write the song you want in **idea**: what it is about, who sings, the style, the speed, the language.
+2. Queue. The prompt helper writes style, lyrics, speed and key, then the song is made and plays on **Save Song**.
+
+**By hand, or half and half:** whatever you type or set yourself is kept as it is; only what stays empty, 0 or `auto` is written for you. `Put it all into the fields` copies the written song up, so you can change a line and queue again. `Everything back to auto` empties the fields.
+
+- **Another take** of the same song: change `seed`. **Another song** from the same idea: change `writer_seed`.
+- **Read before you listen:** switch `sheet_only` on. The words are written, no sound is made.
+- **Your lyrics:** put section tags in square brackets on their own line: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]`. (Round brackets) are backing vocals.
+- **No writer at all:** switch `writer` off and type style and lyrics.
+- **Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics.
+
+=== ace_flash
+
+**ACE Music Flash** sings 30 languages, English and Polish among them, up to 10 minutes.
+- The section tags may carry a hint: `[Chorus - full band, stacked harmonies]`, `[Verse 1 - whispered, piano only]`.
+- `score_first` writes melody and chords before it plays. Off is faster.
+- `abc` takes a score you edited or one read from another song.
+
+=== ace_step
+
+**ACE-Step 1.5** sings more than 50 languages, Polish among them, and takes ACE-Step LoRAs on **Loras**.
+- `seconds` is exact here: long lyrics in a short song get rushed.
+- `composer` plans the song before it is played. Off is faster and looser.
+- **timbre** takes a recording whose sound the song should have.
+- Steps, CFG, sampler and scheduler on 0 and `auto` follow the model file: turbo, SFT or a merge of both.
+
+=== minimax_music
+
+**MiniMax Music 3** makes songs up to 6 minutes. It is the slowest of the four and needs about 16 GB of VRAM.
+- It likes a long style text in three parts: Global Metadata, Vocal Details, Arrangement. The writer writes it that way.
+- The song ends by itself. `seconds` only sets the longest it may get.
+
+=== yue2
+
+**YuE2** is made for English and Chinese songs. Its licence does not allow commercial use.
+- `score` `melody and chords` keeps the song together. `none` is faster and looser.
+- `abc` takes a score you edited or one read from another song.
+- The song ends by itself. `seconds` only sets the longest it may get.

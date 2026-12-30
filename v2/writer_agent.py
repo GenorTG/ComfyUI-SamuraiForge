@@ -63,10 +63,12 @@ class Task:
     spellings: object = None  # (names) -> how the image model spells them, told with the facts
     text: object = lambda given: str(given.get("prompt", ""))  # the prompt a submission stands for
     start: str = "Start with list_facts."  # the last line of the request, which a small model holds to best
+    how: str = HOW  # the task itself, for a writer of something else than a picture's prompt
+    listing: dict = field(default_factory=lambda: _LIST)  # the tool the request is taken apart with
 
 
 def _tools(task):
-    tools = [_LIST]
+    tools = [task.listing]
     if task.search:
         tools.append(tool_calls.tool("search_tags", "The image model's real tags nearest to each short description of something seen, with what each means. Search all your facts in one call. "
                                      "A result that says more than the request is not used.",
@@ -113,7 +115,7 @@ def run(turn, task):
     Raises ValueError when the writer never hands a prompt in."""
     guides = {guide.name: guide for guide in task.guides}
     tools = _tools(task)
-    messages = [{"role": "system", "content": HOW}, {"role": "user", "content": _opening(task)}]
+    messages = [{"role": "system", "content": task.how}, {"role": "user", "content": _opening(task)}]
     steps, best, handed, looked, facts, names, asked, briefed = [], None, 0, 0, [], [], False, False
     for _ in range(TURNS):
         reply = turn(messages, tools)
@@ -143,7 +145,7 @@ def run(turn, task):
         elif not facts:
             steps.append({"no facts": name})
             result = "Call list_facts first."
-        elif name == "submit_prompt":
+        elif name == task.submit["function"]["name"]:
             draft = _unmarked(task.text(given))
             handed += 1
             faults = ["The prompt is empty."] if not draft else task.check(draft, given, facts, names) if task.check else []

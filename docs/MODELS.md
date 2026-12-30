@@ -15,6 +15,17 @@ profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-prof
 | MiniMax H3 Image | `V2_minimax_t2i`, `V2_minimax_edit` | in-place, combine references, character swap, place or prop | 6 steps, CFG 1, `lcm` / `simple` | 3 steps at 0.50 or 2 at 0.333 only | 4 MP and up |
 | MiniMax H3 video | `V2_h3_long_video` (the Director) | edit a video: whole character, head, any change (VFX), restyle | 8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3 | 3 steps `lcm` / `simple` from sigma 0.9035 | 0.5 → 1 MP quick, 1 → 2 MP full |
 
+Songs have no second stage; the directors set these when steps, CFG, sampler and scheduler are left on 0 and `auto`:
+
+| Song model | Steps | CFG | Sampler / scheduler | Source |
+| --- | --- | --- | --- | --- |
+| ACE Music Flash | 15 | 1 | ab3 / simple | ComfyUI's template |
+| ACE-Step 1.5 Turbo | 8 | 1 | euler / simple, shift 3 | model card |
+| ACE-Step 1.5 SFT, base | 50 | 7 | euler / simple, shift 3 | model card |
+| ACE-Step 1.5 merge of SFT and Turbo | 20 | 1 | er_sde / beta | tested |
+| YuE2 | 32 | 1 | dpm_2 / sgm_uniform | ComfyUI's template |
+| MiniMax Music 3 | 30 | 1.7 | euler / simple | ComfyUI's template |
+
 ## Checkpoint profiles
 
 | Checkpoint | Steps | CFG | Sampler / scheduler | Refine | Source |

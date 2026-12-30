@@ -769,11 +769,12 @@ class Editor:
 
 # the one order of an image pipe line: each stage only decides what it can already see on the pipe.
 # Model (family, edit job) > LoRAs > the pictures > Format (the frame; "closest to input" fits picture A) > the text > sampling
-PIPE_ORDER = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_LORA_STACK", "SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_FORMAT",
+PIPE_ORDER = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_MUSIC_MODEL", "SAMURAI_V2_LORA_STACK", "SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_FORMAT",
               "SAMURAI_V2_PROMPT_WRITER_REFERENCE", "SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_PROMPT_INSPECT",
               "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS", "SAMURAI_V2_KREA_EDIT_PREPARE", "SAMURAI_V2_IMAGE_ENCODE", "SAMURAI_V2_IMAGE_SAMPLE",
               "SAMURAI_V2_IMAGE_LATENT_UPSCALE", "SAMURAI_V2_IMAGE_REFINE", "SAMURAI_V2_IMAGE_DECODE", "SAMURAI_V2_IMAGE_SAVE",
-              "SAMURAI_V2_PREVIEW", "SAMURAI_V2_PRESETS", "SAMURAI_V2_RUN_INSPECT"]
+              "SAMURAI_V2_MUSIC_ACE_FLASH_DIRECTOR", "SAMURAI_V2_MUSIC_ACE_STEP_DIRECTOR", "SAMURAI_V2_MUSIC_MINIMAX_MUSIC_DIRECTOR",
+              "SAMURAI_V2_MUSIC_YUE2_DIRECTOR", "SAMURAI_V2_MUSIC_SAVE", "SAMURAI_V2_PREVIEW", "SAMURAI_V2_PRESETS", "SAMURAI_V2_RUN_INSPECT"]
 
 
 def saved_value(node, name):
@@ -1154,6 +1155,9 @@ def guide_keys(catalogue, data):
         return ["h3_director", "h3", "writer"]
     if any(kind.startswith("H3_") for kind in kinds):
         return ["h3", "writer"]
+    if "MUSIC_MODEL" in kinds:
+        song = next((kind for kind in kinds if kind.startswith("MUSIC_") and kind.endswith("_DIRECTOR")), "")
+        return ["song", song.removeprefix("MUSIC_").removesuffix("_DIRECTOR").lower()]
     if "IMAGE_MODEL" not in kinds:
         raise Refused("This is not a Samurai Forge generation workflow.")
     family = setting("IMAGE_MODEL", "family")

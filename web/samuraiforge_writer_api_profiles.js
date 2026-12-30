@@ -2,7 +2,7 @@
 import { app } from "../../scripts/app.js";
 import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 
-const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER", "SAMURAI_PromptEnhancer"];
+const NODES = ["SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_H3_PROMPT_WRITER", "SAMURAI_V2_MUSIC_MODEL", "SAMURAI_PromptEnhancer"];
 // the profile holds these; the widgets stay for workflows saved before profiles, whose values are stored by position
 const HELD = ["api_url", "api_key", "api_type", "api_model"];
 const widget = (node, name) => node.widgets?.find((entry) => entry.name === name);

@@ -175,6 +175,55 @@ Chooses the H3 second-pass upscale model and size (percent or megapixels).
 **Optional:** `pipe`, `audio_from`  
 **Outputs:** `SAMURAI_V2_PIPE`
 
+## Music
+
+### `SAMURAI_V2_MUSIC_MODEL` — Song Model · Music
+
+Loads a song model (ACE Music Flash, ACE-Step 1.5, MiniMax Music 3 or YuE2) with all its files, and picks the model that writes the songs.
+
+**Required:** `song_model`, `model_file`, `text_encoder`, `vae`  
+**Optional:** `writer_llm`, `llm_quantization`, `llm_context_size`, `llm_local_path`, `llm_mmproj_path`, `clip`, `llm_backend`, `api_url`, `api_key`, `api_type`, `api_model`, `api_model_custom`, `api_profile`, `api_fallback`, `api_reasoning`  
+**Outputs:** `pipe`, `model`, `clip`, `vae`
+
+### `SAMURAI_V2_MUSIC_ACE_FLASH_DIRECTOR` — ACE Music Flash Director
+
+Makes a song with ACE Music V1 Flash from an idea, in 30 languages, Polish included. Style, lyrics, speed, key and length are typed by hand or written for you.
+
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `score_first`, `music_temperature`, `music_top_p`, `music_top_k`, `steps`, `cfg`, `sampler_name`, `scheduler`  
+**Optional:** `abc`  
+**Outputs:** `pipe`, `audio`, `style`, `lyrics`
+
+### `SAMURAI_V2_MUSIC_ACE_STEP_DIRECTOR` — ACE-Step 1.5 Director · Music
+
+Makes a song with ACE-Step 1.5 from an idea. Style, lyrics, speed, key and length are typed by hand or written for you. Takes ACE-Step LoRAs.
+
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `composer`, `composer_cfg`, `composer_temperature`, `composer_top_p`, `shift`, `steps`, `cfg`, `sampler_name`, `scheduler`  
+**Optional:** `timbre`  
+**Outputs:** `pipe`, `audio`, `style`, `lyrics`
+
+### `SAMURAI_V2_MUSIC_MINIMAX_MUSIC_DIRECTOR` — MiniMax Music 3 Director
+
+Makes a song of up to six minutes with MiniMax Music 3 from an idea. Style, lyrics, speed and key are typed by hand or written for you.
+
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `composer_cfg`, `composer_top_k`, `steps`, `cfg`, `sampler_name`, `scheduler`  
+**Outputs:** `pipe`, `audio`, `style`, `lyrics`
+
+### `SAMURAI_V2_MUSIC_YUE2_DIRECTOR` — YuE2 Director · Music
+
+Makes a song with YuE2 from an idea: made for English and Chinese. Style, lyrics, speed and key are typed by hand or written for you.
+
+**Required:** `pipe`, `idea`, `style`, `lyrics`, `singer`, `vocals`, `language`, `bpm`, `key`, `meter`, `seconds`, `seed`, `writer`, `writer_seed`, `creativity`, `thinking`, `checks`, `sheet_only`, `score`, `music_temperature`, `music_top_p`, `music_top_k`, `steps`, `cfg`, `sampler_name`, `scheduler`  
+**Optional:** `abc`  
+**Outputs:** `pipe`, `audio`, `style`, `lyrics`
+
+### `SAMURAI_V2_MUSIC_SAVE` — Save Song · Music
+
+Plays the song and saves it as mp3, flac or opus, with its style and lyrics beside it.
+
+**Required:** `filename_prefix`, `format`, `save_sheet`  
+**Optional:** `pipe`, `audio`  
+**Outputs:** `pipe`, `audio`
+
 ## Prompts
 
 ### `SAMURAI_V2_PROMPT_INSPECT` — Prompt Inspect
