@@ -325,7 +325,7 @@ def reference_text(picked, orientation, eyes):
 
 def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t2va", subjects=()):
     """The description of one explicit clip under its mode's heading (with the summary before it in ref2va), and the notes it was written from.
-    `ask(system, user, pictures, max_tokens, retry, schema=None)` is one writer call; with a schema the reply is JSON of that shape.
+    `ask(system, user, pictures, max_tokens, retry, schema=None, think=False)` is one writer call; with a schema the reply is JSON of that shape.
     `pictures` are the first and last frames of the modes that have them; `subjects` are the <Subject N> lines of ref2va. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
     told, starts, ends = FRAMES[mode] if mode in FRAMES and pictures else ("", "", "")
@@ -338,7 +338,7 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
         user = (f"# Request\n{request}\n\n" + (f"# Reference\n{reference}\n\n" if reference else "") + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                 + f"# Step\n{question}")
         for attempt in range(3):
-            found = _json(ask(SYSTEM, user, list(shown), 700, attempt, schema or SCHEMAS[name]), fields)
+            found = _json(ask(SYSTEM, user, list(shown), 700, attempt, schema or SCHEMAS[name], think=name in ("pose", "motion")), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found

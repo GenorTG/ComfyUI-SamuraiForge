@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { upload, viewUrl } from "./samuraiforge_refs.js";
 import { createFlow, listFlows, listTemplates, openFlow, saveFlow, showFlow } from "./samuraiforge_flows.js";
+import { picturesFor } from "./samuraiforge_edit_mode_ui.js";
 import { h3Size, pictureSize } from "./samuraiforge_format_v2.js";
 import { keptSeconds, keptWords } from "./samuraiforge_trim.js";
 import { applyEditPreset, ROUTE as EDIT_PRESETS } from "./samuraiforge_krea_presets.js";
@@ -39,8 +40,6 @@ function find(label) {
 const editable = (entry) => entry.name && !SKIP.test(entry.name) && entry.type !== "button" && entry.serialize !== false && entry.options?.serialize !== false
   && ["string", "number", "boolean"].includes(typeof entry.value) && !/^\s*(\{|\[\s*[\]{["\d])/.test(String(entry.value));
 
-// how many pictures each edit job uses; the others take every picture. Same numbers as EDIT_REFS in v2/contracts.py
-const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
 const holders = (name) => packNodes().filter((node) => widget(node, name));
 const board = () => {
   const node = holders("items")[0];
@@ -184,7 +183,7 @@ export function snapshot() {
       + (item.kind === "image" ? ` mask=${JSON.stringify(maskOf(node, item))}` : "") + (item.role ? ` (${ROLES[item.role] || item.role})` : item.ref === false ? " (only on the timeline)" : "")
       + (item.enabled === false ? " (off)" : "")));
     if (!items.length) lines.push("(none yet, and this workflow works from them)");
-    const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = JOB_PICTURES[job], active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
+    const job = widget(holders("edit_mode")[0], "edit_mode")?.value, used = picturesFor(family(), job), active = items.filter((item) => item.kind === "image" && item.enabled !== false).length;
     if (used && active > used) lines.push(`WARNING: edit_mode "${job}" uses only the first ${used} of these ${active} pictures. Set edit_mode to a job that uses them all.`);
   }
   if (writerPicture()) lines.push("", `A picture for the Prompt Writer alone is set (node prompt_writer_reference). The writer takes from it what its instructions say; the image or video model never gets it, so it is not a reference.${writerPicture().file ? ' look_at "writer" shows it.' : " It comes from another node, so you cannot look at it."}`);
@@ -210,7 +209,7 @@ export function snapshot() {
 function taken() {
   const items = usesReferences() ? pictures(holders("items")[0]) : [];
   const on = items.filter((item) => item.kind === "image" && item.enabled !== false).map((item) => items.indexOf(item) + 1);
-  return on.slice(0, JOB_PICTURES[widget(holders("edit_mode")[0], "edit_mode")?.value] ?? on.length);
+  return on.slice(0, picturesFor(family(), widget(holders("edit_mode")[0], "edit_mode")?.value) ?? on.length);
 }
 
 /** The few lines a finished request is checked against. */
@@ -357,7 +356,7 @@ function switchOn(changes) {
   const node = holders("items")[0], job = widget(holders("edit_mode")[0], "edit_mode")?.value;
   if (!node) return "";
   const items = pictures(node), images = items.filter((item) => item.kind === "image"), on = images.filter((item) => item.enabled !== false).length;
-  const back = images.filter((item) => item.enabled === false).slice(0, Math.max(0, (JOB_PICTURES[job] || 0) - on));
+  const back = images.filter((item) => item.enabled === false).slice(0, Math.max(0, (picturesFor(family(), job) || 0) - on));
   if (!back.length) return "";
   for (const item of back) item.enabled = true;
   changes.set(node, "items", JSON.stringify(items));
@@ -368,7 +367,7 @@ function switchOn(changes) {
 /** Which pictures a job with fewer places really takes. */
 function unused() {
   const job = widget(holders("edit_mode")[0], "edit_mode")?.value, items = holders("items").length ? pictures(holders("items")[0]) : [];
-  const on = items.filter((item) => item.kind === "image" && item.enabled !== false), used = JOB_PICTURES[job];
+  const on = items.filter((item) => item.kind === "image" && item.enabled !== false), used = picturesFor(family(), job);
   if (!used || on.length <= used) return "";
   const number = (item) => items.indexOf(item) + 1;
   return `"${job}" takes only reference ${on.slice(0, used).map(number).join(" and ")} now, not ${on.slice(used).map(number).join(" and ")}. If the request is about another one, switch off the one it should not take: {"tool":"set_reference","number":${number(on[0])},"enabled":false}`;

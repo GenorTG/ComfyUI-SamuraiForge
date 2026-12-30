@@ -8,15 +8,16 @@ const PROMPT_NODES = ["SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_H3_PROMPT"];
 const MODEL_NODES = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_H3_MODEL"];
 const MODES = {
   krea2: ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people", "two references"],
-  moss_image: ["off", "in-place"],
-  minimax_image: ["off", "in-place", "combine references", "character swap", "place or prop"],
+  moss_image: ["off", "in-place", "person into scene"],
+  minimax_image: ["off", "in-place", "person into scene", "combine references", "character swap", "place or prop"],
 };
 // the stored value stays stable; the menu says what the mode really does
-const MODE_LABELS = { "two people": "two people into new scene" };
+const MODE_LABELS = { "person into scene": "same character, new picture", "two people": "two people into new scene" };
 const FIELD = `${BASE};flex:1 1 110px`;
 
-// how many pictures a job uses; the others take all. Same numbers as EDIT_REFS in v2/contracts.py
-const JOB_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
+// how many pictures a Krea job uses; the other families take all of them. Same numbers as EDIT_REFS in v2/contracts.py
+const KREA_PICTURES = { "in-place": 1, "add object": 1, "remove object": 1, "restyle": 1, "person into scene": 1, "swap background": 2, "two people": 2 };
+export const picturesFor = (family, job) => (family === "krea2" ? KREA_PICTURES[job] : undefined);
 
 const widget = (node, name) => node?.widgets?.find((entry) => entry.name === name);
 const element = (tag, props = {}, css = "") => Object.assign(document.createElement(tag), props, css ? { style: css } : {});
@@ -46,8 +47,8 @@ function upstreamModel(node) {
 const REFERENCE_NODE = "SAMURAI_V2_IMAGE_REFERENCES";
 
 /** Switches off the pictures an edit job has no place for, and back on when a job needs them again; one you switched off yourself stays off. */
-export function fitPictures(graph, job) {
-  const used = JOB_PICTURES[job] || Infinity;
+export function fitPictures(graph, job, family) {
+  const used = picturesFor(family, job) || Infinity;
   for (const board of (graph?._nodes || []).filter((entry) => entry.type === REFERENCE_NODE)) {
     let items;
     try { items = JSON.parse(widget(board, "items")?.value || "[]"); } catch { continue; }
@@ -103,7 +104,7 @@ function attachReferences(node, row) {
       .filter((item) => item.kind === "image" && item.enabled !== false && String(item.slot || "") !== "none");
     const family = widget(upstreamModel(node), "family")?.value || "";
     box.style.display = node.samuraiforgeEditVisible && images.length ? "flex" : "none";
-    const used = JOB_PICTURES[widget(upstreamModel(node), "edit_mode")?.value] || images.length;
+    const used = picturesFor(family, widget(upstreamModel(node), "edit_mode")?.value) || images.length;
     const wanted = `${used}|${images.map((item) => `${item.file}:${item.name || ""}:${item.slot || ""}`).join("|")}`;
     if (box.dataset.files === wanted && box.dataset.count === String(images.length)) {
       // the chat, a preset or a saved work may have written a description since
@@ -193,7 +194,7 @@ function attachPrompt(node) {
     if (!target) return;
     target.value = mode.value;
     target.callback?.(mode.value);
-    fitPictures(node.graph, mode.value);
+    fitPictures(node.graph, mode.value, widget(upstreamModel(node), "family")?.value);
     node.samuraiforgeEditPaint?.();
     node.graph?.setDirtyCanvas?.(true, true);
   });

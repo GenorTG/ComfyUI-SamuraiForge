@@ -14,34 +14,36 @@ SUBMIT = tool_calls.tool("submit_prompt", "Hand in the finished tags.", {
     "women": {"type": "integer", "description": "How many women are in the picture. Animals and things are not counted. This number already says woman and adult: tags has no entry for them."},
     "men": {"type": "integer", "description": "How many men, the same way."},
     "others": {"type": "integer", "description": "How many people whose sex is not known. 0 for a picture of only animals or things."},
-    "tags": {"type": "array", "items": {"type": "object", "properties": {"fact": {"type": "integer"}, "tag": {"type": "string"}}},
-             "description": 'At least one {"fact": its number, "tag": the tag for it} for each fact, in this order: named characters, show, artist (@name), era and drawing style; looks and clothes; act, pose and expression; '
+    "tags": {**_TAGS,
+             "description": 'At least one tag for each fact, in this order: named characters, show, artist (@name), era and drawing style; looks and clothes; act, pose and expression; '
                             "objects; place, light and camera. Copy the most exact tag from a search result whose definition shows the same thing, and give an object its own entry beside the act done with it; "
                             "with no such tag, two or three plain words. No tag for anything no fact says, like the usual looks or clothes of a known character."},
     "scenery": {**_TAGS, "description": "At most six tags for objects and background that belong to the place the request names; empty when it names none. Never a person, act, pose, expression or garment."}})
 
-_WHO = "how many women, men and others are in the picture"
 _ONLY_THINGS = "no person is in the picture, only animals, things or a place"
 
 CHECK = """You check the tags chosen for an anime image model against the request. You did not choose them.
-Each numbered line has words of the request, one tag chosen for them, and what that tag means to the model. Several tags can share the same words, each showing a part of them.
-Reply with one JSON object: {"facts": [{"number": 1, "lines": [2, 3], "unshown": ""}, ...], "lines": [{"number": 1, "shows": "...", "fits": "yes"}, ...], "added": []}
-- "facts": for each numbered fact of the request, the numbers of the lines whose tags show it, [] when none does. "unshown": the person, thing, act or look in that fact which none of those tags names, in the fact's own word; "" when all of it is there. For "smoking a pipe" with only the tag smoking, "pipe" is unshown.
-- "lines": one for each number. "shows": in at most eight words, what the tag's meaning makes the model draw. "fits": "yes" when that is all or part of what the words say, "no" when it draws something the words do not say. Judge the meaning, not the spelling: a tag can repeat a word of the request and mean another thing.
+Each numbered line has one tag and what it means to the model.
+Reply with one JSON object: {"facts": ["1 | 2, 3 | ", "2 | 4 | pipe", ...], "lines": ["1 | one girl | yes", ...], "added": []}
+- "facts": one entry for each numbered fact of the request: its number | the numbers of the lines whose tags show it, nothing when none does | the person, thing, act or look in that fact which none of those tags names, in the fact's own word, nothing when all of it is there. For "smoking a pipe" with only the tag smoking, that is "pipe".
+- "lines": one entry for each line: its number | in at most six words, what the tag's meaning makes the model draw | "yes" when that is all or part of something the request says, "no" when it draws what the request does not say. Judge the meaning, not the spelling: a tag can repeat a word of the request and mean another thing.
 - "added": each scenery tag that brings in a person, act, pose, expression or garment, or does not belong to the place. Usually empty.
 1girl is the woman and 1boy the man; their being adults needs no tag."""
 
 _VERDICT = {"type": "object", "properties": {
-    "facts": {"type": "array", "maxItems": 60, "items": {"type": "object", "properties": {
-        "number": {"type": "integer"}, "lines": {"type": "array", "maxItems": 12, "items": {"type": "integer"}}, "unshown": {"type": "string", "maxLength": 80}}}},
-    "lines": {"type": "array", "maxItems": 40, "items": {"type": "object", "properties": {
-        "number": {"type": "integer"}, "shows": {"type": "string", "maxLength": 100}, "fits": {"type": "string", "enum": ["yes", "no"]}}}},
+    "facts": {"type": "array", "maxItems": 60, "items": {"type": "string", "maxLength": 120}},
+    "lines": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 100}},
     "added": {"type": "array", "maxItems": 6, "items": {"type": "string", "maxLength": 60}}}}
+
+
+def _sourced(names):
+    """Each name and show of the request, and whether it says where that name is from."""
+    return {part: bool(source) for name, source in names for part in (name, source) if part}
 
 
 def spellings(names):
     """What the tag list calls each (name, what it is from), for the writer to pick from."""
-    lines = [f'"{part}": {", ".join(tag_list.named(part)) or "no tag, write the name itself"}' for part in dict.fromkeys(part for pair in names for part in pair if part)]
+    lines = [f'"{part}": {", ".join(tag_list.named(part, sourced=known)) or "no tag, write the name itself"}' for part, known in _sourced(names).items()]
     return "Danbooru's tags for the names; use the one that is meant, spelled like this:\n" + "\n".join(lines)
 
 
@@ -52,9 +54,20 @@ def _count(found):
     return tags or ["no humans"]
 
 
+def _tags(found):
+    """The tags of a hand-in, one by one."""
+    return [tag.strip() for line in found.get("tags") or [] for tag in str(line).split(",") if tag.strip()]
+
+
+def _entries(lines):
+    """(number, middle, last) of each "1 | one girl | yes" that has all three."""
+    parts = [[part.strip() for part in str(line).split("|")] for line in lines or []]
+    return [(int(part[0]), part[1], part[2]) for part in parts if len(part) == 3 and part[0].isdigit()]
+
+
 def text(found, prefix=""):
     """The prompt a hand-in stands for."""
-    facts = [str(fact.get("tag", "")) for fact in found.get("tags") or [] if isinstance(fact, dict)]
+    facts = _tags(found)
     tags = [tag.strip() for part in [found.get("rating", ""), prefix, *_count(found), *facts, *(found.get("scenery") or [])] for tag in str(part).split(",")]
     # a known tag in the list's own spelling: its brackets are escaped, or they would be read as weights
     return ", ".join(dict.fromkeys(tag_list.canonical(tag) for tag in tags if tag)) if facts else ""
@@ -62,33 +75,29 @@ def text(found, prefix=""):
 
 def faults(ask, request, found, stated, names):
     """What does not hold in a hand-in. `ask(system, user, schema)` is one writer call that replies in JSON."""
-    facts = [(_WHO, str(tag)) for tag in _count(found)]
-    given = [fact for fact in found.get("tags") or [] if isinstance(fact, dict)]
-    loose = [str(fact.get("tag", "")) for fact in given if fact.get("fact") not in range(1, len(stated) + 1)]
-    facts += [(stated[fact["fact"] - 1], tag.strip()) for fact in given if fact.get("fact") in range(1, len(stated) + 1) for tag in str(fact.get("tag", "")).split(",") if tag.strip()]
-    lines = [f'{number}. "{says}" -> {tag} = {_ONLY_THINGS if tag == "no humans" else tag_list.meaning(tag) or "(plain words)"}' for number, (says, tag) in enumerate(facts, 1)]
+    people, tags = _count(found), _tags(found)
+    chosen = people + tags
+    lines = [f'{number}. {tag} = {_ONLY_THINGS if tag == "no humans" else tag_list.meaning(tag) or "(plain words)"}' for number, tag in enumerate(chosen, 1)]
     verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(stated, 1)) + "\n\n# Lines\n" + "\n".join(lines)
                         + "\n\n# Scenery\n" + ", ".join(found.get("scenery") or []), _VERDICT), ("lines",)) or {}
-    off = [(facts[line["number"] - 1], line.get("shows", "")) for line in verdict.get("lines", []) if line.get("fits") == "no" and 0 < line.get("number", 0) <= len(facts)]
-    wrong = [(fact, shows) for fact, shows in off if fact[0] != _WHO]
+    off = [(number, shows) for number, shows, fits in _entries(verdict.get("lines")) if fits.lower() == "no" and 0 < number <= len(chosen)]
+    wrong = [(chosen[number - 1], shows) for number, shows in off if number > len(people)]
     missing = []
-    for part in verdict.get("facts", []):
-        if 0 < part.get("number", 0) <= len(stated):
-            fact = stated[part["number"] - 1]
-            left = str(part.get("unshown") or "").strip()
-            if not any(0 < number <= len(facts) for number in part.get("lines", [])) and (left or not any(says == fact for says, _ in facts)):
+    for number, shown, left in _entries(verdict.get("facts")):
+        if 0 < number <= len(stated):
+            fact = stated[number - 1]
+            if not any(line.strip().isdigit() and 0 < int(line) <= len(chosen) for line in shown.split(",")):
                 missing.append(fact)
             elif left and left.lower() in fact.lower():
                 missing.append(left)
     missing = [fact for fact in missing if fact not in {part for pair in names for part in pair}]
-    written = {tag_list.canonical(tag).lower() for _, tag in facts}
-    lost = [part for part in dict.fromkeys(part for pair in names for part in pair if part)
-            if not any(part.lower() in tag for tag in written) and not written & {tag.lower() for tag in tag_list.named(part)}]
+    written = {tag_list.canonical(tag).lower() for tag in chosen}
+    sourced = _sourced(names)
+    lost = [part for part, known in sourced.items() if not any(part.lower() in tag for tag in written) and not written & {tag.lower() for tag in tag_list.named(part, sourced=known)}]
     # the look-ups are spent by now, so each fault comes with the tags nearest to what was meant
-    near = tag_list.search([says for (says, _), _ in wrong] + missing, limit=4) if wrong or missing else []
-    return ([f"the numbers of women, men and others give {tag}: that is not who the request has in the picture" for (says, tag), _ in off if says == _WHO]
-            + [f'{tag} draws {shows}, which is not "{says}": leave it out, or use a nearer tag if the others leave something unsaid. Nearest tags: ' + " | ".join(tags) for ((says, tag), shows), tags in zip(wrong, near)]
+    near = tag_list.search([tag for tag, _ in wrong] + missing, limit=4) if wrong or missing else []
+    return ([f"the numbers of women, men and others give {tag}: that is not who the request has in the picture" for tag in [chosen[number - 1] for number, _ in off if number <= len(people)]]
+            + [f"{tag} draws {shows}, which the request does not say: leave it out, or use a nearer tag if the others leave something unsaid. Nearest tags: " + " | ".join(tags) for (tag, shows), tags in zip(wrong, near)]
             + [f'"{fact}" has no tag. Nearest tags: ' + " | ".join(tags) for fact, tags in zip(missing, near[len(wrong):])]
-            + [f'the name "{part}" is not among the tags: write {" or ".join(tag_list.named(part)) or "the name itself, Danbooru has no tag for it"}' for part in lost]
-            + [f"{tag} stands for no fact: leave it out" for tag in loose]
+            + [f'the name "{part}" is not among the tags: write {" or ".join(tag_list.named(part, sourced=sourced[part])) or "the name itself, Danbooru has no tag for it"}' for part in lost]
             + [f"{tag} is not in the request: leave it out" for tag in verdict.get("added", []) if str(tag).strip()])

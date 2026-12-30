@@ -17,7 +17,7 @@ from .h3 import H3References, H3SamplingSettings, H3UpscaleSettings, checked, vi
 from .h3_sequence import H3Continuity, H3Parts, H3Sequence, layout, part_pipe, run_sequence, writer_brief, written
 from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
-from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice
+from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice, writer_held
 from .refs import ReferenceManager, parse, _load
 from . import edit_loras, focus, h3_plan, h3_runs, media, people, randomize
 from .. import frame_buffer, lora_loader
@@ -395,6 +395,7 @@ class H3Director(io.ComfyNode):
         return f"{H3Sequence.fingerprint_inputs(run_name)}|{ReferenceManager.fingerprint_inputs(items)}"
 
     @classmethod
+    @writer_held()
     def execute(cls, pipe=None, seed=0, parts_json='[{"text":"", "seconds":5}]', story="", settings="{}", notes="{}", items="[]",
                 sam3_checkpoint="auto", writer_model=None, first_frame=None, last_frame=None, source_video=None, source_audio=None, resume=None):
         saved, notes = json.loads(settings), json.loads(notes)

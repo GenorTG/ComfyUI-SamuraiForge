@@ -3,6 +3,18 @@
 For apps and agents that build or queue Samurai Forge workflows through ComfyUI's API. Model settings and edit jobs are in
 [MODELS.md](MODELS.md); every node input is in [NODES.md](NODES.md).
 
+## One command
+
+`tools/generate.py` fills a template, uploads the pictures, queues it, waits and prints the finished files as JSON. Python 3 only,
+no packages. [AGENTS.md](../AGENTS.md) is the page to give an AI assistant.
+
+```
+python tools/generate.py families --url http://127.0.0.1:8188
+python tools/generate.py character --family krea --picture avatar.png --prompt "..." --out ./pictures
+python tools/generate.py edit --family moss --picture room.png --prompt "make the lamp red"
+python tools/generate.py picture --family anima --prompt "..."
+```
+
 ## Start from an example workflow
 
 The files in `example_workflows/` are UI-format graphs; the same templates are in ComfyUI's template browser.
@@ -10,7 +22,8 @@ The files in `example_workflows/` are UI-format graphs; the same templates are i
 | File | Makes | Main nodes to fill |
 | --- | --- | --- |
 | `V2_krea_t2i.json`, `V2_moss_t2i.json`, `V2_minimax_t2i.json`, `V2_anima_t2i.json` | a picture from text | Image Prompt `text`, Image Format, Sampling Settings `seed` |
-| `V2_krea_edit.json`, `V2_moss_edit.json`, `V2_minimax_edit.json` | an edited picture | Image References (picture files), Image Prompt `text` and `edit_mode`, Krea Edit Prepare |
+| `V2_krea_edit.json`, `V2_moss_edit.json`, `V2_minimax_edit.json`, `V2_anima_edit.json`, `V2_anima_character.json` | an edited picture | Image References (picture files), Image Prompt `text` and `edit_mode`, Krea Edit Prepare |
+| `V2_krea_character.json`, `V2_moss_character.json`, `V2_minimax_character.json` | the same character in a new picture | Same Character `items` (the avatar), `clothes`, `look`; Image Prompt `text` |
 | `V2_h3_long_video.json` | a MiniMax H3 video of any length | H3 Director `settings`, `notes`, `items`, `seed` |
 
 Image workflows run in this order and the page warns otherwise: Model > LoRA Stack > References > Format > Prompt >

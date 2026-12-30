@@ -104,7 +104,7 @@ def _action_problem(found, speech):
 
 def plan(ask, request, mode, orientation, seconds, speech, references, pictures, explicit=False):
     """The notes of one clip as text for the writer that writes its prompt, and the notes themselves.
-    `ask(system, user, pictures, max_tokens, retry, schema=None)` is one writer call; `references` is what is known of the reference material, as text;
+    `ask(system, user, pictures, max_tokens, retry, schema=None, think=False)` is one writer call; `references` is what is known of the reference material, as text;
     `pictures` are the first and last frames of the modes that have them. An `explicit` clip is planned from the lorebook entries it needs. Raises ValueError when a step stays unusable."""
     notes, reference = {}, ""
     speech = [line.strip(' "\u201c\u201d') for line in speech]
@@ -113,7 +113,9 @@ def plan(ask, request, mode, orientation, seconds, speech, references, pictures,
         user = (f"# Request\n{request}\n\n" + (f"# Reference material\n{references}\n\n" if references else "") + (f"# Position reference\n{reference}\n\n" if reference else "")
                 + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items()) + f"# Step\n{question}")
         for attempt in range(3):
-            found = agentic._json(ask(SYSTEM, user, list(shown), 700, attempt, SCHEMAS.get(name) or agentic.SCHEMAS[name]), fields)
+            found = agentic._json(ask(SYSTEM, user, list(shown), 700, attempt, SCHEMAS.get(name) or agentic.SCHEMAS[name],
+                                      # what happens in which order takes thought; the rest is read off the request
+                                      think=name == "action"), fields)
             wrong = "the reply is not one JSON object with " + ", ".join(fields) if found is None else problem(found)
             if not wrong:
                 notes[name] = found

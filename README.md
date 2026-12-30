@@ -21,6 +21,7 @@ adult-capable; what you make with it is your responsibility.
 - 🎬 **A video director on one node.** Write the whole video; it is planned, written and rendered clip by clip into one take.
 - ✍️ **An AI prompt writer** that knows each model's prompt style, can look at your reference pictures, and plans in steps.
 - 🖼️ **Four image families** with text to image and editing: swap clothes, add people, change the scene.
+- 🧍 **The same character, picture after picture:** give it an avatar, photo, anime or 3D, and put it anywhere.
 - 💬 **A chat that runs your workflow:** "make it night, portrait, and run it".
 - 🔌 **Local or your own API:** any OpenAI-compatible or Anthropic endpoint.
 - ⚙️ **Settings that follow the model:** pick a checkpoint, get its steps, CFG and sampler.
@@ -37,8 +38,8 @@ adult-capable; what you make with it is your responsibility.
 | <img src="docs/images/samples/prompt_idea.jpg" width="90" alt=""> | **MiniMax H3 video** | long video with sound | ~46 GB | [open](docs/guide/video.md) |
 | | **Songs** (ACE Music Flash, ACE-Step 1.5, HeartMuLa, MiniMax Music 3, YuE2) | full songs with lyrics from an idea, English and Polish tested | 4-14 GB each | [open](docs/guide/music.md) |
 
-Templates: `V2_krea_t2i`, `V2_krea_edit`, `V2_moss_t2i`, `V2_moss_edit`, `V2_anima_t2i`, `V2_minimax_t2i`,
-`V2_minimax_edit`, `V2_h3_long_video`, `V2_ace_flash_song`, `V2_ace_step_song`, `V2_heartmula_song`, `V2_minimax_song`, `V2_yue2_song` in `example_workflows/`.
+Templates: `V2_krea_t2i`, `V2_krea_edit`, `V2_krea_character`, `V2_moss_t2i`, `V2_moss_edit`, `V2_moss_character`,
+`V2_anima_t2i`, `V2_anima_edit`, `V2_anima_character`, `V2_minimax_t2i`, `V2_minimax_edit`, `V2_minimax_character`, `V2_h3_long_video`, `V2_ace_flash_song`, `V2_ace_step_song`, `V2_heartmula_song`, `V2_minimax_song`, `V2_yue2_song` in `example_workflows/`.
 
 ![The Krea 2 workflow](docs/images/ui/wf_krea_t2i.jpg)
 
@@ -67,6 +68,21 @@ Use the Python that runs ComfyUI, then restart it.
 
 Text to video, image to video, first and last frame, continue a video, edit a video, or references: people, places and
 voices. [How to use it](docs/guide/video.md)
+
+## The same character, every time
+
+<p align="center"><img src="docs/images/samples/same_character.jpg" width="820" alt="Three avatars, a photo, an anime girl and a 3D man, each in new pictures from Krea 2, MOSS, MiniMax Image and Anima"></p>
+
+*Left: the avatar. The rest: new pictures of it, one try each.*
+
+Open **Templates → Krea 2 → Same Character**, drop your avatar in, write what it does. [Guide: which model to pick and how to
+keep a character](docs/guide/characters.md)
+
+**Have an AI do it.** Point your assistant at this repository: [AGENTS.md](AGENTS.md) tells it how, with one command:
+
+```
+python tools/generate.py character --family krea --picture avatar.png --prompt "She reads in a cafe window, waist up, in a green coat over a white shirt."
+```
 
 ## Raw prompt or idea
 
@@ -101,7 +117,7 @@ Both from *"an old sailor and his dog on a morning ferry"*. [Which to use](docs/
 
 All nodes are under **🔮 Samurai Forge**; each input is described in [docs/NODES.md](docs/NODES.md).
 
-- **Image:** Model, Image References, Format, Image Prompt, Image Prompt Writer, Sampling Settings, Encode,
+- **Image:** Model, Same Character, Image References, Format, Image Prompt, Image Prompt Writer, Sampling Settings, Encode,
   Sample, Latent Upscale, Refine, Decode, Save; **Krea 2:** Edit Prepare.
 - **MiniMax H3:** Video Model, Director, Sampling Settings, Upscale Settings, First Pass Preview,
   Preview / Save, Experimental Speedup.
@@ -119,7 +135,7 @@ The pack used to be called PromptForge; its old node ids are gone, so start from
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Vendored code in `gguf_native/`, `nn_latent_upscale/` and `steppe/` keeps its upstream
+MIT, see [LICENSE](LICENSE). Vendored code in `vendor/` ([SnapRef](https://github.com/ArcAnima/SnapRef), Apache 2.0), `gguf_native/`, `nn_latent_upscale/` and `steppe/` keeps its upstream
 license.
 
 ---

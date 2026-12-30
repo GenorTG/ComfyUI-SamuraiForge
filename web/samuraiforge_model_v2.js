@@ -285,14 +285,14 @@ function editRow(node) {
   picked.hidden = true;
   picked.computeSize = () => [0, -4];
   const row = el("div", { className: "pfmodel-edit", hidden: true });
-  const pick = el("select", { className: "pfmodel-select", title: "auto: the stock MOSS edit LoRA, downloaded when it is missing. Or edit with another LoRA." });
+  const pick = el("select", { className: "pfmodel-select", title: "auto: the family's own edit LoRA, downloaded when it is missing. Or edit with another LoRA." });
   const state = el("span"), get = button("Download", download, "Download the edit LoRA now; a run does it by itself too");
   row.append(el("span", { textContent: "Edit LoRA" }), pick, state, get);
-  let stock = null, busy = false, failed = "";
+  let stock = null, busy = false, failed = "", family = "";
 
   async function ask(method) {
-    const response = await api.fetchApi(method === "POST" ? "/samuraiforge/v2/edit-lora" : "/samuraiforge/v2/edit-lora?family=moss_image",
-      method === "POST" ? { method, body: JSON.stringify({ family: "moss_image" }) } : {});
+    const response = await api.fetchApi(method === "POST" ? "/samuraiforge/v2/edit-lora" : `/samuraiforge/v2/edit-lora?family=${family}`,
+      method === "POST" ? { method, body: JSON.stringify({ family }) } : {});
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error);
     return answer;
@@ -306,8 +306,12 @@ function editRow(node) {
     paint();
   }
   function paint() {
-    const family = widget(node, "family")?.value;
-    const editing = (family === AUTO ? familyOf(widget(node, "model")?.value) : family) === "moss_image" && widget(node, "edit_model")?.value === true;
+    const chosen = widget(node, "family")?.value, now = chosen === AUTO ? familyOf(widget(node, "model")?.value) : chosen;
+    const editing = ["moss_image", "minimax_image", "anima"].includes(now) && widget(node, "edit_model")?.value === true;
+    if (now !== family) {
+      family = now;
+      stock = null;
+    }
     if (row.hidden === editing) {
       row.hidden = !editing;
       const needed = node.computeSize()[1];
@@ -316,14 +320,15 @@ function editRow(node) {
     if (!editing) return;
     if (!stock && !busy) {
       busy = true;
-      ask("GET").then((answer) => { stock = answer; }, () => { failed = "could not check the file"; }).finally(() => { busy = false; if (stock) paint(); });
+      const asked = family;
+      ask("GET").then((answer) => { if (asked === family) stock = answer; }, () => { failed = "could not check the file"; }).finally(() => { busy = false; if (stock) paint(); });
     }
-    const files = (picked.options.values || []).filter((value) => (value.startsWith(FOLDERS.moss_image) && /edit/i.test(value.split("/").pop())) || value === picked.value);
+    const files = (picked.options.values || []).filter((value) => (value.startsWith(FOLDERS[family]) && (value.includes("/edit/") || /edit/i.test(value.split("/").pop()))) || value === picked.value);
     pick.replaceChildren(...[...new Set(["auto", "off", ...files])].map((value) => new Option(value.split("/").pop(), value)));
     pick.value = picked.value;
     const job = widget(node, "edit_mode")?.value !== "off", missing = picked.value === "auto" && stock && !stock.present;
-    const bad = !job || picked.value === "off" || failed;
-    state.textContent = failed || (!job ? "not used: no edit job picked on Prompt" : picked.value === "off" ? "off: edits need one" : missing ? (busy ? "downloading…" : "downloads on the first run") : picked.value === "auto" && !stock ? "checking…" : "on");
+    const bad = !job || (picked.value === "off" && family === "moss_image") || failed;
+    state.textContent = failed || (!job ? "not used: no edit job picked on Prompt" : picked.value === "off" ? (family === "moss_image" ? "off: edits need one" : "off") : missing ? (busy ? "downloading…" : "downloads on the first run") : picked.value === "auto" && !stock ? "checking…" : "on");
     state.className = bad ? "pfmodel-bad" : "";
     get.style.display = missing && !busy ? "" : "none";
   }

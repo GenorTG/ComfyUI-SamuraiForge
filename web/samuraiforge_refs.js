@@ -773,9 +773,9 @@ export function openLibrary(hint, onPick, onFiles) {
   return cleanup;
 }
 
-function append(node, kind, file) {
+function append(node, kind, file, description = "") {
   const items = read(node);
-  items.push({ kind, file, name: `${kind} ${items.filter((item) => item.kind === kind).length + 1}`, description: "", enabled: true });
+  items.push({ kind, file, name: `${kind} ${items.filter((item) => item.kind === kind).length + 1}`, description, enabled: true });
   write(node, items);
 }
 
@@ -803,6 +803,17 @@ function pickFromLibrary(node, redraw) {
   };
   openLibrary("Click pictures to add them, or paste with Ctrl+V; Close when done.", add,
     async (files, status) => { for (const file of files) add(await upload(file), status); });
+}
+
+/** A saved character's pictures as references: the pinned ones first, each with what it shows. */
+async function pickPerson(node, redraw) {
+  const { openPeople } = await import("./samuraiforge_people.js");
+  openPeople({
+    onUse: (person) => {
+      for (const picture of [...person.pictures].sort((one, other) => Number(other.pin) - Number(one.pin))) append(node, "image", picture.file, picture.note);
+      redraw();
+    },
+  });
 }
 
 function pickFromMedia(node, kind, redraw) {
@@ -871,6 +882,11 @@ export function referenceBoard(node, options = {}) {
       const library = iconButton("Library…", `Add ${lane.toLowerCase()} from the input folder`, () => (kind === "image" ? pickFromLibrary(node, redraw) : pickFromMedia(node, kind, redraw)));
       library.style.width = "auto"; library.style.padding = "0 10px"; library.style.marginLeft = "6px";
       head.append(library);
+      if (kind === "image" && !kinds.includes("video")) {
+        const saved = iconButton("Saved character…", "Add the pictures of a character saved in the pack. The Director and the sidebar use the same ones", () => pickPerson(node, redraw));
+        saved.style.width = "auto"; saved.style.padding = "0 10px"; saved.style.marginLeft = "6px";
+        head.append(saved);
+      }
       group.append(head);
 
       const grid = element("div");
@@ -883,7 +899,7 @@ export function referenceBoard(node, options = {}) {
       list.append(group);
     }
     const tags = [["image", "<Picture N>"], ["video", "<Video N>"], ["audio", "<Audio N>"]].filter(([name]) => kinds.includes(name)).map(([, tag]) => tag).join(", ");
-    const note = element("div", { textContent: `Slot picks the picture the edit uses; order fills ${tags}. Drag a card to reorder.` });
+    const note = element("div", { textContent: options.hint || `Slot picks the picture the edit uses; order fills ${tags}. Drag a card to reorder.` });
     note.style.cssText = "font:11px sans-serif;opacity:.55;text-align:center";
     list.append(note);
   };

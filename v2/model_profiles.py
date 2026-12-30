@@ -71,14 +71,17 @@ def shipped_profiles(model):
 
 
 def shipped_turbo(model):
-    """The shipped turbo profile of a checkpoint, with its LoRA under the name it has on this machine."""
+    """The shipped turbo profiles of a checkpoint, its default first, each with its LoRA under the name it has on this machine."""
     entry = (_read(SHIPPED).get(key(model)) or {}).get("turbo")
     if not entry:
         return []
-    settings = dict(entry["settings"])
-    names = {name.lower() for name in (settings["turbo_lora"].rsplit("/", 1)[-1], *entry.get("turbo_files", []))}
-    settings["turbo_lora"] = next((path for path in folder_paths.get_filename_list("loras") if path.replace("\\", "/").rsplit("/", 1)[-1].lower() in names), settings["turbo_lora"])
-    return [{"label": entry["label"], "source": entry["source"], "settings": settings, "name": "profile", "user": False}]
+    found = []
+    for each in ({**entry, "name": "profile"}, *entry.get("variants", [])):
+        settings = dict(each["settings"])
+        names = {name.lower() for name in (settings["turbo_lora"].rsplit("/", 1)[-1], *each.get("turbo_files", []))}
+        settings["turbo_lora"] = next((path for path in folder_paths.get_filename_list("loras") if path.replace("\\", "/").rsplit("/", 1)[-1].lower() in names), settings["turbo_lora"])
+        found.append({"label": each["label"], "source": each["source"], "settings": settings, "name": each["name"], "user": False})
+    return found
 
 
 def profile(model, turbo=False):

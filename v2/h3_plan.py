@@ -8,7 +8,7 @@ from server import PromptServer
 
 from . import h3_runs, people, randomize
 from .agentic_writer import _json
-from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _drop_clauses, _model_label, _people, _services, _step_write, _write, lora_facts, lora_note, negatives_rule, reviewed, writer_from_pipe)
+from .prompting import (_AMBIENT_SOURCE, _CUMSHOT, _CUMSHOT_NOTE, _drop_clauses, _model_label, _people, _services, _step_write, _write, lora_facts, lora_note, negatives_rule, open_writer, reviewed, writer_from_pipe)
 from ..console import say
 
 CAST = """You read a video prompt and list who is in it. For every person, animal or character that acts, write one line:
@@ -202,6 +202,9 @@ def share_out(lines, wanted, throughout):
 def outline(reply, lines, count):
     """The writer's outline: the fields that hold for the whole video and each clip's lines, or None without the right clips."""
     found = _CLIP.findall(reply)
+    if count == 1 and not found:
+        # a single clip films every line, whether the writer says so or not
+        found = [("1", "CUT", "")]
     if [int(number) for number, _, _ in found] != list(range(1, count + 1)):
         return None
     planned = {name.lower(): text.strip() for name, text in _HEADER.findall(reply)}
@@ -381,8 +384,7 @@ def randomized(pipe, text, seed, writer_model):
     if not randomize.has_slots(text):
         return text, []
     model, service = _writer(pipe, writer_model), _services()
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = open_writer()
     try:
         return randomize.fill(text, seed, lambda request: _write(encoder, service, model, randomize.LIST_SYSTEM, request, [], None, seed % (2**32 - 1) or 1,
                                                                  400, "high")[0])
@@ -393,8 +395,7 @@ def randomized(pipe, text, seed, writer_model):
 def describe(pipe, image, instruction, seed, writer_model, video=None):
     """One answer of the writer about one picture, such as a character description, or about 16 frames spread over a video."""
     model, service = _writer(pipe, writer_model), _services()
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = open_writer()
     try:
         reply, _ = _write(encoder, service, model, "You answer exactly as asked about what you are shown, with nothing else in the reply.", instruction,
                           [] if image is None else [image], video,
@@ -430,8 +431,7 @@ def spread_people(pipe, items, places, request, seed, writer_model, load):
     except ValueError:
         return people.expand(items, places, request, seed=seed)
     service = _services()
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = open_writer()
 
     def ask(system, text, file):
         if file is None:
@@ -465,12 +465,13 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         shared.append(note)
     service = _services()
     images = [image for image in pipe["artifacts"].get("reference_images") or []][:3]
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = open_writer()
 
     def ask(system, request, pictures, offset, tokens, thinking=False):
+        # one clip films every line, and sharing them out over several needs little thought: the whole budget of a written prompt
+        # took a minute here and changed nothing
         reply, _ = _write(encoder, service, model, system, "\n\n".join(part for part in request if part), pictures, None, (seed + offset) % (2**32 - 1) or 1, tokens,
-                          options.get("creativity", "normal"), thinking, options.get("thinking_tokens", 1024))
+                          options.get("creativity", "normal"), thinking and count > 1, min(options.get("thinking_tokens", 1024), 256 + 128 * count))
         return reply
     try:
         # a plan made without seeing the given frames invents another person and place, and the video leaves the picture at once
@@ -526,10 +527,11 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         def headed():
             return "\n".join(f"{name.upper()}: {planned[name]}" for name in ("characters", "place", "look") if planned.get(name))
         story = headed()
-        # every clip is drawn from these lines, so they are read against the prompt before anything is built on them
+        # several clips are drawn from these lines, so they are read against the prompt before anything is built on them; the prompt
+        # of a single clip is checked against the user's words itself
         described = "\n".join([script, *(f"{name}: {words}" for name, words in cast.items()), *(f"{name} looks like this in the reference picture: {look}" for name, look in looks.items())])
         story, notes = reviewed(_write, encoder, service, model, described, story, seed + 53,
-                                lambda fixed: bool(_HEADER.search(fixed)) and .6 < len(fixed.split()) / max(1, len(headed().split())) < 1.6, SHEET)
+                                lambda fixed: bool(_HEADER.search(fixed)) and .6 < len(fixed.split()) / max(1, len(headed().split())) < 1.6, SHEET) if count > 1 else (story, [])
         if notes:
             # an editor that copies its notes under the sheet has them cut off
             story = story.split("# Editor's notes")[0]
@@ -548,10 +550,11 @@ def write(pipe, auto, lengths, assets, seed, rejected, writer_model):
         cuts = [index > 0 and bool(part.get("new_scene")) for index, part in enumerate(parts)]
         listing = "\n".join(f"Clip {index} ({'CUT' if cut else 'goes straight on'}): " + (" ".join(spec["own"]) or part["text"]) for index, (spec, part, cut) in enumerate(zip(specs, parts, cuts), 1))
         states = None
-        for attempt in range(2):
+        # one clip has no neighbours to agree with: its script settles its own start and end
+        for attempt in range(2 if count > 1 else 0):
             states = states or states_of(_step_write(encoder, service, model, STATES, "\n\n".join([story, *shared, "Video prompt:\n" + script, "Clips:\n" + listing]), [],
                                                      (seed + 71 + attempt) % (2**32 - 1) or 1, 1024 + 160 * count, "low", "minimax_h3", _STATES, False), cuts)
-        if states is None:
+        if states is None and count > 1:
             say("the writer gave no continuity for the clips; each goes on from the one before.", "warn")
         told = [clip["shows"] or " ".join(line for number in clip["lines"] if not _CAMERA.search(line := lines[number - 1])) for clip in clips]
     finally:
@@ -589,11 +592,13 @@ def draft(pipe, part, index, before, writer_model, seed):
                "The user's lines for this clip:\n" + "\n".join(f"- {line}" for line in own) if own else "",
                f"This clip's share of them: {part['text']}"]
     model, options, service = _writer(pipe, writer_model), pipe["settings"].get("writer_options", {}), _services()
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = open_writer()
     best, wrong = None, ""
     try:
-        for attempt in range(3):
+        # the prompt of a single clip is checked against the user's words itself
+        checks = options.get("checks", True) and count > 1
+        # the prompt written from this draft is checked again, so one correction is enough: a third version seldom had fewer faults
+        for attempt in range(2):
             reply, _ = _write(encoder, service, model, CLIP, "\n\n".join(line for line in [*request, wrong] if line), [], None, (seed + 101 * (index + 1) + attempt) % (2**32 - 1) or 1,
                               1200, options.get("creativity", "normal"))
             fields = {name.lower(): text.strip() for name, text in _FIELD.findall(reply) if name.lower() not in ("lines", "shows")}
@@ -605,7 +610,7 @@ def draft(pipe, part, index, before, writer_model, seed):
             faults = clip_faults(fields, exact, seconds)
             if fields.get("action"):
                 faults += [f'said before, find other words: "{run}"' for run in repeated(fields["action"], filmed)]
-                if options.get("checks", True):
+                if checks:
                     faults += drift(_step_write(encoder, service, model, CHECK, "\n\n".join(filter(None, [
                         drafting["story"], "# First instant\n" + (opening or (state or {}).get("start") or fields.get("start", "")), "# Planned end\n" + state["end"] if state else "",
                         "# The user's lines\n" + "\n".join(f"{number}. {line}" for number, line in enumerate(own, 1)) if own else f"# What the clip shows\n{part['text']}",
@@ -614,7 +619,8 @@ def draft(pipe, part, index, before, writer_model, seed):
                 best = fields, faults
             if fields.get("action") and not faults:
                 break
-            say(f"asking the writer for clip {index + 1} again: {len(faults)} fault{'s' if len(faults) != 1 else ''}.")
+            if attempt == 0:
+                say(f"asking the writer for clip {index + 1} again: {len(faults)} fault{'s' if len(faults) != 1 else ''}.")
             # shown its last version, a small writer hands it back unchanged
             wrong = "Faults of your last version, put them right: " + "; ".join(faults) + "."
     finally:

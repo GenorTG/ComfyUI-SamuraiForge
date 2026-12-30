@@ -4,7 +4,7 @@ import random
 from collections import OrderedDict
 
 from ..console import say
-from . import media
+from . import media, seen
 from .agentic_writer import _json
 
 LOOK = """What does this picture show of the person in it? Answer in one line with three parts and two semicolons, like this:
@@ -46,8 +46,11 @@ def look(ask, entry, model):
     if str(entry.get("note") or "").strip():
         return entry["note"].strip()
     key = (entry["file"], str(media.changed(entry["file"])), model)
+    if key not in _SEEN and (known := seen.recall(LOOK, *key)) is not None:
+        _SEEN[key] = known
     if key not in _SEEN:
         _SEEN[key] = " ".join(ask("You describe pictures exactly as asked, with nothing else in the reply.", LOOK, entry["file"]).split())[:160].strip(" .")
+        seen.keep(_SEEN[key], LOOK, *key)
         while len(_SEEN) > KEPT:
             _SEEN.popitem(last=False)
     return _SEEN[key]

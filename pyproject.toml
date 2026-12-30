@@ -31,7 +31,7 @@ Category = "video"
 
 [tool.ruff]
 # vendored code keeps its upstream style
-extend-exclude = [".claude", ".opencode", "gguf_native", "nn_latent_upscale"]
+extend-exclude = [".claude", ".opencode", "gguf_native", "nn_latent_upscale", "vendor"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "N805"]

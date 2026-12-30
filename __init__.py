@@ -16,6 +16,7 @@ import json
 import gc
 import importlib.util
 import inspect
+import functools
 import os
 import re
 import struct
@@ -379,6 +380,8 @@ def _fits_schema(value, schema):
     if kind == "array":
         return (isinstance(value, list) and schema.get("minItems", 0) <= len(value) <= schema.get("maxItems", len(value))
                 and all(_fits_schema(item, schema["items"]) for item in value))
+    if kind == "boolean":
+        return isinstance(value, bool)
     if kind == "integer":
         return isinstance(value, int)
     if kind == "number":
@@ -842,6 +845,12 @@ def _gguf_read(f, vtype):
 
 def _gguf_metadata(path):
     """Read GGUF metadata without mapping the tensor data."""
+    stat = os.stat(path)
+    return _read_gguf_metadata(str(path), stat.st_mtime_ns, stat.st_size)
+
+
+@functools.lru_cache(maxsize=16)
+def _read_gguf_metadata(path, _changed, _size):
     meta = {}
     needed = None
     with open(path, "rb") as f:
@@ -1881,6 +1890,8 @@ except Exception:
 class SAMURAI_PromptEnhancer:
     # a dict keeps the loaded writer between calls (one writer run makes several); None unloads it after every call
     resident = None
+    # the writer several jobs of one run share (a Director's plan, prompts and checks); None outside such a run
+    held = None
 
 
 
@@ -1931,9 +1942,11 @@ class SAMURAI_PromptEnhancer:
                 disable_thinking=disable_thinking, auto_retry=auto_retry, min_chars=min_chars, thinking_budget=thinking_budget,
             )
         finally:
-            gc.collect()
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            # with the writer still open there is nothing to give back, and a collection takes a third of a second in a full ComfyUI
+            if not self.resident:
+                gc.collect()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
     def _generate_api(self, system_prompt, user_prompt, mode, image, image2, image3, video, frame_count,
                       max_tokens, creativity, api):
@@ -2580,6 +2593,8 @@ class SAMURAI_PromptEnhancer:
     def release(self):
         """Drop the writer: a finished writer left staged in system RAM makes the next load stream slowly."""
         import comfy.model_management
+        if self.resident is not None and self.resident is SAMURAI_PromptEnhancer.held:
+            return
         kept = (self.resident or {}).get("gguf")
         if kept:
             self._release(llm=kept[2])

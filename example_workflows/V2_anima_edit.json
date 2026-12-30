@@ -1,0 +1,2200 @@
+{
+  "id": "3321e24fbd6d4ae98df5937803317a8a",
+  "revision": 0,
+  "last_node_id": 30,
+  "last_link_id": 39,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "SAMURAI_V2_IMAGE_MODEL",
+      "pos": [
+        30,
+        86
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "family",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "model",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "clip",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "weight_dtype",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "optimize_for",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "clip_device",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "second_model",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "edit_model",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "edit_mode",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            19
+          ]
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": []
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "links": []
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Model",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_MODEL",
+        "samuraiforge_role": "model",
+        "samuraiforge_v2_widget_values": {
+          "family": "anima",
+          "model": "[unet] Anima/anime/AnimaIka_v52.safetensors",
+          "clip": "[te] qwen_0.6b_ace15.safetensors",
+          "vae": "wan_2.1_vae.safetensors",
+          "weight_dtype": "auto",
+          "optimize_for": "balanced",
+          "clip_device": "default",
+          "second_model": "(same as first)",
+          "edit_model": true,
+          "edit_mode": "in-place",
+          "turbo": false,
+          "turbo_lora": "(none)",
+          "turbo_strength": 1.0,
+          "edit_lora": "auto"
+        },
+        "samuraiforgeProfileAuto": false
+      },
+      "widgets_values": [
+        "anima",
+        "[unet] Anima/anime/AnimaIka_v52.safetensors",
+        "[te] qwen_0.6b_ace15.safetensors",
+        "wan_2.1_vae.safetensors",
+        "auto",
+        "balanced",
+        "default",
+        "(same as first)",
+        true,
+        "in-place",
+        false,
+        "(none)",
+        1.0,
+        "auto"
+      ],
+      "widgets_values_named": {
+        "family": "anima",
+        "model": "[unet] Anima/anime/AnimaIka_v52.safetensors",
+        "clip": "[te] qwen_0.6b_ace15.safetensors",
+        "vae": "wan_2.1_vae.safetensors",
+        "weight_dtype": "auto",
+        "optimize_for": "balanced",
+        "clip_device": "default",
+        "second_model": "(same as first)",
+        "edit_model": true,
+        "edit_mode": "in-place",
+        "turbo": false,
+        "turbo_lora": "(none)",
+        "turbo_strength": 1.0,
+        "edit_lora": "auto"
+      },
+      "color": "#335577",
+      "bgcolor": "#172636"
+    },
+    {
+      "id": 2,
+      "type": "SAMURAI_V2_LORA_STACK",
+      "pos": [
+        30,
+        686
+      ],
+      "size": [
+        960,
+        1122
+      ],
+      "flags": {
+        "resizable": true
+      },
+      "order": 4,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "loras",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "layer_controls",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "skip_mismatched",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "balance",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "balance_floor",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 19
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            20
+          ]
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": []
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "links": []
+        },
+        {
+          "name": "triggers",
+          "type": "STRING",
+          "links": []
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Loras",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_LORA_STACK",
+        "samuraiforge_role": "loras",
+        "samuraiforge_v2_widget_values": {
+          "loras": "{\"filter\":\"all\",\"items\":[]}",
+          "layer_controls": "auto",
+          "seed": 0,
+          "skip_mismatched": true,
+          "balance": false,
+          "balance_floor": 0.0,
+          "control_after_generate": "fixed"
+        }
+      },
+      "widgets_values": [
+        "{\"filter\":\"all\",\"items\":[]}",
+        "auto",
+        0,
+        "fixed",
+        true,
+        false,
+        0.0,
+        ""
+      ],
+      "widgets_values_named": {
+        "loras": "{\"filter\":\"all\",\"items\":[]}",
+        "layer_controls": "auto",
+        "seed": 0,
+        "skip_mismatched": true,
+        "balance": false,
+        "balance_floor": 0.0,
+        "control_after_generate": "fixed"
+      },
+      "color": "#335577",
+      "bgcolor": "#172636"
+    },
+    {
+      "id": 4,
+      "type": "SAMURAI_V2_IMAGE_FORMAT",
+      "pos": [
+        2150,
+        86
+      ],
+      "size": [
+        340,
+        490
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "sizing",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "preset",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "aspect",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "megapixels",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "orientation",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 21
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "seconds",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "divisible_by",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            22
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "title": "Format",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_FORMAT",
+        "samuraiforge_role": "format",
+        "samuraiforge_v2_widget_values": {
+          "sizing": "megapixels",
+          "preset": "krea square 1024x1024",
+          "aspect": "closest to input",
+          "megapixels": 2.0,
+          "orientation": "portrait",
+          "width": 1024,
+          "height": 1024,
+          "batch_size": 1,
+          "seed": 0,
+          "control_after_generate": "fixed",
+          "divisible_by": "32",
+          "seconds": 5.0
+        }
+      },
+      "widgets_values": [
+        "megapixels",
+        "krea square 1024x1024",
+        "closest to input",
+        2.0,
+        "portrait",
+        1024,
+        1024,
+        1,
+        5.0,
+        0,
+        "fixed",
+        "32"
+      ],
+      "widgets_values_named": {
+        "sizing": "megapixels",
+        "preset": "krea square 1024x1024",
+        "aspect": "closest to input",
+        "megapixels": 2.0,
+        "orientation": "portrait",
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1,
+        "seconds": 5.0,
+        "seed": 0,
+        "divisible_by": "32"
+      },
+      "color": "#7a6230",
+      "bgcolor": "#372c16"
+    },
+    {
+      "id": 10,
+      "type": "SAMURAI_V2_IMAGE_PROMPT",
+      "pos": [
+        2640,
+        86
+      ],
+      "size": [
+        620,
+        1320
+      ],
+      "flags": {
+        "resizable": true
+      },
+      "order": 5,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "source",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "subject_1",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "subject_2",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "subject_3",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "camera",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "shot",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "angle",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "notes",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "soundscape",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "music",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "generation",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "negative_goes_to",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 23
+        },
+        {
+          "name": "text_in",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "idea_advanced",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "style",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            24
+          ]
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Prompt",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT",
+        "samuraiforge_role": "prompt",
+        "samuraiforge_v2_widget_values": {
+          "source": "idea",
+          "text": "Change her jacket to a yellow raincoat.",
+          "negative": "",
+          "subject_1": "",
+          "subject_2": "",
+          "subject_3": "",
+          "camera": "auto",
+          "shot": "auto",
+          "angle": "auto",
+          "notes": "",
+          "soundscape": "",
+          "music": "N/A",
+          "generation": "image",
+          "negative_goes_to": "writer and encoder",
+          "idea_advanced": "",
+          "style": "none"
+        }
+      },
+      "widgets_values": [
+        "idea",
+        "Change her jacket to a yellow raincoat.",
+        "",
+        "",
+        "",
+        "",
+        "auto",
+        "auto",
+        "auto",
+        "",
+        "",
+        "N/A",
+        "image",
+        "writer and encoder",
+        "writer and encoder",
+        "none",
+        "none"
+      ],
+      "widgets_values_named": {
+        "source": "idea",
+        "text": "Change her jacket to a yellow raincoat.",
+        "negative": "",
+        "subject_1": "",
+        "subject_2": "",
+        "subject_3": "",
+        "camera": "auto",
+        "shot": "auto",
+        "angle": "auto",
+        "notes": "",
+        "soundscape": "",
+        "music": "N/A",
+        "generation": "image",
+        "negative_goes_to": "writer and encoder",
+        "idea_advanced": "",
+        "style": "none"
+      },
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a"
+    },
+    {
+      "id": 11,
+      "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+      "pos": [
+        3670,
+        86
+      ],
+      "size": [
+        520,
+        1100
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "writer_preset",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "max_tokens",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "style_prefix",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "temperature",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "top_p",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "top_k",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "repetition_penalty",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "presence_penalty",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "thinking",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "checks",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "retries",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 24
+        },
+        {
+          "name": "writer_model",
+          "type": "SAMURAI_V2_WRITER_MODEL",
+          "link": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "min_p",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "length_words",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "thinking_tokens",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "writer_llm",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "llm_quantization",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "llm_context_size",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "llm_local_path",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "llm_mmproj_path",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "llm_backend",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "api_url",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "api_key",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "api_type",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "api_model",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "api_model_custom",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "api_sampling",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "api_profile",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "api_fallback",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "auto_loras",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            25
+          ]
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Prompt Writer",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
+        "samuraiforge_role": "prompt_writer",
+        "samuraiforge_v2_widget_values": {
+          "writer_preset": "auto",
+          "seed": 1,
+          "max_tokens": 4096,
+          "style_prefix": "",
+          "thinking": false,
+          "checks": true,
+          "retries": "1",
+          "length_words": 0,
+          "thinking_tokens": 1024,
+          "writer_llm": "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
+          "llm_quantization": "auto",
+          "llm_context_size": 0,
+          "llm_local_path": "",
+          "llm_mmproj_path": "",
+          "control_after_generate": "fixed",
+          "llm_backend": false,
+          "api_url": "",
+          "api_key": "",
+          "api_type": "auto",
+          "api_model": "auto",
+          "api_model_custom": "",
+          "api_profile": "",
+          "api_fallback": true,
+          "auto_loras": false,
+          "chat_check": false,
+          "plan_steps": true,
+          "creativity": "normal"
+        }
+      },
+      "widgets_values": [
+        "auto",
+        1,
+        "fixed",
+        4096,
+        "",
+        "normal",
+        false,
+        true,
+        "1",
+        0,
+        1024,
+        "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
+        "auto",
+        0,
+        "",
+        "",
+        false,
+        "",
+        "",
+        "auto",
+        "auto",
+        "",
+        "",
+        true,
+        false,
+        true,
+        false
+      ],
+      "widgets_values_named": {
+        "writer_preset": "auto",
+        "seed": 1,
+        "max_tokens": 4096,
+        "style_prefix": "",
+        "thinking": false,
+        "checks": true,
+        "retries": "1",
+        "length_words": 0,
+        "thinking_tokens": 1024,
+        "writer_llm": "[gguf] [LOCAL] [VISION] Qwen3.8-9B Distill Heretic Q4 [9B, vision] (recommended)",
+        "llm_quantization": "auto",
+        "llm_context_size": 0,
+        "llm_local_path": "",
+        "llm_mmproj_path": "",
+        "llm_backend": false,
+        "api_url": "",
+        "api_key": "",
+        "api_type": "auto",
+        "api_model": "auto",
+        "api_model_custom": "",
+        "api_profile": "",
+        "api_fallback": true,
+        "auto_loras": false,
+        "creativity": "normal",
+        "control_after_generate": "fixed",
+        "plan_steps": true,
+        "chat_check": false
+      },
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a"
+    },
+    {
+      "id": 12,
+      "type": "SAMURAI_V2_PROMPT_INSPECT",
+      "pos": [
+        4220,
+        86
+      ],
+      "size": [
+        520,
+        510
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 25
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            26
+          ]
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Prompt Review",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_PROMPT_INSPECT",
+        "samuraiforge_role": "prompt_review",
+        "samuraiforge_v2_widget_values": {}
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a"
+    },
+    {
+      "id": 13,
+      "type": "SAMURAI_V2_IMAGE_ENCODE",
+      "pos": [
+        4890,
+        776
+      ],
+      "size": [
+        340,
+        230
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "task",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "clip_skip",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "pipe_format",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "width",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "batch_size",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 27
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "text",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "moss_edit_format",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            28
+          ]
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "links": []
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "title": "Encode",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_ENCODE",
+        "samuraiforge_role": "encode",
+        "samuraiforge_v2_widget_values": {
+          "task": "edit",
+          "clip_skip": -1,
+          "pipe_format": true,
+          "width": 1024,
+          "height": 1024,
+          "batch_size": 1,
+          "moss_edit_format": "Moss-Image-Edit"
+        }
+      },
+      "widgets_values": [
+        "edit",
+        -1,
+        true,
+        1024,
+        1024,
+        1,
+        "Moss-Image-Edit"
+      ],
+      "widgets_values_named": {
+        "task": "edit",
+        "clip_skip": -1,
+        "pipe_format": true,
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1,
+        "moss_edit_format": "Moss-Image-Edit"
+      },
+      "color": "#7a3838",
+      "bgcolor": "#371919"
+    },
+    {
+      "id": 14,
+      "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+      "pos": [
+        4890,
+        86
+      ],
+      "size": [
+        340,
+        630
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "steps",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "cfg",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "sampler_name",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "scheduler",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "denoise",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "refine_denoise",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "refine_steps",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "use_nag",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "nag_phi",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "nag_tau",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "nag_alpha",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 26
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        },
+        {
+          "name": "easycache",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "easycache_threshold",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "second_stage",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "refine_sampler",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "refine_scheduler",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "refine_cfg",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "refine_seed_mode",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "refine_seed",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "refine_mode",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "stage2_start",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "refine_noise_correct",
+          "type": "BOOLEAN",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            27
+          ]
+        }
+      ],
+      "title": "Sampling Settings",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
+        "samuraiforge_role": "sampling_first",
+        "samuraiforge_v2_widget_values": {
+          "seed": 0,
+          "steps": 40,
+          "cfg": 3.5,
+          "sampler_name": "er_sde",
+          "scheduler": "simple",
+          "denoise": 1.0,
+          "refine_denoise": 0.3,
+          "refine_steps": 5,
+          "use_nag": false,
+          "nag_phi": 4.0,
+          "nag_tau": 2.5,
+          "nag_alpha": 0.25,
+          "easycache": false,
+          "easycache_threshold": 0.2,
+          "second_stage": false,
+          "refine_sampler": "same as first pass",
+          "refine_scheduler": "same as first pass",
+          "refine_cfg": 0.0,
+          "control_after_generate": "fixed",
+          "refine_seed_mode": "+1",
+          "refine_seed": 0,
+          "refine_mode": "re-noise",
+          "stage2_start": 50.0,
+          "refine_noise_correct": true
+        }
+      },
+      "widgets_values": [
+        0,
+        "fixed",
+        40,
+        3.5,
+        "er_sde",
+        "simple",
+        1.0,
+        0.3,
+        5,
+        false,
+        4.0,
+        2.5,
+        0.25,
+        false,
+        0.2,
+        false,
+        "same as first pass",
+        "same as first pass",
+        0.0,
+        "+1",
+        0,
+        "re-noise",
+        50.0,
+        true
+      ],
+      "widgets_values_named": {
+        "seed": 0,
+        "steps": 40,
+        "cfg": 3.5,
+        "sampler_name": "er_sde",
+        "scheduler": "simple",
+        "denoise": 1.0,
+        "refine_denoise": 0.3,
+        "refine_steps": 5,
+        "use_nag": false,
+        "nag_phi": 4.0,
+        "nag_tau": 2.5,
+        "nag_alpha": 0.25,
+        "easycache": false,
+        "easycache_threshold": 0.2,
+        "second_stage": false,
+        "refine_sampler": "same as first pass",
+        "refine_scheduler": "same as first pass",
+        "refine_cfg": 0.0,
+        "refine_seed_mode": "+1",
+        "refine_seed": 0,
+        "refine_mode": "re-noise",
+        "stage2_start": 50.0,
+        "refine_noise_correct": true,
+        "control_after_generate": "fixed"
+      },
+      "color": "#7a3838",
+      "bgcolor": "#371919"
+    },
+    {
+      "id": 15,
+      "type": "SAMURAI_V2_IMAGE_SAMPLE",
+      "pos": [
+        4890,
+        1066
+      ],
+      "size": [
+        340,
+        278
+      ],
+      "flags": {},
+      "order": 11,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 28
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            39
+          ]
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "links": []
+        }
+      ],
+      "title": "Sample",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAMPLE",
+        "samuraiforge_role": "sample_first",
+        "samuraiforge_v2_widget_values": {}
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "color": "#7a3838",
+      "bgcolor": "#371919"
+    },
+    {
+      "id": 17,
+      "type": "SAMURAI_V2_IMAGE_DECODE",
+      "pos": [
+        4890,
+        1394
+      ],
+      "size": [
+        340,
+        100
+      ],
+      "flags": {},
+      "order": 14,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 39
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": null
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": null
+        },
+        {
+          "name": "output_scale",
+          "type": "FLOAT",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            32
+          ]
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "title": "Decode",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_DECODE",
+        "samuraiforge_role": "decode",
+        "samuraiforge_v2_widget_values": {
+          "output_scale": 1.0
+        }
+      },
+      "widgets_values": [
+        1.0
+      ],
+      "widgets_values_named": {
+        "output_scale": 1.0
+      },
+      "color": "#7a3838",
+      "bgcolor": "#371919"
+    },
+    {
+      "id": 18,
+      "type": "SAMURAI_V2_IMAGE_SAVE",
+      "pos": [
+        5380,
+        86
+      ],
+      "size": [
+        640,
+        130
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 32
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "name": "save",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "viewer",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            36
+          ]
+        },
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": []
+        }
+      ],
+      "title": "Save Image",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_IMAGE_SAVE",
+        "samuraiforge_role": "save_image",
+        "samuraiforge_v2_widget_values": {
+          "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
+          "save": true
+        }
+      },
+      "widgets_values": [
+        "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
+        true
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "%family_name%/%model%/%date:yyyy-MM-dd%/%mode%_%seed%",
+        "save": true
+      },
+      "color": "#2f6475",
+      "bgcolor": "#152d35"
+    },
+    {
+      "id": 19,
+      "type": "SAMURAI_V2_PRESETS",
+      "pos": [
+        5380,
+        266
+      ],
+      "size": [
+        640,
+        460
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "preset_name",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "presets",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "include_text",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 37
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            35
+          ]
+        }
+      ],
+      "title": "Presets",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_PRESETS",
+        "samuraiforge_role": "presets",
+        "samuraiforge_v2_widget_values": {
+          "preset_name": "",
+          "presets": "{\"schema_version\":2,\"presets\":{}}",
+          "include_text": false
+        }
+      },
+      "widgets_values": [
+        "",
+        "{\"schema_version\":2,\"presets\":{}}",
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "preset_name": "",
+        "presets": "{\"schema_version\":2,\"presets\":{}}",
+        "include_text": false
+      },
+      "color": "#2f6475",
+      "bgcolor": "#152d35"
+    },
+    {
+      "id": 20,
+      "type": "SAMURAI_V2_RUN_INSPECT",
+      "pos": [
+        7700,
+        86
+      ],
+      "size": [
+        1000,
+        1720
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 35
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": []
+        },
+        {
+          "name": "report",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "Run Inspect",
+      "properties": {
+        "cnr_id": "ComfyUI-Samurai Forge",
+        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
+        "Node name for S&R": "SAMURAI_V2_RUN_INSPECT",
+        "samuraiforge_role": "run_inspect",
+        "samuraiforge_v2_widget_values": {}
+      },
+      "widgets_values": [],
+      "widgets_values_named": {},
+      "color": "#2f6475",
+      "bgcolor": "#152d35"
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "pos": [
+        -940,
+        30
+      ],
+      "size": [
+        900,
+        818
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "showAdvanced": null,
+      "inputs": [],
+      "outputs": [],
+      "title": "How to use this workflow",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# Anima: edit a picture\n**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Model** (`auto`) and downloads by itself the first time.\n\n- `change her skirt to yellow`\n- `give him round glasses`\n- `put her on a rainy street at night`\n\nPicture 1 is the one being edited. Up to 2 more can lend a thing: `she wears the scarf from image 2`. This adapter draws the picture anew while it reads yours, so small things nobody named can shift a little. Anime and drawings only; for photos use Krea 2 or MOSS.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n## Settings\n40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: Anima does worse with a split low-size run and refine, so this workflow has no second stage.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+      ],
+      "widgets_values_named": {
+        "text": ""
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 28,
+      "type": "SAMURAI_V2_IMAGE_REFERENCES",
+      "pos": [
+        1140,
+        86
+      ],
+      "size": [
+        980,
+        1030
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            21
+          ]
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "image_b",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "image_c",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "image_d",
+          "type": "IMAGE",
+          "links": []
+        },
+        {
+          "name": "mask",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "mask_b",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "mask_c",
+          "type": "MASK",
+          "links": []
+        },
+        {
+          "name": "mask_d",
+          "type": "MASK",
+          "links": []
+        }
+      ],
+      "inputs": [
+        {
+          "name": "items",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "mask_mode",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "crop_padding",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "mask_grow",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "mask_feather",
+          "type": "INT",
+          "link": null
+        },
+        {
+          "name": "fill_holes",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "clear_disconnected",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "min_island",
+          "type": "FLOAT",
+          "link": null
+        },
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 20
+        },
+        {
+          "name": "extra_images",
+          "type": "COMFY_AUTOGROW_V3",
+          "link": null
+        },
+        {
+          "name": "sam3_checkpoint",
+          "type": "COMBO",
+          "link": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SAMURAI_V2_IMAGE_REFERENCES"
+      },
+      "widgets_values": [
+        "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
+        "no mask",
+        0.15,
+        0,
+        0,
+        false,
+        false,
+        0.5,
+        "auto"
+      ],
+      "widgets_values_named": {
+        "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
+        "mask_mode": "no mask",
+        "crop_padding": 0.15,
+        "mask_grow": 0,
+        "mask_feather": 0,
+        "fill_holes": false,
+        "clear_disconnected": false,
+        "min_island": 0.5,
+        "sam3_checkpoint": "auto"
+      },
+      "color": "#7a6230",
+      "bgcolor": "#372c16"
+    },
+    {
+      "id": 29,
+      "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
+      "pos": [
+        3290,
+        86
+      ],
+      "size": [
+        350,
+        520
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            23
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 22
+        },
+        {
+          "name": "image",
+          "type": "COMBO",
+          "link": null
+        },
+        {
+          "name": "enabled",
+          "type": "BOOLEAN",
+          "link": null
+        },
+        {
+          "name": "instructions",
+          "type": "STRING",
+          "link": null
+        },
+        {
+          "name": "image_in",
+          "type": "IMAGE",
+          "link": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SAMURAI_V2_PROMPT_WRITER_REFERENCE"
+      },
+      "widgets_values": [
+        "example.png",
+        false,
+        ""
+      ],
+      "widgets_values_named": {
+        "image": "example.png",
+        "enabled": false,
+        "instructions": ""
+      },
+      "color": "#3d6e3a",
+      "bgcolor": "#1b321a"
+    },
+    {
+      "id": 30,
+      "type": "SAMURAI_V2_PREVIEW",
+      "pos": [
+        6060,
+        86
+      ],
+      "size": [
+        1600,
+        1720
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pipe",
+          "type": "SAMURAI_V2_PIPE",
+          "link": 36
+        }
+      ],
+      "outputs": [
+        {
+          "name": "SAMURAI_V2_PIPE",
+          "type": "SAMURAI_V2_PIPE",
+          "links": [
+            37
+          ]
+        }
+      ],
+      "title": "Preview",
+      "properties": {
+        "Node name for S&R": "SAMURAI_V2_PREVIEW"
+      },
+      "widgets_values": [],
+      "color": "#2f6475",
+      "bgcolor": "#152d35"
+    }
+  ],
+  "links": [
+    [
+      19,
+      1,
+      0,
+      2,
+      6,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      20,
+      2,
+      0,
+      28,
+      8,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      21,
+      28,
+      0,
+      4,
+      8,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      22,
+      4,
+      0,
+      29,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      23,
+      29,
+      0,
+      10,
+      14,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      24,
+      10,
+      0,
+      11,
+      12,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      25,
+      11,
+      0,
+      12,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      26,
+      12,
+      0,
+      14,
+      12,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      27,
+      14,
+      0,
+      13,
+      6,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      28,
+      13,
+      0,
+      15,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      32,
+      17,
+      0,
+      18,
+      1,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      35,
+      19,
+      0,
+      20,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      36,
+      18,
+      0,
+      30,
+      0,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      37,
+      30,
+      0,
+      19,
+      3,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      39,
+      15,
+      0,
+      17,
+      0,
+      "SAMURAI_V2_PIPE"
+    ]
+  ],
+  "floatingLinks": null,
+  "groups": [
+    {
+      "id": 1,
+      "title": "01 Model & LoRAs",
+      "bounding": [
+        0,
+        0,
+        1010,
+        1828
+      ],
+      "color": "#335577",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 2,
+      "title": "02 References & Format",
+      "bounding": [
+        1110,
+        0,
+        1400,
+        1136
+      ],
+      "color": "#7a6230",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "title": "03 Prompt",
+      "bounding": [
+        2610,
+        0,
+        2150,
+        1426
+      ],
+      "color": "#3d6e3a",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 4,
+      "title": "04 Render",
+      "bounding": [
+        4860,
+        0,
+        400,
+        1514
+      ],
+      "color": "#7a3838",
+      "font_size": 24,
+      "flags": {}
+    },
+    {
+      "id": 5,
+      "title": "05 Output",
+      "bounding": [
+        5360,
+        0,
+        3360,
+        1826
+      ],
+      "color": "#2f6475",
+      "font_size": 24,
+      "flags": {}
+    }
+  ],
+  "definitions": null,
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.55,
+      "offset": [
+        1030,
+        60
+      ]
+    },
+    "samuraiforge_v2": {
+      "template": "anima_edit",
+      "blank": true,
+      "family": "moss_image",
+      "mode": "edit"
+    },
+    "reroutes": null
+  },
+  "version": 0.4
+}

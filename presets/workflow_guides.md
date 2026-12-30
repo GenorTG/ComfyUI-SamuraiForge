@@ -23,6 +23,28 @@
 1. Type what you want in **Prompt**.
 2. Queue.
 
+=== krea_character
+# Krea 2: the same character in new pictures
+1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. Krea reads one picture, the first.
+2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
+3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+
+Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
+
+**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.
+
+This node does the work of **Edit Prepare**: identity LoRA, reference strength and placement are set for you. With new clothes it shows Krea the head only (needs a SAM3 checkpoint; without one the whole avatar is used).
+
+**Anime avatars:** pick an anime Krea checkpoint on **Model**. The photographic one keeps the face and draws the rest as a photo.
+
+| You see | Try |
+|---|---|
+| The old clothes came along | name every garment, the top under an open jacket too |
+| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |
+| The style changed | set **look**, and use a checkpoint made for that style |
+
+
 === moss_edit
 # MOSS Image: edit a picture
 **The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Model** (`auto`), not in the LoRA list, and downloads by itself the first time.
@@ -55,10 +77,49 @@ A clear picture of just the thing works best. If it shows a person too, set **fo
 
 **Prompt Review** shows the instruction that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `image 1`, `image 2`.
 
+=== anima_edit
+# Anima: edit a picture
+**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer turns your words into the edit instruction. The edit adapter is set on **Model** (`auto`) and downloads by itself the first time.
+
+- `change her skirt to yellow`
+- `give him round glasses`
+- `put her on a rainy street at night`
+
+Picture 1 is the one being edited. Up to 2 more can lend a thing: `she wears the scarf from image 2`. This adapter draws the picture anew while it reads yours, so small things nobody named can shift a little. Anime and drawings only; for photos use Krea 2 or MOSS.
+
+=== anima_character
+# Anima: the same character in new pictures
+1. Put the avatar on **References**: **+ Picture**, **Library** or **Saved character…**. Up to 3 pictures of the same character.
+2. In **Prompt**, write the new picture: what the character does, how much of the body shows, every garment, the place and the light.
+3. Press **Run**. **Model** is set to *person into scene* with the SnapRef adapter, which downloads by itself the first time.
+
+- `she walks along a mountain ridge in a red rain jacket and grey trousers, full body`
+- `he reads in a small cafe, waist up, in a green coat over a white shirt`
+
+Name every garment: what you leave out can come from the avatar. Always start from the original avatar, never from a result. The picture is always drawn; for a photo of a real person use Krea 2 or MiniMax. For a richer background, set **edit_lora** on Model to AnimaEdit.
+
 === minimax_t2i
 # MiniMax H3 Image: text to image
 1. Type what you want in **Prompt**. Long, concrete descriptions work best; put any lettering in quotes.
 2. Queue.
+
+=== moss_character
+# MOSS Image: the same character in new pictures
+1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. Up to 4 pictures of the same character.
+2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
+3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+
+Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
+
+**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.
+
+| You see | Try |
+|---|---|
+| The old clothes came along | name every garment, the top under an open jacket too |
+| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |
+| The style changed | set **look**, and use a checkpoint made for that style |
+
 
 === minimax_edit
 # MiniMax H3 Image: edit a picture
@@ -98,6 +159,26 @@ The **description** on a card tells the writer what to take from it: `only the j
 
 **Prompt Review** shows the prompt that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.
 
+=== minimax_character
+# MiniMax H3 Image: the same character in new pictures
+1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. More pictures of the same character help: front, side, full body.
+2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.
+3. In **Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.
+4. Pick the shape on **Format** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.
+
+Example: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`
+
+**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.
+
+Start at 4 MP. Faces get less exact far above 9 MP.
+
+| You see | Try |
+|---|---|
+| The old clothes came along | name every garment, the top under an open jacket too |
+| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |
+| The style changed | set **look**, and use a checkpoint made for that style |
+
+
 === krea2
 ## Models
 | Part | File | Folder | Get it |
@@ -122,7 +203,7 @@ Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.c
 The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).
 
 ## Settings
-40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: **Sampling Settings** `second stage` is off, since Anima does worse with a split low-size run and refine.
+40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: Anima does worse with a split low-size run and refine, so this workflow has no second stage.
 
 === moss_image
 ## Models
@@ -138,9 +219,9 @@ The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-la
 Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
 
 ## Settings
-SNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: **Sampling Settings** `second stage` is off, since MOSS does worse with a split low-size run and refine. Turned on, its refine needs 10 steps at 0.50, the upscale being smooth.
+SNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: MOSS does worse with a split low-size run and refine, so this workflow has no second stage.
 
-Edits: 30 steps, CFG 5, `euler` / `simple`, 1 MP; that is the `edit` profile of SNOFS.
+Edits: 30 steps, CFG 5, `euler` / `simple`, 2 MP; that is the `edit` profile of SNOFS.
 
 Hassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Model** sets its sampler values.
 
@@ -161,14 +242,14 @@ Switch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten tim
 Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).
 
 ## Settings
-6 steps, CFG 1, `lcm` / `simple`. Refine: 3 steps at 0.50, or 2 at 0.333; other values fall between the model's sigma steps and smear. The model works at high resolution: start at 4 MP. The recipes at the top of **Format** set both passes at once.
+6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Format**.
 
 === image_common
 ## How the workflow runs
 The nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.
 
 - **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.
-- **Sampling Settings**: `second stage` turns the upscale and refine on or off.
+- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).
 - **Preview**: live sampling, then the first pass and the final. Pick one, pick another under "compare with…", and move the mouse to wipe between them.
 
 === h3_director

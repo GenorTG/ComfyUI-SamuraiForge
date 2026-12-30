@@ -202,12 +202,11 @@ def form_faults(sheet, open_fields, limits, instrumental):
 
 
 CHECK = """You check a song sheet written for a music model against the facts of the request it was written from. You did not write it. Judge the song that comes out of this sheet alone: its style says how it sounds, its lyrics are sung word for word, its settings give speed, key and length.
-Reply with one JSON object: {"facts": [{"number": 1, "sheet": "...", "state": "shown"}, ...], "faults": []}
-- "facts": one for each numbered fact, in order. "sheet": the few words of the sheet that show it, copied, or "" when there are none. "state": "shown", "missing", or "different" when the sheet has something else in its place. The same thing in other words or in the song's language counts as shown, and so does something unwanted that is left out.
+Reply with one JSON object on one line: {"facts": ["1 | slow brushed drums | shown", "2 | | missing", ...], "faults": []}
+- "facts": one line for each numbered fact, in order: its number, the two to four words of the sheet that show it best, copied, or nothing when there are none, and then "shown", "missing", or "different" when the sheet has something else in its place. The same thing in other words or in the song's language counts as shown, and so does something unwanted that is left out.
 - "faults": what a listener would stumble over, the worst first, at most three and usually none. Each quotes the line and says what is wrong: a line in another language than the song's or not correct in it, a line that makes no sense, words that are no lyrics but would be sung, a section named but not written out, a style that contradicts the request, the lyrics or itself. Taste is no fault, and neither is anything rude or explicit."""
 _VERDICT = {"type": "object", "properties": {
-    "facts": {"type": "array", "items": {"type": "object", "properties": {
-        "number": {"type": "integer"}, "sheet": {"type": "string", "maxLength": 200}, "state": {"type": "string", "enum": ["shown", "missing", "different"]}}}},
+    "facts": {"type": "array", "items": {"type": "string", "maxLength": 100}},
     "faults": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 240}}}}
 
 
@@ -216,8 +215,8 @@ def faults(ask, request, sheet, facts):
     schema = {**_VERDICT, "properties": {**_VERDICT["properties"], "facts": {**_VERDICT["properties"]["facts"], "maxItems": len(facts)}}}
     listed = "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1))
     verdict = _json(ask(CHECK, f"# Request\n{request}\n\n# Facts\n{listed}\n\n# Song sheet\n{text(sheet)}", schema), ("facts",)) or {}
-    return ([f'"{facts[line["number"] - 1]}" is ' + ("missing" if line["state"] == "missing" else f'not what the sheet has: "{line.get("sheet", "")}"')
-             for line in verdict.get("facts", []) if line.get("state") in ("missing", "different") and 0 < line.get("number", 0) <= len(facts)]
+    return ([f'"{facts[number - 1]}" is ' + ("missing" if state == "missing" else f'not what the sheet has: "{quote}"')
+             for number, quote, state in writer_agent._verdicts(verdict.get("facts", [])) if state != "shown" and 0 < number <= len(facts)]
             + writer_agent._texts(verdict.get("faults", [])))
 
 

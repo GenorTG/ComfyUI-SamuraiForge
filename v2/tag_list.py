@@ -215,12 +215,17 @@ def search(queries, check=lambda: None, limit=7):
     return found
 
 
-def named(name, limit=5):
-    """The tags a name could stand for: itself in the list's spelling, then the characters called that by first name, best known first."""
+# a first name alone means a character only when many pictures show one: "Asuka" does, "Mira" is the user's own person
+KNOWN = 1000
+
+
+def named(name, limit=5, sourced=True):
+    """The tags a name could stand for: itself in the list's spelling, then the characters called that by first name, best known first.
+    Without the show they are from, only well known ones."""
     names, spelled, _ = _index()
     said = _spoken(name)
     own = [spelled[said]] if said in spelled and names[spelled[said]][0] != GENERAL else []
-    first = sorted((tag for tag, (category, _) in names.items() if category == CHARACTER and tag.startswith(said + " ")), key=lambda tag: -names[tag][1])
+    first = sorted((tag for tag, (category, _) in names.items() if category == CHARACTER and tag.startswith(said + " ") and (sourced or names[tag][1] >= KNOWN)), key=lambda tag: -names[tag][1])
     return [_written(tag, names[tag][0]) for tag in dict.fromkeys(own + first)][:limit]
 
 

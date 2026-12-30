@@ -1,4 +1,26 @@
 {
+ "same-character": {
+  "label": "Same character · new picture",
+  "source": "One avatar, photo, anime or 3D, in a new pose and place. The LoRA author's settings for one person.",
+  "jobs": [
+   "person into scene"
+  ],
+  "focus": [
+   ""
+  ],
+  "settings": {
+   "grounding_px": 768,
+   "crop_to_mask": false,
+   "fit_mode": "fit",
+   "edit_lora": "identity edit",
+   "position_a": "beside",
+   "position_b": "beside",
+   "ref_boost_a": 2.0,
+   "ref_boost_b": 2.0,
+   "mask_boost_a": 1.0,
+   "mask_boost_b": 1.0
+  }
+ },
  "two-people-new-outfits": {
   "label": "Two people · new scene, new outfits",
   "source": "Masks face and hair of both photos, so the prompt decides the clothes. The cleanest in our tests.",

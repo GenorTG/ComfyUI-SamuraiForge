@@ -9,6 +9,7 @@ const NODE = "SAMURAI_V2_PRESETS", DIRECTOR = "SAMURAI_V2_H3_DIRECTOR";
 const EMPTY = {
   SAMURAI_V2_IMAGE_PROMPT: { text: "", negative: "", subject_1: "", subject_2: "", subject_3: "", notes: "", soundscape: "", music: "N/A", idea_advanced: "" },
   SAMURAI_V2_IMAGE_REFERENCES: { items: "[]" },
+  SAMURAI_V2_IMAGE_CHARACTER: { items: "[]" },
   SAMURAI_V2_PROMPT_WRITER_REFERENCE: { enabled: false, instructions: "" },
 };
 EMPTY.SAMURAI_V2_H3_PROMPT = EMPTY.SAMURAI_V2_IMAGE_PROMPT;
@@ -49,7 +50,7 @@ async function request(options, query = "") {
 function kindOf(nodes) {
   const model = nodes.find((node) => widget(node, "family")) || nodes.find((node) => /_MODEL$/.test(typeOf(node)));
   const family = model ? widget(model, "family")?.value || typeOf(model).replace("SAMURAI_V2_", "").toLowerCase() : "workflow";
-  return family + (nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_REFERENCES") ? " edit" : "");
+  return family + (nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_CHARACTER") ? " character" : nodes.some((node) => typeOf(node) === "SAMURAI_V2_IMAGE_REFERENCES") ? " edit" : "");
 }
 
 /** Writes saved nodes into the workflow: by their role, or by type where a copy of the workflow gave them another one. */

@@ -9,10 +9,10 @@ profile into **Sampling Settings** (see [V2.md, Model profiles](V2.md#model-prof
 
 | Family | Workflows | Edit jobs | First pass | Second stage (refine) | Start size |
 | --- | --- | --- | --- | --- | --- |
-| Krea 2 (Turbo merges) | `V2_krea_t2i`, `V2_krea_edit` | in-place, add object, remove object, swap background, restyle, person into scene, two people, two references | 8 steps, CFG 1, `euler` / `simple` | 4 steps at 0.25 | 1-1.5 MP, refine at 2× |
-| MOSS Image | `V2_moss_t2i`, `V2_moss_edit` | in-place | 50 steps, CFG 3.5, `er_sde` / `simple` | 10 steps at 0.50 | 2 MP |
-| Anima | `V2_anima_t2i` | none | 40 steps, CFG 3.5, `er_sde` / `simple` | 5 steps at 0.30 | 1 MP |
-| MiniMax H3 Image | `V2_minimax_t2i`, `V2_minimax_edit` | in-place, combine references, character swap, place or prop | 6 steps, CFG 1, `lcm` / `simple` | 3 steps at 0.50 or 2 at 0.333 only | 4 MP and up |
+| Krea 2 (Turbo merges) | `V2_krea_t2i`, `V2_krea_edit`, `V2_krea_character` | in-place, add object, remove object, swap background, restyle, person into scene, two people, two references | 8 steps, CFG 1, `euler` / `simple` | 4 steps at 0.25 | 1-1.5 MP, refine at 2× |
+| MOSS Image | `V2_moss_t2i`, `V2_moss_edit`, `V2_moss_character` | in-place, person into scene | 50 steps, CFG 3.5, `er_sde` / `simple`; edits 8 steps, CFG 1 with the DMD turbo LoRA | none | 2 MP |
+| Anima | `V2_anima_t2i`, `V2_anima_edit`, `V2_anima_character` | in-place, person into scene | 40 steps, CFG 3.5, `er_sde` / `simple` | none | 2 MP |
+| MiniMax H3 Image | `V2_minimax_t2i`, `V2_minimax_edit`, `V2_minimax_character` | in-place, person into scene, combine references, character swap, place or prop | 6 steps, CFG 1, `lcm` / `simple` | none | 16 MP |
 | MiniMax H3 video | `V2_h3_long_video` (the Director) | edit a video: whole character, head, any change (VFX), restyle | 8 steps, CFG 1, `lcm` / `simple`, shift video 12 / audio 3 | 3 steps `lcm` / `simple` from sigma 0.9035 | 0.5 → 1 MP quick, 1 → 2 MP full |
 
 Songs have no second stage; the directors set these when steps, CFG, sampler and scheduler are left on 0 and `auto`:
@@ -51,8 +51,8 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 Things that matter more than they look:
 - **MiniMax H3 Image** carries six fixed sigma steps. Refine values other than 3 at 0.50 or 2 at 0.333 fall between them and
   smear. Resolution decides small detail, not the quantisation; its VAE works on 16-pixel cells.
-- **MOSS and Anima** do best in one sampling run straight at full size: their templates have **Sampling Settings**
-  `second stage` off. When a refine is used anyway, MOSS needs the high 0.50 denoise, since it upscales smoothly.
+- **MOSS, Anima and MiniMax H3 Image** run once, straight at full size: their templates have no Latent Upscale and no Refine.
+  Only **Krea 2** draws in two passes. The nodes stay in the pack; when MOSS is refined anyway, it needs the high 0.50 denoise.
 - **Eros Max v1.0** can flicker without sparse attention: **Performance** `sparse_attention` on, `keep_percent` 10.
 - **Size grid:** `divisible_by` (default 32) rounds every size; the video Format offers 32 and 64.
 
@@ -82,7 +82,7 @@ then the request in the user's words. Restyle comes from a styled checkpoint or 
 
 ### MOSS Image
 
-`in-place` only, with the MOSS edit LoRA (downloaded on first edit) in the `Moss-Image-Edit` layout. Format
+`in-place` and `person into scene` (the same character in a new picture), with the MOSS edit LoRA (downloaded on first edit) in the `Moss-Image-Edit` layout. Format
 `closest to input` keeps the picture's shape.
 
 ### MiniMax H3 Image

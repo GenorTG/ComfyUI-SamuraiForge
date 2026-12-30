@@ -303,8 +303,7 @@ def written_sheet(pipe, song, request, fixed, singer, instrumental, seed, creati
         _SHEETS.move_to_end(key)
         return _SHEETS[key]
     service = prompting._services()
-    encoder = service.SAMURAI_PromptEnhancer()
-    encoder.resident = {}
+    encoder = prompting.open_writer()
     say(f"songwriter: at work for {song.label}.")
 
     def turn(messages, tools):

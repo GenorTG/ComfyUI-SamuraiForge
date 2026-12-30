@@ -36,7 +36,7 @@ ROLES = {
     "PREVIEW": "compare", "IMAGE_RESULT": "compare",
     "PRESETS": "presets", "PERFORMANCE": "performance", "PREVIEW_SETTINGS": "preview", "H3_SPEEDUP": "speedup",
     "LOAD_IMAGE": "reference", "LOAD_VIDEO": "source_video", "LOAD_AUDIO": "audio",
-    "H3_SOURCE_CLIP": "source_clip", "H3_REFERENCES": "references", "REFERENCES_MANAGER": "reference_board", "IMAGE_REFERENCES": "references",
+    "H3_SOURCE_CLIP": "source_clip", "H3_REFERENCES": "references", "REFERENCES_MANAGER": "reference_board", "IMAGE_REFERENCES": "references", "IMAGE_CHARACTER": "references",
     "KREA_EDIT_PREPARE": "edit_prepare", "SUBJECT_MASK": "subject_mask", "MASK_PREPARE": "edit_mask",
     "H3_CONTINUITY": "continuity", "H3_JOIN": "join_source", "H3_DIRECTOR": "director", "H3_PARTS": "director", "H3_SEQUENCE": "director",
     "FRAME_INTERPOLATE": "optional_rife", "VIDEO_CLEANUP": "optional_cleanup",

@@ -21,8 +21,18 @@ Anime and illustration from tags or plain words.
 | Steps / CFG | 40 / 3.5 |
 | Sampler / scheduler | `er_sde` / `simple` |
 | Size | 2 MP, 4:3 portrait |
-| Second stage | off |
 | Prompt | raw |
+
+## Edit (`V2_anima_edit`)
+
+Drop a drawing on **References**, say what changes (*change her blazer to a yellow raincoat*, *put her on a rainy street at night*,
+*make it an anime drawing* for a photo) and run. The edit adapter is on `auto` and downloads by itself. The picture is drawn anew, so a head tilt
+or a smile can shift. Turbo LoRAs were not tested with it.
+
+## The same character again (`V2_anima_character`)
+
+Put the avatar on **References**, write the new picture with every garment in **Prompt**, run.
+[How to keep a character, and which model to pick](characters.md)
 
 ## The tag list
 

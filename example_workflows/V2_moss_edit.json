@@ -2,7 +2,7 @@
   "id": "bf6835a5-4e5d-4da7-98e6-8551c2816ca7",
   "revision": 0,
   "last_node_id": 30,
-  "last_link_id": 37,
+  "last_link_id": 39,
   "nodes": [
     {
       "id": 1,
@@ -117,9 +117,9 @@
           "second_model": "(same as first)",
           "edit_model": true,
           "edit_mode": "in-place",
-          "turbo": false,
-          "turbo_lora": "(none)",
-          "turbo_strength": 1.0,
+          "turbo": true,
+          "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+          "turbo_strength": 0.7,
           "edit_lora": "auto"
         },
         "samuraiforgeProfileAuto": false
@@ -135,9 +135,9 @@
         "(same as first)",
         true,
         "in-place",
-        false,
-        "(none)",
-        1.0,
+        true,
+        "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+        0.7,
         "auto"
       ],
       "widgets_values_named": {
@@ -151,9 +151,9 @@
         "second_model": "(same as first)",
         "edit_model": true,
         "edit_mode": "in-place",
-        "turbo": false,
-        "turbo_lora": "(none)",
-        "turbo_strength": 1.0,
+        "turbo": true,
+        "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+        "turbo_strength": 0.7,
         "edit_lora": "auto"
       },
       "color": "#335577",
@@ -405,7 +405,7 @@
           "sizing": "megapixels",
           "preset": "krea square 1024x1024",
           "aspect": "closest to input",
-          "megapixels": 1.0,
+          "megapixels": 2.0,
           "orientation": "portrait",
           "width": 1024,
           "height": 1024,
@@ -420,7 +420,7 @@
         "megapixels",
         "krea square 1024x1024",
         "closest to input",
-        1.0,
+        2.0,
         "portrait",
         1024,
         1024,
@@ -434,7 +434,7 @@
         "sizing": "megapixels",
         "preset": "krea square 1024x1024",
         "aspect": "closest to input",
-        "megapixels": 1.0,
+        "megapixels": 2.0,
         "orientation": "portrait",
         "width": 1024,
         "height": 1024,
@@ -1285,10 +1285,10 @@
         "samuraiforge_role": "sampling_first",
         "samuraiforge_v2_widget_values": {
           "seed": 0,
-          "steps": 30,
-          "cfg": 5.0,
+          "steps": 8,
+          "cfg": 1.0,
           "sampler_name": "euler",
-          "scheduler": "simple",
+          "scheduler": "sgm_uniform",
           "denoise": 1,
           "refine_denoise": 0.15,
           "refine_steps": 8,
@@ -1313,10 +1313,10 @@
       "widgets_values": [
         0,
         "fixed",
-        30,
-        5.0,
+        8,
+        1.0,
         "euler",
-        "simple",
+        "sgm_uniform",
         1,
         0.15,
         8,
@@ -1338,10 +1338,10 @@
       ],
       "widgets_values_named": {
         "seed": 0,
-        "steps": 30,
-        "cfg": 5.0,
+        "steps": 8,
+        "cfg": 1.0,
         "sampler_name": "euler",
-        "scheduler": "simple",
+        "scheduler": "sgm_uniform",
         "denoise": 1,
         "refine_denoise": 0.15,
         "refine_steps": 8,
@@ -1411,7 +1411,7 @@
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
-            29
+            39
           ]
         },
         {
@@ -1434,109 +1434,11 @@
       "bgcolor": "#371919"
     },
     {
-      "id": 16,
-      "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
-      "pos": [
-        5260,
-        86
-      ],
-      "size": [
-        340,
-        180
-      ],
-      "flags": {},
-      "order": 12,
-      "mode": 4,
-      "showAdvanced": null,
-      "inputs": [
-        {
-          "name": "method",
-          "type": "COMBO",
-          "link": null
-        },
-        {
-          "name": "scale",
-          "type": "FLOAT",
-          "link": null
-        },
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 29
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": null
-        },
-        {
-          "name": "mode",
-          "type": "COMBO",
-          "link": null
-        },
-        {
-          "name": "percent",
-          "type": "FLOAT",
-          "link": null
-        },
-        {
-          "name": "megapixels",
-          "type": "FLOAT",
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            30
-          ]
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "links": []
-        }
-      ],
-      "title": "Latent Upscale",
-      "properties": {
-        "cnr_id": "ComfyUI-Samurai Forge",
-        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
-        "Node name for S&R": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
-        "samuraiforge_role": "latent_upscale",
-        "samuraiforge_v2_widget_values": {
-          "method": "bicubic",
-          "scale": 1,
-          "mode": "percent simplified",
-          "percent": 100,
-          "megapixels": 2
-        },
-        "samuraiforge_stage_off": true
-      },
-      "widgets_values": [
-        "bicubic",
-        1,
-        "percent simplified",
-        100,
-        2
-      ],
-      "widgets_values_named": {
-        "method": "bicubic",
-        "scale": 1,
-        "mode": "percent simplified",
-        "percent": 100,
-        "megapixels": 2
-      },
-      "color": "#7a3838",
-      "bgcolor": "#371919"
-    },
-    {
       "id": 17,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        5260,
-        316
+        4890,
+        1394
       ],
       "size": [
         340,
@@ -1550,7 +1452,7 @@
         {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
-          "link": 31
+          "link": 39
         },
         {
           "name": "vae",
@@ -1605,7 +1507,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        6100,
+        5380,
         86
       ],
       "size": [
@@ -1683,7 +1585,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        6100,
+        5380,
         266
       ],
       "size": [
@@ -1755,7 +1657,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        8420,
+        7700,
         86
       ],
       "size": [
@@ -1799,70 +1701,6 @@
       "bgcolor": "#152d35"
     },
     {
-      "id": 21,
-      "type": "SAMURAI_V2_IMAGE_REFINE",
-      "pos": [
-        5620,
-        86
-      ],
-      "size": [
-        340,
-        278
-      ],
-      "flags": {},
-      "order": 13,
-      "mode": 4,
-      "showAdvanced": null,
-      "inputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "link": 30
-        },
-        {
-          "name": "model",
-          "type": "MODEL",
-          "link": null
-        },
-        {
-          "name": "refine_model",
-          "type": "MODEL",
-          "link": null
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": null
-        }
-      ],
-      "outputs": [
-        {
-          "name": "pipe",
-          "type": "SAMURAI_V2_PIPE",
-          "links": [
-            31
-          ]
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "links": []
-        }
-      ],
-      "title": "Refine",
-      "properties": {
-        "cnr_id": "ComfyUI-Samurai Forge",
-        "ver": "9d892d5f1991c509a8403a7e9c8c1ca498c399a4",
-        "Node name for S&R": "SAMURAI_V2_IMAGE_REFINE",
-        "samuraiforge_role": "cf530439-1de8-4fec-b88f-cd96790d2373",
-        "samuraiforge_stage_off": true
-      },
-      "color": "#7a3838",
-      "bgcolor": "#371919",
-      "widgets_values_named": {},
-      "widgets_values": []
-    },
-    {
       "id": 25,
       "type": "MarkdownNote",
       "pos": [
@@ -1884,7 +1722,7 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# MOSS Image: edit a picture\n**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Model** (`auto`), not in the LoRA list, and downloads by itself the first time.\n\n## What to type\nPlain words are enough. One or two changes at a time work best.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n- `turn this into a watercolor painting`\n\nPut lettering in \"quotes\". Say *which* one when there are several: `the woman on the left`. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 4.\n3. Say what comes from which: `put the jacket from image 2 on her`, `dress the woman in image 1 in the dress from image 2`.\n\nA clear picture of just the thing works best. If it shows a person too, set **focus** on its card to the thing you want, such as `jacket`, so only that is used. The edit LoRA was mainly trained on one picture, so a second one is less certain than a plain edit.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow skirt` |\n| It changed too much | one change per run, then edit the result again |\n| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |\n| Wrong letters | fewer words, another seed. MiniMax H3 Image is better at lettering |\n| A new pose is ignored | this LoRA hardly moves people; use MiniMax H3 Image or Krea |\n\n**Prompt Review** shows the instruction that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `image 1`, `image 2`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_1a_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3517531) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n## Settings\nSNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: **Sampling Settings** `second stage` is off, since MOSS does worse with a split low-size run and refine. Turned on, its refine needs 10 steps at 0.50, the upscale being smooth.\n\nEdits: 30 steps, CFG 5, `euler` / `simple`, 1 MP; that is the `edit` profile of SNOFS.\n\nHassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Model** sets its sampler values.\n\n## Turbo\nSwitch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.\n\n- SNOFS and edits: the 4-step v3 LoRA at strength 1, run with 8 steps, CFG 1, `euler` / `normal`. Its maker, [lvladikov](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA), trained it for 4, 6 and 8 steps up to 1824x1024; 4 is the fastest. Keep the strength at 1: more doubles the edges. Above 2 MP write long prompts.\n- Hassaku: the 8-step LoRA by [lodestones](https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd) at strength 0.7, 8 steps, CFG 1, `euler` / `sgm_uniform`.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off.\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
+        "# MOSS Image: edit a picture\n**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Model** (`auto`), not in the LoRA list, and downloads by itself the first time.\n\n## What to type\nPlain words are enough. One or two changes at a time work best.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n- `turn this into a watercolor painting`\n\nPut lettering in \"quotes\". Say *which* one when there are several: `the woman on the left`. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 4.\n3. Say what comes from which: `put the jacket from image 2 on her`, `dress the woman in image 1 in the dress from image 2`.\n\nA clear picture of just the thing works best. If it shows a person too, set **focus** on its card to the thing you want, such as `jacket`, so only that is used. The edit LoRA was mainly trained on one picture, so a second one is less certain than a plain edit.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow skirt` |\n| It changed too much | one change per run, then edit the result again |\n| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |\n| Wrong letters | fewer words, another seed. MiniMax H3 Image is better at lettering |\n| A new pose is ignored | this LoRA hardly moves people; use MiniMax H3 Image or Krea |\n\n**Prompt Review** shows the instruction that was really used. To write it yourself, set `source` on **Prompt** to `raw` and call the pictures `image 1`, `image 2`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_1a_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3517531) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n## Settings\nSNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: MOSS does worse with a split low-size run and refine, so this workflow has no second stage.\n\nEdits: 30 steps, CFG 5, `euler` / `simple`, 2 MP; that is the `edit` profile of SNOFS.\n\nHassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Model** sets its sampler values.\n\n## Turbo\nSwitch **turbo** on **Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.\n\n- SNOFS and edits: the 4-step v3 LoRA at strength 1, run with 8 steps, CFG 1, `euler` / `normal`. Its maker, [lvladikov](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA), trained it for 4, 6 and 8 steps up to 1824x1024; 4 is the fastest. Keep the strength at 1: more doubles the edges. Above 2 MP write long prompts.\n- Hassaku: the 8-step LoRA by [lodestones](https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd) at strength 0.7, 8 steps, CFG 1, `euler` / `sgm_uniform`.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Model** > **LoRA Stack** > **References** > **Format** > **Prompt** > **Prompt Writer** > **Sampling Settings** > **Encode** > **Sample** > **Latent Upscale** > **Refine** > **Decode** > **Save** > **Preview**. The page warns when a node is off this line.\n\n- **Format**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Prompt Inspect** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Presets** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Inspect** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
       ],
       "widgets_values_named": {
         "text": ""
@@ -2110,7 +1948,7 @@
       "id": 30,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        6780,
+        6060,
         86
       ],
       "size": [
@@ -2227,30 +2065,6 @@
       "SAMURAI_V2_PIPE"
     ],
     [
-      29,
-      15,
-      0,
-      16,
-      2,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      30,
-      16,
-      0,
-      21,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
-      31,
-      21,
-      0,
-      17,
-      0,
-      "SAMURAI_V2_PIPE"
-    ],
-    [
       32,
       17,
       0,
@@ -2280,6 +2094,14 @@
       0,
       19,
       3,
+      "SAMURAI_V2_PIPE"
+    ],
+    [
+      39,
+      15,
+      0,
+      17,
+      0,
       "SAMURAI_V2_PIPE"
     ]
   ],
@@ -2330,8 +2152,8 @@
       "bounding": [
         4860,
         0,
-        1120,
-        1364
+        400,
+        1514
       ],
       "color": "#7a3838",
       "font_size": 24,
@@ -2341,7 +2163,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        6080,
+        5360,
         0,
         3360,
         1826

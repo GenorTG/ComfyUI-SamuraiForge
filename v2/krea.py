@@ -252,7 +252,7 @@ from comfy.ldm.modules.attention import AttentionTensorContainer
 from comfy_api.latest import io
 
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, picture_allowance, require
-from . import edit_loras
+from . import edit_loras, krea_presets
 from .. import lora_loader
 from ..console import say
 
@@ -693,6 +693,13 @@ class KreaEditPrepare(io.ComfyNode):
         if edit_lora != "off":
             result = _apply_edit_lora(result, mode, choice)
         return io.NodeOutput(result)
+
+
+def prepare_character(pipe):
+    """The reference setup of the "same character" preset, for a line with a Same Character node and no Edit Prepare."""
+    settings = krea_presets.presets()["same-character"]["settings"]
+    # a mask is there when the clothes are new: with the rest of the avatar in view its clothes are copied all the same
+    return KreaEditPrepare.execute(pipe=pipe, **{**settings, "crop_to_mask": True}).args[0]
 
 
 def _apply_edit_lora(pipe, mode, choice):

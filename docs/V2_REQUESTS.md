@@ -82,3 +82,34 @@ Every item is required. Keep the status current; do not drop one silently.
 
 ## Ongoing
 - [x] Finish and test every H3 mode workflow (t2v, i2v, fl2v, l2v, continue, ref2v, multipart t2v, multipart references) and keep the visual pass on each.
+
+## Same character, edits and a faster prompt writer (2026-12-30)
+
+A box is ticked when it was run and looked at, not when it was written.
+
+**1. Same character, per family.** A photo, an anime and a 3D avatar, each in a full body and a close scene; clothes new and same; `look`; several pictures.
+- [x] Krea 2 (keeps its two passes): photo, 3D, anime checkpoint, the filled head mask
+- [x] MOSS at 2 MP: SnapRef v4 in Character and in Character & Style, against the stock and the armV5 edit LoRA
+- [x] MiniMax H3 Image at 16 MP: with and without the Reference fidelity LoRA
+- [x] Anima: SnapRef v3 and AnimaEdit v4
+
+**2. Edits, per family.** Recolour a garment, add, remove, swap the background, change a person; which LoRA helps and which does not.
+- [x] Krea 2, [x] MOSS, [x] MiniMax H3 Image, [x] Anima
+
+**3. Prompt writer.** Quick, and nothing of the idea lost.
+- [x] Director, one clip, eight pictures: 186 s to about 46 s
+- [x] Director, two clips: 148 s to 107 s
+- [x] Image writers of Krea, MOSS, Anima and MiniMax
+- [x] `auto` picks the right template for every family and job, Anima edits included
+
+**4. Workflows and settings.**
+- [x] Latent Upscale and Refine out of the MOSS, MiniMax and Anima workflows; Krea keeps both
+- [x] Anima edit and Anima same character workflows
+- [x] Profiles and presets with the settings that won; few and plain choices on the nodes
+
+- [ ] Song writer and chat check: not timed again
+- [ ] Same Character node on Anima: its own workflow does the job instead
+
+**5. Words and release.**
+- [x] Guides, README, AGENTS.md: what works on which model and what does not, with sample pictures
+- [x] Commit, push, both machines

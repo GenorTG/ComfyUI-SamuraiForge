@@ -1,5 +1,6 @@
 """Optional per-picture focus: zoom a reference picture onto a SAM3 subject, optionally painting out everything else."""
 import asyncio
+import hashlib
 import io as bytes_io
 from collections import OrderedDict
 
@@ -51,6 +52,27 @@ def compose(image, mask, background="keep", crop=True, padding=0.15):
         left, right = max(0, int(cols[0] - padding * width)), min(mask.shape[2], int(cols[-1] + 1 + padding * width))
         image, mask = image[:, top:bottom, left:right], mask[:, top:bottom, left:right]
     return image.clone(), mask.clone()
+
+
+def heads(images):
+    """Each picture cut to its head with the rest grey, for a writer that must not see the clothes; a picture without a head SAM3 can find stays whole."""
+    from .media import MaskPrepare
+    shown, loaded = [], None
+    for image in images:
+        image = image[None] if image.ndim == 3 else image[:1]
+        key = ("head", hashlib.sha256((image * 255).byte().cpu().numpy().tobytes()).hexdigest())
+        if key not in _CACHE:
+            try:
+                loaded = loaded or masking.load_sam3(_checkpoint("auto"))
+            except ValueError:
+                return images
+            mask = masking.segment(*loaded, image, "head").float().cpu()
+            mask = mask.reshape(-1, *mask.shape[-2:])[:1]
+            _CACHE[key] = compose(image, MaskPrepare.execute(mask, False, 16, 4).args[0], "grey")[0] if (mask > .5).any() else image
+            while len(_CACHE) > _CACHE_SIZE:
+                _CACHE.popitem(last=False)
+        shown.append(_CACHE[key])
+    return shown
 
 
 def apply(path, image, settings, checkpoint="auto", loaded=None):

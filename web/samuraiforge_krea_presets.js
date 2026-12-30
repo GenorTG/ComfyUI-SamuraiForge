@@ -30,7 +30,7 @@ export function applyEditPreset(node, preset) {
   if (model && preset.jobs?.length) {
     set(model, "edit_model", true);
     if (!preset.jobs.includes(widget(model, "edit_mode")?.value)) set(model, "edit_mode", preset.jobs[0]);
-    fitPictures(node.graph, widget(model, "edit_mode")?.value);
+    fitPictures(node.graph, widget(model, "edit_mode")?.value, "krea2");
   }
   const focus = preset.focus || [];
   for (const board of boards(node)) {

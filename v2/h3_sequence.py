@@ -7,7 +7,7 @@ import time
 import uuid
 
 from . import h3_plan, h3_runs
-from .prompting import H3PromptWriter, _h3_sections, lora_facts, writer_from_pipe, writer_inputs
+from .prompting import H3PromptWriter, _h3_sections, free_writer, lora_facts, writer_from_pipe, writer_inputs
 
 import psutil
 import torch
@@ -376,6 +376,7 @@ def written(working, part, brief, writer_model, seed):
     prompt.update(text=part["text"], source=part.get("source", "raw"))
     prompt.update({key: part[name] for name, key in (("sound", "soundscape"), ("music", "music")) if part.get(name)})
     prompt.pop("brief", None)
+    prompt["drafted"] = "ends" in part
     prompt.pop("exact", None)
     # words quoted as speech have to reach the written prompt, or nobody says them
     spoken = list(dict.fromkeys(sorted(_SPOKEN.findall(part["text"]) + _SPOKEN_FIRST.findall(part["text"]), key=part["text"].find)))
@@ -430,6 +431,7 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0
     """Encodes and samples one part: its latents by name."""
     from . import h3
     sampling = pipe["settings"]["sampling"]
+    free_writer()
     t0 = time.perf_counter()
     working = h3.retry_unloaded("encoding", lambda: h3.encode(working))
     t_encode = time.perf_counter() - t0

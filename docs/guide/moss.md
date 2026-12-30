@@ -24,10 +24,9 @@ Detailed pictures that follow long prompts closely, and in-place edits.
 | Steps / CFG | 50 / 3.5 | 48 / 5 |
 | Sampler / scheduler | `er_sde` / `simple` | `euler` / `sgm_uniform` |
 | Size | 2 MP | 1 MP |
-| Second stage | off | off |
 
-Picking a model on **Model** sets its sampler values for you. MOSS does best in one run straight at full size; if you
-switch the second stage on anyway, use a high denoise (0.5). For Hassaku, start the prompt with `masterpiece`.
+Picking a model on **Model** sets its sampler values for you. MOSS does best in one run straight at full size, so the
+template has no second stage. For Hassaku, start the prompt with `masterpiece`.
 
 **Turbo:** put [moss_sft_4step_chk60000_rank_64_lora_comfyui](https://civitai.com/models/3006599?modelVersionId=3501275) (SNOFS) or
 [MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) (Hassaku) in `loras` and switch
@@ -42,7 +41,15 @@ switch the second stage on anyway, use a high denoise (0.5). For Hassaku, start 
 3. To take something from another picture, add it after the first one and name it: *put the jacket from image 2 on her*.
    Picture 1 is always the one being edited; later pictures keep their own shape.
 
+Recolouring, new clothes, new places and taking things off work. A small thing that is swapped for another (a bow tie for a necktie) can stay beside the new
+one; Krea 2 and MiniMax do that better.
+
 ![MOSS edit workflow](../images/ui/wf_moss_edit.jpg)
 
-Template values: 1 MP in the shape of your picture, 30 steps, CFG 5, `euler` / `simple` (the *edit* profile of SNOFS), prompt
-as an idea for the writer. Set `source` to `raw` to pass your instruction on exactly, and call the pictures `image 1`, `image 2`.
+Template values: 2 MP in the shape of your picture, the DMD turbo LoRA at 0.7 with 8 steps, CFG 1, `euler` / `sgm_uniform`, prompt as an
+idea for the writer. Turbo downloads by itself. Without it, use 30 steps, CFG 5 and 1 MP: at 2 MP that redraws the photo. Set `source` to `raw` to pass your instruction on exactly, and call the pictures `image 1`, `image 2`.
+
+## The same character again (`V2_moss_character`)
+
+Put the avatar on **Same Character**, write the new picture in **Prompt**, run. It reads up to 4 pictures of the same character.
+[How to keep a character, and which model to pick](characters.md)

@@ -1,4 +1,4 @@
-// Saved people: folders of pictures in input/people with a description and tags, kept outside the workflows. The Director and the sidebar open the same window.
+// Saved people: folders of pictures in input/people with a description and tags, kept outside the workflows. The Director, Image References and the sidebar open the same window.
 import { api } from "../../scripts/api.js";
 import { BLUR, nsfwShown, thumb } from "./samuraiforge_library.js";
 import { openLibrary, upload } from "./samuraiforge_refs.js";
@@ -82,7 +82,7 @@ export function openPeople({ onUse = null, onNew = null, onClose = null } = {}) 
       picture.style.cursor = "pointer";
       picture.addEventListener("click", () => { open = person.name; draw(); });
       const buttons = el("div", "display:flex;gap:5px");
-      if (onUse && person.pictures.length) buttons.append(button("Use", "Put this person and all their pictures into the Director", () => { close(); onUse(person); }, `${BUTTON};flex:1;background:#2a5d9a`));
+      if (onUse && person.pictures.length) buttons.append(button("Use", "Add this person with all their pictures", () => { close(); onUse(person); }, `${BUTTON};flex:1;background:#2a5d9a`));
       buttons.append(button("Open", "Pictures, description and tags", () => { open = person.name; draw(); }, `${BUTTON};flex:1`));
       tile.append(picture, el("b", "overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: person.name }),
         el("div", "opacity:.7;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", { textContent: [`${person.pictures.length} pictures`, ...person.tags].join(" · ") }), buttons);
@@ -125,7 +125,7 @@ export function openPeople({ onUse = null, onNew = null, onClose = null } = {}) 
         await call("/delete", { name: person.name });
         await load(null);
       }, `${BUTTON};background:#7a2a2a`));
-    if (onUse && person.pictures.length) actions.prepend(button("Use in the Director", "Put this person and all their pictures into the Director", () => { close(); onUse(person); }, `${BUTTON};background:#2a5d9a`));
+    if (onUse && person.pictures.length) actions.prepend(button("Use", "Add this person with all their pictures", () => { close(); onUse(person); }, `${BUTTON};background:#2a5d9a`));
     body.replaceChildren(el("div", "display:flex;flex-direction:column;gap:8px", {}, name, tags, about, actions, el("div", "opacity:.7;font-size:12px", { textContent: `input/people/${person.name} · ${person.pictures.length} pictures · ★ is always used` }), grid));
   }
 

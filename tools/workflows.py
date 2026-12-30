@@ -769,7 +769,7 @@ class Editor:
 
 # the one order of an image pipe line: each stage only decides what it can already see on the pipe.
 # Model (family, edit job) > LoRAs > the pictures > Format (the frame; "closest to input" fits picture A) > the text > sampling
-PIPE_ORDER = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_MUSIC_MODEL", "SAMURAI_V2_LORA_STACK", "SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_FORMAT",
+PIPE_ORDER = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_MUSIC_MODEL", "SAMURAI_V2_LORA_STACK", "SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_CHARACTER", "SAMURAI_V2_IMAGE_FORMAT",
               "SAMURAI_V2_PROMPT_WRITER_REFERENCE", "SAMURAI_V2_IMAGE_PROMPT", "SAMURAI_V2_IMAGE_PROMPT_WRITER", "SAMURAI_V2_PROMPT_INSPECT",
               "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS", "SAMURAI_V2_KREA_EDIT_PREPARE", "SAMURAI_V2_IMAGE_ENCODE", "SAMURAI_V2_IMAGE_SAMPLE",
               "SAMURAI_V2_IMAGE_LATENT_UPSCALE", "SAMURAI_V2_IMAGE_REFINE", "SAMURAI_V2_IMAGE_DECODE", "SAMURAI_V2_IMAGE_SAVE",
@@ -1162,7 +1162,8 @@ def guide_keys(catalogue, data):
         raise Refused("This is not a Samurai Forge generation workflow.")
     family = setting("IMAGE_MODEL", "family")
     task = {"krea2": "krea", "anima": "anima", "moss_image": "moss", "minimax_image": "minimax"}.get(family)
-    task = f"{task}_{'edit' if setting('IMAGE_MODEL', 'edit_model') else 't2i'}"
+    job = "t2i" if not setting("IMAGE_MODEL", "edit_model") else "character" if "IMAGE_CHARACTER" in kinds else "edit"
+    task = f"{task}_{job}"
     return [task, family, "image_common", "writer"]
 
 

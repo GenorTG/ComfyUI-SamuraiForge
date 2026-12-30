@@ -36,10 +36,10 @@ ROOT_NAMES = {"output": folder_paths.get_output_directory, "input": folder_paths
 TEMPLATES = Path(__file__).resolve().parents[1] / "example_workflows"
 # the same files ComfyUI's own template menu lists
 TEMPLATE_TITLES = {
-    "Anima": {"V2_anima_t2i": "Text to Image"},
-    "Krea 2": {"V2_krea_t2i": "Text to Image", "V2_krea_edit": "Edit"},
-    "MOSS": {"V2_moss_t2i": "Text to Image", "V2_moss_edit": "Edit"},
-    "MiniMax H3 Image": {"V2_minimax_t2i": "Text to Image", "V2_minimax_edit": "Edit"},
+    "Anima": {"V2_anima_t2i": "Text to Image", "V2_anima_edit": "Edit", "V2_anima_character": "Same Character"},
+    "Krea 2": {"V2_krea_t2i": "Text to Image", "V2_krea_edit": "Edit", "V2_krea_character": "Same Character"},
+    "MOSS": {"V2_moss_t2i": "Text to Image", "V2_moss_edit": "Edit", "V2_moss_character": "Same Character"},
+    "MiniMax H3 Image": {"V2_minimax_t2i": "Text to Image", "V2_minimax_edit": "Edit", "V2_minimax_character": "Same Character"},
     "Music": {"V2_ace_flash_song": "Song with ACE Music Flash", "V2_ace_step_song": "Song with ACE-Step 1.5", "V2_heartmula_song": "Song with HeartMuLa", "V2_minimax_song": "Song with MiniMax Music 3", "V2_yue2_song": "Song with YuE2"},
     "MiniMax H3 Video": {"V2_h3_long_video": "Director (every video mode)"},
 }

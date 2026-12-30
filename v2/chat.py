@@ -174,13 +174,17 @@ class Engine:
             config, _ = service.SAMURAI_Model().build(model, "auto", 0, "", "")
             if config.get("source") != "GGUF":
                 raise ValueError("The chat runs GGUF models and API profiles. Pick a [gguf] model.")
-            # what the last run left behind goes first, as it does for the writer; the queue is empty or a Director waits for its check
-            comfy.model_management.unload_all_models()
-            gc.collect()
-            comfy.model_management.soft_empty_cache()
+            encoder = service.SAMURAI_PromptEnhancer()
+            # a Director that waits for its check lends the writer it has open, so the same model is not loaded again
+            encoder.resident = encoder.held
+            if not encoder.resident:
+                # what the last run left behind goes first, as it does for the writer
+                comfy.model_management.unload_all_models()
+                gc.collect()
+                comfy.model_management.soft_empty_cache()
             blank = torch.zeros(1, 64, 64, 3) if vision else None
             with torch.inference_mode():
-                service.SAMURAI_PromptEnhancer()._generate(
+                encoder._generate(
                     full_prompt="", system_prompt="", user_prompt="", mode="inputs" if vision else "text_only", engine="gguf",
                     model_name=config.get("gguf_model", "auto"), quantization=config.get("quantization", "auto"), context_size=CONTEXT,
                     gpu_layers=config.get("gpu_layers", -1), batch_size=config.get("batch_size", 2048), ubatch_size=config.get("ubatch_size", 512),

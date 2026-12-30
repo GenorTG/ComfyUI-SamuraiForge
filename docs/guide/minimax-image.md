@@ -18,13 +18,12 @@ Very large pictures (4 to 20 megapixels) and edits that combine several pictures
 | --- | --- |
 | Steps / CFG | 6 / 1 |
 | Sampler / scheduler | `lcm` / `simple` |
-| Size | 8 MP |
-| Second stage | off |
+| Size | 16 MP, in one run |
 
 The **Format** list starts with one-pass and two-pass recipes (for example *Two pass 4 → 16 MP*) that set size, passes
 and decode together.
 
-> The checkpoint has six fixed sigma steps. When you refine, use **3 steps at 0.50** or **2 at 0.333**. Other values
+> The template has no second stage. The checkpoint has six fixed sigma steps: if you add a refine, use **3 steps at 0.50** or **2 at 0.333**. Other values
 > fall between them and smear.
 
 ## Text to image (`V2_minimax_t2i`)
@@ -43,3 +42,18 @@ and decode together.
 
 Plain words are enough (*change her skirt to yellow*): the writer makes the full edit prompt. Set `source` to `raw` to pass your
 own text on exactly.
+
+## The same character again (`V2_minimax_character`)
+
+Put the avatar on **Same Character**, write the new picture in **Prompt**, run. Several pictures of the character help: front, side, full body.
+[How to keep a character, and which model to pick](characters.md)
+
+## Edit LoRAs
+
+The **Edit LoRA** row on **Model** shows while editing. MiniMax edits without one too.
+
+| LoRA | For |
+| --- | --- |
+| Reference fidelity (`auto`) | made to keep faces, clothes and colours closer; in our tests the model did as well without it |
+| Outpaint | makes a picture larger past its edges; pad it with flat gray first |
+| Multi character swap by color (BFS) | replaces two or three people at once, with **Character Swap** |

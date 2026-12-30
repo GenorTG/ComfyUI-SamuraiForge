@@ -8,6 +8,17 @@ the next. Core ComfyUI types (`MODEL`, `CLIP`, `VAE`, `LATENT`, `IMAGE`, `MASK`,
 
 ## Image pipeline
 
+### `SAMURAI_V2_IMAGE_CHARACTER` — Same Character
+
+Draws the character of a picture in a new picture: Krea 2, MOSS Image and MiniMax H3 Image. It takes the place of Image References and,
+on Krea 2, of Edit Prepare: the edit job, the edit LoRA, the masks and the reference strength are set by the node.
+`clothes`: `new, from the prompt` or `same as the avatar`. `look`: `same as the avatar`, `photo`, `anime`, `3D render`, `painting`.
+`items`: a JSON list of pictures, `[{"kind": "image", "file": "name in ComfyUI's input folder"}]`.
+
+**Required:** `items`, `clothes`, `look`  
+**Optional:** `pipe`  
+**Outputs:** `pipe`
+
 ### `SAMURAI_V2_IMAGE_DECODE` — Decode · Image
 
 Decodes the latent to images with the workflow VAE.
@@ -50,7 +61,7 @@ Loads the image model family (Krea 2, MOSS, MiniMax image) and its clip/VAE, wit
 With `turbo` on, `turbo_lora` goes on the model (and on `second_model`) at `turbo_strength`, before the LoRA Stack. Off loads nothing of it.
 See [Turbo](guide/settings.md#turbo).
 
-`edit_lora` is for MOSS edits: `auto` puts the stock edit LoRA on the model and downloads it when it is missing. Pick a file there to
+`edit_lora` is for edits with MOSS, MiniMax H3 Image and Anima (on Anima and for MOSS *person into scene*, `auto` is an adapter that reads your pictures). For MOSS edits: `auto` puts the stock edit LoRA on the model and downloads it when it is missing. Pick a file there to
 edit with another one. The LoRA Stack has no part in it.
 
 ### `SAMURAI_V2_IMAGE_PROMPT` — Image Prompt

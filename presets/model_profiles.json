@@ -82,7 +82,7 @@
    {
     "name": "edit",
     "label": "SNOFS Moss 1.1a SFT, edit",
-    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP; tested here on colour, headband and jacket edits",
+    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP. Tested here: right at 1 MP, at 2 MP it draws another picture; use turbo there",
     "settings": {
      "steps": 30,
      "cfg": 5.0,
@@ -109,7 +109,27 @@
     "refine_denoise": 0.5,
     "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
     "turbo_strength": 1.0
-   }
+   },
+   "variants": [
+    {
+     "name": "DMD",
+     "label": "8 steps DMD, edits and same character",
+     "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7. Tested here at 2 MP on edits and same character: keeps the picture, colours calmer than the 4-step LoRA's",
+     "turbo_files": [
+      "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "sgm_uniform",
+      "refine_steps": 10,
+      "refine_denoise": 0.5,
+      "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+      "turbo_strength": 0.7
+     }
+    }
+   ]
   }
  },
  "hassakumoss3": {

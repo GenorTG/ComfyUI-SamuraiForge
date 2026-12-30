@@ -49,6 +49,11 @@ together, and you can save your own.
 Template values: 1 MP in the shape of your picture, 8 steps, CFG 1, second stage on in `two stage` mode, prompt as an
 idea for the writer.
 
+## The same character again (`V2_krea_character`)
+
+Put the avatar on **Same Character**, write the new picture in **Prompt**, run. With new clothes Krea is shown the head only, so the old outfit stays out.
+[How to keep a character, and which model to pick](characters.md)
+
 ## Tips
 
 - 1 to 1.5 MP first pass is the sweet spot; the second stage makes it bigger and sharper.

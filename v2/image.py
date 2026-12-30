@@ -9,7 +9,7 @@ import comfy.model_management
 import comfy.samplers
 import comfy.utils
 import folder_paths
-from . import edit_loras, live
+from . import edit_adapters, edit_loras, live
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
@@ -17,8 +17,8 @@ from comfy_extras import nodes_minimax_h3, nodes_moss_image
 from comfy_extras.nodes_easycache import EasyCacheNode
 
 from .. import lora_loader, unified_loader as loader
-from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
-from .krea import _crop_to_mask, encode_grounded, patch_model
+from .contracts import schema as nodes_schema, PIPE, edit_mode, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
+from .krea import _crop_to_mask, encode_grounded, patch_model, prepare_character
 from .shared import SAVE_FOLDER, expand_tokens, retry_unloaded
 from ..console import say
 
@@ -30,9 +30,9 @@ EDIT_MODES = ["off", "in-place", "add object", "remove object", "swap background
               "two people", "two references", "combine references", "character swap", "place or prop"]
 EDIT_MODES_FAMILY = {
     "krea2": ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people", "two references"],
-    "moss_image": ["off", "in-place"],
-    "minimax_image": ["off", "in-place", "combine references", "character swap", "place or prop"],
-    "anima": ["off"],
+    "moss_image": ["off", "in-place", "person into scene"],
+    "minimax_image": ["off", "in-place", "person into scene", "combine references", "character swap", "place or prop"],
+    "anima": ["off", "in-place", "person into scene"],
 }
 # the layout the shipped edit LoRA (moss_image_edit_lora_bf16) was trained with, per the official MOSS-Image edit template
 MOSS_EDIT_FORMAT = "Moss-Image-Edit"
@@ -60,16 +60,29 @@ def _with_lora(model, kind, name, strength):
 
 def _edit_lora(family, mode, picked):
     """The edit LoRA the Model node puts on for this job, downloaded when it is the stock one; Krea's is on Edit Prepare."""
-    if family != "moss_image" or mode == "off" or picked == "off":
+    if family not in ("moss_image", "minimax_image", "anima") or mode == "off" or picked == "off":
         return ""
     if picked != "auto":
         if folder_paths.get_full_path("loras", picked) is None:
             raise ValueError(f'The edit LoRA "{picked}" is not in the loras folder. Set edit_lora on Model to auto.')
+        if family == "anima" and edit_adapters.family_of(picked) != "anima":
+            raise ValueError(f'"{picked}" cannot read a picture on Anima. Set edit_lora on Model to auto.')
         return picked
     broken = edit_loras.ensure(family, mode)
+    if broken and family == "minimax_image":
+        return ""
     if broken:
         raise ValueError("Editing needs " + ", ".join(broken) + ", which could not be downloaded. Check the connection and run again, or put the file in the loras folder.")
-    return edit_loras.lora_for(family, mode)
+    return edit_loras.lora_for(family, mode) if edit_loras.needed(family, mode) else ""
+
+
+def with_edit_lora(pipe, mode):
+    """The pipe with the edit LoRA of `mode` on its model, for a node that sets the job after Model has run."""
+    name = _edit_lora(pipe["family"], mode, "auto") if "edit_lora" not in pipe["artifacts"] else ""
+    if not name:
+        return pipe
+    model = pipe["artifacts"]["model"]
+    return evolve(pipe, artifacts={"model": model if edit_adapters.family_of(name) else _with_lora(model, "edit", name, 1.0)[0], "edit_lora": name, "edit_lora_by": "Same Character"})
 
 
 class ImageModel(io.ComfyNode):
@@ -95,13 +108,13 @@ class ImageModel(io.ComfyNode):
                            tooltip="Speed LoRA for this model, used only while turbo is on. (none) switches the sampling settings alone."),
             io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True),
             io.Combo.Input("edit_lora", options=["auto", "off"] + folder_paths.get_filename_list("loras"), default="auto", optional=True,
-                           tooltip="MOSS Image edits: auto puts the stock edit LoRA on the model and downloads it when it is missing. Pick a file to edit with another one; off is for a model that edits without a LoRA."),
+                           tooltip="Edits with MOSS Image and MiniMax H3 Image: auto puts the family's edit LoRA on the model and downloads it when it is missing. Pick a file to edit with another one. MOSS cannot edit with it off; MiniMax can, and keeps faces a little less."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
     def validate_inputs(cls, turbo=False, turbo_lora="(none)", edit_lora="auto"):
         # a remembered LoRA whose file is gone must not stop a run that does not use it; `execute` names a missing edit LoRA
-        if turbo and turbo_lora != "(none)" and folder_paths.get_full_path("loras", turbo_lora) is None:
+        if turbo and turbo_lora != "(none)" and turbo_lora not in edit_loras.TURBO and folder_paths.get_full_path("loras", turbo_lora) is None:
             return f'The turbo LoRA "{turbo_lora}" is not in the loras folder. Pick another one or turn turbo off.'
         return True
 
@@ -130,9 +143,15 @@ class ImageModel(io.ComfyNode):
         mode = edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off"
         loras = []
         edit = _edit_lora(family, mode if edit_model else "off", edit_lora)
-        if edit:
+        if edit and edit_adapters.family_of(edit):
+            info += f"\nedit adapter: {edit}, put on by Encode with the pictures"
+        elif edit:
             loras.append(("edit", edit, 1.0))
         if turbo and turbo_lora != "(none)":
+            found = edit_loras.turbo(turbo_lora)
+            if not found:
+                raise ValueError(f'The turbo LoRA "{turbo_lora}" could not be downloaded. Check the connection and run again, or turn turbo off.')
+            turbo_lora = found
             loras.append(("turbo", turbo_lora, turbo_strength))
             speed = {"turbo_lora": turbo_lora, "turbo_strength": turbo_strength}
         for lora in loras:
@@ -568,6 +587,8 @@ class ImageEncode(io.ComfyNode):
         if prompt.get("source") != "raw" and writer.get("status") not in ("valid", "unchecked"):
             raise ValueError("Run the prompt writer successfully before encoding enhanced text.")
         positive, negative = pipe["artifacts"]["text"], prompt.get("negative", "")
+        if task == "edit" and pipe["family"] == "krea2" and pipe["settings"].get("character") and not pipe["artifacts"].get("krea_references"):
+            pipe = prepare_character(pipe)
         artifacts = pipe["artifacts"]
         clip = artifacts["clip"]
         if clip_skip != -1:
@@ -584,17 +605,27 @@ class ImageEncode(io.ComfyNode):
                     "boost and mask settings would be ignored, so the run stops here instead.")
             seen = artifacts["krea_text_references"][:allowance] if allowance else artifacts["krea_text_references"]
             pos, neg = (encode_grounded(clip, text, seen, pipe["settings"]["krea_edit"]["grounding_px"]) for text in (positive, negative))
+        elif task == "edit" and edit_adapters.family_of(artifacts.get("edit_lora")):
+            pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
+            if not pictures:
+                raise ValueError("This edit needs a picture: chain a Load Image node ahead of Encode.")
+            pipe = evolve(pipe, artifacts={"model": edit_adapters.put_on(pipe["family"], artifacts["model"], clip, artifacts["vae"], artifacts["edit_lora"], pictures,
+                                                                        artifacts.get("reference_masks") or (), cfg=float(pipe["settings"].get("sampling", {}).get("cfg", 1)),
+                                                                        look=pipe["settings"].get("character", {}).get("look", "same as the avatar") == "same as the avatar")})
+            pos, neg = (clip.encode_from_tokens_scheduled(clip.tokenize(text)) for text in (positive, negative))
         elif task == "edit" and pipe["family"] == "moss_image":
             pictures = artifacts.get("reference_images") or [value for value in (artifacts.get("source_image"),) if value is not None]
             if not pictures:
                 raise ValueError("MOSS Image editing needs a picture: chain a Load Image node ahead of Encode.")
             size = (pipe["settings"].get("format") if pipe_format else None) or {"width": width, "height": height}
-            # the edit LoRA was trained with the edited picture at the generation size; the others keep their own shape at the same area
+            # the edit LoRA was trained with the edited picture at the generation size; the others keep their own shape at the same area,
+            # and so does a character who goes into a new picture: stretched to another shape the face is another face
+            edited = 0 if edit_mode(pipe) == "person into scene" else 1
             # pixel tensors are (B, H, W, C); common_upscale works channel-first on latents
             images = {}
             for index, picture in enumerate(pictures, 1):
                 width, height = size["width"], size["height"]
-                if index > 1:
+                if index > edited:
                     scale = math.sqrt(width * height / (picture.shape[1] * picture.shape[2]))
                     width, height = (max(16, round(side * scale / 16) * 16) for side in (picture.shape[2], picture.shape[1]))
                 images[f"image_{index}"] = comfy.utils.common_upscale(picture.movedim(-1, 1), width, height, "lanczos", "disabled").movedim(1, -1)
@@ -616,7 +647,7 @@ class ImageEncode(io.ComfyNode):
             if latent is None:
                 latent = encoded[1]
         elif task == "edit":
-            raise ValueError("Edit encoding is supported for Krea 2 and MiniMax H3 Image only.")
+            raise ValueError("This edit needs an edit LoRA: set edit_lora on Model to auto.")
         else:
             if refs:
                 raise ValueError("A prepared Krea edit pipe requires task=edit; branch before Edit Prepare for T2I.")
