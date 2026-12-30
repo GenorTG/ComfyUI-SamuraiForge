@@ -44,8 +44,11 @@ backing vocals. Write numbers as words.
 ## The writer model
 
 It is picked on **Song Model**: a local model or your API profile. Gemma 4 12B wrote clearly better lyrics than the 9B Qwen
-in our tests, most of all in Polish. After the sheet is written, a second look compares it with your idea and a lyricist
-pass corrects wrong words; **checks** off skips both.
+in our tests. In Polish the Qwen makes words up; Gemma writes correct, singable Polish with a stiff line or a loose rhyme here
+and there, rap more than pop. For Polish rap worth keeping, use an API profile with a large model or go over the lines by hand.
+
+After the sheet is written, a second look compares it with your idea, counts the rhymes (Polish) and a lyricist pass
+corrects wrong words (every language but English). **checks** off skips the second look and the lyricist.
 
 ## Scores
 

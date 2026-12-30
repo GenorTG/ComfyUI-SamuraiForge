@@ -99,6 +99,36 @@ def syllables(line):
     return len(_VOWELS.findall(re.sub(r"\[[^\]]*\]|\([^)]*\)", "", line)))
 
 
+_ALIKE = str.maketrans({"ó": "u", "ż": "z", "ź": "z", "ś": "s", "ć": "c", "ń": "n", "ł": "l", "ą": "o", "ę": "e", "y": "i", "w": "f", "d": "t", "b": "p", "g": "k"})
+
+
+def _ending(line):
+    """How a Polish line ends for the ear, near rhymes counted as rhymes: from its second-last vowel, or the last one of a one-syllable word."""
+    word = (re.findall(r"[^\W\d_]+", re.sub(r"\([^)]*\)|\[[^\]]*\]", "", line).lower()) or [""])[-1]
+    word = re.sub(r"i(?=[aąeęoóu])", "", word.replace("rz", "ż").replace("ch", "h"))
+    vowels = [match.start() for match in re.finditer(r"[aeiouyąęó]", word)]
+    return (word[vowels[-1]:] if vowels else word).translate(_ALIKE), "".join(word[at] for at in vowels[-2:]).translate(_ALIKE)
+
+
+def unrhymed(lyrics):
+    """The lines of a Polish song that rhyme with none of the three lines before or after them in their section."""
+    alone = []
+    for section in re.split(r"(?m)^\s*\[[^\]]*\]\s*$|\n\s*\n", lyrics):
+        lines = [line for line in section.splitlines() if _ending(line)[0]]
+        ends = [_ending(line) for line in lines]
+        alone += [line for index, line in enumerate(lines) if len(lines) > 2 and line not in alone
+                  and not any(ends[index] == ends[other] for other in range(max(0, index - 3), min(len(lines), index + 4)) if other != index and lines[other] != line)]
+    return alone
+
+
+def rhyme_faults(sheet):
+    """Polish is written as it sounds, so its rhymes can be counted."""
+    sung = set(sung_lines(sheet["lyrics"]))
+    alone = unrhymed(sheet["lyrics"]) if sheet["language"] == "pl" else []
+    return [f"{len(alone)} of {len(sung)} lines rhyme with no line near them. Rewrite these, choosing first the word each line ends on, so that lines rhyme in pairs: "
+            + "; ".join(f'"{line.strip()}"' for line in alone[:8])] if len(alone) > len(sung) * .4 else []
+
+
 def text(sheet):
     """The sheet as a person reads it."""
     head = [f"{name}: {sheet[name]}" for name in ("title", "language", "bpm", "key", "meter", "seconds") if sheet.get(name)]
@@ -229,7 +259,7 @@ def write(turn, ask, request, fixed, singer, style_brief, limits, instrumental, 
         sheet = sheet_of(given)
         found = form_faults(sheet, open_fields, limits, instrumental)
         # a sheet the model cannot use is put right before anybody reads it
-        return found or faults(ask, f"{request}\nSinger: {singer}" if singer else request, sheet, facts + ([f"the singer: {singer}"] if singer else []))
+        return found or (rhyme_faults(sheet) if "lyrics" in open_fields else []) + faults(ask, f"{request}\nSinger: {singer}" if singer else request, sheet, facts + ([f"the singer: {singer}"] if singer else []))
 
     task = writer_agent.Task("\n\n".join(brief), request, choices, check=check, submit=_tool(open_fields, limits), spellings=lambda names: _NAMES,
                              text=lambda given: json.dumps(given, ensure_ascii=False), how=HOW, listing=_LIST, guides=genre_guides())

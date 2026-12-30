@@ -2151,6 +2151,10 @@ class SAMURAI_PromptEnhancer:
             except (RuntimeError, ValueError) as exc:
                 _gguf_no_room(gguf_path, f"llama.cpp could not load it with a {n_ctx}-token context ({exc})")
             say(f"GGUF ready in {time.time() - loading:.1f}s: ctx {n_ctx}, gpu_layers {llama_kwargs['n_gpu_layers']}, kv {kv_cache_type}.")
+            if llm.metadata.get("tokenizer.ggml.model") == "llama":
+                # llama-cpp-python drops the space in front of every streamed word of these vocabularies (Bielik, Mistral, Llama 2)
+                vocabulary = llm._model
+                llm.tokenizer_.detokenize = lambda tokens, prev_tokens=None, special=False: b"".join(vocabulary.token_to_piece(token, special) for token in tokens)
             llm.samuraiforge_cut = cut
             attached = None
             if isinstance(self.resident, dict):
@@ -2313,7 +2317,7 @@ class SAMURAI_PromptEnhancer:
                 messages = tool_calls.plain(messages, tools)
             if chat_template:
                 prompt = render_jinja_template([messages], tools=tools if native else None, chat_template=chat_template, add_generation_prompt=True, bos_token="", eos_token="",
-                                               enable_thinking=bool(think))[0][0]
+                                               enable_thinking=bool(think), reasoning_effort="low" if think else "none")[0][0]
                 if think:
                     # Gemma thinks between tags of its own; closed with another model's it goes on thinking in the reply
                     begin, end, gap = ("<|channel>thought", "<channel|>", "") if "<|channel>" in chat_template else ("<think>", "</think>", "\n\n")
