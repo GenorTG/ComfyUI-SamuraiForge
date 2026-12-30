@@ -25,7 +25,7 @@
 
 === moss_edit
 # MOSS Image: edit a picture
-**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA downloads by itself the first time.
+**The short way:** drop your picture on **References**, type what changes in **Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Model** (`auto`), not in the LoRA list, and downloads by itself the first time.
 
 ## What to type
 Plain words are enough. One or two changes at a time work best.

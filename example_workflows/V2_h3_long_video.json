@@ -413,12 +413,12 @@
       "id": 5,
       "type": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
       "pos": [
-        3860,
-        86
+        3180,
+        1638
       ],
       "size": [
-        1000,
-        1720
+        640,
+        174
       ],
       "flags": {},
       "order": 4,
@@ -933,7 +933,7 @@
       ],
       "size": [
         640,
-        420
+        248
       ],
       "flags": {},
       "order": 8,
@@ -997,7 +997,7 @@
       "id": 10,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        6540,
+        5500,
         86
       ],
       "size": [
@@ -1067,7 +1067,7 @@
       "id": 17,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        4900,
+        3860,
         86
       ],
       "size": [
@@ -1209,8 +1209,8 @@
       "bounding": [
         3160,
         0,
-        1680,
-        1830
+        640,
+        1832
       ],
       "color": "#6a3a7a",
       "font_size": 24,
@@ -1220,10 +1220,10 @@
       "id": 4,
       "title": "04 Preview & Inspect",
       "bounding": [
-        4880,
+        3840,
         0,
         2680,
-        1830
+        1832
       ],
       "color": "#2f6475",
       "font_size": 24,

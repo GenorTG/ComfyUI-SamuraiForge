@@ -9,6 +9,11 @@ const FAMILY_ORDER = ["krea2", "moss_image", "anima", "minimax_image"];
 const CSS = `
 .pfmodel-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;min-width:0;box-sizing:border-box;padding:0 2px}
 .pfmodel-select{flex:1 1 100%;min-width:0;box-sizing:border-box;background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:4px;padding:3px 4px;font:12px system-ui,sans-serif}
+.pfmodel-edit{flex:1 1 100%;order:9;display:flex;gap:6px;align-items:center;min-width:0;font:12px system-ui,sans-serif}
+.pfmodel-edit[hidden]{display:none}
+.pfmodel-edit select{flex:1 1 0;width:auto}
+.pfmodel-edit span:last-of-type{color:#9fc7e4}
+.pfmodel-edit .pfmodel-bad{color:#ffb870!important}
 .pfmodel-info{flex:0 0 auto;cursor:pointer;width:21px;height:21px;border-radius:50%;border:1px solid #4b5c69;background:#22303c;color:#bfe0f7;font-style:italic;font-weight:700;line-height:1;padding:0}
 .pfmodel-info:disabled{opacity:.4;cursor:default}
 .pfmodel-overlay{position:fixed;inset:0;z-index:10003;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;background:#000a}
@@ -273,6 +278,67 @@ function reorder(node, rowWidget, afterWidget) {
   node.widgets.splice(node.widgets.indexOf(afterWidget) + 1, 0, rowWidget);
 }
 
+/** The edit LoRA of a MOSS edit has its own row on the Model node: which one runs, and whether it is on this machine. */
+function editRow(node) {
+  const picked = widget(node, "edit_lora");
+  if (!picked) return null;
+  picked.hidden = true;
+  picked.computeSize = () => [0, -4];
+  const row = el("div", { className: "pfmodel-edit", hidden: true });
+  const pick = el("select", { className: "pfmodel-select", title: "auto: the stock MOSS edit LoRA, downloaded when it is missing. Or edit with another LoRA." });
+  const state = el("span"), get = button("Download", download, "Download the edit LoRA now; a run does it by itself too");
+  row.append(el("span", { textContent: "Edit LoRA" }), pick, state, get);
+  let stock = null, busy = false, failed = "";
+
+  async function ask(method) {
+    const response = await api.fetchApi(method === "POST" ? "/samuraiforge/v2/edit-lora" : "/samuraiforge/v2/edit-lora?family=moss_image",
+      method === "POST" ? { method, body: JSON.stringify({ family: "moss_image" }) } : {});
+    const answer = await response.json();
+    if (!response.ok) throw new Error(answer.error);
+    return answer;
+  }
+  async function download() {
+    busy = true;
+    failed = "";
+    paint();
+    try { stock = await ask("POST"); } catch (error) { failed = error.message || "The download failed."; }
+    busy = false;
+    paint();
+  }
+  function paint() {
+    const family = widget(node, "family")?.value;
+    const editing = (family === AUTO ? familyOf(widget(node, "model")?.value) : family) === "moss_image" && widget(node, "edit_model")?.value === true;
+    if (row.hidden === editing) {
+      row.hidden = !editing;
+      const needed = node.computeSize()[1];
+      if (needed > node.size[1]) node.setSize([node.size[0], needed]);
+    }
+    if (!editing) return;
+    if (!stock && !busy) {
+      busy = true;
+      ask("GET").then((answer) => { stock = answer; }, () => { failed = "could not check the file"; }).finally(() => { busy = false; if (stock) paint(); });
+    }
+    const files = (picked.options.values || []).filter((value) => (value.startsWith(FOLDERS.moss_image) && /edit/i.test(value.split("/").pop())) || value === picked.value);
+    pick.replaceChildren(...[...new Set(["auto", "off", ...files])].map((value) => new Option(value.split("/").pop(), value)));
+    pick.value = picked.value;
+    const job = widget(node, "edit_mode")?.value !== "off", missing = picked.value === "auto" && stock && !stock.present;
+    const bad = !job || picked.value === "off" || failed;
+    state.textContent = failed || (!job ? "not used: no edit job picked on Prompt" : picked.value === "off" ? "off: edits need one" : missing ? (busy ? "downloading…" : "downloads on the first run") : picked.value === "auto" && !stock ? "checking…" : "on");
+    state.className = bad ? "pfmodel-bad" : "";
+    get.style.display = missing && !busy ? "" : "none";
+  }
+  pick.addEventListener("change", () => {
+    change(node, () => { picked.value = pick.value; });
+    picked.callback?.(picked.value);
+    paint();
+  });
+  for (const name of ["edit_model", "edit_mode"]) {
+    const target = widget(node, name), callback = target?.callback;
+    if (target) target.callback = function () { const answer = callback?.apply(this, arguments); paint(); return answer; };
+  }
+  return { row, paint };
+}
+
 function buildUI(node) {
   if (node.samuraiforgeModelBound) return;
   node.samuraiforgeModelBound = true;
@@ -295,8 +361,9 @@ function buildUI(node) {
   select.className = "pfmodel-select";
   const info = el("button", { type: "button", textContent: "i", title: "Model information" });
   info.className = "pfmodel-info";
-  row.append(select, info);
-  const rowWidget = node.addDOMWidget("model_picker", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => 104 });
+  const edit = editRow(node);
+  row.append(select, info, ...(edit ? [edit.row] : []));
+  const rowWidget = node.addDOMWidget("model_picker", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => (edit && !edit.row.hidden ? 134 : 104) });
   rowWidget.serialize = false;
   reorder(node, rowWidget, model);
 
@@ -305,6 +372,7 @@ function buildUI(node) {
     select.value = model.value;
     info.style.display = managerReady ? "" : "none";
     info.disabled = !managerReady || !model.value || model.value.startsWith("(");
+    edit?.paint();
   }
 
   function refresh(keepValue = false) {
@@ -419,6 +487,9 @@ app.registerExtension({
         widget(this, "turbo_lora").value = "(none)";
         widget(this, "turbo_strength").value = 1;
       }
+      // the same for the edit LoRA, which came later
+      const edit = widget(this, "edit_lora");
+      if (edit && (!edit.value || typeof edit.value !== "string" || (named && !Object.hasOwn(named, "edit_lora")))) edit.value = "auto";
       this.samuraiforgeModelRefresh?.(true);
       return result;
     };

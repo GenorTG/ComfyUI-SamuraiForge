@@ -4,9 +4,12 @@ import { graphOf, inGraph, onScreen } from "./samuraiforge_runs.js";
 
 // The Preview node: one viewer for the passes of a run. Each saved pass (first pass, final, full size when the final is downscaled) is a button;
 // a second one can be laid over it and the mouse wipes between the two, videos playing in step.
-// It also shows the sampling live, only for runs this page queued.
+// It also shows the sampling live, only for runs this page queued. A new run leaves the last result on screen until its first
+// frame arrives, and keeps it as "previous result" after that.
 const PREVIEW = "SAMURAI_V2_PREVIEW";
-const LIVE = "live";
+const LIVE = "live", PREVIOUS = "previous result";
+// a result that has just arrived stays this long before the next run's frames take its place
+const GRACE = 4000;
 const BUTTON = "padding:3px 9px;border-radius:4px;border:1px solid #555;background:#222;color:#ddd;font-size:12px;cursor:pointer";
 const PICKED = "padding:3px 9px;border-radius:4px;border:1px solid #9bd4ff;background:#2d6da3;color:#fff;font-size:12px;cursor:pointer;font-weight:600";
 const LAYER = "position:absolute;inset:0;width:100%;height:100%;object-fit:contain";
@@ -36,9 +39,12 @@ function addViewer(node) {
   root.append(bar, stage);
   root.addEventListener("pointerdown", (event) => event.stopPropagation());
 
-  // `chosen` is the view the user picked last; every run comes back to it
-  const state = { views: [], base: null, over: "", share: 1, liveURL: "", chosen: null, muted: false, volume: 1, playing: false };
-  let layers = [];
+  // `chosen` is the view the user picked last; every run comes back to it. `before` are the views of the last run while the next
+  // one is going, `hold` keeps them on screen past its first frame because the user picked one
+  const state = { views: [], before: null, previous: null, running: false, hold: false, since: 0, base: null, over: "", share: 1, liveURL: "", chosen: null, muted: false, volume: 1, playing: false };
+  let layers = [], turn = 0;
+  const listed = () => state.running && state.before ? state.before.map((view) => ({ ...view, name: earlier(view.name) })) : [...state.views, ...(state.previous ? [state.previous] : [])];
+  const earlier = (name) => name === LIVE || name === PREVIOUS ? name : name === "final" ? PREVIOUS : `previous ${name}`;
   // two videos over each other: `state.playing` is what the user asked for, the sync loop drives both from it
   const paired = () => layers[0]?.tagName === "VIDEO" && layers[1]?.tagName === "VIDEO";
 
@@ -66,8 +72,8 @@ function addViewer(node) {
       media.load();
     }
     layers = [];
-    const base = state.base === LIVE ? null : state.views.find((view) => view.name === state.base);
-    const over = state.views.find((view) => view.name === state.over && view.name !== state.base);
+    const base = state.base === LIVE ? null : listed().find((view) => view.name === state.base);
+    const over = listed().find((view) => view.name === state.over && view.name !== state.base);
     if (state.base === LIVE && state.liveURL) layers.push(layer(state.liveURL, false));
     if (base) layers.push(layer(fileURL(base), base.kind === "video"));
     if (base && over) layers.push(layer(fileURL(over), over.kind === "video"));
@@ -102,23 +108,24 @@ function addViewer(node) {
 
   function paintBar() {
     bar.replaceChildren();
-    const names = [LIVE, ...state.views.map((view) => view.name)];
+    const names = [LIVE, ...listed().map((view) => view.name)];
     for (const name of names) {
       const button = element("button", state.base === name ? PICKED : BUTTON, { textContent: name });
       button.onclick = () => {
         state.base = name;
         if (state.over === name) state.over = "";
-        state.chosen = { base: name, over: state.over };
+        state.hold = name !== LIVE && (state.running || state.hold);
+        if (!state.running) state.chosen = { base: name, over: state.over };
         paint();
       };
       bar.append(button);
     }
-    const others = state.views.filter((view) => view.name !== state.base);
+    const others = listed().filter((view) => view.name !== state.base);
     if (state.base !== LIVE && others.length) {
       const pick = element("select", "margin-left:auto;background:#222;color:#ddd;border:1px solid #555;border-radius:4px;font-size:12px;padding:2px 4px");
       pick.append(element("option", "", { value: "", textContent: "compare with…" }), ...others.map((view) => element("option", "", { value: view.name, textContent: view.name })));
       pick.value = state.over;
-      pick.onchange = () => { state.over = pick.value; state.chosen = { base: state.base, over: state.over }; paint(); };
+      pick.onchange = () => { state.over = pick.value; if (state.running) state.hold = true; else state.chosen = { base: state.base, over: state.over }; paint(); };
       bar.append(pick);
     }
   }
@@ -180,25 +187,61 @@ function addViewer(node) {
     show(views) {
       if (!views?.length) return;
       // the page replays the last result when it redraws the node: the player goes on undisturbed
-      if (state.base !== LIVE && JSON.stringify(views) === JSON.stringify(state.views)) return;
-      state.views = views;
-      const has = (name) => views.some((view) => view.name === name);
-      const chosen = state.chosen && state.chosen.base !== LIVE && has(state.chosen.base) ? state.chosen : null;
+      if (JSON.stringify(views) === JSON.stringify(state.running && state.before ? state.before : state.views) && (state.running || state.base !== LIVE)) return;
+      clearTimeout(turn);
+      const last = (state.running ? state.before : state.views)?.find((view) => view.name === "final");
+      if (last && !views.some((view) => fileURL(view) === fileURL(last))) state.previous = { ...last, name: PREVIOUS };
+      Object.assign(state, { views, before: null, running: false, since: Date.now() });
+      const has = (name) => listed().some((view) => view.name === name);
+      const chosen = state.chosen && ![LIVE, PREVIOUS].includes(state.chosen.base) && has(state.chosen.base) ? state.chosen : null;
       state.base = chosen ? chosen.base : has("final") ? "final" : views[0].name;
       state.over = chosen && has(chosen.over) && chosen.over !== state.base ? chosen.over : "";
       paint(true);
     },
     started() {
-      state.base = LIVE;
+      clearTimeout(turn);
+      if (state.liveURL) URL.revokeObjectURL(state.liveURL);
       state.liveURL = "";
-      paint();
+      state.running = true;
+      state.before = state.views.length ? state.views : null;
+      if (!state.before) {
+        state.base = LIVE;
+        paint();
+        return;
+      }
+      // the same pictures under their new names: a video on screen plays on
+      const redraw = state.base === LIVE || state.base === PREVIOUS || state.over === PREVIOUS;
+      state.base = state.base === LIVE ? earlier(state.views.some((view) => view.name === "final") ? "final" : state.views[0].name) : earlier(state.base);
+      state.over = state.over === PREVIOUS ? "" : state.over && earlier(state.over);
+      if (redraw) paint();
+      else {
+        if (layers[1]) [leftTag.textContent, rightTag.textContent] = [state.base, state.over];
+        paintBar();
+      }
     },
     frame(url) {
       if (state.liveURL) URL.revokeObjectURL(state.liveURL);
       state.liveURL = url;
-      if (state.base !== LIVE) return;
-      if (layers[0]) layers[0].src = url;
-      else paint();
+      if (state.base === LIVE) {
+        if (layers[0]) layers[0].src = url;
+        else paint();
+        return;
+      }
+      clearTimeout(turn);
+      if (!state.running || state.hold) return;
+      turn = setTimeout(() => { Object.assign(state, { base: LIVE, over: "" }); paint(); }, Math.max(0, state.since + GRACE - Date.now()));
+    },
+    // a run that ended without a new result (stopped, failed, nothing to do) gives the last one its names back
+    ended(done) {
+      clearTimeout(turn);
+      if (!state.running) return;
+      const kept = state.before;
+      Object.assign(state, { running: false, before: null });
+      if (!kept) return paintBar();
+      const own = (name) => kept.find((view) => earlier(view.name) === name)?.name || "";
+      if (state.base !== LIVE) Object.assign(state, { base: own(state.base), over: own(state.over) });
+      else if (done) Object.assign(state, { base: own(PREVIOUS) || kept[0].name, over: "" });
+      paint();
     },
   };
   paintBar();
@@ -242,7 +285,10 @@ app.registerExtension({
       for (const viewer of watching) viewer.started();
       if (watching.length) poll();
     });
-    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => { current = ""; });
+    for (const name of ["execution_success", "execution_error", "execution_interrupted"]) api.addEventListener(name, () => {
+      current = "";
+      for (const viewer of watching) viewer.ended(name === "execution_success");
+    });
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData.name !== PREVIEW) return;

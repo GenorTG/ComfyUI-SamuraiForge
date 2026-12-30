@@ -14,8 +14,8 @@ from comfy_api.latest import io
 from server import PromptServer
 
 from .. import lora_loader
-from . import action_store, auto_loras
-from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, metadata, require, take
+from . import action_store, auto_loras, edit_loras
+from .contracts import schema as nodes_schema, PIPE, ensure_pipe, evolve, metadata, require, take
 from .. import data_store
 from ..console import say
 
@@ -179,52 +179,14 @@ class LoraStack(io.ComfyNode):
             item["model"] = item.pop("model_strength", item.get("model", 1.0))
             item["clip"] = item.pop("clip_strength", item.get("clip"))
             items.append(item)
-        # Silence all keeps every row as set and applies none; an edit mode below still switches on the LoRA it needs
+        # Silence all keeps every row as set and applies none
         if state.get("silenced"):
             items = [{**item, "on": False} for item in items]
         state = {**state, "items": items}
-        # the edit mode on the model decides which edit LoRA runs: one per job, the other one off
-        mode = edit_mode(pipe)
-        if pipe["family"] != "krea2" and mode not in ("off", ""):
-            # a mode cannot run without its edit LoRA; on a fresh install fetch it before the stack reads the list
-            from . import edit_loras
-            broken = edit_loras.ensure(pipe["family"], mode)
-            if broken:
-                raise ValueError("This edit mode needs " + ", ".join(broken) + ", which is not in the loras folder and could not be downloaded. "
-                                 "Download it on its model page and put it in the loras folder.")
-        wanted = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
-                  "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}.get(mode)
-        # Krea 2 edit LoRAs are chosen on the Krea Edit Prepare node now; the stack only handles the others
-        hit = None
-        if pipe["family"] != "krea2" and mode not in ("off", ""):
-            if pipe["family"] == "moss_image":
-                marks = ("moss_image_edit", "moss image edit", "edit")
-            else:
-                marks = {"identity": ("identity_edit", "identity edit"), "general": ("general_edit", "general edit")}.get(wanted, ("edit",))
-            for item in state["items"]:
-                name = str(item.get("name", "")).lower()
-                mine = any(mark in name for mark in marks)
-                if mine and not hit:
-                    # a file kept under its earlier name runs in place of the one the workflow lists
-                    item["name"] = edit_loras.present(item["name"]) or item["name"]
-                    item["on"] = True
-                    if not item.get("model"):
-                        item["model"] = 1.0
-                    hit = item["name"]
-                elif mine:
-                    item["on"] = False
-                elif wanted and any(other in name for other in ("identity_edit", "general_edit", "identity edit", "general edit")):
-                    item["on"] = False
-            if wanted and not hit:
-                # not in the list: an older workflow, or the page took out a row whose file was not on disk yet
-                from . import edit_loras
-                name = edit_loras.lora_for(pipe["family"], mode, wanted)
-                if name:
-                    state["items"].insert(0, {"name": name, "on": True, "model": 1.0, "clip": None,
-                                              "part": "all", "layers": "all", "rank": 0, "random": False, "min": 0.6, "max": 1})
-                    hit = name
-                    say(f"edit mode {mode}: added {name} to the stack.")
-            say(f"edit mode {mode}: {wanted} edit LoRA on.")
+        # the edit LoRA is the Model node's (or Krea Edit Prepare's): a row left from an older workflow must not put it on twice
+        edit = pipe["artifacts"].get("edit_lora")
+        if edit:
+            state["items"] = [item for item in state["items"] if not edit_loras.same(item.get("name"), edit)]
         resolved_controls = ("minimax audiovisual" if pipe.get("family") == "minimax_h3" else "standard") if layer_controls == "auto" else layer_controls
         if resolved_controls == "standard":
             state = {**state, "items": [{**item, "part": "all"} for item in state["items"]]}
@@ -250,8 +212,7 @@ class LoraStack(io.ComfyNode):
         updated = evolve(pipe, "loras", {"loras": state, "seed": seed, "layer_controls": layer_controls,
                                         "resolved_layer_controls": resolved_controls,
                                         "skip_mismatched": skip_mismatched, "balance": balance, "balance_floor": balance_floor},
-                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, "active_loras": [*pipe["artifacts"].get("active_loras", []), *active], **second,
-                          **({"edit_lora": hit, "edit_lora_by": "the LoRA stack"} if hit else {})},
+                         {"model": model, "clip": clip, "lora_triggers": triggers, "lora_report": report, "active_loras": [*pipe["artifacts"].get("active_loras", []), *active], **second},
                          invalidate=("positive", "negative", "latent", "images", "audio", "second_pass"))
         return io.NodeOutput(updated, model, clip, triggers, report)
 

@@ -3,12 +3,15 @@
 Only LoRAs the modes *require* live here. Anything optional (anatomy, style, detail) stays the user's own choice and is
 never auto-added. A missing file is fetched from HuggingFace into the lora folder under the name the stack expects.
 """
+import asyncio
 import os
 import shutil
 from pathlib import Path
 
 import folder_paths
+from aiohttp import web
 from huggingface_hub import hf_hub_download
+from server import PromptServer
 from ..console import say
 
 # the name the stack uses -> (HuggingFace repo, file in that repo, folder inside models/loras); the file keeps its own name
@@ -50,6 +53,14 @@ def present(name):
     return next((each for each in (name, *ALIASES.get(name, ())) if folder_paths.get_full_path("loras", each) is not None), "")
 
 
+def same(name, other):
+    """Whether two names are one LoRA, wherever it is kept and whichever of its known names it has."""
+    def names(value):
+        base = Path(str(value or "")).name
+        return next(({Path(each).name for each in (main, *others)} for main, others in ALIASES.items() if base in {Path(each).name for each in (main, *others)}), {base})
+    return names(name) == names(other)
+
+
 def needed(family, mode):
     return MODE_LORAS.get(family, {}).get(mode, ())
 
@@ -87,3 +98,25 @@ def ensure(family, mode):
         if not present(name):
             broken.append(name)
     return broken
+
+
+routes = PromptServer.instance.routes
+
+
+def _state(family):
+    name = lora_for(family, "in-place")
+    return {"name": name, "present": bool(name and present(name))}
+
+
+@routes.get("/samuraiforge/v2/edit-lora")
+async def _edit_lora(request):
+    return web.json_response(_state(request.query.get("family", "")))
+
+
+@routes.post("/samuraiforge/v2/edit-lora")
+async def _download_edit_lora(request):
+    family = (await request.json()).get("family", "")
+    broken = await asyncio.to_thread(ensure, family, "in-place")
+    if broken:
+        return web.json_response({"error": "The download failed, see the console."}, status=502)
+    return web.json_response(_state(family))

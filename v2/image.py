@@ -9,7 +9,7 @@ import comfy.model_management
 import comfy.samplers
 import comfy.utils
 import folder_paths
-from . import live
+from . import edit_loras, live
 import nodes
 from comfy_api.latest import io
 from comfy import supported_models
@@ -34,9 +34,6 @@ EDIT_MODES_FAMILY = {
     "minimax_image": ["off", "in-place", "combine references", "character swap", "place or prop"],
     "anima": ["off"],
 }
-# the LoRA the mode needs: krea identity edit clones a person, general edit changes the given picture
-EDIT_LORA = {"in-place": "general", "add object": "general", "remove object": "general", "swap background": "general",
-             "restyle": "general", "person into scene": "identity", "two people": "identity", "two references": "general"}
 # the layout the shipped edit LoRA (moss_image_edit_lora_bf16) was trained with, per the official MOSS-Image edit template
 MOSS_EDIT_FORMAT = "Moss-Image-Edit"
 
@@ -52,13 +49,27 @@ def schema(key, title, inputs, outputs=None, **kwargs):
     return nodes_schema("IMAGE", key, title, inputs, outputs, **kwargs)
 
 
-def _turbo(model, name, strength):
-    """(the model with the turbo LoRA on it, what the loader reports)."""
+def _with_lora(model, kind, name, strength):
+    """(the model with this LoRA on it, what the loader reports)."""
     items = json.dumps({"items": [{"name": name, "on": True, "model": strength}]})
     patched, _, _, report = lora_loader.SAMURAI_LoraLoader().load(model, items, 0, False)
     if strength and not patched.patches:
-        raise ValueError(f'The turbo LoRA "{name}" does not fit this model: none of its layers match. Pick another one or turn turbo off.')
+        raise ValueError(f'The {kind} LoRA "{name}" does not fit this model: none of its layers match. Pick another one or turn it off.')
     return patched, report
+
+
+def _edit_lora(family, mode, picked):
+    """The edit LoRA the Model node puts on for this job, downloaded when it is the stock one; Krea's is on Edit Prepare."""
+    if family != "moss_image" or mode == "off" or picked == "off":
+        return ""
+    if picked != "auto":
+        if folder_paths.get_full_path("loras", picked) is None:
+            raise ValueError(f'The edit LoRA "{picked}" is not in the loras folder. Set edit_lora on Model to auto.')
+        return picked
+    broken = edit_loras.ensure(family, mode)
+    if broken:
+        raise ValueError("Editing needs " + ", ".join(broken) + ", which could not be downloaded. Check the connection and run again, or put the file in the loras folder.")
+    return edit_loras.lora_for(family, mode)
 
 
 class ImageModel(io.ComfyNode):
@@ -83,18 +94,20 @@ class ImageModel(io.ComfyNode):
             io.Combo.Input("turbo_lora", options=["(none)"] + folder_paths.get_filename_list("loras"), default="(none)", optional=True,
                            tooltip="Speed LoRA for this model, used only while turbo is on. (none) switches the sampling settings alone."),
             io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True),
+            io.Combo.Input("edit_lora", options=["auto", "off"] + folder_paths.get_filename_list("loras"), default="auto", optional=True,
+                           tooltip="MOSS Image edits: auto puts the stock edit LoRA on the model and downloads it when it is missing. Pick a file to edit with another one; off is for a model that edits without a LoRA."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
 
     @classmethod
-    def validate_inputs(cls, turbo=False, turbo_lora="(none)"):
-        # a remembered LoRA whose file is gone must not stop a run that does not use it
+    def validate_inputs(cls, turbo=False, turbo_lora="(none)", edit_lora="auto"):
+        # a remembered LoRA whose file is gone must not stop a run that does not use it; `execute` names a missing edit LoRA
         if turbo and turbo_lora != "(none)" and folder_paths.get_full_path("loras", turbo_lora) is None:
             return f'The turbo LoRA "{turbo_lora}" is not in the loras folder. Pick another one or turn turbo off.'
         return True
 
     @classmethod
     def execute(cls, family, model, clip, vae, weight_dtype="auto", optimize_for="balanced", clip_device="default", second_model="(same as first)", edit_model=False, edit_mode="off",
-                turbo=False, turbo_lora="(none)", turbo_strength=1.0):
+                turbo=False, turbo_lora="(none)", turbo_strength=1.0, edit_lora="auto"):
         if family not in FAMILIES:
             raise ValueError("Unsupported image family: " + family)
         # VAELoader handles built-in approximate VAEs as well as ordinary files
@@ -114,15 +127,21 @@ class ImageModel(io.ComfyNode):
         if not isinstance(actual, expected):
             raise ValueError(f"Selected {family}, but the loaded model is {type(actual).__name__}.")
         info, speed = result[5], {}
-        with_lora = turbo and turbo_lora != "(none)"
-        if with_lora:
-            model_obj, report = _turbo(model_obj, turbo_lora, turbo_strength)
-            info += f"\nturbo LoRA: {report}"
+        mode = edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off"
+        loras = []
+        edit = _edit_lora(family, mode if edit_model else "off", edit_lora)
+        if edit:
+            loras.append(("edit", edit, 1.0))
+        if turbo and turbo_lora != "(none)":
+            loras.append(("turbo", turbo_lora, turbo_strength))
             speed = {"turbo_lora": turbo_lora, "turbo_strength": turbo_strength}
+        for lora in loras:
+            model_obj, report = _with_lora(model_obj, *lora)
+            info += f"\n{lora[0]} LoRA: {report}"
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
-                                                       "edit_mode": edit_mode if edit_mode in EDIT_MODES_FAMILY.get(family, ["off"]) else "off", **speed},
-                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj})
+                                                       "edit_mode": mode, **speed},
+                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj, **({"edit_lora": edit, "edit_lora_by": "the Model node"} if edit else {})})
         if second_model and second_model != "(same as first)" and second_model != model:
             # only the diffusion model: the encoder and VAE of the first are shared
             stage2 = loader.SAMURAI_Loader().load(
@@ -130,7 +149,9 @@ class ImageModel(io.ComfyNode):
                 loader.NONE, loader.NONE, loader.NONE,
                 {"krea2": "krea2", "moss_image": "moss_image", "anima": "stable_diffusion", "minimax_image": "minimax"}[family], clip_device,
                 loader.NONE, loader.NONE, loader.NONE)[0]
-            pipe["artifacts"]["refine_model"] = _turbo(stage2, turbo_lora, turbo_strength)[0] if with_lora else stage2
+            for lora in loras:
+                stage2 = _with_lora(stage2, *lora)[0]
+            pipe["artifacts"]["refine_model"] = stage2
         return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, info)
 
 

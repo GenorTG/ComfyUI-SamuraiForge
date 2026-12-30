@@ -72,8 +72,9 @@ def make_room(graph, model, height):
 
 
 # the columns of the output end, left to right: small nodes share the first, every node that shows something has one of its own
-SMALL = ("SAMURAI_V2_VIDEO_CLEANUP", "SAMURAI_V2_FRAME_INTERPOLATE", "SAMURAI_V2_H3_PREVIEW_SAVE", "SAMURAI_V2_IMAGE_SAVE", "SAMURAI_V2_PRESETS")
-SHOWN = {"SAMURAI_V2_H3_FIRST_PASS_PREVIEW": 1000, "SAMURAI_V2_PREVIEW": 1600, "SAMURAI_V2_RUN_INSPECT": 1000}
+SMALL = ("SAMURAI_V2_VIDEO_CLEANUP", "SAMURAI_V2_FRAME_INTERPOLATE", "SAMURAI_V2_H3_PREVIEW_SAVE", "SAMURAI_V2_IMAGE_SAVE", "SAMURAI_V2_PRESETS",
+         "SAMURAI_V2_H3_FIRST_PASS_PREVIEW")
+SHOWN = {"SAMURAI_V2_PREVIEW": 1600, "SAMURAI_V2_RUN_INSPECT": 1000}
 TALL, TOP = 1720, 86
 
 
@@ -107,7 +108,7 @@ def show_results(graph):
     # a video workflow has a second group, which begins at its Preview
     split = next(at for kind, at in tops if kind == "SAMURAI_V2_PREVIEW") - GAP if len(ends) > 1 else x
     ends.sort(key=lambda group: group["bounding"][0])
-    bottom = max(TOP + TALL, y) + GAP
+    bottom = max(TOP + TALL, y - GAP - TITLE_HEIGHT) + GAP
     ends[0]["bounding"] = [left, 0, (split - 2 * GAP if len(ends) > 1 else x - GAP) - left, bottom]
     if len(ends) > 1:
         ends[1]["bounding"] = [split, 0, x - GAP - split, bottom]

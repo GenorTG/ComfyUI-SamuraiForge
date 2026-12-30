@@ -37,7 +37,8 @@ switch the second stage on anyway, use a high denoise (0.5). For Hassaku, start 
 
 1. Put the picture on **Image References**.
 2. Say what changes in plain words, such as *change her skirt to yellow*, and run. The writer makes the full instruction.
-   The MOSS edit LoRA downloads by itself the first time and is switched on for you.
+   The edit LoRA has its own row on **Model**, apart from the LoRA list. On `auto` it is always on and downloads by itself
+   the first time, or press **Download** there.
 3. To take something from another picture, add it after the first one and name it: *put the jacket from image 2 on her*.
    Picture 1 is always the one being edited; later pictures keep their own shape.
 

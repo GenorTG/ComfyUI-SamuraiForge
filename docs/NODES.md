@@ -44,11 +44,14 @@ Upscales an image latent before decoding, by scale, percent or target megapixels
 Loads the image model family (Krea 2, MOSS, MiniMax image) and its clip/VAE, with dtype and optimization controls.
 
 **Required:** `family`, `model`, `clip`, `vae`, `weight_dtype`, `optimize_for`, `clip_device`  
-**Optional:** `second_model`, `edit_model`, `edit_mode`, `turbo`, `turbo_lora`, `turbo_strength`  
+**Optional:** `second_model`, `edit_model`, `edit_mode`, `turbo`, `turbo_lora`, `turbo_strength`, `edit_lora`  
 **Outputs:** `pipe`, `model`, `clip`, `vae`, `info`
 
 With `turbo` on, `turbo_lora` goes on the model (and on `second_model`) at `turbo_strength`, before the LoRA Stack. Off loads nothing of it.
 See [Turbo](guide/settings.md#turbo).
+
+`edit_lora` is for MOSS edits: `auto` puts the stock edit LoRA on the model and downloads it when it is missing. Pick a file there to
+edit with another one. The LoRA Stack has no part in it.
 
 ### `SAMURAI_V2_IMAGE_PROMPT` — Image Prompt
 

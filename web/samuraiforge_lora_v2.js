@@ -174,6 +174,9 @@ function edit(node, action, refresh = true) {
   if (refresh) node.samuraiforgeV2Refresh?.();
 }
 
+// the stock MOSS edit LoRA, which the Model node puts on: older workflows still list it here
+const MODEL_NODE_LORA = /(^|\/)moss_image_edit_lora(_rank_64)?_bf16\.safetensors$/i;
+
 // a LoRA that has left the folders must not haunt the list: drop stack entries without a file on disk
 async function pruneMissing(node) {
   try {
@@ -185,9 +188,9 @@ async function pruneMissing(node) {
     const base = (name) => String(name || "").split("/").pop().toLowerCase();
     // a file moved to another folder keeps its settings under its new path
     const where = new Map(names.map((name) => [base(name), name]));
-    const alive = rows.map((row) => (present.has(String(row.name).toLowerCase()) ? row : { ...row, name: where.get(base(row.name)) })).filter((row) => row.name);
+    const alive = rows.map((row) => (present.has(String(row.name).toLowerCase()) ? row : { ...row, name: where.get(base(row.name)) })).filter((row) => row.name && !MODEL_NODE_LORA.test(row.name));
     if (alive.length === rows.length && alive.every((row, index) => row === rows[index])) return;
-    const gone = rows.filter((row) => !where.has(base(row.name))).map((row) => row.name);
+    const gone = rows.filter((row) => !where.has(base(row.name)) && !MODEL_NODE_LORA.test(row.name)).map((row) => row.name);
     if (gone.length) console.info(`[Samurai Forge] dropped ${gone.length} missing LoRA${gone.length === 1 ? "" : "s"} from the list:`, gone);
     edit(node, (list) => list.splice(0, list.length, ...alive), false);
   } catch { /* offline or the list is unavailable: keep the entries */ }
