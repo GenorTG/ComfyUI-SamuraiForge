@@ -84,11 +84,12 @@ function directorPanel(node) {
   const root = box(), state = element("div", {}, HINT), sheet = element("div", { tabIndex: 0 }, "overflow:auto;flex:1;white-space:pre-wrap;user-select:text;line-height:1.45");
   const keep = element("button", { textContent: "Put it all into the fields", title: "Copies the written song into the fields above, so you can change it by hand and make it again" }, PRIMARY);
   const clear = element("button", { textContent: "Everything back to auto", title: "Empties style, lyrics and settings, so the next run writes them from the idea" }, BUTTON);
-  const fresh = element("input", { type: "checkbox" });
-  fresh.onchange = () => { node.properties.samuraiforge_new_song = fresh.checked; };
-  const freshLabel = element("label", { title: "On: every run draws a new writer_seed, so the same idea gives new lyrics each time. Off: writer_seed stays, and the same idea writes the same song" },
-    "display:flex;gap:4px;align-items:center;cursor:pointer", fresh, "New song each run");
-  root.append(state, row(keep, clear, freshLabel), sheet);
+  root.append(state, row(keep, clear), sheet);
+  // the writer seed's own control sits under it. It is kept on the node and not among the saved values, so older workflows load unchanged
+  const behavior = node.addWidget("combo", "writer seed behavior", "randomize", (value) => { node.properties.samuraiforge_new_song = value === "randomize"; }, { values: ["randomize", "fixed"], serialize: false });
+  behavior.serialize = false;
+  behavior.tooltip = "randomize: a new writer_seed is drawn when you click Generate, so the same idea gives new lyrics each run. fixed: writer_seed stays, and the same idea writes the same song.";
+  node.widgets.splice(node.widgets.indexOf(widget(node, "writer_seed")) + 1, 0, node.widgets.pop());
   // the idea holds the whole song as the user tells it: it gets more room than the fields the writer fills
   const idea = widget(node, "idea");
   if (idea) idea.options.getMinHeight = () => 220;
@@ -107,7 +108,7 @@ function directorPanel(node) {
     const song = node.properties.samuraiforge_song;
     keep.disabled = !song;
     keep.style.opacity = song ? 1 : 0.5;
-    fresh.checked = node.properties.samuraiforge_new_song !== false;
+    behavior.value = node.properties.samuraiforge_new_song === false ? "fixed" : "randomize";
     sheet.replaceChildren();
     hints(song);
     if (!song) return sheet.append(element("span", { textContent: "The song sheet shows here after a run: title, style, lyrics and settings." }, HINT));
