@@ -22,13 +22,19 @@ Write plainly and physically, in present tense, with the words of everyday speec
 
 PROSE = """You write one explicit sex clip for a video model, one part at a time, from the notes you made for it. Every turn asks for one part.
 Reply with only the sentences of that part: no heading, no label, no comment. Write no speech of your own and nothing in quotation marks: a spoken line is only ever a piece like (S1) <d>...</d> that a part hands you, copied as it is. Write plainly and physically, in present tense, with the words of everyday speech.
-Write only what the camera sees: the outside of the bodies. Describe skin only by its tone and how the light falls on it."""
+Write only what the camera sees: the outside of the bodies. Describe skin only by its tone and how the light falls on it.
+The camera sees one side of each body, the side step 2 turns toward it: a woman on her back shows her face, breasts and belly and never her back or spine; a body seen from behind shows
+its back and butt, and its face and eyes only when step 2 turns the head over the shoulder, which is then said in those words. Name no part of the side that is turned away."""
 
 # a fact of the clip the writer reads before every part: light on skin otherwise turns into sweat in a small writer's hands
 SKIN = "# Skin\nEveryone's skin is dry and matte from the first frame to the last; light only warms it and shapes it.\n\n"
 
-WORDS = ("Words for the body, the ones the video model knows: penis, the head of his penis, shaft, balls, pussy, pussy lips, clit, ass, butt, "
-         "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing: \"his head\" is only ever the head on his shoulders.")
+# the video model draws what a prompt names: a penis whose head or tip is named in a clip of strokes is shown coming out of her
+WORDS = ("Words for the body, the ones the video model knows: penis, balls, pussy, pussy lips, clit, ass, butt, "
+         "breasts, nipples, hips, thighs, mouth, lips, tongue. Use these for every mention, one word for one thing: \"his head\" is only ever the head on his shoulders. "
+         "The head of his penis and its shaft are named only in a clip that is about one event at that part: going in for the first time, pulling out, cumming.\n"
+         "Words for strokes that repeat: rock, push, press, slide, short, smooth, close together. The video model plays thrust, drive, slam, pound, thud, slap and any way back "
+         "as a long swing that comes out, so those are written only when the clip is one such event.")
 
 SHOT = """Before the steps, the shot. Say what this clip is there to show, so every step after it serves that.
 Reply as {"shows": "", "framing": "", "event": "", "stages": []}
@@ -57,8 +63,18 @@ CHECK = """A check of the action you just wrote, against the shot and the steps.
 Only these are faults:
 - a stage or a beat is missing or out of order, or a stage happens all at once instead of slowly;
 - an event that happens once is turned into ordinary thrusting before its last stage;
+- a body is shown from two sides at once: its back or spine and its face or eyes in one view, with no head turned over the shoulder;
+- in a clip of strokes, what is inside comes out, pulls free, retreats or shows its head or tip, or the body that takes the strokes lifts or jerks its own hips at each one, when the request asks for neither;
 - the sentences leave the framing of the shot: the camera is farther back or somewhere else, or they describe what that frame cannot hold (a face in a close-up of the join);
 - what the shot shows is passed over in a few words while something else gets the sentences."""
+
+# the writer's own check passes its own habits, so the strokes are read once more by an editor that sees nothing but the text
+STROKES = """You are an editor who did not write the text below. It is the action of a sex clip in which one movement repeats and the bodies stay joined.
+Reply as {"faults": []}: quote each sentence, three at most, in which
+- what is inside comes out, pulls back, withdraws, retreats, parts from the other body or shows its head or tip;
+- a stroke is called a thrust, a drive, a slam, a pounding, a thud or a slap;
+- the body that takes the strokes lifts, raises or jerks its own hips.
+[] when there is none."""
 
 PICK = """Step 1 of 5, the reference. Below is a list of positions, acts, poses and camera setups. Pick every entry this request needs: its position, its act or its pose, its moment when it is about one event (a first penetration, pulling out), and its camera when the request names one (a point of view, a side view, a close-up).
 A "from his eyes" or "pov" entry only when the request asks for a certain person's point of view (Marco's POV, from her eyes, male POV); otherwise the plain entry.
@@ -69,7 +85,7 @@ eyes is the name of the person whose point of view the request asks for, else ""
 # a request asks for someone's point of view only by naming whose: "Marco's POV", "POV of Lena", "from his eyes", "male POV".
 # A bare "POV" or "point of view" names no one, and the clip is filmed from outside.
 _VIEW = r"(?:pov|point[- ]of[- ]view|perspective)"
-POV = re.compile(rf"\b(?P<name>[\w-]+)'s (?:own )?{_VIEW}|\b(?:from|through) (?P<eyes>[\w-]+)'s (?:own )?eyes|\b{_VIEW} (?:of|from) (?:the )?(?P<after>[\w-]+)\b"
+POV = re.compile(rf"\b(?P<name>[\w-]+)'s (?:own )?{_VIEW}|\b(?:from|through) (?:the )?(?P<eyes>[\w-]+)'s (?:own )?eyes|\b{_VIEW} (?:of|from) (?:the )?(?P<after>[\w-]+)\b"
                  rf"|\b(?:his|her|male|female|man's|woman's|guy's|girl's) (?:own )?{_VIEW}|\b(?:from|through) (?:his|her) (?:own )?eyes", re.I)
 
 
@@ -114,29 +130,36 @@ Reply as {"camera": {"shot": "", "height": "", "side": "", "moves": ""}, "people
 - seen: what of the bodies and of the contact between them (penis, mouth, hand, tongue) is in the frame and where, top to bottom, as one phrase in lower case."""
 
 MOTION = """Step 3 of 5, the motion. Work out the one movement the clip repeats.
-Reply as {"mover": "", "part": "", "direction": "", "strike": "", "pace_start": 0, "pace_end": 0, "out": "", "answer": []}
-- mover: who drives the strokes. part: the body part that moves (his hips, her hips, her head, his hand). direction: its line of travel, in this position's terms.
-- strike: what meets what on the outside of the bodies at the deep end of a stroke (his pelvis on her butt or thighs, her lips at the base of his penis), and the sound it makes.
+Reply as {"mover": "", "part": "", "direction": "", "strike": "", "pace_start": 0, "pace_end": 0, "join": "", "answer": []}
+- mover: the one person who drives the strokes, as the request or the position gives it. part: the one body part that moves (his hips, her hips, her head, his hand).
+  direction: its one line of travel, as the reference gives it for this position and in its words.
+- strike: what rests against what on the outside of the bodies at the deep end of a stroke (his pelvis against her butt or thighs, her lips at the base of his penis). No sound and no blow: a thud or a slap is a long swing to the video model.
 - pace_start and pace_end: strokes per second as numbers, the same twice when the pace holds.
-- out: what shows at the shallow end of a stroke, so the move reads (how much of the penis, fingers or toy, with the head staying in; a tongue or lips lifting off).
-- answer: two to four things the other body, and the camera when it is someone's eyes, do on every stroke."""
+- join: how the two stay joined through every stroke, in this position's terms: the strokes are short and the bodies stay close, his penis (or the fingers or toy) stays inside
+  for the whole clip, and only a short length of it near its base is in view between the bodies. A hard or fast request shows in the pace, never in a longer stroke.
+  A tongue or lips stay on the skin.
+- answer: two to four things each stroke does to the other body, which stays where the pose put it: it is rocked a little along the line of the stroke and settles back
+  in the parts of it the camera sees, and the camera when it is someone's eyes.
+  The other body moves its own hips only when the request says so, and nothing parts or comes out between two strokes."""
 
 BEATS = """Step 4 of 5, the beats. Put what the request wants to happen in this clip in order, while the motion of step 3 runs under all of it.
 Reply as {"beats": [{"what": "", "speaker": "", "line": ""}], "last": ""}
 - two to five beats, each one short sentence of what changes: a look, a grip, a moan, a change of pace. Add no event the request does not have.
+  A beat is never a stroke or what a stroke does to a body: those are step 3 and stay there. No hips move in a beat.
 - a beat where someone speaks names the speaker and gives the line word for word as the request has it; every other beat leaves both empty.
-- last: the very last instant of the clip, with the act still under way unless the request ends it."""
+- last: the very last instant of the clip: the bodies joined at the deep end of a stroke, the act still under way, unless the request ends it."""
 
 PARTS = (("camera", 'Write the camera from step 2: how much is in frame, from which side and height it looks at the bodies, and whether it holds still or moves and how. '
                     'It follows the words "{opening}," so start in lower case.', 30),
          ("place", "Write the place and the light: where they are, the one or two things around them, where the light comes from and how it falls on the bodies.", 30),
          ("people", "Write each person in one sentence: who they are and what they look like as the request gives it, then their pose from step 2 (what carries their weight, hands, legs, facing). "
                     "Naked people wear nothing and no garment is named. The contact and the motion come in later parts.{eyes}{shown}", 50),
-         ("contact", "Write the contact as the camera sees it from outside: where the bodies meet (his penis, a mouth, a hand, a tongue), how much of it shows, "
-                     "and what closes around it (her pussy lips, her lips, her fingers), in the words above.", 30),
-         ("action", "Write the action: the motion of step 3 with its direction, strike and pace in strokes per second, then each beat of step 4 in order, "
-                    "with the motion still running under every beat. Gasps and moans are described, never written as words.", 130),
-         ("last", "Write the last instant from step 4: where every body is, still in the motion.", 30))
+         ("contact", "Write the contact as the camera sees it from outside: where the bodies meet (his penis inside her, a mouth, a hand, a tongue), "
+                     "what closes around it (her pussy lips, her lips, her fingers), and the join of step 3 when there is one, in the words above.", 30),
+         ("action", "Write the action: the motion of step 3 with its direction, join, strike and pace in strokes per second, then each beat of step 4 in order, "
+                    "with the motion still running under every beat. Say the strokes once, in these words fitted to the position: the mover \"rocks\" the part \"in short, smooth strokes\", the bodies \"stay close together\", and what is inside \"stays inside for the whole clip\". After that the strokes are only pushes and presses. "
+                    "Gasps and moans are described, never written as words.", 130),
+         ("last", "Write the last instant from step 4: where every body is, joined, still in the motion.", 30))
 
 ONCE = ("action", "Write the event: every stage of step 3 in order, one or two sentences each, saying what the camera sees change in that stage and how slowly, with what the other body does; "
                   "each beat of step 4 goes with the stage it falls on. It happens once: no stroke is repeated before the last stage and nothing is counted in strokes per second. "
@@ -157,7 +180,7 @@ SCHEMAS = {
             "hands": _TEXT, "legs": _TEXT, "facing": _TEXT}}},
         "seen": _TEXT}},
     "motion": {"type": "object", "properties": {"mover": _TEXT, "part": _TEXT, "direction": _TEXT, "strike": _TEXT,
-                                                "pace_start": {"type": "number"}, "pace_end": {"type": "number"}, "out": _TEXT, "answer": _TEXTS}},
+                                                "pace_start": {"type": "number"}, "pace_end": {"type": "number"}, "join": _TEXT, "answer": _TEXTS}},
     "shot": {"type": "object", "properties": {"shows": _TEXT, "framing": {"type": "string", "enum": ["extreme close-up", "close-up", "medium", "wide"]},
                                               "event": {"type": "string", "enum": ["once", "repeated"]}, "stages": {"type": "array", "items": _TEXT, "maxItems": 6}}},
     "moment": {"type": "object", "properties": {"mover": _TEXT, "part": _TEXT, "direction": _TEXT, "speed": _TEXT, "stages": {"type": "array", "items": _TEXT, "minItems": 2, "maxItems": 6}, "answer": _TEXTS}},
@@ -206,7 +229,7 @@ def _pose_problem(pose):
 
 
 def _motion_problem(motion):
-    for name in ("mover", "part", "direction", "strike", "out"):
+    for name in ("mover", "part", "direction", "strike", "join"):
         if not isinstance(motion[name], str) or not motion[name].strip():
             return f'"{name}" is empty'
     if not all(isinstance(motion[name], (int, float)) and .3 <= motion[name] <= 5 for name in ("pace_start", "pace_end")):
@@ -294,8 +317,8 @@ def pick_problem(found, request):
         return "entries lists the numbers of one to four entries"
     # no point of view unless the request names whose it is: a point of view entry picked without one is dropped
     eyes = str(found["eyes"] or "").strip()
-    if not eyes:
-        # the request names whose point of view it is and the writer left it out
+    if not eyes or not _asked_eyes(request, eyes):
+        # the request names whose point of view it is and the writer left it out, or called that person something the request does not ("male" for "the man")
         asked = POV.search(request)
         named = asked and (asked.group("name") or asked.group("eyes") or asked.group("after"))
         if named and named.lower() not in ("his", "her", "their"):
@@ -369,7 +392,7 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
     if once:
         step("motion", MOMENT, ("mover", "part", "direction", "speed", "stages", "answer"), _moment_problem, schema=SCHEMAS["moment"])
     else:
-        step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "out", "answer"), _motion_problem)
+        step("motion", MOTION, ("mover", "part", "direction", "strike", "pace_start", "pace_end", "join", "answer"), _motion_problem)
     step("beats", (BEATS.replace("while the motion of step 3 runs under all of it", "beside the stages of step 3, which are the clip: a look, a sound, a spoken line, each at the stage it falls on") if once else BEATS) + (" It is the last frame picture: say what it shows." if ends else ""), ("beats", "last"), lambda found: _beats_problem(found, speech), pictures[-1:] if ends else ())
     # a line is the request's, word for word: one the beats changed a little is put right, one they left out is said in the last beat
     plain = lambda line: re.sub(r"[^\w\s]", "", str(line).replace("’", "'").replace("'", "")).lower().split()
@@ -464,6 +487,10 @@ def write(ask, request, look, orientation, speech, seconds, pictures=(), mode="t
             found = _json(ask(SYSTEM, f"# Request\n{request}\n\n" + "".join(f"# {key}\n{json.dumps(value, ensure_ascii=False)}\n\n" for key, value in notes.items())
                               + f"# The action as written\n{text}\n\n# Step\n{CHECK}", [], 300, 0, SCHEMAS["check"]), ("faults",))
             faults = [str(fault) for fault in found["faults"] if str(fault).strip()][:3] if found and isinstance(found["faults"], list) else []
+            if not once:
+                read = _json(ask(SYSTEM, f"# Text\n{text}\n\n# Step\n{STROKES}", [], 300, 0, SCHEMAS["check"]), ("faults",))
+                faults += [f"{fault}: the strokes are short pushes and presses, the bodies stay joined and the other body's hips rest"
+                           for fault in (read["faults"] if read and isinstance(read["faults"], list) else []) if str(fault).strip()][:3]
             if faults:
                 mended = faults
                 text = prose(name, question, cap, needed, "\n\nA first version had these faults, which this one does not have:\n" + "\n".join(f"- {fault}" for fault in faults)) or text

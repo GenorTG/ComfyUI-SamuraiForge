@@ -1266,41 +1266,43 @@ _PICTURE_EDIT = ("Begin with the instruction that edits <Picture 1>, calling eve
 _REFERENCE_LABEL = {"image": "Picture", "video": "Video", "audio": "Audio"}
 
 
-# one act's own picture of the join; a rule written for one act and sent for another makes the video model mix them up
+# one act's own picture of the join; a rule written for one act and sent for another makes the video model mix them up.
+# The video model draws what a prompt names: the way out of a stroke, or the head of his penis, written down shows him coming out of her
 _H3_SEX = {
-    "vaginal": ("He is inside her pussy: his penis runs from between his hips into her, its lower part showing outside her. "
+    "vaginal": ("He is inside her pussy: his penis runs from between his hips into her, and only a short length near its base shows between their bodies. "
                 "Her pussy lips hug it snugly and move with each stroke; say how her pussy looks: a neat innie, the lips tucked inward in a soft seam around his penis, "
-                "pale pink only where it shows. He thrusts his hips back and forth along the line the position sets and his penis slides in and out of her pussy, "
-                "its head staying inside her. For the sound: a slick squelch and soft suction at the join on every stroke, skin sliding on skin, her breath and moans; "
+                "pale pink only where it shows. He moves his hips in short strokes along the line the position sets, their bodies staying close, "
+                "and his penis stays inside her pussy for the whole clip. For the sound: a slick squelch and soft suction at the join on every stroke, skin sliding on skin, her breath and moans; "
                 "thump or thud only for a body hitting what it lies on."),
     "anal": ("This is anal sex: his penis is in her anus. Call the join her ass or her anus every time; the words pussy, vagina and lips belong to her pussy alone. "
-             "Her anus is stretched in a tight ring around his penis, and her pussy just below it is closed. He thrusts his hips back and forth along the line the position sets "
-             "and his penis slides in and out of her ass, its head staying inside her. "
+             "Her anus is stretched in a tight ring around his penis, and her pussy just below it is closed. He moves his hips in short strokes along the line the position sets, "
+             "their bodies staying close, and his penis stays inside her ass for the whole clip, only a short length near its base showing. "
              "For the sound: a slick, lubed slide at the join, skin meeting skin on each stroke, her strained moans and gasps."),
-    "oral": ("This is oral sex: his penis is in her mouth. Her lips are wrapped around it, her cheeks hollow as she sucks, and her head moves back and forth "
-             "so his penis slides in and out of her mouth along one line, its head staying inside her mouth the whole clip. How deep and how rough follow the request alone. "
+    "oral": ("This is oral sex: his penis is in her mouth. Her lips are wrapped around it, her cheeks hollow as she sucks, and her head moves a short way back and forth "
+             "along one line, his penis staying in her mouth the whole clip. How deep and how rough follow the request alone. "
              "Her face, her mouth on his penis and his pelvis stay in frame. For the sound: wet sucking and slurping at her lips, her muffled moans, breath through her nose."),
 }
 # the named position's own geometry and line of motion; every position sent at once has the writer give one position another's movement
 _FROM_BEHIND = " Film it from the side at hip height unless the request places the camera, so each thrust crosses the frame."
 _H3_POSITIONS = {
-    "missionary": ("Missionary: she lies on her back, legs apart, and he is on top between her legs, his weight on his forearms. His hips drive down and forward into her "
-                   "and pull back, and her body is pushed a little up the bed with each thrust."),
-    "doggy": ("Doggy: she is on all fours, her weight on her palms and knees, and he kneels behind her, his hands on her hips. His hips pound forward into her buttocks and pull back, "
-              "level along the line of her back, his pelvis striking her buttocks with a slap of skin and a ripple running across her buttocks from each impact. "
-              "Her body moves forward and back with each thrust along the line of her back, her breasts swinging below her." + _FROM_BEHIND),
+    "missionary": ("Missionary: she lies on her back, legs apart, and he is on top between her legs, his weight on his forearms. His hips slide along her body, forward into her "
+                   "and back, low between her thighs, and her body is pushed a little up the bed with each thrust while her hips rest on the bed."),
+    "doggy": ("Doggy: she is on all fours, her weight on her palms and knees, and he kneels behind her, his hands on her hips. His hips move forward against her buttocks and back, "
+              "level along the line of her back, his pelvis meeting her buttocks on each stroke. "
+              "Her knees and palms stay planted; her body is nudged forward along the line of her back with each thrust, her breasts swinging below her." + _FROM_BEHIND),
     "standing from behind": ("Standing from behind: both stand, she bends forward with her hands braced on the wall and her feet on the floor, and he stands behind her holding her hips. "
-                             "His hips drive forward against her buttocks toward the wall and pull back, his pelvis striking her buttocks with a slap of skin "
-                             "and a ripple running across her buttocks from each impact." + _FROM_BEHIND),
+                             "His hips move forward against her buttocks toward the wall and back, level, his pelvis meeting her buttocks on each stroke." + _FROM_BEHIND),
     "spooning": ("Spooning: both lie on their sides facing the same way, his chest against her back, her top leg over his hip. His hips push forward against her buttocks "
-                 "and pull back, with a soft slap of skin on each thrust." + _FROM_BEHIND),
+                 "and back along the bed, pressed close." + _FROM_BEHIND),
     "cowgirl": ("Cowgirl: he lies on his back and she sits astride his hips facing him, her knees on the bed either side of him and her hands on his chest. "
-                "She rises and sinks on his penis, her buttocks landing on his thighs with a slap of skin at the bottom of each stroke, her breasts bouncing with it."),
+                "She rises a little and sinks back on his penis, her buttocks coming down on his thighs at the bottom of each stroke, while his hips lie still on the bed."),
     "reverse cowgirl": ("Reverse cowgirl: he lies on his back and she sits astride his hips facing his feet, her knees on the bed either side of him and her hands on his thighs. "
-                        "She rises and sinks on his penis, her buttocks landing on his hips with a slap of skin at the bottom of each stroke and a ripple across her buttocks."),
+                        "She rises a little and sinks back on his penis, her buttocks coming down on his hips at the bottom of each stroke, while his hips lie still on the bed."),
 }
-_H3_SEX_SHARED = ("Call it his penis every time, one noun for one thing; the head and the shaft only for those parts of it. "
-                  "Give the pace in strokes per second from the request: about one for slow, two for steady, three for hard and fast. "
+_H3_SEX_SHARED = ("Call it his penis every time, one noun for one thing, and name no part of it. "
+                  "Give the pace in strokes per second from the request: about one for slow, two for steady, three for hard and fast; a hard request shows in the pace, never in a longer stroke. "
+                  "One person drives the strokes; the other body stays where the position puts it and is only rocked a little by each one. "
+                  "Tell each stroke by its push in and by the bodies meeting, never by the way back. "
                   "The bodies hold the named position for the whole clip unless the text changes it, and only what faces the camera is described. "
                   "His hands are where the request puts them, else on her hips, waist or head. "
                   "Account for every limb where it really is, both arms and both legs of each and what supports each body, so the model invents none. "
