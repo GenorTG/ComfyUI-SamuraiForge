@@ -5,8 +5,8 @@ profile their makers advise. models/SamuraiForge/model_profiles_user.json has th
 every sampler setting and names no checkpoint, so any model of the family can run on it; a turbo profile holds its turbo LoRA too.
 Applying one never touches prompts, LoRAs or anything else in the workflow.
 
-A new version of a checkpoint (V1_1a to V1_2) starts with the pins of the version before it. "turbo_default" turns turbo on when the
-checkpoint is picked. A shipped turbo profile names its LoRA file; "turbo_files" are the other names the same file goes by.
+A new version of a checkpoint (V1_1a to V1_2) starts with the pins of the version before it. "turbo_built_in" marks a
+checkpoint that needs no turbo LoRA. A shipped turbo profile names its LoRA file; "turbo_files" are the other names the same file goes by.
 """
 import copy
 import json
@@ -32,6 +32,8 @@ VIDEO_FIELDS = ("second_pass", "audio_from", "sol_attention", "sol_when", "sol_t
                 "sparse_attention", "keep_percent", "vsa_start", "vsa_end", "attention_backend")
 TURBO_FIELDS = ("turbo_lora", "turbo_strength")
 SIDES = {False: "profiles", True: "turbo"}
+# before a side: its default while the workflow is an edit
+EDIT = "edit_"
 QUANT = re.compile(r"\b(int8|convrot8?|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
 
 
@@ -55,7 +57,7 @@ def _by_family(stored):
     """The store from when every checkpoint had profiles of its own. Two that share a name and differ keep both, the later one with its checkpoint's name."""
     result = {"families": {}, "models": {}}
     for name, entry in stored.items():
-        pins = result["models"][name] = {"turbo_default": True} if entry.get("turbo_default") else {}
+        pins = result["models"][name] = {}
         for turbo, side in ((False, entry), (True, entry.get("turbo") or {})):
             saved = dict(side.get("profiles") or {})
             if "settings" in side:
@@ -169,14 +171,19 @@ def shipped_profiles(model, turbo=False):
     return found
 
 
-def profile(model, turbo=False):
-    """What the checkpoint starts with: the profile pinned to it, else the one its makers advise, else none."""
+def profile(model, turbo=False, edit=False):
+    """What the checkpoint starts with: the profile pinned to it, else the one its makers advise, else none. Edits can have one of their own."""
     stored, known = _read_user(), _known(model)
-    pin, mine, shipped = _pins(stored, model).get(SIDES[turbo]) or {}, _saved(stored, model, turbo), {each["name"]: each for each in shipped_profiles(model, turbo)}
+    pins = _pins(stored, model)
+    if edit and EDIT + SIDES[turbo] not in pins and EDIT + SIDES[turbo] not in known:
+        edit = False
+    pin, mine, shipped = pins.get(EDIT * edit + SIDES[turbo]) or {}, _saved(stored, model, turbo), {each["name"]: each for each in shipped_profiles(model, turbo)}
     if pin.get("user") and pin["name"] in mine:
         return {"name": pin["name"], "user": True, "settings": mine[pin["name"]]}
     if not pin.get("user") and pin.get("name") in shipped:
         return shipped[pin["name"]]
+    if edit:
+        return shipped.get(known.get(EDIT + SIDES[turbo])) or profile(model, turbo)
     if turbo:
         return shipped.get(known.get("turbo")) or next(iter(shipped.values()), None)
     advised = shipped.get(known.get("default"))
@@ -184,14 +191,14 @@ def profile(model, turbo=False):
 
 
 def _side(stored, model, turbo):
-    return {"profile": profile(model, turbo), "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in _saved(stored, model, turbo).items()],
+    return {"profile": profile(model, turbo), "edit_profile": profile(model, turbo, True), "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in _saved(stored, model, turbo).items()],
             "shipped": shipped_profiles(model, turbo)}
 
 
 def catalogue(model):
     stored, name = _read_user(), family(model)
     return {"key": key(model), "family": families.BY_KEY[name].label if name in families.BY_KEY else name, **_side(stored, model, False), "turbo": _side(stored, model, True),
-            "turbo_default": bool(_pins(stored, model).get("turbo_default")), "newer": newer(model)}
+            "turbo_built_in": bool(_known(model).get("turbo_built_in")), "newer": newer(model)}
 
 
 def _store(stored):
@@ -203,35 +210,28 @@ def _store(stored):
     data_store.write_json(USER, stored)
 
 
-def _pin(stored, model, turbo, name, user):
-    stored["models"][key(model)] = {**_pins(stored, model), SIDES[turbo]: {"name": name, "user": user}}
+def _pin(stored, model, turbo, name, user, edit=False):
+    stored["models"][key(model)] = {**_pins(stored, model), EDIT * edit + SIDES[turbo]: {"name": name, "user": user}}
 
 
-def save(model, name, settings, turbo=False, pin=False):
+def save(model, name, settings, turbo=False, pin=False, edit=False):
     """Keeps a profile for the whole family. It becomes the checkpoint's default when asked to, or when it has none."""
     stored = _read_user()
     # where it stands already, for a file whose family was unknown before
     own = stored["families"].get(key(model), {}).get(SIDES[turbo], {})
     side = own if name in own else stored["families"].setdefault(family(model), {}).setdefault(SIDES[turbo], {})
     if pin or profile(model, turbo) is None:
-        _pin(stored, model, turbo, name, True)
+        _pin(stored, model, turbo, name, True, edit)
     side[name] = settings
     _store(stored)
 
 
-def set_default(model, name, user=True, turbo=False):
+def set_default(model, name, user=True, turbo=False, edit=False):
     """Pins a profile to a checkpoint: what it starts with when it is picked."""
     stored = _read_user()
     if name not in (_saved(stored, model, turbo) if user else [each["name"] for each in shipped_profiles(model, turbo)]):
         raise ValueError(f'There is no profile "{name}" for this family of models.')
-    _pin(stored, model, turbo, name, user)
-    _store(stored)
-
-
-def set_turbo_default(model, on):
-    """Whether picking this model turns turbo on."""
-    stored = _read_user()
-    stored["models"][key(model)] = {**_pins(stored, model), "turbo_default": bool(on)}
+    _pin(stored, model, turbo, name, user, edit)
     _store(stored)
 
 
@@ -248,19 +248,9 @@ async def default_profile(request):
     body = await request.json()
     model = body.get("model", "")
     try:
-        set_default(model, str(body.get("name") or ""), bool(body.get("user", True)), bool(body.get("turbo")))
+        set_default(model, str(body.get("name") or ""), bool(body.get("user", True)), bool(body.get("turbo")), bool(body.get("edit")))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
-    return web.json_response(catalogue(model))
-
-
-@PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/turbo-default")
-async def default_turbo(request):
-    body = await request.json()
-    model = body.get("model", "")
-    if not key(model):
-        return web.json_response({"error": "Name a model."}, status=400)
-    set_turbo_default(model, bool(body.get("on")))
     return web.json_response(catalogue(model))
 
 
@@ -278,7 +268,7 @@ async def save_profile(request):
     name = str(body.get("name") or "profile").strip() or "profile"
     if not key(body.get("model", "")) or not settings:
         return web.json_response({"error": "A model and at least one sampler setting are required."}, status=400)
-    save(body["model"], name, settings, turbo, bool(body.get("pin")))
+    save(body["model"], name, settings, turbo, bool(body.get("pin")), bool(body.get("edit")))
     return web.json_response(catalogue(body["model"]))
 
 

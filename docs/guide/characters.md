@@ -13,11 +13,12 @@ new poses, clothes and places. It works for photos, anime, drawings and 3D.
 2. Put the avatar on the **Same Character** node: **+ Picture**, or **Saved character…**.
 3. Write the *new picture* in **Image Prompt** and press **Run**.
 
-The node sets the edit job, the edit LoRA and how strongly the avatar is copied. Two choices are yours:
+The node sets the edit job, the edit LoRA and how strongly the avatar is copied. Three choices are yours:
 
 | Choice | Pick |
 | --- | --- |
 | **clothes** | *new, from the prompt*: the old outfit stays out. *same as the avatar*: a character with a fixed costume |
+| **avatar** | *photo* or *drawing or 3D*, whichever the picture is. MOSS reads the two in different ways: with the wrong one the person changes or the picture hardly does |
 | **look** | leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting |
 
 ## Which model
@@ -26,7 +27,7 @@ The node sets the edit job, the edit LoRA and how strongly the avatar is copied.
 | --- | --- | --- | --- | --- | --- |
 | **Krea 2** | best | character good, the place turns photographic | good | 50-90 s | reads one picture |
 | **MiniMax H3 Image** | very good | very good | best | 45-60 s, 16 MP | reads several pictures; the largest files |
-| **MOSS** | similar, freckles and small marks fade | very good | good | 25-45 s | the quickest; reads up to 4 |
+| **MOSS** | good with **avatar** on *photo*, a front view works best | very good | good | 25-45 s | the quickest; reads up to 4 |
 | **Anima** | draws an anime version | very good | keeps the marks, loses the cartoon proportions | 45-60 s | always draws; `V2_anima_character`, up to 3 pictures |
 
 *With the prompt writer, on an RTX 5080 with 16 GB.

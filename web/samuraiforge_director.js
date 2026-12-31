@@ -1013,7 +1013,7 @@ function director(node) {
   const profilePin = button("", "This model starts with this profile whenever it is picked. Other models keep theirs.", () => modelNode()?.samuraiforgeModelPresets.makeDefault.click());
   // the switch of the Load Video Model node, which brings the turbo LoRA and settings of the profile
   const turboTick = element("input", "", { type: "checkbox" }), turboLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer",
-    { title: "Puts the 8 step turbo LoRA on the model and lists the turbo profiles. For models without turbo: one with turbo built in does not need it. Off brings the profile from before back." });
+    { title: "On: the 8 step turbo LoRA with this model's turbo default. Off: its normal default. Picking a profile ticks it too. A model with turbo built in does not need it." });
   turboLabel.append(turboTick, "turbo LoRA");
   turboTick.addEventListener("change", () => {
     const holder = modelNode(), turbo = holder && widget(holder, "turbo");
@@ -1027,7 +1027,7 @@ function director(node) {
   const profileGroups = (names) => {
     const groups = new Map();
     for (const name of names) {
-      const parts = name.split(" · "), title = name.startsWith("yours: ") ? "Yours" : name === names[0] && name.endsWith("this model's default") ? "This model" : parts.slice(0, parts.length > 3 && !parts[0].includes(" / ") ? 2 : 1).join(" · ");
+      const parts = name.split(" · "), title = /^(turbo: )?yours: /.test(name) ? "Yours" : /this model's (turbo )?default$/.test(name) ? "This model" : parts.slice(0, parts.length > 3 && !parts[0].includes(" / ") ? 2 : 1).join(" · ");
       if (!groups.has(title)) groups.set(title, element("optgroup", "", { label: title }));
       groups.get(title).append(new Option(name, name));
     }

@@ -52,5 +52,5 @@ idea for the writer. Turbo downloads by itself. Without it, use 30 steps, CFG 5 
 
 ## The same character again (`V2_moss_character`)
 
-Put the avatar on **Same Character**, write the new picture in **Image Prompt**, run. It reads up to 4 pictures of the same character.
+Put the avatar on **Same Character**, write the new picture in **Image Prompt**, run. It reads up to 4 pictures of the same character. Set **avatar** to what the picture is: a *photo* goes through the general MOSS edit LoRA with a prompt written as a command, a *drawing or 3D* picture through the character adapter (SnapRef v4), which knows drawings only. The **Edit LoRA** row on **Load Image Model** shows which one runs; a LoRA you pick there yourself is always used. For photos the turbo profile *SFT distill at 0.8* keeps the face a little closer than *DMD*.
 [How to keep a character, and which model to pick](characters.md)

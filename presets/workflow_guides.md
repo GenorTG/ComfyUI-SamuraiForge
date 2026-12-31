@@ -82,7 +82,7 @@
 
 === start_moss_character
 # MOSS Image: the same character in new pictures
-1. **02** put the avatar on **Same Character**.
+1. **02** put the avatar on **Same Character**. Set **avatar** to *photo* or *drawing or 3D*, whichever it is.
 2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.
 3. Press **Run**. For the next picture change only the words.
 
@@ -122,7 +122,7 @@ Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.c
 
 **profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
-Leave **turbo** off: these Krea 2 checkpoints are fast ones already (8 steps).
+Leave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).
 
 === model_anima
 # 01 · Model
@@ -137,7 +137,7 @@ The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-la
 **profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 12 steps in place of 40
-The **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 6 seconds in place of 40 for 2 MP. Off brings the normal ones back. The **profile** menu then lists the turbo profiles:
+The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 6 seconds in place of 40 for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match. The turbo ones:
 
 | Profile | LoRA | Settings | For |
 |---|---|---|---|
@@ -166,7 +166,7 @@ Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Co
 **profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 8 steps in place of 30 to 50
-The **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 10 seconds for 2 MP. Off brings the normal ones back.
+The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.
 
 - **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.
 - **SNOFS 1.1a:** the same LoRA at strength 1.
@@ -186,7 +186,7 @@ Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMa
 
 **profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
-Leave **turbo** off: this model runs in 6 steps already.
+Leave the **Turbo** button off: this model runs in 6 steps already.
 
 === editlora_krea2
 ## Edit LoRA: nothing to pick here
@@ -202,10 +202,10 @@ Krea's edit LoRAs follow the job you pick on **Image Prompt** and download by th
 | LoRA | `auto` takes it for | Why |
 |---|---|---|
 | MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |
-| SnapRef v4 | *same character, new picture* | carries the person, not the picture |
+| SnapRef v4 | *same character, new picture*, **avatar** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |
 | armV5 | never | an older one; only recolouring worked in our tests |
 
-They are not interchangeable: the first one cannot keep a face in a new scene, the second does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.
+They are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.
 
 === editlora_anima
 ## Edit LoRA: leave it on `auto`
@@ -448,7 +448,7 @@ Say which one when there are several: `the woman on the left`.
 
 | You see | Try |
 |---|---|
-| Pose moved, or glasses or a held thing went missing | turn **turbo** off, and name them: `keep her glasses and the book` |
+| Pose moved, or glasses or a held thing went missing | turn the **Turbo** button off, and name them: `keep her glasses and the book` |
 | Only half of it changed | another seed |
 | The time of day hardly changes | press **Raw prompt** and write just that: `Make it night outside the window` |
 

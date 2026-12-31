@@ -26,7 +26,7 @@ from comfy_api.latest import io
 from .contracts import schema as nodes_schema, PIPE, edit_mode, ensure_pipe, evolve, patch_models, picture_allowance
 from . import auto_loras as auto_lora_library
 from . import agentic_writer, briefs, tag_list, tag_writer, video_steps, writer_agent
-from . import focus
+from . import edit_adapters, focus
 from . import randomize
 from . import seen
 from . import settings as pack_settings
@@ -50,6 +50,7 @@ STYLE_TEXT = {
 
 
 REASONING = ["provider default", "off", "low", "medium", "high"]
+LOCAL_FIELDS = ("model", "quantization", "context_size", "local_model_path", "mmproj_path")
 API_FIELDS = ("llm_backend", "api_url", "api_key", "api_type", "api_model", "api_model_custom", "api_profile", "api_fallback", "api_reasoning", "api_step_reasoning")
 
 
@@ -651,6 +652,10 @@ def _model_label(config):
     return name or ("the connected text encoder" if config.get("clip") is not None else "unknown")
 
 
+def _local_writer(pick):
+    return _services().SAMURAI_Model().build(pick["model"] or _services()._DEFAULT_MODEL, *(pick[name] for name in LOCAL_FIELDS[1:]), clip=pick["clip"])[0]
+
+
 def writer_from_pipe(pipe, clip=None):
     """The writer model of the Prompt Writer node upstream, for a node that writes later (Sequence), or None."""
     choice = pipe["settings"].get("writer_llm")
@@ -658,9 +663,10 @@ def writer_from_pipe(pipe, clip=None):
         return None
     if choice.get("llm_backend") == "api":
         # the endpoint needs no local model, so its picker is never resolved or downloaded
-        return {"source": "api", **{name: choice.get(name, "") for name in API_FIELDS}}
-    config, _ = _services().SAMURAI_Model().build(choice["model"] or _services()._DEFAULT_MODEL, choice["quantization"], choice["context_size"], choice["local_model_path"], choice["mmproj_path"],
-                                                      clip=clip if clip is not None else pipe["artifacts"].get("writer_clip"))
+        # the local model picked beside it is what the api fallback switches to
+        return {"source": "api", "local_pick": {**{name: choice[name] for name in LOCAL_FIELDS}, "clip": clip if clip is not None else pipe["artifacts"].get("writer_clip")},
+                **{name: choice.get(name, "") for name in API_FIELDS}}
+    config = _local_writer({**choice, "clip": clip if clip is not None else pipe["artifacts"].get("writer_clip")})
     config.update({name: choice.get(name, config.get(name)) for name in API_FIELDS})
     return config
 
@@ -988,11 +994,11 @@ def _write(encoder, service, config, system, text, images, video, seed, max_toke
         if (config.get("llm_backend") != "api" or not config.get("api_fallback", True)
                 or type(error).__name__ != "ApiUnreachable"):
             raise
-        local = next((path for path in service._scanned_ggufs() if "distill" in path.lower()), "")
-        local = local or next(iter(service._scanned_ggufs()), "")
-        fallback = {**config, "llm_backend": "local", "source": "GGUF", "local_model_path": local,
-                    "mmproj_path": ""}
-        say(f"the API writer failed ({error}); writing the same request on the local model.", "warn")
+        # never another one than the workflow names
+        if not config.get("local_pick"):
+            raise
+        fallback = {**_local_writer(config["local_pick"]), "llm_backend": "local"}
+        say(f"the API writer failed ({error}); api fallback is on, so the local model of this workflow writes: {_model_label(fallback)}.", "warn")
         comfy.model_management.unload_all_models()
         gc.collect()
         comfy.model_management.soft_empty_cache()
@@ -1580,9 +1586,10 @@ _EDIT_PRESET = {
 
 
 # these templates say themselves how the prompt opens: a new picture, not an edit of the old one
-_SAME_CHARACTER = ("MOSS Image Same Character", "MiniMax Image Same Character", "Anima Same Character")
+_MOSS_COMMAND = "MOSS Image Same Character - Command"
+_SAME_CHARACTER = ("MOSS Image Same Character", _MOSS_COMMAND, "MiniMax Image Same Character", "Anima Same Character")
 # an edit instruction describes only the change
-_SHORT_EDITS = ("MOSS Image Edit", "Krea 2 Edit", "Anima Edit")
+_SHORT_EDITS = ("MOSS Image Edit", _MOSS_COMMAND, "Krea 2 Edit", "Anima Edit")
 
 
 def _tagging(family, preset):
@@ -2160,7 +2167,7 @@ class ImagePromptWriter(io.ComfyNode):
                     io.Combo.Input("api_profile", options=[""], default="", optional=True,
                                    tooltip="The saved connection to write with: address, key and model. Add one with the API profiles button, or in the sidebar's API tab."),
                     io.Boolean.Input("api_fallback", default=True, optional=True,
-                                   tooltip="on: an endpoint that does not answer at all is replaced by the local model. off: fail. A reachable endpoint returning an error always fails."),
+                                   tooltip="on: when the endpoint does not answer at all, the local model picked on this node writes. off: fail. A reachable endpoint returning an error always fails."),
                     io.Boolean.Input("auto_loras", default=False, optional=True,
                                    tooltip="On: after writing, the writer also reads your auto-LoRA list for this family (the button on the node) and adds the ones that fit, "
                                            "on top of the LoRA stack. Off: nothing is added. What it picked, with strength and reason, is in the writer report and Final Prompt Report."),
@@ -2226,6 +2233,9 @@ class ImagePromptWriter(io.ComfyNode):
         # both photos of a Krea pair may reach the writer as one
         pictures = 2 if len(pipe["artifacts"].get("krea_references") or ()) == 2 else min(picture_count, 1)
         preset = template_for(pipe["family"], context.get("edit_mode", "off"), pictures, video is not None, mode if cls.H3 else "", writer_preset)
+        # an edit LoRA follows commands, the character adapter reads a description
+        if preset == "MOSS Image Same Character" and not edit_adapters.family_of(pipe["artifacts"].get("edit_lora")):
+            preset = _MOSS_COMMAND
         if preset not in service.SAMURAI_PRESETS:
             raise ValueError(f"Writer template is unavailable: {preset}")
         # a picked template from another family still writes; the report says why it may read wrong
@@ -2352,6 +2362,10 @@ class ImagePromptWriter(io.ComfyNode):
                 if people:
                     user_text += ("\n\n# What the pictures show, checked\n" + "\n".join(f"<Picture {number}>: {facts}" for number, facts in people.items())
                                   + "\nThese facts are right: take colours, marks and their places from here word for word, and give none of them another colour or place; what is not listed is written as the picture shows it. Where the user's own words differ, the user's words win. Each line belongs to the person in that picture alone: anyone else in the video gets a different face, hair and skin, and none of these marks.")
+        if preset == _MOSS_COMMAND:
+            user_text += (f'\n\n# Before anything else\nThe reply is a command to an edit model, not a description. It starts with the words "Make {_MEDIUM[read["look"]].replace(" ", " new ", 1).replace("an new", "a new")} of the" and names the person "from image 1:". '
+                          'Then "Dress ... in ... in place of" the clothes image 1 shows, then "Replace the background with" the new place, the side and the framing, '
+                          'and last "Keep ... face, hair, skin and build exactly as in image 1".')
         # with several pictures in front of it a small writer describes the first and calls it both
         read["seen"] = (_glances(encoder, service, writer_model, (pipe["artifacts"].get("reference_images") or [])[:picture_count], int(seed) % (2**32 - 1) or 1)
                         if not cls.H3 and picture_count > 1 and _character(pipe) else {})

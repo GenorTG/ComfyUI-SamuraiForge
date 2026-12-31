@@ -58,7 +58,7 @@ fetches newer tags. A tag helps only if your checkpoint learned it.
 
 ## Turbo
 
-The **turbo** switch on **Load Image Model** makes a 2 MP picture in 12 steps, about 6 seconds in place of 40 on an RTX 5080.
+The **Turbo** button on **Load Image Model** makes a 2 MP picture in 12 steps, about 6 seconds in place of 40 on an RTX 5080.
 
 | Profile | LoRA | Settings, strength 1 |
 | --- | --- | --- |

@@ -10,13 +10,14 @@ the next. Core ComfyUI types (`MODEL`, `CLIP`, `VAE`, `LATENT`, `IMAGE`, `MASK`,
 
 ### `SAMURAI_V2_IMAGE_CHARACTER` — Same Character
 
-Draws the character of a picture in a new picture: Krea 2, MOSS Image and MiniMax H3 Image. It takes the place of Image References and,
+Draws the character of a picture in a new picture: Krea 2, MOSS Image, MiniMax H3 Image and Anima. It takes the place of Image References and,
 on Krea 2, of Krea Edit Settings: the edit job, the edit LoRA, the masks and the reference strength are set by the node.
 `clothes`: `new, from the prompt` or `same as the avatar`. `look`: `same as the avatar`, `photo`, `anime`, `3D render`, `painting`.
+`avatar`: `photo` or `drawing or 3D`, what the avatar is (MOSS uses another edit LoRA for each).
 `items`: a JSON list of pictures, `[{"kind": "image", "file": "name in ComfyUI's input folder"}]`.
 
 **Required:** `items`, `clothes`, `look`  
-**Optional:** `pipe`  
+**Optional:** `pipe`, `avatar`  
 **Outputs:** `pipe`
 
 ### `SAMURAI_V2_IMAGE_DECODE` — Decode Image

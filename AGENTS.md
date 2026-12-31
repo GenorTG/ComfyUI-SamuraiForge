@@ -50,6 +50,8 @@ python tools/generate.py character --family krea --url http://127.0.0.1:8188 \
 - the place and the light;
 - for an avatar that is drawn or 3D, the style: `anime illustration, flat cel shading, painted background`.
 
+With `--family moss` say what the avatar is: `--avatar photo` (the default) or `--avatar drawing` for anime, drawings and 3D. The wrong one loses the character.
+
 `--clothes same` keeps the avatar's outfit instead. `--look photo|anime|"3D render"|painting` redraws the character in another style.
 
 Say what is there, never what is not there. Do not describe the face or hair differently from the avatar; that changes the person.

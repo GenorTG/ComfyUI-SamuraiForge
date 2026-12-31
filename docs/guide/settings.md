@@ -35,13 +35,14 @@ Shipped values per checkpoint: [MODELS.md](../MODELS.md).
 
 For a model you run with a speed LoRA some of the time. Off by default. MOSS and Anima checkpoints come with turbo profiles; for others make your own:
 
-1. On **Load Image Model**, switch **turbo** on and pick **turbo_lora** and **turbo_strength**.
+1. On **Load Image Model**, press **Turbo** and pick **turbo_lora** and **turbo_strength**.
 2. Set steps, CFG, sampler and the rest on **Image Sampling Settings**.
 3. Press **Save as…**. While turbo is on this saves a turbo profile, LoRA and strength included; your normal profiles stay as they are.
 
-- Switching **turbo** brings the matching profile: the turbo one with its LoRA, or your normal one. Without a saved normal
-  profile you get back the values you had before. The **profile** menu, **Make this model's default** and **Delete** act on the side that is on.
-- **turbo by default** is remembered per model: picking that model turns turbo on, picking one without the tick turns it off. This works with **auto** off too.
+- The **profile** menu lists normal and turbo profiles together, turbo ones start with *turbo:*. Picking one switches **Turbo** on or off to match.
+- **Turbo** on brings this model's turbo default, off its normal default. **Make this model's turbo default** sets the first one.
+- Picking another model keeps **Turbo** as it is, unless that model has turbo built in or no turbo profile: then it goes off.
+- **Edit**, beside it, turns the workflow into an edit. Your profile stays.
 - The LoRA goes on before the LoRA Stack, and on **second_model** too. Do not also switch it on in the stack, or it counts twice.
 - **turbo_strength** sits under **turbo_lora**; a turbo profile sets it and shows it in its name. 1 is what these LoRAs are made for. Another value is used only
   where a maker says so: 0.8 on SNOFS MOSS 1.2, 0.7 for the MOSS DMD LoRA.

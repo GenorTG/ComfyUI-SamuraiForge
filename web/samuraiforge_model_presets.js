@@ -12,8 +12,8 @@ const SPEEDUP = "SAMURAI_V2_H3_SPEEDUP";
 const PERFORMANCE = "SAMURAI_V2_PERFORMANCE";
 const TAG = /\[[a-z]+\]\s+/gi;
 
-// marks the profile this model starts with in the menu
-const DEFAULT = "this model's default";
+// marks the profiles this model starts with in the menu, with turbo off and on
+const defaultName = (turbo, edit) => `this model's ${turbo ? "turbo " : ""}default${edit ? " for edits" : ""}`;
 
 /** Sent when a video model's profile menu may show something else. */
 export const PROFILES_SHOWN = "samuraiforge-profiles-shown";
@@ -35,6 +35,7 @@ const CSS = `
 .pfmp-tools[hidden]{display:none}
 .pfmp-use{cursor:pointer;padding:3px 6px;border-radius:4px;border:1px solid #4b6b84;background:#23384a;color:#cfe8fb;font:11px system-ui,sans-serif;white-space:nowrap}
 
+.pfmp-switch[aria-pressed="true"]{background:#2f7d4f;border-color:#59c386;color:#fff}
 .pfmp-status{flex:0 0 100%;font:11px/1.25 system-ui,sans-serif;color:#9fc7e4;white-space:normal;overflow-wrap:anywhere}
 .pfmp-status[hidden],.pfmp-newer[hidden]{display:none}
 .pfmp-newer{border-color:#c78a3a!important;color:#ffd9a0!important}
@@ -48,6 +49,7 @@ const tagless = (value) => String(value || "").replace(TAG, "").trim();
 const pathOf = (value) => tagless(value).replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
 const baseOf = (value) => tagless(value).split("/").pop() || tagless(value);
 const turboOn = (node) => widget(node, "turbo")?.value === true;
+const editOn = (node) => widget(node, "edit_model")?.value === true;
 const connected = (node, name) => node.inputs?.some((input) => (input.name === name || input.widget?.name === name) && input.link != null);
 
 function element(tag, props = {}) {
@@ -77,13 +79,13 @@ function sameModel(saved, current) {
   return a === b || b.endsWith(`/${a}`) || a.endsWith(`/${b}`);
 }
 
-function matchesFor(store, current, turbo) {
+function matchesFor(store, current) {
   let data;
   try { data = parsePresets(store); }
   catch { return []; }
-  // a set saved with turbo on is offered while turbo is on, the others while it is off
+  // a set saved with turbo on switches it on
   const side = (preset) => preset.nodes.find((entry) => entry.type === NODE)?.widgets?.turbo === true;
-  return Object.entries(data.presets).filter(([, preset]) => sameModel(modelOf(preset), current) && side(preset) === turbo);
+  return Object.entries(data.presets).filter(([, preset]) => sameModel(modelOf(preset), current)).map(([name, preset]) => [name, { ...preset, turbo: side(preset) }]);
 }
 
 // Prefer the capture role so two encodes or two sampling nodes stay apart;
@@ -104,6 +106,11 @@ function applySettings(node, name, preset) {
   let written = 0;
   graph?.beforeChange?.();
   try {
+    const turbo = widget(node, "turbo");
+    if (turbo && !connected(node, "turbo") && turbo.value !== preset.turbo) {
+      turbo.value = preset.turbo;
+      turbo.callback?.(turbo.value);
+    }
     for (const [type, fields] of FIELDS) {
       const saved = preset.nodes.find((entry) => entry.type === type);
       if (!saved || (type === NODE && !turboOn(node))) continue;
@@ -150,8 +157,8 @@ function profileEntry(profile, current, type = SAMPLING, isDefault = false) {
   const widgets = profile.settings || profile;
   const strength = profile.turbo && widgets.turbo_strength != null ? ` · LoRA strength ${widgets.turbo_strength}` : "";
   const label = (profile.label || profile.name || "profile") + strength;
-  const name = (profile.user ? `yours: ${label}` : label) + (isDefault ? ` · ${DEFAULT}` : "");
-  return [name, { profile: { name: profile.name || "", label: profile.label || profile.name || "profile", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: widgets.second_pass ?? profile.second_pass, nodes: [...(type === H3_SAMPLING ? VIDEO : [type]).map((each) => ({ type: each, widgets })), ...(profile.turbo ? [{ type: NODE, widgets }] : [])] }];
+  const name = (profile.turbo ? "turbo: " : "") + (profile.user ? `yours: ${label}` : label) + (isDefault ? ` · ${defaultName(profile.turbo, profile.edit)}` : "");
+  return [name, { turbo: Boolean(profile.turbo), profile: { name: profile.name || "", label: profile.label || profile.name || "profile", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: widgets.second_pass ?? profile.second_pass, nodes: [...(type === H3_SAMPLING ? VIDEO : [type]).map((each) => ({ type: each, widgets })), ...(profile.turbo ? [{ type: NODE, widgets }] : [])] }];
 }
 
 async function fetchProfile(node, current) {
@@ -166,7 +173,8 @@ async function fetchProfile(node, current) {
       controls.profiles = data.profiles || [];
       controls.shipped = data.shipped;
       controls.turbo = data.turbo;
-      controls.turboDefault = data.turbo_default;
+      controls.edit_profile = data.edit_profile;
+      controls.turboBuiltIn = data.turbo_built_in;
       controls.newer = data.newer;
       controls.family = data.family;
     }
@@ -177,13 +185,14 @@ async function fetchProfile(node, current) {
   refresh(node);
 }
 
-// the profiles of the side the switch is on, its default first
-function profileList(node, current, turbo) {
-  const { profile, profiles, shipped, sampling, turbo: own } = node.samuraiforgeModelPresets;
-  const entry = (item, isDefault) => profileEntry(item, current, sampling, isDefault);
-  const first = turbo ? own?.profile : profile, all = turbo ? [...(own?.profiles || []), ...(own?.shipped || [])] : [...(profiles || []), ...(shipped || [])];
-  const others = all.filter((item) => item.name !== first?.name || item.user !== first.user);
-  return [...(first ? [entry({ ...first, turbo }, true)] : []), ...others.map((item) => entry({ ...item, turbo }))];
+// every profile of the family: the normal ones, then the turbo ones, each side with the model's default first
+function profileList(node, current) {
+  const { profile, edit_profile, profiles, shipped, sampling, turbo } = node.samuraiforgeModelPresets;
+  const side = (own, on) => {
+    const edit = editOn(node), first = (edit && own.edit_profile) || own.profile, others = [...(own.profiles || []), ...(own.shipped || [])].filter((item) => item.name !== first?.name || item.user !== first.user);
+    return [...(first ? [first] : []), ...others].map((item) => profileEntry({ ...item, turbo: on, edit }, current, sampling, item === first));
+  };
+  return [...side({ profile, edit_profile, profiles, shipped }, false), ...(turbo && widget(node, "turbo") ? side(turbo, true) : [])];
 }
 
 // the values a profile of this side holds, as they stand in the workflow now
@@ -200,24 +209,18 @@ function currentSettings(node, turbo) {
 /** The fields that no longer stand as this profile, or the one in the menu, has them. */
 export function changedFrom(node, picked = node.samuraiforgeModelPresets?.matches.find(([name]) => name === node.samuraiforgeModelPresets.pick.value)?.[1]) {
   const now = picked && currentSettings(node, turboOn(node)), saved = picked?.nodes[0].widgets;
+  if (picked && picked.turbo !== turboOn(node)) return ["turbo"];
   return now ? Object.keys(now).filter((name) => saved[name] != null && saved[name] !== now[name] && !(name.startsWith("sol_") && name !== "sol_attention" && !now.sol_attention)
     && !(["keep_percent", "vsa_start", "vsa_end"].includes(name) && !now.sparse_attention)) : [];
 }
 
-// Turbo was switched, by hand or by picking a model: bring this side's profile. The values left behind are kept on the node:
-// a shipped profile does not replace what was set here before, and a side without any profile has something to go back to.
-function switchSide(node, turbo, pickedModel = false) {
-  const controls = node.samuraiforgeModelPresets, current = widget(node, controls.field).value;
-  const kept = node.properties?.samuraiforgeTurboLeft, list = profileList(node, current, turbo);
-  const here = kept?.turbo === turbo && kept.model === current;
-  const profile = (here && list.find(([name]) => name === kept.name)) || list.find(([, preset]) => preset.profile.isDefault);
-  // another model's turbo values are of no use here, but its normal ones are what turbo took the place of
-  const before = kept?.settings && (here || (!turbo && !kept.turbo)) ? profileEntry({ label: "the values from before", turbo, settings: kept.settings }, current, controls.sampling) : null;
-  const next = here && before && !profile?.[1].profile.user ? before : profile || before;
-  (node.properties ||= {}).samuraiforgeTurboLeft = { model: pickedModel ? "" : current, turbo: !turbo, name: controls.pick.value, settings: currentSettings(node, !turbo) };
+// Turbo or Edit was switched by hand: this model's default for that.
+function switchSide(node) {
+  const controls = node.samuraiforgeModelPresets, on = turboOn(node);
+  const next = profileList(node, widget(node, controls.field).value).find(([, preset]) => preset.turbo === on && preset.profile.isDefault);
   controls.pick.value = next?.[0] || "";
   if (next) applySettings(node, ...next);
-  else say(node, turbo ? "turbo on, but no turbo profile for this model yet: set the values, then press Save as…" : "turbo off, no profile for this model: the values stay");
+  else say(node, on ? "turbo on, but no turbo profile for this model yet: pick a turbo LoRA, set the values, then press Save as…" : "turbo off, no default for this model: the values stay");
   refresh(node);
 }
 
@@ -231,7 +234,7 @@ function say(node, text) {
 // what can be done with the profile the menu shows
 const chosen = (controls) => controls.matches.find(([name]) => name === controls.pick.value)?.[1].profile;
 function showButtons(controls) {
-  const entry = chosen(controls);
+  const entry = chosen(controls), turbo = controls.matches.find(([name]) => name === controls.pick.value)?.[1].turbo;
   controls.forget.hidden = !entry?.user;
   controls.saveHere.disabled = !entry;
   controls.saveHere.title = !entry ? "No profile in the menu to update: use Save as…" : entry.user
@@ -240,7 +243,7 @@ function showButtons(controls) {
   // always in view, so it is found: greyed while the menu shows the default already
   controls.makeDefault.hidden = !entry;
   controls.makeDefault.disabled = Boolean(entry?.isDefault);
-  controls.makeDefault.textContent = entry?.isDefault ? "This model's default ✓" : "Make this model's default";
+  controls.makeDefault.textContent = `${entry?.isDefault ? "This" : "Make this"}${defaultName(turbo, controls.edit).slice(4)}${entry?.isDefault ? " ✓" : ""}`;
 }
 
 function refresh(node) {
@@ -270,32 +273,34 @@ function refresh(node) {
     controls.autoPending = false;
     // the same names are in every model's menu: what the last one had picked says nothing about this one
     controls.pick.value = "";
-    const wanted = Boolean(turbo && controls.turboDefault);
-    if (turbo && turbo.value !== wanted) {
-      turbo.value = wanted;
-      return switchSide(node, wanted, true);
-    }
-    const first = profileList(node, current, wanted).find(([, preset]) => preset.profile.isDefault);
-    if (first && (wanted || (how === "model" && autoOn(node)))) applySettings(node, ...first);
+    // turbo stays as it is, unless this model has it built in or has no turbo LoRA to put on
+    const was = turboOn(node), on = was && !controls.turboBuiltIn && Boolean(controls.turbo?.profile);
+    if (was !== on) turbo.value = on;
+    const first = profileList(node, current).find(([, preset]) => preset.turbo === on && preset.profile.isDefault);
+    if (first && (was || (how === "model" && autoOn(node)))) applySettings(node, ...first);
   }
   // the default comes first: it is what the menu shows and what a newly picked model gets
-  const matches = [...(known ? profileList(node, current, turboOn(node)) : []), ...(store && real ? matchesFor(store, current, turboOn(node)) : [])];
+  const matches = [...(known ? profileList(node, current) : []), ...(store && real ? matchesFor(store, current) : [])];
   controls.matches = matches;
   controls.tools.hidden = !real;
-  if (known) controls.turboBox.checked = Boolean(controls.turboDefault);
+  for (const paint of controls.switches) paint();
+  controls.edit = editOn(node);
   const names = matches.map(([key]) => key);
   const options = controls.pick.options || (controls.pick.options = {});
   const listed = options.values || [];
   const changed = names.join("\0") !== listed.join("\0");
   if (changed) options.values = names;
   if (known && controls.showNext) {
-    controls.pick.value = matches.find(([, preset]) => preset.profile?.user && preset.profile.name === controls.showNext)?.[0] || controls.pick.value;
+    controls.pick.value = matches.find(([, preset]) => preset.turbo === turboOn(node) && preset.profile?.user && preset.profile.name === controls.showNext)?.[0] || controls.pick.value;
     controls.showNext = null;
   }
   // the one whose values stand in the workflow, else this model's default; settings that match none of a model without a default show none
-  if (!names.includes(controls.pick.value)) {
-    const standing = matches.find(([, preset]) => preset.profile && currentSettings(node, turboOn(node)) && !changedFrom(node, preset).length);
-    controls.pick.value = (standing || matches.find(([, preset]) => preset.profile?.isDefault || !preset.profile))?.[0] || "";
+  const on = turboOn(node), side = matches.filter(([, preset]) => preset.turbo === on);
+  if (!side.some(([name]) => name === controls.pick.value)) {
+    // the one the workflow stands closest to: a value or two changed by hand still leaves it that profile
+    const near = currentSettings(node, on) ? side.filter(([, preset]) => preset.profile).map((found) => [changedFrom(node, found[1]).length, found]).sort((a, b) => a[0] - b[0])[0] : null;
+    const standing = near?.[0] < 3 && near[1];
+    controls.pick.value = (standing || side.find(([, preset]) => preset.profile?.isDefault || !preset.profile))?.[0] || "";
   }
   const newer = known && controls.newer;
   controls.upgrade.hidden = !newer;
@@ -324,9 +329,9 @@ function refreshIfChanged(node) {
   const presetsNode = node.graph?._nodes?.find((entry) => typeOf(entry) === PRESET_NODE);
   const store = presetsNode ? widget(presetsNode, "presets")?.value : null;
   const model = widget(node, controls.field)?.value;
-  const last = controls.signature;
-  if (last && last.node === presetsNode && last.store === store && last.model === model) return;
-  controls.signature = { node: presetsNode, store, model };
+  const last = controls.signature, switched = controls.switches.map((paint) => paint()).join();
+  if (last && last.node === presetsNode && last.store === store && last.model === model && last.switched === switched) return;
+  controls.signature = { node: presetsNode, store, model, switched };
   refresh(node);
 }
 
@@ -390,11 +395,33 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   const makeDefault = element("button", { type: "button", textContent: "Make this model's default", title: "This model starts with the profile shown in the menu whenever it is picked. Other models keep theirs." });
   makeDefault.className = "pfmp-use";
   makeDefault.hidden = true;
-  const turboTick = element("label", { title: "Turn turbo on whenever this model is picked, with its turbo LoRA and settings. Picking a model without this tick turns turbo off again." });
-  const turboBox = element("input", { type: "checkbox" });
-  turboTick.className = "pfmp-use";
-  turboTick.hidden = !widget(node, "turbo");
-  turboTick.append(turboBox, " turbo by default");
+  // the node's own switches, as buttons beside the profile they go with
+  const switches = [
+    ["turbo", "Turbo", "On: the turbo LoRA with this model's turbo default. Off: this model's normal default. Picking a profile switches it too."],
+    ["edit_model", "Edit", "On for changing a picture or drawing the same character again, off for a new picture from words"],
+  ].filter(([name]) => widget(node, name)).map(([name, label, title]) => {
+    const own = widget(node, name), button = element("button", { type: "button", title });
+    button.className = "pfmp-use pfmp-switch";
+    own.hidden = true;
+    own.computeSize = () => [0, -4];
+    button.addEventListener("click", () => {
+      node.graph?.beforeChange?.();
+      own.value = !own.value;
+      own.callback?.(own.value, app.canvas, node);
+      const { profile, edit_profile, turbo } = controls();
+      // an edit has settings of its own on some models
+      if (name === "edit_model" && (turboOn(node) ? turbo : { profile, edit_profile })?.edit_profile?.name !== (turboOn(node) ? turbo : { profile })?.profile?.name) switchSide(node);
+      node.graph?.afterChange?.();
+      refresh(node);
+    });
+    tools.append(button);
+    return () => {
+      button.disabled = connected(node, name);
+      button.textContent = `${label}: ${own.value ? "on" : "off"}`;
+      button.setAttribute("aria-pressed", String(own.value === true));
+      return own.value === true;
+    };
+  });
   const forget = element("button", { type: "button", textContent: "Delete", title: "Delete this profile of yours, for every model of the family" });
   forget.className = "pfmp-use";
   forget.hidden = true;
@@ -402,7 +429,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   saveHere.className = "pfmp-use";
   const upgrade = element("button", { type: "button", hidden: true });
   upgrade.className = "pfmp-use pfmp-newer";
-  tools.append(use, auto, turboTick, saveHere, save, makeDefault, forget);
+  tools.append(use, auto, saveHere, save, makeDefault, forget);
   const status = element("div", { className: "pfmp-status", hidden: true });
 
   // the row's own 48px leaves room for the confirmation line
@@ -410,7 +437,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   row.style.rowGap = "2px";
   row.append(tools, upgrade, status);
 
-  node.samuraiforgeModelPresets = { field, sampling, tools, use, pick, saveHere, upgrade, makeDefault, forget, status, showPick, turboBox, matches: [], profiles: [], shipped: null, turbo: null, turboDefault: false, signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
+  node.samuraiforgeModelPresets = { field, sampling, tools, use, pick, saveHere, upgrade, makeDefault, forget, status, showPick, switches, matches: [], profiles: [], shipped: null, turbo: null, turboBuiltIn: false, signature: null, profile: null, profileFor: null, fetching: null, autoPending: false };
 
   use.addEventListener("click", () => {
     const found = node.samuraiforgeModelPresets.matches.find(([name]) => name === pick.value) || node.samuraiforgeModelPresets.matches[0];
@@ -422,23 +449,13 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
     node.graph?.setDirtyCanvas?.(true, true);
   });
   const report = (text) => say(node, text);
-  turboBox.addEventListener("change", async (event) => {
-    // the row's own handler would paint the old tick back before it is saved
-    event.stopPropagation();
-    const current = widget(node, field)?.value || "", on = turboBox.checked;
-    const response = await api.fetchApi("/samuraiforge/v2/model-profile/turbo-default", { method: "POST", body: JSON.stringify({ model: current, on }) });
-    if (!response.ok) { turboBox.checked = !on; return report("could not save the turbo default"); }
-    controls().profileFor = null;
-    refresh(node);
-    report(on ? `turbo turns on when ${baseOf(current)} is picked` : `turbo stays off when ${baseOf(current)} is picked`);
-  });
   save.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
     const turbo = turboOn(node), settings = currentSettings(node, turbo);
     if (!settings) return report("no single Image Sampling Settings node in this workflow to read");
     const name = window.prompt(turbo ? "Turbo profile name" : "Profile name", turbo ? "turbo" : "profile");
     if (!name) return;
-    if (controls().matches.some(([, preset]) => preset.profile?.user && preset.profile.name === name) && !window.confirm(`Replace your profile "${name}"?`)) return;
+    if (controls().matches.some(([, preset]) => preset.turbo === turbo && preset.profile?.user && preset.profile.name === name) && !window.confirm(`Replace your profile "${name}"?`)) return;
     const response = await api.fetchApi("/samuraiforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, name, settings, turbo }) });
     if (!response.ok) return report("could not save the profile");
     controls().profileFor = null;
@@ -452,7 +469,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
     if (!settings) return report("no single sampling settings node in this workflow to read");
     const name = entry.user ? entry.name : entry.label;
     // the default stays what it was, unless it is the one being updated
-    const response = await api.fetchApi("/samuraiforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, name, settings, turbo, pin: entry.isDefault }) });
+    const response = await api.fetchApi("/samuraiforge/v2/model-profile", { method: "POST", body: JSON.stringify({ model: current, name, settings, turbo, pin: entry.isDefault, edit: editOn(node) }) });
     if (!response.ok) return report("could not save the profile");
     controls().profileFor = null;
     controls().showNext = name;
@@ -473,13 +490,13 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
   makeDefault.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "", shown = pick.value, entry = chosen(controls());
     if (!entry) return;
-    const response = await api.fetchApi("/samuraiforge/v2/model-profile/default", { method: "POST", body: JSON.stringify({ model: current, name: entry.name, user: entry.user, turbo: turboOn(node) }) });
+    const response = await api.fetchApi("/samuraiforge/v2/model-profile/default", { method: "POST", body: JSON.stringify({ model: current, name: entry.name, user: entry.user, turbo: turboOn(node), edit: editOn(node) }) });
     if (!response.ok) return report("could not set the default profile");
     // the menu goes to the new default
     pick.value = "";
     controls().profileFor = null;
     refresh(node);
-    report(`"${shown.replace(/^yours: /, "")}" is now the default of ${baseOf(current)}`);
+    report(`"${shown.replace(/^(turbo: )?(yours: )?/, "")}" is now ${defaultName(turboOn(node), editOn(node))}: ${baseOf(current)}`);
   });
   forget.addEventListener("click", async () => {
     const current = widget(node, field)?.value || "";
@@ -513,7 +530,7 @@ function bind(node, row, field = "model", sampling = SAMPLING) {
     const switched = turbo.callback;
     turbo.callback = function (value, canvas) {
       const result = switched?.apply(this, arguments);
-      if (canvas && controls().profileFor === model.value) switchSide(node, turbo.value);
+      if (canvas && controls().profileFor === model.value) switchSide(node);
       else refresh(node);
       return result;
     };

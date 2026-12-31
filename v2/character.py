@@ -15,6 +15,7 @@ FAMILIES = ("krea2", "moss_image", "minimax_image", "anima")
 CLOTHES = ["new, from the prompt", "same as the avatar"]
 LOOKS = {"same as the avatar": "", "photo": "a photograph of a real person in a real place", "anime": "an anime illustration: clean line art, flat cel shading, a painted background",
          "3D render": "a 3D animated film render", "painting": "a painting with visible brushwork"}
+AVATARS = ["photo", "drawing or 3D"]
 # what Krea gets to see of the avatar when the clothes are new, the rest painted grey; the other families are told so in words
 HEAD = "head"
 
@@ -51,7 +52,9 @@ class SameCharacter(io.ComfyNode):
                     io.Combo.Input("clothes", options=CLOTHES, default=CLOTHES[0],
                                    tooltip="new: the prompt dresses the character and the avatar's clothes stay out. same: the character keeps what the avatar wears."),
                     io.Combo.Input("look", options=list(LOOKS), default="same as the avatar",
-                                   tooltip="The style of the whole new picture, for the prompt writer. With a raw prompt, write the style yourself. A checkpoint made for that look helps more than words.")],
+                                   tooltip="The style of the whole new picture, for the prompt writer. With a raw prompt, write the style yourself. A checkpoint made for that look helps more than words."),
+                    io.Combo.Input("avatar", options=AVATARS, default=AVATARS[0], optional=True,
+                                   tooltip="What the avatar is. For MOSS, with edit_lora on auto: a photo goes through the general edit LoRA, a drawing or a photo redrawn in another look through the character adapter. The other families read both the same way.")],
             outputs=[Pipe.Output("pipe")])
 
     @classmethod
@@ -59,7 +62,7 @@ class SameCharacter(io.ComfyNode):
         return image_refs.ImageReferences.fingerprint_inputs(items=items)
 
     @classmethod
-    def execute(cls, pipe=None, items="[]", clothes=CLOTHES[0], look="same as the avatar"):
+    def execute(cls, pipe=None, items="[]", clothes=CLOTHES[0], look="same as the avatar", avatar=AVATARS[0]):
         pipe = ensure_pipe(pipe)
         family = pipe["family"]
         if family not in FAMILIES:
@@ -73,6 +76,8 @@ class SameCharacter(io.ComfyNode):
         models = pipe["settings"].get("models", {})
         if edit_mode(pipe) != JOB:
             pipe = image.with_edit_lora(evolve(pipe, "models", {**models, "edit_model": True, "edit_mode": JOB}), JOB)
+        if family == "moss_image" and avatar == AVATARS[0] and look in ("same as the avatar", "photo"):
+            pipe = image.with_photo_lora(pipe)
         masked = family == "krea2" and clothes == CLOTHES[0]
         if masked:
             plain, pictures = pictures, [{**item, "focus": item.get("focus") or HEAD} for item in pictures]

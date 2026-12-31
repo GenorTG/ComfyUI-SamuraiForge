@@ -3,6 +3,8 @@ import { api } from "../../scripts/api.js";
 
 const NODE = "SAMURAI_V2_IMAGE_MODEL";
 const AUTO = "auto";
+// Same Character says what its avatar is
+export const AVATAR_CHANGED = "samuraiforge-avatar-changed";
 const FOLDERS = { anima: "Anima/", krea2: "Krea 2/", moss_image: "MOSS Image/", minimax_image: "MiniMax H3 Image/" };
 const FAMILY_ORDER = ["krea2", "moss_image", "anima", "minimax_image"];
 
@@ -319,7 +321,10 @@ function editRow(node) {
   function paint() {
     const chosen = widget(node, "family")?.value, now = chosen === AUTO ? familyOf(widget(node, "model")?.value) : chosen;
     const editing = ["moss_image", "minimax_image", "anima"].includes(now) && widget(node, "edit_model")?.value === true;
-    const mode = widget(node, "edit_mode")?.value || "off";
+    // a photo on Same Character goes through the general edit LoRA of MOSS, and the row says so
+    const character = now === "moss_image" && node.graph?._nodes?.find((entry) => entry.comfyClass === "SAMURAI_V2_IMAGE_CHARACTER");
+    const photo = character && widget(character, "avatar")?.value === "photo" && ["same as the avatar", "photo"].includes(widget(character, "look")?.value);
+    const mode = photo ? "in-place" : widget(node, "edit_mode")?.value || "off";
     if (now !== family || mode !== job) {
       family = now;
       job = mode;
@@ -357,7 +362,8 @@ function editRow(node) {
     const target = widget(node, name), callback = target?.callback;
     if (target) target.callback = function () { const answer = callback?.apply(this, arguments); paint(); return answer; };
   }
-  return { row, paint };
+  window.addEventListener(AVATAR_CHANGED, paint);
+  return { row, paint, stop: () => window.removeEventListener(AVATAR_CHANGED, paint) };
 }
 
 function buildUI(node) {
@@ -465,6 +471,7 @@ function buildUI(node) {
   const removed = node.onRemoved;
   node.onRemoved = function () {
     infoWindow.close();
+    edit?.stop();
     return removed?.apply(this, arguments);
   };
 

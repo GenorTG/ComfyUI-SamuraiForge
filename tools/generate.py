@@ -178,7 +178,7 @@ def build(args, comfy, catalogue):
             raise Refused("Give the character's picture with --picture or --person.")
         board = node(prompt, "IMAGE_CHARACTER") or node(prompt, "IMAGE_REFERENCES")
         if args.command == "character" and "clothes" in board:
-            board.update(clothes=CLOTHES[args.clothes], look=args.look)
+            board.update(clothes=CLOTHES[args.clothes], look=args.look, avatar={"photo": "photo", "drawing": "drawing or 3D"}[args.avatar])
         elif args.command == "character" and (args.clothes != "new" or args.look != "same as the avatar"):
             raise Refused("--clothes and --look need the Same Character node, which this workflow does not have.")
         board["items"] = json.dumps([{"kind": "image", "name": "", "description": "", "enabled": True, "focus": args.focus, **entry} for entry in pictures[:args.pictures]])
@@ -274,6 +274,7 @@ def main(words=None):
             command.add_argument("--pictures", type=int, default=4, help="how many of them the model gets at most (Krea takes one)")
         if name == "character":
             command.add_argument("--clothes", choices=list(CLOTHES), default="new", help="new: the prompt dresses the character; same: it keeps what the picture shows")
+            command.add_argument("--avatar", choices=["photo", "drawing"], default="photo", help="what the picture is; drawing for anime, drawings and 3D (MOSS reads the two in different ways)")
             command.add_argument("--look", choices=LOOKS, default=LOOKS[0], help="the style of the whole new picture")
         command.add_argument("--shape", default="", help="3:4, 1:1, 16:9 ...")
         command.add_argument("--megapixels", type=float, default=0)

@@ -1717,7 +1717,9 @@
    "title": "SNOFS Moss 1.1a SFT",
    "source": "maker's Civitai page: ER SDE + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the maker's showcase pictures",
    "default": "50 steps, CFG 3.5, er_sde / simple",
-   "turbo": "SFT 1"
+   "turbo": "SFT 1",
+   "edit_profiles": "edit",
+   "edit_turbo": "DMD"
   },
   "hassakumoss3": {
    "family": "moss_image",
@@ -1746,41 +1748,47 @@
    "family": "minimax_h3",
    "title": "PRISM DMAD",
    "source": "the pack's H3 template defaults, used in every H3 test so far",
-   "default": "euler beta57 8+3 dense"
+   "default": "euler beta57 8+3 dense",
+   "turbo_built_in": true
   },
   "minimax h3 singularityv3 x 10erosmaxraw ref2va turbofusion8s pruned": {
    "family": "minimax_h3",
    "title": "Singularity V3 x Eros Turbo",
    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; beta57 from the maker's PRISM merges; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
    "assumed": true,
-   "default": "euler beta57 8+3 dense"
+   "default": "euler beta57 8+3 dense",
+   "turbo_built_in": true
   },
   "sensenova realita v1 x triprism turbofusion realism pruned": {
    "family": "minimax_h3",
    "title": "SenseNova Realita x TriPRISM",
    "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: the first pass's euler + beta57; it starts at sigma 0.9035, which is denoise 0.4 at video shift 12",
-   "default": "euler beta57 8+3 dense"
+   "default": "euler beta57 8+3 dense",
+   "turbo_built_in": true
   },
   "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
    "family": "minimax_h3",
    "title": "Eros Max Turbo",
    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
    "assumed": true,
-   "default": "lcm simple 8+3 vsa"
+   "default": "lcm simple 8+3 vsa",
+   "turbo_built_in": true
   },
   "10eros max 8stepturbo v1.0 hybrid hq": {
    "family": "minimax_h3",
    "title": "Eros Max Turbo",
    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
    "assumed": true,
-   "default": "lcm simple 8+3 vsa"
+   "default": "lcm simple 8+3 vsa",
+   "turbo_built_in": true
   },
   "dasiwa minimax h3 ref2va v5xs pruned graviton turbo runtime mixed": {
    "family": "minimax_h3",
    "title": "DaSiWa",
    "source": "the maker's page: Turbo uses euler/simple or LCM/simple, shift video 6-12, shift audio 3-5, 8 steps for quality (4 is a degraded-audio preview); second-pass values are an assumption",
    "assumed": true,
-   "default": "euler simple 8+3 dense shift 10 / 4"
+   "default": "euler simple 8+3 dense shift 10 / 4",
+   "turbo_built_in": true
   },
   "fineporn v7": {
    "family": "krea2",
@@ -1860,14 +1868,17 @@
    "family": "anima",
    "title": "Anima Turbo (distilled checkpoint)",
    "source": "Anima model card: CFG 1, 8 to 12 steps, euler; no turbo LoRA on top",
-   "default": "10 steps, CFG 1, euler / simple"
+   "default": "10 steps, CFG 1, euler / simple",
+   "turbo_built_in": true
   },
   "snofsmossv1 2 sft": {
    "family": "moss_image",
    "title": "SNOFS Moss 1.2 SFT",
    "source": "maker's Civitai page for 1.2: er_sde + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the showcase pictures of 1.1a",
    "default": "50 steps, CFG 3.5, er_sde / simple",
-   "turbo": "SFT 0.8"
+   "turbo": "SFT 0.8",
+   "edit_profiles": "edit",
+   "edit_turbo": "DMD"
   },
   "minimax h3 singularityv3 x 10erosmaxraw ref2va pruned": {
    "family": "minimax_h3",

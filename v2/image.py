@@ -83,7 +83,17 @@ def with_edit_lora(pipe, mode):
     if not name:
         return pipe
     model = pipe["artifacts"]["model"]
-    return evolve(pipe, artifacts={"model": model if edit_adapters.family_of(name) else _with_lora(model, "edit", name, 1.0)[0], "edit_lora": name, "edit_lora_by": "Same Character"})
+    return evolve(pipe, artifacts={"model": model if edit_adapters.family_of(name) else _with_lora(model, "edit", name, 1.0)[0], "edit_lora": name, "edit_lora_auto": True, "edit_lora_by": "Same Character"})
+
+
+def with_photo_lora(pipe):
+    """The pipe with MOSS's general edit LoRA where Model put the character adapter on auto: that one knows drawings and gives a photo's person another face."""
+    artifacts = pipe["artifacts"]
+    if not artifacts.get("edit_lora_auto") or not edit_adapters.family_of(artifacts.get("edit_lora")):
+        return pipe
+    name = _edit_lora("moss_image", "in-place", "auto")
+    patched = {key: _with_lora(artifacts[key], "edit", name, 1.0)[0] for key in ("model", "refine_model") if artifacts.get(key) is not None}
+    return evolve(pipe, artifacts={**patched, "edit_lora": name, "edit_lora_by": "Same Character, avatar set to photo"})
 
 
 class ImageModel(io.ComfyNode):
@@ -166,7 +176,7 @@ class ImageModel(io.ComfyNode):
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
                                                        "edit_mode": mode, **speed},
-                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj, **({"edit_lora": edit, "edit_lora_by": "the Load Image Model node"} if edit else {})})
+                      {"model": model_obj, "clip": clip_obj, "vae": vae_obj, **({"edit_lora": edit, "edit_lora_auto": edit_lora == "auto", "edit_lora_by": "the Load Image Model node"} if edit else {})})
         if second_model and second_model != "(same as first)" and second_model != model:
             # only the diffusion model: the encoder and VAE of the first are shared
             stage2 = loader.SAMURAI_Loader().load(
