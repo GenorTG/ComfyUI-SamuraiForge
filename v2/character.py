@@ -51,10 +51,10 @@ class SameCharacter(io.ComfyNode):
                     io.String.Input("items", default="[]", multiline=True),
                     io.Combo.Input("clothes", options=CLOTHES, default=CLOTHES[0],
                                    tooltip="new: the prompt dresses the character and the avatar's clothes stay out. same: the character keeps what the avatar wears."),
-                    io.Combo.Input("look", options=list(LOOKS), default="same as the avatar",
+                    io.Combo.Input("look", options=list(LOOKS), default="same as the avatar", display_name="style of the new picture",
                                    tooltip="The style of the whole new picture, for the prompt writer. With a raw prompt, write the style yourself. A checkpoint made for that look helps more than words."),
-                    io.Combo.Input("avatar", options=AVATARS, default=AVATARS[0], optional=True,
-                                   tooltip="What the avatar is. For MOSS, with edit_lora on auto: a photo goes through the general edit LoRA, a drawing or a photo redrawn in another look through the character adapter. The other families read both the same way.")],
+                    io.Combo.Input("avatar", options=AVATARS, default=AVATARS[0], optional=True, display_name="the avatar is a",
+                                   tooltip="What the avatar is. For MOSS, with edit_lora on auto: a photo goes through the general edit LoRA, a drawing or a photo redrawn in another look through the character adapter. MOSS keeps drawn characters, but not the face of a photo: use Krea 2 or MiniMax Image for that. The other families read both the same way.")],
             outputs=[Pipe.Output("pipe")])
 
     @classmethod
@@ -78,6 +78,7 @@ class SameCharacter(io.ComfyNode):
             pipe = image.with_edit_lora(evolve(pipe, "models", {**models, "edit_model": True, "edit_mode": JOB}), JOB)
         if family == "moss_image" and avatar == AVATARS[0] and look in ("same as the avatar", "photo"):
             pipe = image.with_photo_lora(pipe)
+            say("same character: MOSS does not keep the face of a photo in a new picture. For a real-looking person use Krea 2 or MiniMax Image.", "warn")
         masked = family == "krea2" and clothes == CLOTHES[0]
         if masked:
             plain, pictures = pictures, [{**item, "focus": item.get("focus") or HEAD} for item in pictures]

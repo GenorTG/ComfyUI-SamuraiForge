@@ -10,8 +10,8 @@
         86
       ],
       "size": [
-        960,
-        510
+        800,
+        1152
       ],
       "flags": {},
       "order": 0,
@@ -154,8 +154,8 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        30,
-        746
+        870,
+        86
       ],
       "size": [
         960,
@@ -279,7 +279,7 @@
       "id": 4,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        1790,
+        2630,
         86
       ],
       "size": [
@@ -433,7 +433,7 @@
       "id": 10,
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
-        2230,
+        3070,
         86
       ],
       "size": [
@@ -616,7 +616,7 @@
       "id": 11,
       "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        2880,
+        3720,
         86
       ],
       "size": [
@@ -908,7 +908,7 @@
       "id": 12,
       "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
-        3430,
+        4270,
         86
       ],
       "size": [
@@ -959,7 +959,7 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
-        4420,
+        5260,
         86
       ],
       "size": [
@@ -1099,7 +1099,7 @@
       "id": 14,
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        4050,
+        4890,
         86
       ],
       "size": [
@@ -1334,7 +1334,7 @@
       "id": 15,
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
-        4420,
+        5260,
         376
       ],
       "size": [
@@ -1400,7 +1400,7 @@
       "id": 16,
       "type": "SAMURAI_V2_IMAGE_LATENT_UPSCALE",
       "pos": [
-        4420,
+        5260,
         716
       ],
       "size": [
@@ -1494,7 +1494,7 @@
       "id": 17,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        4420,
+        5260,
         1296
       ],
       "size": [
@@ -1561,7 +1561,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        4910,
+        5750,
         86
       ],
       "size": [
@@ -1636,7 +1636,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        4910,
+        5750,
         266
       ],
       "size": [
@@ -1705,7 +1705,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        7230,
+        8070,
         86
       ],
       "size": [
@@ -1749,7 +1749,7 @@
       "id": 21,
       "type": "SAMURAI_V2_IMAGE_REFINE",
       "pos": [
-        4420,
+        5260,
         956
       ],
       "size": [
@@ -1808,7 +1808,7 @@
       "id": 26,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        5590,
+        6430,
         86
       ],
       "size": [
@@ -1846,7 +1846,7 @@
       "id": 27,
       "type": "SAMURAI_V2_IMAGE_CHARACTER",
       "pos": [
-        1140,
+        1980,
         86
       ],
       "size": [
@@ -1934,10 +1934,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | krea2_photographic_turbo_fp8_scaled | diffusion_models | [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084) |\n| Text encoder | Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf | text_encoders | [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/blob/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf) |\n| VAE | qwen_image_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors) |\n\nOther Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).\n\n## Edit LoRA: nothing to pick here\nKrea's edit LoRAs follow the job you pick on **Image Prompt** and download by themselves:\n\n| LoRA | Runs for |\n|---|---|\n| general edit v2 | in-place, add or remove an object, background, restyle |\n| identity edit v2 | same character, two people |\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | krea2_photographic_turbo_fp8_scaled | diffusion_models | [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084) |\n| Text encoder | Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf | text_encoders | [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/blob/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf) |\n| VAE | qwen_image_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors) |\n\nOther Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).\n\n## Edit LoRA: nothing to pick here\nKrea's edit LoRAs follow the job you pick on **Image Prompt** and download by themselves:\n\n| LoRA | Runs for |\n|---|---|\n| general edit v2 | in-place, add or remove an object, background, restyle |\n| identity edit v2 | same character, two people |\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       ],
       "widgets_values_named": {
-        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | krea2_photographic_turbo_fp8_scaled | diffusion_models | [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084) |\n| Text encoder | Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf | text_encoders | [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/blob/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf) |\n| VAE | qwen_image_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors) |\n\nOther Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).\n\n## Edit LoRA: nothing to pick here\nKrea's edit LoRAs follow the job you pick on **Image Prompt** and download by themselves:\n\n| LoRA | Runs for |\n|---|---|\n| general edit v2 | in-place, add or remove an object, background, restyle |\n| identity edit v2 | same character, two people |\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | krea2_photographic_turbo_fp8_scaled | diffusion_models | [Civitai](https://civitai.com/models/3016926?modelVersionId=3458084) |\n| Text encoder | Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf | text_encoders | [Hugging Face](https://huggingface.co/noctrex/Huihui-Qwen3-VL-4B-Instruct-abliterated-GGUF/blob/main/Huihui-Qwen3-VL-4B-Instruct-abliterated-Q8_0.gguf) |\n| VAE | qwen_image_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Krea-2/blob/main/vae/qwen_image_vae.safetensors) |\n\nOther Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).\n\n## Edit LoRA: nothing to pick here\nKrea's edit LoRAs follow the job you pick on **Image Prompt** and download by themselves:\n\n| LoRA | Runs for |\n|---|---|\n| general edit v2 | in-place, add or remove an object, background, restyle |\n| identity edit v2 | same character, two people |\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1946,7 +1946,7 @@
       "id": 29,
       "type": "MarkdownNote",
       "pos": [
-        1140,
+        1980,
         -246
       ],
       "size": [
@@ -1963,10 +1963,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 02 · The character\nKrea reads **one** picture, the first.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\nThe node also sets the identity LoRA, the strength and the placement for you. With new clothes it shows Krea the head only.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. Start at 1 to 1.5 MP; the second pass doubles it."
+        "# 02 · The character\nKrea reads **one** picture, the first.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\nThe node also sets the identity LoRA, the strength and the placement for you. With new clothes it shows Krea the head only.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. Start at 1 to 1.5 MP; the second pass doubles it."
       ],
       "widgets_values_named": {
-        "text": "# 02 · The character\nKrea reads **one** picture, the first.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\nThe node also sets the identity LoRA, the strength and the placement for you. With new clothes it shows Krea the head only.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. Start at 1 to 1.5 MP; the second pass doubles it."
+        "text": "# 02 · The character\nKrea reads **one** picture, the first.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\nThe node also sets the identity LoRA, the strength and the placement for you. With new clothes it shows Krea the head only.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. Start at 1 to 1.5 MP; the second pass doubles it."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1975,7 +1975,7 @@
       "id": 30,
       "type": "MarkdownNote",
       "pos": [
-        2230,
+        3070,
         -348
       ],
       "size": [
@@ -2004,7 +2004,7 @@
       "id": 31,
       "type": "MarkdownNote",
       "pos": [
-        4050,
+        4890,
         -137
       ],
       "size": [
@@ -2033,7 +2033,7 @@
       "id": 32,
       "type": "MarkdownNote",
       "pos": [
-        4910,
+        5750,
         -167
       ],
       "size": [
@@ -2196,8 +2196,8 @@
       "bounding": [
         0,
         0,
-        1010,
-        1918
+        1850,
+        1258
       ],
       "color": "#335577",
       "font_size": 24,
@@ -2207,7 +2207,7 @@
       "id": 2,
       "title": "02 Character & Format",
       "bounding": [
-        1110,
+        1950,
         0,
         1050,
         866
@@ -2220,7 +2220,7 @@
       "id": 3,
       "title": "03 Prompt",
       "bounding": [
-        2200,
+        3040,
         0,
         1780,
         1426
@@ -2233,7 +2233,7 @@
       "id": 4,
       "title": "04 Render",
       "bounding": [
-        4020,
+        4860,
         0,
         770,
         1416
@@ -2246,7 +2246,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        4890,
+        5730,
         0,
         3360,
         1826

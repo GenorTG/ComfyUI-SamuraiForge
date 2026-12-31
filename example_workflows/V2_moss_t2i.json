@@ -10,8 +10,8 @@
         86
       ],
       "size": [
-        960,
-        510
+        800,
+        1152
       ],
       "flags": {},
       "order": 0,
@@ -154,8 +154,8 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        30,
-        746
+        870,
+        86
       ],
       "size": [
         960,
@@ -279,7 +279,7 @@
       "id": 3,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        1140,
+        1980,
         86
       ],
       "size": [
@@ -433,7 +433,7 @@
       "id": 5,
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
-        1630,
+        2470,
         86
       ],
       "size": [
@@ -616,7 +616,7 @@
       "id": 6,
       "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        2660,
+        3500,
         86
       ],
       "size": [
@@ -908,7 +908,7 @@
       "id": 7,
       "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
-        3210,
+        4050,
         86
       ],
       "size": [
@@ -959,7 +959,7 @@
       "id": 8,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
-        3880,
+        4720,
         776
       ],
       "size": [
@@ -1099,7 +1099,7 @@
       "id": 9,
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        3880,
+        4720,
         86
       ],
       "size": [
@@ -1267,7 +1267,7 @@
           "second_stage": false,
           "refine_sampler": "same as first pass",
           "refine_scheduler": "same as first pass",
-          "refine_cfg": 0.0,
+          "refine_cfg": 3.5,
           "control_after_generate": "fixed",
           "refine_seed_mode": "+1",
           "refine_seed": 0,
@@ -1295,7 +1295,7 @@
         false,
         "same as first pass",
         "same as first pass",
-        0.0,
+        3.5,
         "+1",
         0,
         "re-noise",
@@ -1322,7 +1322,7 @@
         "second_stage": false,
         "refine_sampler": "same as first pass",
         "refine_scheduler": "same as first pass",
-        "refine_cfg": 0.0,
+        "refine_cfg": 3.5,
         "refine_seed_mode": "+1",
         "refine_seed": 0,
         "refine_mode": "re-noise",
@@ -1334,7 +1334,7 @@
       "id": 10,
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
-        3880,
+        4720,
         1066
       ],
       "size": [
@@ -1400,7 +1400,7 @@
       "id": 12,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        3880,
+        4720,
         1394
       ],
       "size": [
@@ -1467,7 +1467,7 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        4370,
+        5210,
         86
       ],
       "size": [
@@ -1542,7 +1542,7 @@
       "id": 14,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        4370,
+        5210,
         266
       ],
       "size": [
@@ -1611,7 +1611,7 @@
       "id": 15,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        6690,
+        7530,
         86
       ],
       "size": [
@@ -1655,7 +1655,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
-        2280,
+        3120,
         86
       ],
       "size": [
@@ -1721,7 +1721,7 @@
       "id": 20,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        5050,
+        5890,
         86
       ],
       "size": [
@@ -1805,10 +1805,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       ],
       "widgets_values_named": {
-        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1817,7 +1817,7 @@
       "id": 22,
       "type": "MarkdownNote",
       "pos": [
-        1140,
+        1980,
         -115
       ],
       "size": [
@@ -1846,7 +1846,7 @@
       "id": 23,
       "type": "MarkdownNote",
       "pos": [
-        1630,
+        2470,
         -212
       ],
       "size": [
@@ -1875,7 +1875,7 @@
       "id": 24,
       "type": "MarkdownNote",
       "pos": [
-        3880,
+        4720,
         -149
       ],
       "size": [
@@ -1904,7 +1904,7 @@
       "id": 25,
       "type": "MarkdownNote",
       "pos": [
-        4370,
+        5210,
         -167
       ],
       "size": [
@@ -2051,8 +2051,8 @@
       "bounding": [
         0,
         0,
-        1010,
-        1918
+        1850,
+        1258
       ],
       "color": "#335577",
       "font_size": 24,
@@ -2062,7 +2062,7 @@
       "id": 2,
       "title": "02 References & Format",
       "bounding": [
-        1110,
+        1950,
         0,
         390,
         616
@@ -2075,7 +2075,7 @@
       "id": 3,
       "title": "03 Prompt",
       "bounding": [
-        1600,
+        2440,
         0,
         2150,
         1426
@@ -2088,7 +2088,7 @@
       "id": 4,
       "title": "04 Render",
       "bounding": [
-        3850,
+        4690,
         0,
         400,
         1514
@@ -2101,7 +2101,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        4350,
+        5190,
         0,
         3360,
         1826

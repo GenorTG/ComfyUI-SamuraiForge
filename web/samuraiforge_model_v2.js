@@ -10,7 +10,7 @@ const FAMILY_ORDER = ["krea2", "moss_image", "anima", "minimax_image"];
 
 const CSS = `
 .pfmodel-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;min-width:0;box-sizing:border-box;padding:0 2px}
-.pfmodel-select{flex:1 1 100%;min-width:0;box-sizing:border-box;background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:4px;padding:3px 4px;font:12px system-ui,sans-serif}
+.pfmodel-select{flex:1 1 0;min-width:0;box-sizing:border-box;background:var(--comfy-input-bg,#1b2026);color:var(--input-text,#e7eef5);border:1px solid #46545f;border-radius:4px;padding:3px 4px;font:12px system-ui,sans-serif}
 .pfmodel-edit{flex:1 1 100%;order:9;display:flex;gap:6px;align-items:center;min-width:0;font:12px system-ui,sans-serif}
 .pfmodel-edit[hidden]{display:none}
 .pfmodel-edit select{flex:1 1 0;width:auto}
@@ -390,7 +390,7 @@ function buildUI(node) {
   info.className = "pfmodel-info";
   const edit = editRow(node);
   row.append(select, info, ...(edit ? [edit.row] : []));
-  const rowWidget = node.addDOMWidget("model_picker", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => (edit && !edit.row.hidden ? 134 : 104) });
+  const rowWidget = node.addDOMWidget("model_picker", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => (edit && !edit.row.hidden ? 72 : 36), getMaxHeight: () => (edit && !edit.row.hidden ? 72 : 36) });
   rowWidget.serialize = false;
   reorder(node, rowWidget, model);
 

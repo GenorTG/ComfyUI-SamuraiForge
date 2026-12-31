@@ -2063,7 +2063,7 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, 
         if family == "krea2" and edit in ("person into scene", "two people", "two references"):
             rules.append("The prompt starts with one identity sentence per photo, after the medium when the photo is a drawing, anime or a render. " + _WHO.get(edit, "") + "Each names hair, eyes, face shape and at most three lasting marks. "
                          "Clothes, pose, place and light come from the request, never from the photos.")
-        if picture_count and edit not in _PHOTO_STAYS:
+        if picture_count and edit not in _PHOTO_STAYS and preset != _MOSS_COMMAND:
             rules.append(_LIKENESS.strip())
             if length_words == 0 and edit != "off" and preset not in _SAME_CHARACTER:
                 rules.append(_develop_note(requested).split("\n", 2)[-1])
@@ -2354,7 +2354,9 @@ class ImagePromptWriter(io.ComfyNode):
                           "the new picture come from the request, never from the photos: never copy a garment, room or background from a photo.")
         people = {}
         if picture_count and (mode == "ref2va" if cls.H3 else pipe["family"] != "anima" and context.get("edit_mode") not in _PHOTO_STAYS):
-            user_text += _LIKENESS
+            # the edit LoRA sees the face itself: a mark the writer reads wrong gives it another one
+            if preset != _MOSS_COMMAND:
+                user_text += _LIKENESS
             if cls.H3:
                 people = _people(encoder, service, writer_model, pipe["artifacts"].get("reference_images") or [], context["descriptions"], int(seed) % (2**32 - 1) or 1)
             if cls.H3:
@@ -2365,7 +2367,7 @@ class ImagePromptWriter(io.ComfyNode):
         if preset == _MOSS_COMMAND:
             user_text += (f'\n\n# Before anything else\nThe reply is a command to an edit model, not a description. It starts with the words "Make {_MEDIUM[read["look"]].replace(" ", " new ", 1).replace("an new", "a new")} of the" and names the person "from image 1:". '
                           'Then "Dress ... in ... in place of" the clothes image 1 shows, then "Replace the background with" the new place, the side and the framing, '
-                          'and last "Keep ... face, hair, skin and build exactly as in image 1".')
+                          'and last "Keep ... face, hair, skin and build exactly as in image 1", which says all about their looks: never name the colour or shape of hair, eyes, skin or marks, or anything else image 1 shows.')
         # with several pictures in front of it a small writer describes the first and calls it both
         read["seen"] = (_glances(encoder, service, writer_model, (pipe["artifacts"].get("reference_images") or [])[:picture_count], int(seed) % (2**32 - 1) or 1)
                         if not cls.H3 and picture_count > 1 and _character(pipe) else {})

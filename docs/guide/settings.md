@@ -20,14 +20,20 @@ Exceptions: MOSS and MiniMax Image have their own values ([MOSS](moss.md), [Mini
 The **Load Image Model** node has one list of profiles per model family, and each checkpoint remembers which one it starts with. Picking a model writes its profile into Image Sampling Settings; prompts
 and LoRAs stay as they are.
 
-<img src="../images/ui/node_model.jpg" width="320" alt="Load Image Model node with its profile menu">
+<img src="../images/ui/node_model.jpg" width="320" alt="Load Image Model node with its profile list">
 
-- **Save** updates the profile in the menu with the values as they are now. On a profile that came with the pack it makes your own copy.
-- **Save as…** keeps your current values as a new profile that every model of the family can use.
-- **Make this model's default** pins the profile in the menu to this checkpoint; other models keep theirs. **Delete** removes one of yours for the whole family.
+The lower half of the node is the profile list. Click a row to use that profile; search it, or show only **Normal**, **Turbo** or **Yours**.
+
+- **Changed by hand:** as soon as a setting in the workflow differs from the picked profile, the card says so and lists what it was and what it is now. `↺` puts one setting back,
+  **Revert to profile** all of them.
+- **Save changes** keeps the values as they are now in the profile. On a profile that came with the pack it makes your own copy. **Save as…** makes a new one for every model of the family.
+- **Edit values** shows every setting of the profile, to change in one place.
+- `☆` makes a profile this model's default; other models keep theirs. `✎` renames and `✕` deletes one of yours, for the whole family.
 - **A newer version of a checkpoint** (V1_1a to V1_2): your profiles and the shipped one carry over by name. When the file of a workflow is
   gone or a later version is in the folder, a button on the node switches to it and brings its settings.
-- Untick **auto** to stop it changing your settings. **Apply** applies on demand.
+- **Auto: on** brings a model's default profile along when you pick the model. Off, the settings stay as they are.
+
+**Load Video Model** has the same list; there a profile also holds the passes, the sound and the speed-ups.
 
 Shipped values per checkpoint: [MODELS.md](../MODELS.md).
 
@@ -39,10 +45,10 @@ For a model you run with a speed LoRA some of the time. Off by default. MOSS and
 2. Set steps, CFG, sampler and the rest on **Image Sampling Settings**.
 3. Press **Save as…**. While turbo is on this saves a turbo profile, LoRA and strength included; your normal profiles stay as they are.
 
-- The **profile** menu lists normal and turbo profiles together, turbo ones start with *turbo:*. Picking one switches **Turbo** on or off to match.
-- **Turbo** on brings this model's turbo default, off its normal default. **Make this model's turbo default** sets the first one.
+- The list holds normal and turbo profiles together. Picking one switches **Turbo** on or off to match.
+- **Turbo** on brings this model's turbo default, off its normal default. `☆` on a turbo profile sets the first one.
 - Picking another model keeps **Turbo** as it is, unless that model has turbo built in or no turbo profile: then it goes off.
-- **Edit**, beside it, turns the workflow into an edit. Your profile stays.
+- **Edit**, beside it, turns the workflow into an edit. A model can have another default for edits.
 - The LoRA goes on before the LoRA Stack, and on **second_model** too. Do not also switch it on in the stack, or it counts twice.
 - **turbo_strength** sits under **turbo_lora**; a turbo profile sets it and shows it in its name. 1 is what these LoRAs are made for. Another value is used only
   where a maker says so: 0.8 on SNOFS MOSS 1.2, 0.7 for the MOSS DMD LoRA.

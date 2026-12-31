@@ -82,7 +82,7 @@
 
 === start_moss_character
 # MOSS Image: the same character in new pictures
-1. **02** put the avatar on **Same Character**. Set **avatar** to *photo* or *drawing or 3D*, whichever it is.
+1. **02** put the avatar on **Same Character**. Set **the avatar is a** to *photo* or *drawing or 3D*, whichever it is. For a photo of a person take the Krea 2 or MiniMax workflow: MOSS keeps drawn characters, not the face of a photo.
 2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.
 3. Press **Run**. For the next picture change only the words.
 
@@ -120,7 +120,7 @@
 
 Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).
 
-**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+The list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 Leave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (8 steps).
 
@@ -134,10 +134,10 @@ Leave the **Turbo** button off: these Krea 2 checkpoints are fast ones already (
 
 The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).
 
-**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+The list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 12 steps in place of 40
-The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 6 seconds in place of 40 for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match. The turbo ones:
+The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 6 seconds in place of 40 for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match. The turbo ones:
 
 | Profile | LoRA | Settings | For |
 |---|---|---|---|
@@ -163,10 +163,10 @@ All at strength 1. At CFG 1 a negative prompt does nothing. Put the files into `
 
 Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
 
-**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+The list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 8 steps in place of 30 to 50
-The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.
+The **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match.
 
 - **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.
 - **SNOFS 1.1a:** the same LoRA at strength 1.
@@ -184,7 +184,7 @@ The strength is the **turbo_strength** field under **turbo_lora**; the profile s
 
 Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).
 
-**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+The list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 Leave the **Turbo** button off: this model runs in 6 steps already.
 
@@ -202,7 +202,7 @@ Krea's edit LoRAs follow the job you pick on **Image Prompt** and download by th
 | LoRA | `auto` takes it for | Why |
 |---|---|---|
 | MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |
-| SnapRef v4 | *same character, new picture*, **avatar** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |
+| SnapRef v4 | *same character, new picture*, **the avatar is a** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |
 | armV5 | never | an older one; only recolouring worked in our tests |
 
 They are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.
@@ -314,7 +314,7 @@ Pick a size at the bottom of **Image & Video Size**, or set `aspect` and `megapi
 Krea reads **one** picture, the first.
 
 - **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.
-- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
+- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
 
 **A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.
 
@@ -325,7 +325,7 @@ The node also sets the identity LoRA, the strength and the placement for you. Wi
 Up to **4** pictures of the same character: front first, then a side view and a full body.
 
 - **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.
-- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
+- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
 
 **A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.
 
@@ -334,7 +334,7 @@ Up to **4** pictures of the same character: front first, then a side view and a 
 Several pictures of the same character help: front first, then a side view and a full body.
 
 - **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.
-- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
+- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.
 
 **A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.
 
@@ -346,7 +346,7 @@ Up to **3** pictures, in one of two ways:
 - **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.
 
 - **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.
-- **look**: leave it to keep the avatar's style, or redraw the character as anime, 3D or a painting.
+- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as anime, 3D or a painting.
 
 **A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.
 
@@ -476,7 +476,7 @@ Describe the picture, not the person: the avatar carries the face. In this order
 |---|---|
 | The old clothes came along | name every garment, the top under an open jacket too |
 | The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |
-| The style changed | set **look**, and use a checkpoint made for that style |
+| The style changed | set **style of the new picture**, and use a checkpoint made for that style |
 
 === prompt_minimax_character
 # 03 · The new picture
@@ -488,7 +488,7 @@ Describe the picture, not the person: the avatar carries the face. In this order
 |---|---|
 | The old clothes came along | name every garment, the top under an open jacket too |
 | The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |
-| The style changed | set **look**. Faces get less exact far above 9 MP |
+| The style changed | set **style of the new picture**. Faces get less exact far above 9 MP |
 
 === prompt_anima_character
 # 03 · The new picture
@@ -555,7 +555,7 @@ Another picture from the same words: change the `seed`.
 
 Base models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).
 
-**profile** holds the sampling settings of the checkpoint: **Save** updates the one shown, **Save as…** makes a new one. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass.
+The **profile** list holds whole setups: steps, passes, sound and speed-ups. Click one to use it; what you change by hand is listed there, to revert or to save. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass.
 
 === director_h3
 # 02 · The Director

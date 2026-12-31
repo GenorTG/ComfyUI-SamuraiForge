@@ -10,8 +10,8 @@
         86
       ],
       "size": [
-        960,
-        510
+        800,
+        1152
       ],
       "flags": {},
       "order": 0,
@@ -154,8 +154,8 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        30,
-        746
+        870,
+        86
       ],
       "size": [
         960,
@@ -279,7 +279,7 @@
       "id": 4,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        2150,
+        2990,
         86
       ],
       "size": [
@@ -433,7 +433,7 @@
       "id": 10,
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
-        2640,
+        3480,
         86
       ],
       "size": [
@@ -616,7 +616,7 @@
       "id": 11,
       "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        3670,
+        4510,
         86
       ],
       "size": [
@@ -908,7 +908,7 @@
       "id": 12,
       "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
-        4220,
+        5060,
         86
       ],
       "size": [
@@ -959,7 +959,7 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
-        4890,
+        5730,
         776
       ],
       "size": [
@@ -1099,7 +1099,7 @@
       "id": 14,
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        4890,
+        5730,
         86
       ],
       "size": [
@@ -1334,7 +1334,7 @@
       "id": 15,
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
-        4890,
+        5730,
         1046
       ],
       "size": [
@@ -1400,7 +1400,7 @@
       "id": 17,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        4890,
+        5730,
         1374
       ],
       "size": [
@@ -1467,7 +1467,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        5380,
+        6220,
         86
       ],
       "size": [
@@ -1542,7 +1542,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        5380,
+        6220,
         266
       ],
       "size": [
@@ -1611,7 +1611,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        7700,
+        8540,
         86
       ],
       "size": [
@@ -1655,7 +1655,7 @@
       "id": 26,
       "type": "SAMURAI_V2_IMAGE_REFERENCES",
       "pos": [
-        1140,
+        1980,
         86
       ],
       "size": [
@@ -1803,7 +1803,7 @@
       "id": 27,
       "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
-        3290,
+        4130,
         86
       ],
       "size": [
@@ -1869,7 +1869,7 @@
       "id": 28,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        6060,
+        6900,
         86
       ],
       "size": [
@@ -1953,10 +1953,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       ],
       "widgets_values_named": {
-        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave the **Turbo** button off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1965,7 +1965,7 @@
       "id": 30,
       "type": "MarkdownNote",
       "pos": [
-        1140,
+        1980,
         -227
       ],
       "size": [
@@ -1994,7 +1994,7 @@
       "id": 31,
       "type": "MarkdownNote",
       "pos": [
-        2640,
+        3480,
         -523
       ],
       "size": [
@@ -2023,7 +2023,7 @@
       "id": 32,
       "type": "MarkdownNote",
       "pos": [
-        4890,
+        5730,
         -125
       ],
       "size": [
@@ -2052,7 +2052,7 @@
       "id": 33,
       "type": "MarkdownNote",
       "pos": [
-        5380,
+        6220,
         -167
       ],
       "size": [
@@ -2207,8 +2207,8 @@
       "bounding": [
         0,
         0,
-        1010,
-        1918
+        1850,
+        1258
       ],
       "color": "#335577",
       "font_size": 24,
@@ -2218,7 +2218,7 @@
       "id": 2,
       "title": "02 References & Format",
       "bounding": [
-        1110,
+        1950,
         0,
         1400,
         1136
@@ -2231,7 +2231,7 @@
       "id": 3,
       "title": "03 Prompt",
       "bounding": [
-        2610,
+        3450,
         0,
         2150,
         1426
@@ -2244,7 +2244,7 @@
       "id": 4,
       "title": "04 Render",
       "bounding": [
-        4860,
+        5700,
         0,
         400,
         1494
@@ -2257,7 +2257,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        5360,
+        6200,
         0,
         3360,
         1826

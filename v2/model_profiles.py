@@ -235,6 +235,21 @@ def set_default(model, name, user=True, turbo=False, edit=False):
     _store(stored)
 
 
+def rename(model, name, to, turbo=False):
+    """Gives a saved profile another name. The checkpoints it is pinned to keep it."""
+    stored, side = _read_user(), SIDES[turbo]
+    holder = next((each for each in (key(model), family(model)) if name in stored["families"].get(each, {}).get(side, {})), None)
+    if holder is None or not to or to in _saved(stored, model, turbo):
+        raise ValueError(f'"{name}" cannot be renamed to "{to}".')
+    shared = stored["families"][holder][side]
+    stored["families"][holder][side] = {to if each == name else each: settings for each, settings in shared.items()}
+    for checkpoint, pins in stored["models"].items():
+        for place in (side, EDIT + side):
+            if pins.get(place) == {"name": name, "user": True} and holder in (checkpoint, family(checkpoint)):
+                pins[place]["name"] = to
+    _store(stored)
+
+
 def remove(model, name, turbo=False):
     """Deletes one saved profile for the whole family. A checkpoint it was pinned to goes back to its makers' one."""
     stored = _read_user()
@@ -252,6 +267,16 @@ async def default_profile(request):
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
     return web.json_response(catalogue(model))
+
+
+@PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/rename")
+async def rename_profile(request):
+    body = await request.json()
+    try:
+        rename(body.get("model", ""), str(body.get("name") or ""), str(body.get("to") or "").strip(), bool(body.get("turbo")))
+    except ValueError as error:
+        return web.json_response({"error": str(error)}, status=400)
+    return web.json_response(catalogue(body["model"]))
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/model-profile")

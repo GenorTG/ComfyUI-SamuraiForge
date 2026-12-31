@@ -10,8 +10,8 @@
         86
       ],
       "size": [
-        960,
-        502
+        800,
+        1152
       ],
       "flags": {},
       "order": 0,
@@ -140,8 +140,8 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        30,
-        676
+        870,
+        86
       ],
       "size": [
         960,
@@ -265,7 +265,7 @@
       "id": 4,
       "type": "SAMURAI_V2_H3_DIRECTOR",
       "pos": [
-        1140,
+        1980,
         86
       ],
       "size": [
@@ -413,7 +413,7 @@
       "id": 5,
       "type": "SAMURAI_V2_H3_FIRST_PASS_PREVIEW",
       "pos": [
-        3180,
+        4020,
         1638
       ],
       "size": [
@@ -489,7 +489,7 @@
       "id": 6,
       "type": "SAMURAI_V2_FRAME_INTERPOLATE",
       "pos": [
-        3180,
+        4020,
         316
       ],
       "size": [
@@ -599,7 +599,7 @@
       "id": 7,
       "type": "SAMURAI_V2_VIDEO_CLEANUP",
       "pos": [
-        3180,
+        4020,
         86
       ],
       "size": [
@@ -693,7 +693,7 @@
       "id": 8,
       "type": "SAMURAI_V2_H3_PREVIEW_SAVE",
       "pos": [
-        3180,
+        4020,
         616
       ],
       "size": [
@@ -928,7 +928,7 @@
       "id": 9,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        3180,
+        4020,
         1340
       ],
       "size": [
@@ -997,7 +997,7 @@
       "id": 10,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        5500,
+        6340,
         86
       ],
       "size": [
@@ -1041,7 +1041,7 @@
       "id": 17,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        3860,
+        4700,
         86
       ],
       "size": [
@@ -1125,10 +1125,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 01 · Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Checkpoint | 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ | checkpoints | [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| Video VAE | minimax_h3_video_vae_int8_convrot | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |\n| Audio VAE | minimax_h3_audio_vae_fp32 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |\n| 2x decode VAE | MiniMax-H3-X2-Detail-v1_int8_convrot | vae | [Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE/blob/main/MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors) |\n| Latent upscaler | minimax_h3_bf16_CONSERVATIVE_v5 | latent_upscale_models | [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY/blob/main/minimax_h3_bf16_CONSERVATIVE_v5.safetensors) |\n| Frame interpolation | rife_v4.26 | frame_interpolation | [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation/blob/main/frame_interpolation/rife_v4.26.safetensors) |\n\nBase models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).\n\n**profile** holds the sampling settings of the checkpoint: **Save** updates the one shown, **Save as…** makes a new one. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass."
+        "# 01 · Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Checkpoint | 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ | checkpoints | [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| Video VAE | minimax_h3_video_vae_int8_convrot | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |\n| Audio VAE | minimax_h3_audio_vae_fp32 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |\n| 2x decode VAE | MiniMax-H3-X2-Detail-v1_int8_convrot | vae | [Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE/blob/main/MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors) |\n| Latent upscaler | minimax_h3_bf16_CONSERVATIVE_v5 | latent_upscale_models | [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY/blob/main/minimax_h3_bf16_CONSERVATIVE_v5.safetensors) |\n| Frame interpolation | rife_v4.26 | frame_interpolation | [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation/blob/main/frame_interpolation/rife_v4.26.safetensors) |\n\nBase models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).\n\nThe **profile** list holds whole setups: steps, passes, sound and speed-ups. Click one to use it; what you change by hand is listed there, to revert or to save. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass."
       ],
       "widgets_values_named": {
-        "text": "# 01 · Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Checkpoint | 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ | checkpoints | [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| Video VAE | minimax_h3_video_vae_int8_convrot | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |\n| Audio VAE | minimax_h3_audio_vae_fp32 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |\n| 2x decode VAE | MiniMax-H3-X2-Detail-v1_int8_convrot | vae | [Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE/blob/main/MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors) |\n| Latent upscaler | minimax_h3_bf16_CONSERVATIVE_v5 | latent_upscale_models | [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY/blob/main/minimax_h3_bf16_CONSERVATIVE_v5.safetensors) |\n| Frame interpolation | rife_v4.26 | frame_interpolation | [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation/blob/main/frame_interpolation/rife_v4.26.safetensors) |\n\nBase models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).\n\n**profile** holds the sampling settings of the checkpoint: **Save** updates the one shown, **Save as…** makes a new one. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass."
+        "text": "# 01 · Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Checkpoint | 10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ | checkpoints | [Hugging Face](https://huggingface.co/TenStrip/10Eros-Max/blob/main/10Eros_Max_8stepTurbo_v1.0_hybrid-int8_HQ.safetensors) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| Video VAE | minimax_h3_video_vae_int8_convrot | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_int8_convrot.safetensors) |\n| Audio VAE | minimax_h3_audio_vae_fp32 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) |\n| 2x decode VAE | MiniMax-H3-X2-Detail-v1_int8_convrot | vae | [Hugging Face](https://huggingface.co/speach1sdef178/MiniMax-H3-X2-Detail-VAE/blob/main/MiniMax-H3-X2-Detail-v1_int8_convrot.safetensors) |\n| Latent upscaler | minimax_h3_bf16_CONSERVATIVE_v5 | latent_upscale_models | [Hugging Face](https://huggingface.co/Asirus/Minimax-H3-Latent-Upscaler-BF16-MAXQUALITY/blob/main/minimax_h3_bf16_CONSERVATIVE_v5.safetensors) |\n| Frame interpolation | rife_v4.26 | frame_interpolation | [Hugging Face](https://huggingface.co/Comfy-Org/Frame-Interpolation/blob/main/frame_interpolation/rife_v4.26.safetensors) |\n\nBase models, encoders and VAEs: [Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3). Swap LoRAs and more: [Alissonerdx/Minimax-H3-ComfyUI](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI).\n\nThe **profile** list holds whole setups: steps, passes, sound and speed-ups. Click one to use it; what you change by hand is listed there, to revert or to save. Character and style LoRAs go on **LoRA Stack**; its `▸2` button gives a LoRA its own strength in the second pass."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1137,7 +1137,7 @@
       "id": 19,
       "type": "MarkdownNote",
       "pos": [
-        1140,
+        1980,
         -290
       ],
       "size": [
@@ -1166,7 +1166,7 @@
       "id": 20,
       "type": "MarkdownNote",
       "pos": [
-        3180,
+        4020,
         -142
       ],
       "size": [
@@ -1195,7 +1195,7 @@
       "id": 21,
       "type": "MarkdownNote",
       "pos": [
-        3860,
+        4700,
         -115
       ],
       "size": [
@@ -1302,8 +1302,8 @@
       "bounding": [
         0,
         0,
-        1010,
-        1848
+        1850,
+        1258
       ],
       "color": "#335577",
       "font_size": 24,
@@ -1313,7 +1313,7 @@
       "id": 2,
       "title": "02 Director",
       "bounding": [
-        1110,
+        1950,
         0,
         1950,
         1756
@@ -1326,7 +1326,7 @@
       "id": 3,
       "title": "03 Finish & Save",
       "bounding": [
-        3160,
+        4000,
         0,
         640,
         1832
@@ -1339,7 +1339,7 @@
       "id": 4,
       "title": "04 Preview & Inspect",
       "bounding": [
-        3840,
+        4680,
         0,
         2680,
         1832

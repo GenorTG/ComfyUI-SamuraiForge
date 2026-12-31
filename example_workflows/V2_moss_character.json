@@ -12,8 +12,8 @@
         86
       ],
       "size": [
-        960,
-        540
+        800,
+        1150
       ],
       "flags": {},
       "order": 0,
@@ -163,12 +163,12 @@
       "id": 2,
       "type": "SAMURAI_V2_LORA_STACK",
       "pos": [
-        30,
-        746
+        870,
+        86
       ],
       "size": [
         960,
-        1122
+        1150
       ],
       "flags": {
         "resizable": true
@@ -293,7 +293,7 @@
       "id": 4,
       "type": "SAMURAI_V2_IMAGE_FORMAT",
       "pos": [
-        1790,
+        2630,
         86
       ],
       "size": [
@@ -450,7 +450,7 @@
       "id": 10,
       "type": "SAMURAI_V2_IMAGE_PROMPT",
       "pos": [
-        2230,
+        3070,
         86
       ],
       "size": [
@@ -638,7 +638,7 @@
       "id": 11,
       "type": "SAMURAI_V2_IMAGE_PROMPT_WRITER",
       "pos": [
-        2880,
+        3720,
         86
       ],
       "size": [
@@ -933,7 +933,7 @@
       "id": 12,
       "type": "SAMURAI_V2_PROMPT_INSPECT",
       "pos": [
-        3430,
+        4270,
         86
       ],
       "size": [
@@ -987,7 +987,7 @@
       "id": 13,
       "type": "SAMURAI_V2_IMAGE_ENCODE",
       "pos": [
-        4420,
+        5260,
         86
       ],
       "size": [
@@ -1130,7 +1130,7 @@
       "id": 14,
       "type": "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS",
       "pos": [
-        4050,
+        4890,
         86
       ],
       "size": [
@@ -1290,8 +1290,8 @@
           "sampler_name": "euler",
           "scheduler": "sgm_uniform",
           "denoise": 1,
-          "refine_denoise": 0.15,
-          "refine_steps": 8,
+          "refine_denoise": 0.5,
+          "refine_steps": 10,
           "use_nag": false,
           "nag_phi": 4,
           "nag_tau": 2.5,
@@ -1301,7 +1301,7 @@
           "second_stage": false,
           "refine_sampler": "same as first pass",
           "refine_scheduler": "same as first pass",
-          "refine_cfg": 0,
+          "refine_cfg": 1.0,
           "control_after_generate": "fixed",
           "refine_seed_mode": "+1",
           "refine_seed": 0,
@@ -1318,8 +1318,8 @@
         "euler",
         "sgm_uniform",
         1,
-        0.15,
-        8,
+        0.5,
+        10,
         false,
         4,
         2.5,
@@ -1329,7 +1329,7 @@
         false,
         "same as first pass",
         "same as first pass",
-        0,
+        1.0,
         "+1",
         0,
         "re-noise",
@@ -1343,8 +1343,8 @@
         "sampler_name": "euler",
         "scheduler": "sgm_uniform",
         "denoise": 1,
-        "refine_denoise": 0.15,
-        "refine_steps": 8,
+        "refine_denoise": 0.5,
+        "refine_steps": 10,
         "use_nag": false,
         "nag_phi": 4,
         "nag_tau": 2.5,
@@ -1354,7 +1354,7 @@
         "second_stage": false,
         "refine_sampler": "same as first pass",
         "refine_scheduler": "same as first pass",
-        "refine_cfg": 0,
+        "refine_cfg": 1.0,
         "refine_seed_mode": "+1",
         "refine_seed": 0,
         "refine_mode": "re-noise",
@@ -1368,7 +1368,7 @@
       "id": 15,
       "type": "SAMURAI_V2_IMAGE_SAMPLE",
       "pos": [
-        4420,
+        5260,
         376
       ],
       "size": [
@@ -1437,7 +1437,7 @@
       "id": 17,
       "type": "SAMURAI_V2_IMAGE_DECODE",
       "pos": [
-        4420,
+        5260,
         716
       ],
       "size": [
@@ -1507,7 +1507,7 @@
       "id": 18,
       "type": "SAMURAI_V2_IMAGE_SAVE",
       "pos": [
-        4910,
+        5750,
         86
       ],
       "size": [
@@ -1585,7 +1585,7 @@
       "id": 19,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
-        4910,
+        5750,
         266
       ],
       "size": [
@@ -1657,7 +1657,7 @@
       "id": 20,
       "type": "SAMURAI_V2_RUN_INSPECT",
       "pos": [
-        7230,
+        8070,
         86
       ],
       "size": [
@@ -1704,7 +1704,7 @@
       "id": 30,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
-        5590,
+        6430,
         86
       ],
       "size": [
@@ -1742,7 +1742,7 @@
       "id": 31,
       "type": "SAMURAI_V2_IMAGE_CHARACTER",
       "pos": [
-        1140,
+        1980,
         86
       ],
       "size": [
@@ -1789,7 +1789,7 @@
       ],
       "size": [
         560,
-        202
+        214
       ],
       "flags": {},
       "order": 15,
@@ -1801,10 +1801,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# MOSS Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**. Set **avatar** to *photo* or *drawing or 3D*, whichever it is.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+        "# MOSS Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**. Set **the avatar is a** to *photo* or *drawing or 3D*, whichever it is. For a photo of a person take the Krea 2 or MiniMax workflow: MOSS keeps drawn characters, not the face of a photo.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
       ],
       "widgets_values_named": {
-        "text": "# MOSS Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**. Set **avatar** to *photo* or *drawing or 3D*, whichever it is.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+        "text": "# MOSS Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**. Set **the avatar is a** to *photo* or *drawing or 3D*, whichever it is. For a photo of a person take the Krea 2 or MiniMax workflow: MOSS keeps drawn characters, not the face of a photo.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1830,10 +1830,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture*, **avatar** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture*, **the avatar is a** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       ],
       "widgets_values_named": {
-        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The **profile** list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture*, **avatar** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\nThe list at the bottom of **Load Image Model** holds the sampling **profiles** for this family of models; each checkpoint starts with its own default (`★`). Click one to use it. What you change by hand afterwards is listed there: **Revert to profile** undoes it, **Save changes** or **Save as…** keeps it. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **Turbo** button on **Load Image Model** switches to the turbo profile: a speed LoRA with its settings, about 10 seconds for 2 MP. Press it again for the normal profile. The list holds both kinds, and picking one sets the button to match.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture*, **the avatar is a** on *drawing or 3D* | carries a drawn person, not the picture; a *photo* gets the general edit LoRA |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one hardly changes a drawing for a new scene, the second gives a photo another face and does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1842,7 +1842,7 @@
       "id": 33,
       "type": "MarkdownNote",
       "pos": [
-        1140,
+        1980,
         -224
       ],
       "size": [
@@ -1859,10 +1859,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 02 · The character\nUp to **4** pictures of the same character: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP or more, straight at full size."
+        "# 02 · The character\nUp to **4** pictures of the same character: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP or more, straight at full size."
       ],
       "widgets_values_named": {
-        "text": "# 02 · The character\nUp to **4** pictures of the same character: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP or more, straight at full size."
+        "text": "# 02 · The character\nUp to **4** pictures of the same character: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **style of the new picture**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP or more, straight at full size."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1871,7 +1871,7 @@
       "id": 34,
       "type": "MarkdownNote",
       "pos": [
-        2230,
+        3070,
         -348
       ],
       "size": [
@@ -1888,10 +1888,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **look**, and use a checkpoint made for that style |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+        "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **style of the new picture**, and use a checkpoint made for that style |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
       ],
       "widgets_values_named": {
-        "text": "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **look**, and use a checkpoint made for that style |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+        "text": "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **style of the new picture**, and use a checkpoint made for that style |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1900,7 +1900,7 @@
       "id": 35,
       "type": "MarkdownNote",
       "pos": [
-        4050,
+        4890,
         -137
       ],
       "size": [
@@ -1929,7 +1929,7 @@
       "id": 36,
       "type": "MarkdownNote",
       "pos": [
-        4910,
+        5750,
         -167
       ],
       "size": [
@@ -2077,8 +2077,8 @@
       "bounding": [
         0,
         0,
-        1010,
-        1888
+        1850,
+        1256
       ],
       "color": "#335577",
       "font_size": 24,
@@ -2088,7 +2088,7 @@
       "id": 2,
       "title": "02 Character & Format",
       "bounding": [
-        1110,
+        1950,
         0,
         1050,
         866
@@ -2101,7 +2101,7 @@
       "id": 3,
       "title": "03 Prompt",
       "bounding": [
-        2200,
+        3040,
         0,
         1780,
         1426
@@ -2114,7 +2114,7 @@
       "id": 4,
       "title": "04 Render",
       "bounding": [
-        4020,
+        4860,
         0,
         770,
         836
@@ -2127,7 +2127,7 @@
       "id": 5,
       "title": "05 Output",
       "bounding": [
-        4890,
+        5730,
         0,
         3360,
         1826
