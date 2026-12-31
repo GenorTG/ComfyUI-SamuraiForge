@@ -85,10 +85,16 @@ sidebar's Inputs tab: upload or drop a whole batch, add tags and a description. 
 <p><img src="../images/ui/director_video.jpg" width="400" alt="Video settings"> <img src="../images/ui/director_sampling.jpg" width="400" alt="Sampling settings"></p>
 <p><img src="../images/ui/director_speed.jpg" width="400" alt="Speed settings"> <img src="../images/ui/director_joining.jpg" width="400" alt="Joining settings"></p>
 
-**Profile**, at the top of the Director, sets all of this in one pick: steps, sampler, one or two passes, where the sound comes from and
-the speed-ups. *Best sound* is for talking and other voices, *one pass* for a quick look. It says what you changed by hand since, and
-**Put back** undoes that. The ones named *mix* are for comparing: each step
-layout without sparse attention, with 10% video sparse attention (VSA) and with Sol; use *keep it* on the video seed while you compare. Save your own on the **Load Video Model** node; its **turbo** switch puts a turbo LoRA on a model without one.
+**Profile**, at the top of the Director, sets all of this in one pick: sampler and scheduler, steps, one or two passes, sigma shifts, where
+the sound comes from and the speed-ups. The menu is grouped by sampler and is the same for every MiniMax H3 model:
+
+- 8 + 3, 10 + 4 and 12 steps are for turbo models, 20 + 8 and 28 for models without turbo. 12 steps or more is better for voices.
+- Each comes without sparse attention, with 10% video sparse attention (VSA) and with Sol. VSA at 10% is made for models trained with it
+  (Eros Turbo); on others the picture may break up. Use *keep it* on the video seed while you compare.
+- **Make this model's default** sets what this model starts with. Other models keep theirs.
+
+The bar says what you changed by hand since, and **Put back** undoes that. Save your own with **Save as…** on the **Load Video Model** node: every
+H3 model can use it. The **turbo** switch there puts a turbo LoRA on a model without one and lists the turbo profiles.
 
 **Seeds**, beside it, shows the seed of the writer, the first pass and the second pass.
 

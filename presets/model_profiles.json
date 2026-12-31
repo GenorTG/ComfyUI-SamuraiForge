@@ -1,1780 +1,132 @@
 {
- "krea2 turbo anime": {
-  "label": "Krea 2 Turbo anime",
-  "source": "Krea 2 Turbo INT8 ConvRot model cards: 8 steps, CFG 1, euler + simple, shift 1.15",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "refine_steps": 4,
-   "refine_denoise": 0.25
-  },
-  "second_stage": "tested: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
- },
- "muse by stable yogi krea2 v4.0 extended civ c86": {
-  "label": "Muse by Stable Yogi V4.0 Extended",
-  "source": "Stable Yogi guide: 16 steps, CFG 2 (range 8-20 steps, CFG 1-2.5), ER SDE + beta",
-  "settings": {
-   "steps": 16,
-   "cfg": 2.0,
-   "sampler_name": "er_sde",
-   "scheduler": "beta",
-   "refine_steps": 4,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
- },
- "fineporn v6.1": {
-  "label": "FinePorn V6.1",
-  "source": "baked on official Krea 2 Turbo, so Turbo settings; the author's own numbers were not found",
-  "assumed": true,
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "refine_steps": 4,
-   "refine_denoise": 0.25
-  },
-  "second_stage": "tested on FinePorn V7: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
- },
- "dirty mossv2": {
-  "label": "Dirty-Moss V2",
-  "source": "author's Civitai page: 25 steps, CFG 2.5, shift 5, ER SDE + simple",
-  "settings": {
-   "steps": 25,
-   "cfg": 2.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 10,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
- },
- "jib mix moss v3 b 00001": {
-  "label": "Jib Mix Moss V3 B",
-  "source": "author's numbers not found; MOSS defaults at the 25 step draft count, CFG 3, shift 5",
-  "assumed": true,
-  "settings": {
-   "steps": 25,
-   "cfg": 3.0,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 10,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "tested: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass"
- },
- "snofsmossv1 1a sft": {
-  "label": "SNOFS Moss 1.1a SFT",
-  "source": "maker's Civitai page: ER SDE + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the maker's showcase pictures",
-  "settings": {
-   "steps": 50,
-   "cfg": 3.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 10,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
-  "variants": [
-   {
-    "name": "edit",
-    "label": "SNOFS Moss 1.1a SFT, edit",
-    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP. Tested here: right at 1 MP, at 2 MP it draws another picture; use turbo there",
-    "settings": {
-     "steps": 30,
-     "cfg": 5.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "refine_steps": 10,
-     "refine_denoise": 0.5
-    }
-   }
-  ],
-  "turbo": {
-   "label": "8 steps",
-   "source": "LoRA maker's page (lvladikov): trained at 4, 6 and 8 steps, CFG 1, euler, strength 1.0, on the noise levels ComfyUI's normal scheduler gives; tested here at 2 MP and on edits: truer than the 8-step LoRA",
-   "turbo_files": [
-    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
-    "moss_sft_4step_rank_64_lora_comfyui.safetensors"
-   ],
-   "settings": {
-    "steps": 8,
-    "cfg": 1.0,
-    "sampler_name": "euler",
-    "scheduler": "normal",
-    "refine_steps": 10,
-    "refine_denoise": 0.5,
-    "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "DMD",
-     "label": "8 steps DMD, edits and same character",
-     "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7. Tested here at 2 MP on edits and same character: keeps the picture, colours calmer than the 4-step LoRA's",
-     "turbo_files": [
-      "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
-     ],
+ "families": {
+  "krea2": {
+   "profiles": {
+    "8 steps, CFG 1, euler / simple": {
+     "label": "8 steps, CFG 1, euler / simple",
      "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 8,
       "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "refine_denoise": 0.25
+     }
+    },
+    "16 steps, CFG 2, er_sde / beta": {
+     "label": "16 steps, CFG 2, er_sde / beta",
+     "settings": {
+      "refine_cfg": 2.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 16,
+      "cfg": 2.0,
+      "sampler_name": "er_sde",
+      "scheduler": "beta",
+      "refine_steps": 4,
+      "refine_denoise": 0.3
+     }
+    },
+    "8 steps, CFG 1, lcm / simple": {
+     "label": "8 steps, CFG 1, lcm / simple",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "refine_denoise": 0.25
+     }
+    }
+   },
+   "turbo": {}
+  },
+  "moss_image": {
+   "profiles": {
+    "25 steps, CFG 2.5, er_sde / simple": {
+     "label": "25 steps, CFG 2.5, er_sde / simple",
+     "settings": {
+      "refine_cfg": 2.5,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 25,
+      "cfg": 2.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 10,
+      "refine_denoise": 0.5
+     }
+    },
+    "25 steps, CFG 3, er_sde / simple": {
+     "label": "25 steps, CFG 3, er_sde / simple",
+     "settings": {
+      "refine_cfg": 3.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 25,
+      "cfg": 3.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 10,
+      "refine_denoise": 0.5
+     }
+    },
+    "50 steps, CFG 3.5, er_sde / simple": {
+     "label": "50 steps, CFG 3.5, er_sde / simple",
+     "settings": {
+      "refine_cfg": 3.5,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 50,
+      "cfg": 3.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 10,
+      "refine_denoise": 0.5
+     }
+    },
+    "edit": {
+     "label": "30 steps, CFG 5, euler / simple (edit)",
+     "settings": {
+      "refine_cfg": 5.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 30,
+      "cfg": 5.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 10,
+      "refine_denoise": 0.5
+     }
+    },
+    "48 steps, CFG 5, euler / sgm_uniform": {
+     "label": "48 steps, CFG 5, euler / sgm_uniform",
+     "settings": {
+      "refine_cfg": 5.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 48,
+      "cfg": 5.0,
       "sampler_name": "euler",
       "scheduler": "sgm_uniform",
       "refine_steps": 10,
-      "refine_denoise": 0.5,
-      "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
-      "turbo_strength": 0.7
+      "refine_denoise": 0.5
      }
     }
-   ]
-  }
- },
- "hassakumoss3": {
-  "label": "Hassaku MOSS v0.3 (anime)",
-  "source": "maker's Civitai page: 40-50 steps, CFG 3-5, 832x1216, prompt starts with masterpiece, negative worst quality, jpeg artifacts, blurry; euler + sgm_uniform, 48 steps and CFG 5 are from the maker's showcase pictures",
-  "settings": {
-   "steps": 48,
-   "cfg": 5.0,
-   "sampler_name": "euler",
-   "scheduler": "sgm_uniform",
-   "refine_steps": 10,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "8 steps",
-   "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7 for this file; euler + sgm_uniform tested here on three prompts: strength 1 and the 4-step LoRA drew objects twice",
-   "turbo_files": [
-    "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
-   ],
-   "settings": {
-    "steps": 8,
-    "cfg": 1.0,
-    "sampler_name": "euler",
-    "scheduler": "sgm_uniform",
-    "refine_steps": 10,
-    "refine_denoise": 0.5,
-    "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
-    "turbo_strength": 0.7
-   }
-  }
- },
- "animaika v51": {
-  "label": "AnimaIka v51",
-  "source": "v4.7 page (v51 not found): ER SDE + simple, 24 steps, CFG 3.5; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
-  "assumed": true,
-  "settings": {
-   "steps": 40,
-   "cfg": 3.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "tested on AnimaIka v52: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "12 steps, MIX",
-   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
-   "turbo_files": [
-    "Turbo-ANIMA-mix.safetensors"
-   ],
-   "settings": {
-    "steps": 12,
-    "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
-    "refine_steps": 5,
-    "refine_denoise": 0.3,
-    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-    "turbo_strength": 1.0
    },
-   "variants": [
-    {
-     "name": "8 steps",
-     "label": "8 steps, MIX (fastest)",
-     "source": "LoRA maker's page: 8 steps is the least it is made for",
-     "turbo_files": [
-      "Turbo-ANIMA-mix.safetensors"
-     ],
+   "turbo": {
+    "SFT 1": {
+     "label": "8 steps, SFT distill at 1",
      "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "er_sde",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "official",
-     "label": "12 steps, official v0.2",
-     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
-     "turbo_files": [
-      "anima-turbo-lora-v0.2.safetensors"
-     ],
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "negative prompt",
-     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
-     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
-     "turbo_files": [
-      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 3.5,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
-      "turbo_strength": 1.0
-     }
-    }
-   ]
-  }
- },
- "mistoon anima": {
-  "label": "mistoon Anima",
-  "source": "base Anima guidance: ER SDE + simple, 30 steps, CFG 4.5; no creator page found; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
-  "assumed": true,
-  "settings": {
-   "steps": 40,
-   "cfg": 4.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "12 steps, MIX",
-   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
-   "turbo_files": [
-    "Turbo-ANIMA-mix.safetensors"
-   ],
-   "settings": {
-    "steps": 12,
-    "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
-    "refine_steps": 5,
-    "refine_denoise": 0.3,
-    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "8 steps",
-     "label": "8 steps, MIX (fastest)",
-     "source": "LoRA maker's page: 8 steps is the least it is made for",
-     "turbo_files": [
-      "Turbo-ANIMA-mix.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "er_sde",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "official",
-     "label": "12 steps, official v0.2",
-     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
-     "turbo_files": [
-      "anima-turbo-lora-v0.2.safetensors"
-     ],
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "negative prompt",
-     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
-     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
-     "turbo_files": [
-      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 3.5,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
-      "turbo_strength": 1.0
-     }
-    }
-   ]
-  }
- },
- "prism dmad pdmd w6a8 g32": {
-  "label": "PRISM DMAD (pack defaults)",
-  "source": "the pack's H3 template defaults, used in every H3 test so far",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "beta57",
-   "shift_video": 0.0,
-   "shift_audio": 0.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "audio_from": "first pass"
-  }
- },
- "minimax h3 singularityv3 x 10erosmaxraw ref2va turbofusion8s pruned": {
-  "label": "Singularity Turbo: two passes, 8 + 3",
-  "assumed": true,
-  "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; beta57 from the maker's PRISM merges; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "beta57",
-   "shift_video": 12.0,
-   "shift_audio": 3.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "second_pass": true,
-   "audio_from": "first pass",
-   "sol_attention": false,
-   "sparse_attention": false
-  },
-  "variants": [
-   {
-    "name": "best sound",
-    "label": "Singularity Turbo: best sound, one pass, 12 steps",
-    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "best sound two passes",
-    "label": "Singularity Turbo: best sound, two passes, 12 + 3",
-    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "one pass",
-    "label": "Singularity Turbo: one pass, 8 steps",
-    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "fast",
-    "label": "Singularity Turbo: two passes, 8 + 3, Sol in the second only",
-    "source": "as the two-pass profile, with Sol attention in the second pass only, where it cannot touch the sound",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "second pass only",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 8+3 vsa",
-    "label": "Singularity Turbo mix: two passes, 8 + 3, VSA 10%",
-    "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 8+3 sol",
-    "label": "Singularity Turbo mix: two passes, 8 + 3, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 dense",
-    "label": "Singularity Turbo mix: two passes, 10 + 4, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 vsa",
-    "label": "Singularity Turbo mix: two passes, 10 + 4, VSA 10%",
-    "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 10+4 sol",
-    "label": "Singularity Turbo mix: two passes, 10 + 4, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 12 vsa",
-    "label": "Singularity Turbo mix: one pass, 12 steps, VSA 10%",
-    "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 12 sol",
-    "label": "Singularity Turbo mix: one pass, 12 steps, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "beta57",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   }
-  ]
- },
- "sensenova realita v1 x triprism turbofusion realism pruned": {
-  "label": "SenseNova Realita x TriPRISM TurboFusion",
-  "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: the first pass's euler + beta57; it starts at sigma 0.9035, which is denoise 0.4 at video shift 12",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "beta57",
-   "shift_video": 0.0,
-   "shift_audio": 0.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "audio_from": "first pass"
-  }
- },
- "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
-  "label": "Eros Turbo: two passes, 8 + 3, VSA 10%",
-  "assumed": true,
-  "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "shift_video": 12.0,
-   "shift_audio": 3.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "second_pass": true,
-   "audio_from": "first pass",
-   "sol_attention": false,
-   "sparse_attention": true,
-   "keep_percent": 10.0,
-   "vsa_start": 0.2,
-   "vsa_end": 1.0
-  },
-  "variants": [
-   {
-    "name": "best sound",
-    "label": "Eros Turbo: best sound, one pass, 12 steps, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "best sound two passes",
-    "label": "Eros Turbo: best sound, two passes, 12 + 3, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "one pass",
-    "label": "Eros Turbo: one pass, 8 steps, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "euler",
-    "label": "Eros Turbo: euler, two passes, 8 + 3",
-    "source": "the maker's card names euler / simple as reliable too; dense attention",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 8+3 dense",
-    "label": "Eros Turbo mix: two passes, 8 + 3, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 8+3 sol",
-    "label": "Eros Turbo mix: two passes, 8 + 3, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 dense",
-    "label": "Eros Turbo mix: two passes, 10 + 4, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 vsa",
-    "label": "Eros Turbo mix: two passes, 10 + 4, VSA 10%",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 10+4 sol",
-    "label": "Eros Turbo mix: two passes, 10 + 4, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 12 dense",
-    "label": "Eros Turbo mix: one pass, 12 steps, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 12 sol",
-    "label": "Eros Turbo mix: one pass, 12 steps, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   }
-  ]
- },
- "10eros max 8stepturbo v1.0 hybrid hq": {
-  "label": "Eros Turbo: two passes, 8 + 3, VSA 10%",
-  "assumed": true,
-  "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "shift_video": 12.0,
-   "shift_audio": 3.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "second_pass": true,
-   "audio_from": "first pass",
-   "sol_attention": false,
-   "sparse_attention": true,
-   "keep_percent": 10.0,
-   "vsa_start": 0.2,
-   "vsa_end": 1.0
-  },
-  "variants": [
-   {
-    "name": "best sound",
-    "label": "Eros Turbo: best sound, one pass, 12 steps, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "best sound two passes",
-    "label": "Eros Turbo: best sound, two passes, 12 + 3, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-    "assumed": true,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "one pass",
-    "label": "Eros Turbo: one pass, 8 steps, VSA 10%",
-    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "euler",
-    "label": "Eros Turbo: euler, two passes, 8 + 3",
-    "source": "the maker's card names euler / simple as reliable too; dense attention",
-    "assumed": true,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 8+3 dense",
-    "label": "Eros Turbo mix: two passes, 8 + 3, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 8+3 sol",
-    "label": "Eros Turbo mix: two passes, 8 + 3, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 8,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 dense",
-    "label": "Eros Turbo mix: two passes, 10 + 4, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 10+4 vsa",
-    "label": "Eros Turbo mix: two passes, 10 + 4, VSA 10%",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 10+4 sol",
-    "label": "Eros Turbo mix: two passes, 10 + 4, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 10,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 4,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 12 dense",
-    "label": "Eros Turbo mix: one pass, 12 steps, no sparse attention",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 12 sol",
-    "label": "Eros Turbo mix: one pass, 12 steps, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 12,
-     "cfg": 1.0,
-     "sampler_name": "lcm",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 3,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   }
-  ]
- },
- "dasiwa minimax h3 ref2va v5xs pruned graviton turbo runtime mixed": {
-  "label": "DaSiWa MiniMax H3 Turbo (distilled)",
-  "source": "the maker's page: Turbo uses euler/simple or LCM/simple, shift video 6-12, shift audio 3-5, 8 steps for quality (4 is a degraded-audio preview); second-pass values are an assumption",
-  "assumed": true,
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "shift_video": 10.0,
-   "shift_audio": 4.0,
-   "refine_steps": 3,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "audio_from": "first pass"
-  }
- },
- "fineporn v7": {
-  "label": "FinePorn V7",
-  "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps CFG 1 euler + simple; retuned for the two stage refine mode to the tested lcm 8 + 8 recipe",
-  "assumed": true,
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "refine_steps": 8,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "refine_denoise": 0.25
-  },
-  "second_stage": "two stage: refine 8-step schedule, handoff at stage2_start 50, the same sampler, scheduler and cfg as the first pass"
- },
- "animaika v52": {
-  "label": "AnimaIka v52",
-  "source": "same as v51 (v4.7 page): ER SDE + simple, 24 steps, CFG 3.5, tested; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
-  "assumed": true,
-  "settings": {
-   "steps": 40,
-   "cfg": 3.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "12 steps, MIX",
-   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
-   "turbo_files": [
-    "Turbo-ANIMA-mix.safetensors"
-   ],
-   "settings": {
-    "steps": 12,
-    "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
-    "refine_steps": 5,
-    "refine_denoise": 0.3,
-    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "8 steps",
-     "label": "8 steps, MIX (fastest)",
-     "source": "LoRA maker's page: 8 steps is the least it is made for",
-     "turbo_files": [
-      "Turbo-ANIMA-mix.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "er_sde",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "official",
-     "label": "12 steps, official v0.2",
-     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
-     "turbo_files": [
-      "anima-turbo-lora-v0.2.safetensors"
-     ],
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "negative prompt",
-     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
-     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
-     "turbo_files": [
-      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 3.5,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
-      "turbo_strength": 1.0
-     }
-    }
-   ]
-  }
- },
- "minimaxh3 image w4a8 gptq": {
-  "label": "MiniMax H3 Image W4A8 (INT4)",
-  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
-  "settings": {
-   "steps": 6,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "refine_steps": 3,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
- },
- "minimax h3 image pruned w4a8": {
-  "label": "MiniMax H3 Image W4A8 (INT4)",
-  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
-  "settings": {
-   "steps": 6,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "refine_steps": 3,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
- },
- "minimax h3 image pruned": {
-  "label": "MiniMax H3 Image (INT8 / BF16)",
-  "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
-  "settings": {
-   "steps": 6,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "refine_steps": 3,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "tested on the W4A8 and INT8 files: 4 megapixel first pass, H3 latent upscaler to 4x the area, refine 3 steps at denoise 0.5; the checkpoint has six fixed sigma steps and refine values between them smear. For the finest detail sample 16 megapixels in one pass and shrink by half at Decode"
- },
- "snofs krea v1 6 turbo": {
-  "label": "SNOFS Krea 2 Turbo v1.6",
-  "source": "maker's model page: CFG 1, 8 steps, euler + simple",
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "refine_steps": 4,
-   "refine_denoise": 0.25
-  },
-  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
- },
- "krea2 photographic turbo scaled": {
-  "label": "Krea 2 Realism Fusion (photographic turbo)",
-  "source": "a Krea 2 Turbo merge whose page gives no numbers, so Turbo settings",
-  "assumed": true,
-  "settings": {
-   "steps": 8,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "refine_steps": 4,
-   "refine_denoise": 0.25
-  },
-  "second_stage": "assumed from the other Krea 2 Turbo checkpoints: refine 4 steps at denoise 0.25, the same sampler, scheduler and cfg as the first pass"
- },
- "10eros max raw v1.0 ref2va": {
-  "label": "Eros Max raw, with second pass",
-  "source": "no numbers for the raw file on the maker's page, so ComfyUI's official MiniMax H3 workflow without Turbo: res_multistep + simple, 20 steps, CFG 1 (H3 is CFG-distilled), shift 12/3; the second pass has the Turbo profile's 3 of 8 steps scaled to 20",
-  "assumed": true,
-  "second_pass": true,
-  "settings": {
-   "steps": 20,
-   "cfg": 1.0,
-   "sampler_name": "res_multistep",
-   "scheduler": "simple",
-   "shift_video": 12.0,
-   "shift_audio": 3.0,
-   "refine_steps": 8,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "audio_from": "first pass"
-  },
-  "variants": [
-   {
-    "name": "single pass",
-    "label": "Eros Max raw, single pass",
-    "second_pass": false,
-    "settings": {
-     "steps": 25,
-     "cfg": 1.0,
-     "sampler_name": "res_multistep",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "audio_from": "first pass"
-    },
-    "source": "as with the second pass, but 25 steps, which ComfyUI's H3 guide advises for better motion; no second pass"
-   }
-  ]
- },
- "perfection h3i 1.0": {
-  "label": "Perfection H3I 1.0",
-  "source": "maker's Civitai page: 12 steps, CFG 1, LCM + simple",
-  "settings": {
-   "steps": 12,
-   "cfg": 1.0,
-   "sampler_name": "lcm",
-   "scheduler": "simple",
-   "refine_steps": 3,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "assumed from the other H3 image checkpoints"
- },
- "anima base v1.0": {
-  "label": "Anima Base",
-  "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
-  "settings": {
-   "steps": 40,
-   "cfg": 4.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "12 steps, MIX",
-   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
-   "turbo_files": [
-    "Turbo-ANIMA-mix.safetensors"
-   ],
-   "settings": {
-    "steps": 12,
-    "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
-    "refine_steps": 5,
-    "refine_denoise": 0.3,
-    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "8 steps",
-     "label": "8 steps, MIX (fastest)",
-     "source": "LoRA maker's page: 8 steps is the least it is made for",
-     "turbo_files": [
-      "Turbo-ANIMA-mix.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "er_sde",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "official",
-     "label": "12 steps, official v0.2",
-     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
-     "turbo_files": [
-      "anima-turbo-lora-v0.2.safetensors"
-     ],
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "negative prompt",
-     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
-     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
-     "turbo_files": [
-      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 3.5,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
-      "turbo_strength": 1.0
-     }
-    }
-   ]
-  }
- },
- "anima aesthetic v1.1": {
-  "label": "Anima Aesthetic",
-  "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
-  "settings": {
-   "steps": 40,
-   "cfg": 4.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
-  "turbo": {
-   "label": "12 steps, MIX",
-   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
-   "turbo_files": [
-    "Turbo-ANIMA-mix.safetensors"
-   ],
-   "settings": {
-    "steps": 12,
-    "cfg": 1.0,
-    "sampler_name": "er_sde",
-    "scheduler": "simple",
-    "refine_steps": 5,
-    "refine_denoise": 0.3,
-    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "8 steps",
-     "label": "8 steps, MIX (fastest)",
-     "source": "LoRA maker's page: 8 steps is the least it is made for",
-     "turbo_files": [
-      "Turbo-ANIMA-mix.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "er_sde",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "official",
-     "label": "12 steps, official v0.2",
-     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
-     "turbo_files": [
-      "anima-turbo-lora-v0.2.safetensors"
-     ],
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
-      "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "negative prompt",
-     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
-     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
-     "turbo_files": [
-      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
-     ],
-     "settings": {
-      "steps": 8,
-      "cfg": 3.5,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "refine_steps": 5,
-      "refine_denoise": 0.3,
-      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
-      "turbo_strength": 1.0
-     }
-    }
-   ]
-  }
- },
- "anima turbo v1.2b": {
-  "label": "Anima Turbo (distilled checkpoint)",
-  "source": "Anima model card: CFG 1, 8 to 12 steps, euler; no turbo LoRA on top",
-  "settings": {
-   "steps": 10,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "refine_steps": 5,
-   "refine_denoise": 0.3
-  },
-  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
- },
- "snofsmossv1 2 sft": {
-  "label": "SNOFS Moss 1.2 SFT",
-  "source": "maker's Civitai page for 1.2: er_sde + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the showcase pictures of 1.1a",
-  "settings": {
-   "steps": 50,
-   "cfg": 3.5,
-   "sampler_name": "er_sde",
-   "scheduler": "simple",
-   "refine_steps": 10,
-   "refine_denoise": 0.5
-  },
-  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
-  "variants": [
-   {
-    "name": "edit",
-    "label": "SNOFS Moss 1.2 SFT, edit",
-    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP. Tested here: right at 1 MP, at 2 MP it draws another picture; use turbo there",
-    "settings": {
-     "steps": 30,
-     "cfg": 5.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "refine_steps": 10,
-     "refine_denoise": 0.5
-    }
-   }
-  ],
-  "turbo": {
-   "label": "8 steps",
-   "source": "maker of the checkpoint: a turbo LoRA not at full strength on 1.2; tested here at 2 MP: 0.8 looks natural, 1.0 is hard and over-sharp. LoRA maker's page (lvladikov): 4, 6 or 8 steps, CFG 1, euler, ComfyUI's normal scheduler",
-   "turbo_files": [
-    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
-    "moss_sft_4step_rank_64_lora_comfyui.safetensors"
-   ],
-   "settings": {
-    "steps": 8,
-    "cfg": 1.0,
-    "sampler_name": "euler",
-    "scheduler": "normal",
-    "refine_steps": 10,
-    "refine_denoise": 0.5,
-    "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
-    "turbo_strength": 0.8
-   },
-   "variants": [
-    {
-     "name": "full strength",
-     "label": "8 steps, full strength",
-     "source": "LoRA maker's page: strength 1. The maker of the checkpoint advises against it on 1.2; harder light and over-sharp skin in the test here",
-     "turbo_files": [
-      "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
-      "moss_sft_4step_rank_64_lora_comfyui.safetensors"
-     ],
-     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 8,
       "cfg": 1.0,
       "sampler_name": "euler",
@@ -1783,16 +135,19 @@
       "refine_denoise": 0.5,
       "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
       "turbo_strength": 1.0
-     }
-    },
-    {
-     "name": "DMD",
-     "label": "8 steps DMD, edits and same character",
-     "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7. Tested here at 2 MP on edits and same character: keeps the picture, colours calmer than the 4-step LoRA's",
+     },
      "turbo_files": [
-      "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+      "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
+      "moss_sft_4step_rank_64_lora_comfyui.safetensors"
      ],
+     "source": "LoRA maker's page (lvladikov): trained at 4, 6 and 8 steps, CFG 1, euler, strength 1.0, on the noise levels ComfyUI's normal scheduler gives; tested here at 2 MP and on edits: truer than the 8-step LoRA"
+    },
+    "DMD": {
+     "label": "8 steps DMD, edits and same character",
      "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 8,
       "cfg": 1.0,
       "sampler_name": "euler",
@@ -1801,268 +156,1487 @@
       "refine_denoise": 0.5,
       "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
       "turbo_strength": 0.7
-     }
-    }
-   ]
-  }
- },
- "minimax h3 singularityv3 x 10erosmaxraw ref2va pruned": {
-  "label": "Singularity: two passes, 20 + 8",
-  "assumed": true,
-  "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3; the second pass has the turbo profile's 3 of 8 steps scaled to 20; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-  "settings": {
-   "steps": 20,
-   "cfg": 1.0,
-   "sampler_name": "euler",
-   "scheduler": "simple",
-   "shift_video": 12.0,
-   "shift_audio": 3.0,
-   "refine_steps": 8,
-   "refine_cfg": 1.0,
-   "refine_sampler": "same as first pass",
-   "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035,
-   "second_pass": true,
-   "audio_from": "first pass",
-   "sol_attention": false,
-   "sparse_attention": false
-  },
-  "variants": [
-   {
-    "name": "best sound",
-    "label": "Singularity: best sound, one pass, 28 steps",
-    "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3",
-    "assumed": true,
-    "settings": {
-     "steps": 28,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "one pass",
-    "label": "Singularity: one pass, 20 steps",
-    "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3",
-    "assumed": true,
-    "settings": {
-     "steps": 20,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "fast",
-    "label": "Singularity: two passes, 20 + 8, Sol in the second only",
-    "source": "as the two-pass profile, with Sol attention in the second pass only, where it cannot touch the sound",
-    "assumed": true,
-    "settings": {
-     "steps": 20,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "second pass only",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 20+8 vsa",
-    "label": "Singularity mix: two passes, 20 + 8, VSA 10%",
-    "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-    "assumed": false,
-    "settings": {
-     "steps": 20,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 20+8 sol",
-    "label": "Singularity mix: two passes, 20 + 8, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 20,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": true,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
-    }
-   },
-   {
-    "name": "mix 28 vsa",
-    "label": "Singularity mix: one pass, 28 steps, VSA 10%",
-    "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-    "assumed": false,
-    "settings": {
-     "steps": 28,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": false,
-     "sparse_attention": true,
-     "keep_percent": 10.0,
-     "vsa_start": 0.2,
-     "vsa_end": 1.0
-    }
-   },
-   {
-    "name": "mix 28 sol",
-    "label": "Singularity mix: one pass, 28 steps, Sol",
-    "source": "a mix to compare, not the maker's advice",
-    "assumed": false,
-    "settings": {
-     "steps": 28,
-     "cfg": 1.0,
-     "sampler_name": "euler",
-     "scheduler": "simple",
-     "shift_video": 12.0,
-     "shift_audio": 3.0,
-     "refine_steps": 8,
-     "refine_cfg": 1.0,
-     "refine_sampler": "same as first pass",
-     "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035,
-     "second_pass": false,
-     "audio_from": "first pass",
-     "sol_attention": true,
-     "sol_when": "both passes",
-     "sol_tau": 1.3,
-     "sol_start_percent": 0.2,
-     "sol_end_percent": 1.0,
-     "sol_extra_tokens": 256,
-     "sparse_attention": false
+     },
+     "turbo_files": [
+      "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+     ],
+     "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7. Tested here at 2 MP on edits and same character: keeps the picture, colours calmer than the 4-step LoRA's"
+    },
+    "SFT 0.8": {
+     "label": "8 steps, SFT distill at 0.8",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "refine_steps": 10,
+      "refine_denoise": 0.5,
+      "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
+      "turbo_strength": 0.8
+     },
+     "turbo_files": [
+      "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
+      "moss_sft_4step_rank_64_lora_comfyui.safetensors"
+     ],
+     "source": "maker of the checkpoint: a turbo LoRA not at full strength on 1.2; tested here at 2 MP: 0.8 looks natural, 1.0 is hard and over-sharp. LoRA maker's page (lvladikov): 4, 6 or 8 steps, CFG 1, euler, ComfyUI's normal scheduler"
     }
    }
-  ],
-  "turbo": {
-   "label": "LightX2V + Silver, two passes, 8 + 3",
-   "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
-   "settings": {
-    "steps": 8,
-    "cfg": 1.0,
-    "sampler_name": "euler",
-    "scheduler": "simple",
-    "shift_video": 10.0,
-    "shift_audio": 3.0,
-    "refine_steps": 3,
-    "refine_cfg": 1.0,
-    "refine_sampler": "same as first pass",
-    "refine_scheduler": "same as first pass",
-    "start_sigma": 0.9035,
-    "second_pass": true,
-    "audio_from": "first pass",
-    "sol_attention": false,
-    "sparse_attention": false,
-    "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-    "turbo_strength": 1.0
-   },
-   "variants": [
-    {
-     "name": "best sound",
-     "label": "LightX2V + Silver, best sound, one pass, 12 steps",
-     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+  },
+  "anima": {
+   "profiles": {
+    "40 steps, CFG 3.5, er_sde / simple": {
+     "label": "40 steps, CFG 3.5, er_sde / simple",
      "settings": {
+      "refine_cfg": 3.5,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 40,
+      "cfg": 3.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3
+     }
+    },
+    "40 steps, CFG 4.5, er_sde / simple": {
+     "label": "40 steps, CFG 4.5, er_sde / simple",
+     "settings": {
+      "refine_cfg": 4.5,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 40,
+      "cfg": 4.5,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3
+     }
+    },
+    "10 steps, CFG 1, euler / simple": {
+     "label": "10 steps, CFG 1, euler / simple",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 10,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3
+     }
+    }
+   },
+   "turbo": {
+    "12 steps, MIX": {
+     "label": "12 steps, MIX",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     },
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then"
+    },
+    "8 steps": {
+     "label": "8 steps, MIX (fastest)",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     },
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "source": "LoRA maker's page: 8 steps is the least it is made for"
+    },
+    "official": {
+     "label": "12 steps, official v0.2",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 12,
       "cfg": 1.0,
       "sampler_name": "euler",
       "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 3,
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     },
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety"
+    },
+    "negative prompt": {
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "settings": {
+      "refine_cfg": 3.5,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     },
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file"
+    }
+   }
+  },
+  "minimax_image": {
+   "profiles": {
+    "6 steps, CFG 1, lcm / simple": {
+     "label": "6 steps, CFG 1, lcm / simple",
+     "settings": {
       "refine_cfg": 1.0,
       "refine_sampler": "same as first pass",
       "refine_scheduler": "same as first pass",
+      "steps": 6,
+      "cfg": 1.0,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "refine_denoise": 0.5
+     }
+    },
+    "12 steps, CFG 1, lcm / simple": {
+     "label": "12 steps, CFG 1, lcm / simple",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "refine_denoise": 0.5
+     }
+    }
+   },
+   "turbo": {}
+  },
+  "minimax_h3": {
+   "profiles": {
+    "lcm simple 8+3 dense": {
+     "label": "lcm / simple · 8 + 3, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
       "start_sigma": 0.9035,
-      "second_pass": false,
       "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 8+3 vsa": {
+     "label": "lcm / simple · 8 + 3, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "lcm simple 8+3 sol": {
+     "label": "lcm / simple · 8 + 3, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 10+4 dense": {
+     "label": "lcm / simple · 10 + 4, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 10+4 vsa": {
+     "label": "lcm / simple · 10 + 4, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "lcm simple 10+4 sol": {
+     "label": "lcm / simple · 10 + 4, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 12 dense": {
+     "label": "lcm / simple · 12 steps, one pass · no sparse attention",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 12 vsa": {
+     "label": "lcm / simple · 12 steps, one pass · VSA 10%",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "lcm simple 12 sol": {
+     "label": "lcm / simple · 12 steps, one pass · Sol",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "lcm simple 12+3 vsa": {
+     "label": "lcm / simple · 12 + 3, two passes · VSA 10%",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "lcm simple 8 vsa": {
+     "label": "lcm / simple · 8 steps, one pass · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler beta57 8+3 dense": {
+     "label": "euler / beta57 · 8 + 3, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 8+3 vsa": {
+     "label": "euler / beta57 · 8 + 3, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler beta57 8+3 sol": {
+     "label": "euler / beta57 · 8 + 3, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 10+4 dense": {
+     "label": "euler / beta57 · 10 + 4, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 10+4 vsa": {
+     "label": "euler / beta57 · 10 + 4, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler beta57 10+4 sol": {
+     "label": "euler / beta57 · 10 + 4, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 12 dense": {
+     "label": "euler / beta57 · 12 steps, one pass · no sparse attention",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 12 vsa": {
+     "label": "euler / beta57 · 12 steps, one pass · VSA 10%",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler beta57 12 sol": {
+     "label": "euler / beta57 · 12 steps, one pass · Sol",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 12+3 dense": {
+     "label": "euler / beta57 · 12 + 3, two passes · no sparse attention",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 8 dense": {
+     "label": "euler / beta57 · 8 steps, one pass · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 8+3 sol2": {
+     "label": "euler / beta57 · 8 + 3, two passes · Sol in the second pass only",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "second pass only",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 8+3 dense": {
+     "label": "euler / simple · 8 + 3, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 8+3 vsa": {
+     "label": "euler / simple · 8 + 3, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler simple 8+3 sol": {
+     "label": "euler / simple · 8 + 3, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 10+4 dense": {
+     "label": "euler / simple · 10 + 4, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 10+4 vsa": {
+     "label": "euler / simple · 10 + 4, two passes · VSA 10%",
+     "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler simple 10+4 sol": {
+     "label": "euler / simple · 10 + 4, two passes · Sol",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 12 dense": {
+     "label": "euler / simple · 12 steps, one pass · no sparse attention",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 12 vsa": {
+     "label": "euler / simple · 12 steps, one pass · VSA 10%",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler simple 12 sol": {
+     "label": "euler / simple · 12 steps, one pass · Sol",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 12+3 dense": {
+     "label": "euler / simple · 12 + 3, two passes · no sparse attention",
+     "source": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 8 dense": {
+     "label": "euler / simple · 8 steps, one pass · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 20+8 dense": {
+     "label": "euler / simple · 20 + 8, two passes · no sparse attention",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 20+8 vsa": {
+     "label": "euler / simple · 20 + 8, two passes · VSA 10%",
+     "source": "for models without turbo; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler simple 20+8 sol": {
+     "label": "euler / simple · 20 + 8, two passes · Sol",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 28 dense": {
+     "label": "euler / simple · 28 steps, one pass · no sparse attention",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 28,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 28 vsa": {
+     "label": "euler / simple · 28 steps, one pass · VSA 10%",
+     "source": "for models without turbo; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 28,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0
+     }
+    },
+    "euler simple 28 sol": {
+     "label": "euler / simple · 28 steps, one pass · Sol",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 28,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": false,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 20 dense": {
+     "label": "euler / simple · 20 steps, one pass · no sparse attention",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 20+8 sol2": {
+     "label": "euler / simple · 20 + 8, two passes · Sol in the second pass only",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "second pass only",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false
+     }
+    },
+    "res_multistep simple 20+8 dense": {
+     "label": "res_multistep / simple · 20 + 8, two passes · no sparse attention",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 20,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "res_multistep simple 25 dense": {
+     "label": "res_multistep / simple · 25 steps, one pass · no sparse attention",
+     "source": "for models without turbo",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 25,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "refine_steps": 8,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler simple 8+3 dense shift 10 / 4": {
+     "label": "euler / simple · 8 + 3, two passes · no sparse attention · shift 10 / 4",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 4.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    }
+   },
+   "turbo": {
+    "LightX2V 8+3 dense": {
+     "label": "LightX2V + Silver · euler / simple · 8 + 3, two passes · no sparse attention",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
       "sol_attention": false,
       "sparse_attention": false,
       "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
       "turbo_strength": 1.0
      }
     },
-    {
-     "name": "like the turbo file",
-     "label": "LightX2V + Silver, with the Turbo file's settings, 8 + 3",
+    "LightX2V 8+3 vsa": {
+     "label": "LightX2V + Silver · euler / simple · 8 + 3, two passes · VSA 10%",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 8+3 sol": {
+     "label": "LightX2V + Silver · euler / simple · 8 + 3, two passes · Sol",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 10+4 dense": {
+     "label": "LightX2V + Silver · euler / simple · 10 + 4, two passes · no sparse attention",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 10+4 vsa": {
+     "label": "LightX2V + Silver · euler / simple · 10 + 4, two passes · VSA 10%",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 10+4 sol": {
+     "label": "LightX2V + Silver · euler / simple · 10 + 4, two passes · Sol",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 10,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 4,
+      "second_pass": true,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 12 dense": {
+     "label": "LightX2V + Silver · euler / simple · 12 steps, one pass · no sparse attention",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 12 vsa": {
+     "label": "LightX2V + Silver · euler / simple · 12 steps, one pass · VSA 10%",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": false,
+      "sparse_attention": true,
+      "keep_percent": 10.0,
+      "vsa_start": 0.2,
+      "vsa_end": 1.0,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "LightX2V 12 sol": {
+     "label": "LightX2V + Silver · euler / simple · 12 steps, one pass · Sol",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 12,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": false,
+      "sol_attention": true,
+      "sol_when": "both passes",
+      "sol_tau": 1.3,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    "like the turbo file": {
+     "label": "LightX2V + Silver · euler / beta57 · 8 + 3, two passes · no sparse attention · shift 12 / 3",
      "source": "the settings of the Singularity Turbo file, to compare the two: euler / beta57, shift 12 / 3",
      "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 8,
       "cfg": 1.0,
       "sampler_name": "euler",
@@ -2070,9 +1644,6 @@
       "shift_video": 12.0,
       "shift_audio": 3.0,
       "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
       "start_sigma": 0.9035,
       "second_pass": true,
       "audio_from": "first pass",
@@ -2082,11 +1653,13 @@
       "turbo_strength": 1.0
      }
     },
-    {
-     "name": "four steps",
-     "label": "PDMD + DMAD, quick look, one pass, 4 steps",
+    "four steps": {
+     "label": "PDMD + DMAD · euler / simple · 4 steps, one pass · no sparse attention",
      "source": "the LoRA maker's page: 4 steps, euler / simple, shift 12 / 3; at 4 steps expect rough sound",
      "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
       "steps": 4,
       "cfg": 1.0,
       "sampler_name": "euler",
@@ -2094,9 +1667,6 @@
       "shift_video": 12.0,
       "shift_audio": 3.0,
       "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
       "start_sigma": 0.9035,
       "second_pass": false,
       "audio_from": "first pass",
@@ -2105,200 +1675,207 @@
       "turbo_lora": "MiniMax H3/assets/minimax_h3_PDMD_DMAD_4step_r256_add_fro1_turbo_lora.safetensors",
       "turbo_strength": 1.0
      }
-    },
-    {
-     "name": "mix 8+3 vsa",
-     "label": "LightX2V + Silver mix: two passes, 8 + 3, VSA 10%",
-     "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": true,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": false,
-      "sparse_attention": true,
-      "keep_percent": 10.0,
-      "vsa_start": 0.2,
-      "vsa_end": 1.0
-     }
-    },
-    {
-     "name": "mix 8+3 sol",
-     "label": "LightX2V + Silver mix: two passes, 8 + 3, Sol",
-     "source": "a mix to compare, not the maker's advice",
-     "settings": {
-      "steps": 8,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": true,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": true,
-      "sol_when": "both passes",
-      "sol_tau": 1.3,
-      "sol_start_percent": 0.2,
-      "sol_end_percent": 1.0,
-      "sol_extra_tokens": 256,
-      "sparse_attention": false
-     }
-    },
-    {
-     "name": "mix 10+4 dense",
-     "label": "LightX2V + Silver mix: two passes, 10 + 4, no sparse attention",
-     "source": "a mix to compare, not the maker's advice",
-     "settings": {
-      "steps": 10,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 4,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": true,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": false,
-      "sparse_attention": false
-     }
-    },
-    {
-     "name": "mix 10+4 vsa",
-     "label": "LightX2V + Silver mix: two passes, 10 + 4, VSA 10%",
-     "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-     "settings": {
-      "steps": 10,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 4,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": true,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": false,
-      "sparse_attention": true,
-      "keep_percent": 10.0,
-      "vsa_start": 0.2,
-      "vsa_end": 1.0
-     }
-    },
-    {
-     "name": "mix 10+4 sol",
-     "label": "LightX2V + Silver mix: two passes, 10 + 4, Sol",
-     "source": "a mix to compare, not the maker's advice",
-     "settings": {
-      "steps": 10,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 4,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": true,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": true,
-      "sol_when": "both passes",
-      "sol_tau": 1.3,
-      "sol_start_percent": 0.2,
-      "sol_end_percent": 1.0,
-      "sol_extra_tokens": 256,
-      "sparse_attention": false
-     }
-    },
-    {
-     "name": "mix 12 vsa",
-     "label": "LightX2V + Silver mix: one pass, 12 steps, VSA 10%",
-     "source": "a mix to compare, not the maker's advice; video sparse attention is made for checkpoints trained with it, on others the picture may break up",
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": false,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": false,
-      "sparse_attention": true,
-      "keep_percent": 10.0,
-      "vsa_start": 0.2,
-      "vsa_end": 1.0
-     }
-    },
-    {
-     "name": "mix 12 sol",
-     "label": "LightX2V + Silver mix: one pass, 12 steps, Sol",
-     "source": "a mix to compare, not the maker's advice",
-     "settings": {
-      "steps": 12,
-      "cfg": 1.0,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "shift_video": 10.0,
-      "shift_audio": 3.0,
-      "refine_steps": 3,
-      "refine_cfg": 1.0,
-      "refine_sampler": "same as first pass",
-      "refine_scheduler": "same as first pass",
-      "start_sigma": 0.9035,
-      "second_pass": false,
-      "audio_from": "first pass",
-      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
-      "turbo_strength": 1.0,
-      "sol_attention": true,
-      "sol_when": "both passes",
-      "sol_tau": 1.3,
-      "sol_start_percent": 0.2,
-      "sol_end_percent": 1.0,
-      "sol_extra_tokens": 256,
-      "sparse_attention": false
-     }
     }
-   ]
+   }
+  }
+ },
+ "models": {
+  "krea2 turbo anime": {
+   "family": "krea2",
+   "title": "Krea 2 Turbo anime",
+   "source": "Krea 2 Turbo INT8 ConvRot model cards: 8 steps, CFG 1, euler + simple, shift 1.15",
+   "default": "8 steps, CFG 1, euler / simple"
+  },
+  "muse by stable yogi krea2 v4.0 extended civ c86": {
+   "family": "krea2",
+   "title": "Muse by Stable Yogi V4.0 Extended",
+   "source": "Stable Yogi guide: 16 steps, CFG 2 (range 8-20 steps, CFG 1-2.5), ER SDE + beta",
+   "default": "16 steps, CFG 2, er_sde / beta"
+  },
+  "fineporn v6.1": {
+   "family": "krea2",
+   "title": "FinePorn V6.1",
+   "source": "baked on official Krea 2 Turbo, so Turbo settings; the author's own numbers were not found",
+   "assumed": true,
+   "default": "8 steps, CFG 1, euler / simple"
+  },
+  "dirty mossv2": {
+   "family": "moss_image",
+   "title": "Dirty-Moss V2",
+   "source": "author's Civitai page: 25 steps, CFG 2.5, shift 5, ER SDE + simple",
+   "default": "25 steps, CFG 2.5, er_sde / simple"
+  },
+  "jib mix moss v3 b 00001": {
+   "family": "moss_image",
+   "title": "Jib Mix Moss V3 B",
+   "source": "author's numbers not found; MOSS defaults at the 25 step draft count, CFG 3, shift 5",
+   "assumed": true,
+   "default": "25 steps, CFG 3, er_sde / simple"
+  },
+  "snofsmossv1 1a sft": {
+   "family": "moss_image",
+   "title": "SNOFS Moss 1.1a SFT",
+   "source": "maker's Civitai page: ER SDE + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the maker's showcase pictures",
+   "default": "50 steps, CFG 3.5, er_sde / simple",
+   "turbo": "SFT 1"
+  },
+  "hassakumoss3": {
+   "family": "moss_image",
+   "title": "Hassaku MOSS v0.3 (anime)",
+   "source": "maker's Civitai page: 40-50 steps, CFG 3-5, 832x1216, prompt starts with masterpiece, negative worst quality, jpeg artifacts, blurry; euler + sgm_uniform, 48 steps and CFG 5 are from the maker's showcase pictures",
+   "default": "48 steps, CFG 5, euler / sgm_uniform",
+   "turbo": "DMD"
+  },
+  "animaika v51": {
+   "family": "anima",
+   "title": "AnimaIka v51",
+   "source": "v4.7 page (v51 not found): ER SDE + simple, 24 steps, CFG 3.5; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+   "assumed": true,
+   "default": "40 steps, CFG 3.5, er_sde / simple",
+   "turbo": "12 steps, MIX"
+  },
+  "mistoon anima": {
+   "family": "anima",
+   "title": "mistoon Anima",
+   "source": "base Anima guidance: ER SDE + simple, 30 steps, CFG 4.5; no creator page found; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+   "assumed": true,
+   "default": "40 steps, CFG 4.5, er_sde / simple",
+   "turbo": "12 steps, MIX"
+  },
+  "prism dmad pdmd w6a8 g32": {
+   "family": "minimax_h3",
+   "title": "PRISM DMAD",
+   "source": "the pack's H3 template defaults, used in every H3 test so far",
+   "default": "euler beta57 8+3 dense"
+  },
+  "minimax h3 singularityv3 x 10erosmaxraw ref2va turbofusion8s pruned": {
+   "family": "minimax_h3",
+   "title": "Singularity V3 x Eros Turbo",
+   "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; beta57 from the maker's PRISM merges; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+   "assumed": true,
+   "default": "euler beta57 8+3 dense"
+  },
+  "sensenova realita v1 x triprism turbofusion realism pruned": {
+   "family": "minimax_h3",
+   "title": "SenseNova Realita x TriPRISM",
+   "source": "the maker's page: 8 steps, no Turbo LoRA, euler + beta57, shift 12/3 (0 = the model's own, which is 12/3); second pass: the first pass's euler + beta57; it starts at sigma 0.9035, which is denoise 0.4 at video shift 12",
+   "default": "euler beta57 8+3 dense"
+  },
+  "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
+   "family": "minimax_h3",
+   "title": "Eros Max Turbo",
+   "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+   "assumed": true,
+   "default": "lcm simple 8+3 vsa"
+  },
+  "10eros max 8stepturbo v1.0 hybrid hq": {
+   "family": "minimax_h3",
+   "title": "Eros Max Turbo",
+   "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+   "assumed": true,
+   "default": "lcm simple 8+3 vsa"
+  },
+  "dasiwa minimax h3 ref2va v5xs pruned graviton turbo runtime mixed": {
+   "family": "minimax_h3",
+   "title": "DaSiWa",
+   "source": "the maker's page: Turbo uses euler/simple or LCM/simple, shift video 6-12, shift audio 3-5, 8 steps for quality (4 is a degraded-audio preview); second-pass values are an assumption",
+   "assumed": true,
+   "default": "euler simple 8+3 dense shift 10 / 4"
+  },
+  "fineporn v7": {
+   "family": "krea2",
+   "title": "FinePorn V7",
+   "source": "baked on Krea 2 Turbo like V6.1, tested at 10 steps CFG 1 euler + simple; retuned for the two stage refine mode to the tested lcm 8 + 8 recipe",
+   "assumed": true,
+   "default": "8 steps, CFG 1, lcm / simple"
+  },
+  "animaika v52": {
+   "family": "anima",
+   "title": "AnimaIka v52",
+   "source": "same as v51 (v4.7 page): ER SDE + simple, 24 steps, CFG 3.5, tested; 40 steps tested single-stage on explicit doggy and missionary: fixed stretched limbs and fused legs that 24-30 steps drew",
+   "assumed": true,
+   "default": "40 steps, CFG 3.5, er_sde / simple",
+   "turbo": "12 steps, MIX"
+  },
+  "minimaxh3 image w4a8 gptq": {
+   "family": "minimax_image",
+   "title": "MiniMax H3 Image W4A8 (INT4)",
+   "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+   "default": "6 steps, CFG 1, lcm / simple"
+  },
+  "minimax h3 image pruned w4a8": {
+   "family": "minimax_image",
+   "title": "MiniMax H3 Image W4A8 (INT4)",
+   "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+   "default": "6 steps, CFG 1, lcm / simple"
+  },
+  "minimax h3 image pruned": {
+   "family": "minimax_image",
+   "title": "MiniMax H3 Image (INT8 / BF16)",
+   "source": "MiniMax-H3-Image model page: step and CFG distilled, 6 steps, CFG 1, PDD sigma grid; the official template uses euler + simple, lcm + simple gave less gritty skin in testing",
+   "default": "6 steps, CFG 1, lcm / simple"
+  },
+  "snofs krea v1 6 turbo": {
+   "family": "krea2",
+   "title": "SNOFS Krea 2 Turbo v1.6",
+   "source": "maker's model page: CFG 1, 8 steps, euler + simple",
+   "default": "8 steps, CFG 1, euler / simple"
+  },
+  "krea2 photographic turbo scaled": {
+   "family": "krea2",
+   "title": "Krea 2 Realism Fusion (photographic turbo)",
+   "source": "a Krea 2 Turbo merge whose page gives no numbers, so Turbo settings",
+   "assumed": true,
+   "default": "8 steps, CFG 1, euler / simple"
+  },
+  "10eros max raw v1.0 ref2va": {
+   "family": "minimax_h3",
+   "title": "Eros Max raw",
+   "source": "no numbers for the raw file on the maker's page, so ComfyUI's official MiniMax H3 workflow without Turbo: res_multistep + simple, 20 steps, CFG 1 (H3 is CFG-distilled), shift 12/3; the second pass has the Turbo profile's 3 of 8 steps scaled to 20",
+   "assumed": true,
+   "default": "res_multistep simple 20+8 dense",
+   "turbo": "LightX2V 8+3 dense"
+  },
+  "perfection h3i 1.0": {
+   "family": "minimax_image",
+   "title": "Perfection H3I 1.0",
+   "source": "maker's Civitai page: 12 steps, CFG 1, LCM + simple",
+   "default": "12 steps, CFG 1, lcm / simple"
+  },
+  "anima base v1.0": {
+   "family": "anima",
+   "title": "Anima Base",
+   "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
+   "default": "40 steps, CFG 4.5, er_sde / simple",
+   "turbo": "12 steps, MIX"
+  },
+  "anima aesthetic v1.1": {
+   "family": "anima",
+   "title": "Anima Aesthetic",
+   "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
+   "default": "40 steps, CFG 4.5, er_sde / simple",
+   "turbo": "12 steps, MIX"
+  },
+  "anima turbo v1.2b": {
+   "family": "anima",
+   "title": "Anima Turbo (distilled checkpoint)",
+   "source": "Anima model card: CFG 1, 8 to 12 steps, euler; no turbo LoRA on top",
+   "default": "10 steps, CFG 1, euler / simple"
+  },
+  "snofsmossv1 2 sft": {
+   "family": "moss_image",
+   "title": "SNOFS Moss 1.2 SFT",
+   "source": "maker's Civitai page for 1.2: er_sde + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the showcase pictures of 1.1a",
+   "default": "50 steps, CFG 3.5, er_sde / simple",
+   "turbo": "SFT 0.8"
+  },
+  "minimax h3 singularityv3 x 10erosmaxraw ref2va pruned": {
+   "family": "minimax_h3",
+   "title": "Singularity V3 x Eros raw",
+   "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3; the second pass has the turbo profile's 3 of 8 steps scaled to 20; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+   "assumed": true,
+   "default": "euler simple 20+8 dense",
+   "turbo": "LightX2V 8+3 dense"
   }
  }
 }

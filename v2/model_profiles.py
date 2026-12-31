@@ -1,12 +1,12 @@
-"""Sampler settings per checkpoint: shipped profiles from the creators' recommendations, plus your own named profiles.
+"""Sampler settings as named profiles: one list per model family, and for each checkpoint which of them it starts with.
 
-presets/model_profiles.json is shipped. presets/model_profiles_user.json (gitignored) holds what you save from the
-model node. A checkpoint can keep several named profiles; the selected one, yours or the shipped, is its default. Only sampler
-fields are stored, so applying a profile never touches prompts, LoRAs or anything else in the workflow.
+presets/model_profiles.json is shipped: "families" holds the profiles, normal and turbo, "models" the checkpoints we know with the
+profile their makers advise. models/SamuraiForge/model_profiles_user.json has the same two parts for what you save and pin. A profile holds
+every sampler setting and names no checkpoint, so any model of the family can run on it; a turbo profile holds its turbo LoRA too.
+Applying one never touches prompts, LoRAs or anything else in the workflow.
 
-A checkpoint's turbo profiles sit beside the normal ones under "turbo", with their own default and the turbo LoRA in each, so
-saving one side leaves the other alone. A new version of a checkpoint (V1_1a to V1_2) starts with what the version before it had. "turbo_default" turns turbo on when the checkpoint is picked. A shipped turbo profile
-names its LoRA file; "turbo_files" are the other names the same file goes by.
+A new version of a checkpoint (V1_1a to V1_2) starts with the pins of the version before it. "turbo_default" turns turbo on when the
+checkpoint is picked. A shipped turbo profile names its LoRA file; "turbo_files" are the other names the same file goes by.
 """
 import copy
 import json
@@ -18,7 +18,7 @@ from server import PromptServer
 
 import folder_paths
 
-from .. import data_store
+from .. import data_store, families
 from .. import unified_loader as loader
 
 DIR = Path(__file__).resolve().parent.parent / "presets"
@@ -31,8 +31,7 @@ H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
 VIDEO_FIELDS = ("second_pass", "audio_from", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens",
                 "sparse_attention", "keep_percent", "vsa_start", "vsa_end", "attention_backend")
 TURBO_FIELDS = ("turbo_lora", "turbo_strength")
-# stands in "selected" when the shipped profile is the default although there are saved ones
-SHIPPED_PICK = "(shipped)"
+SIDES = {False: "profiles", True: "turbo"}
 QUANT = re.compile(r"\b(int8|convrot8?|row|wise|nvfp4|fp8|fp16|bf16|fp32)\b")
 
 
@@ -48,7 +47,41 @@ def _read(path):
 
 
 def _read_user():
-    return data_store.read_json(USER, LEGACY_USER)
+    stored = data_store.read_json(USER, LEGACY_USER)
+    return stored if "families" in stored else _by_family(stored)
+
+
+def _by_family(stored):
+    """The store from when every checkpoint had profiles of its own. Two that share a name and differ keep both, the later one with its checkpoint's name."""
+    result = {"families": {}, "models": {}}
+    for name, entry in stored.items():
+        pins = result["models"][name] = {"turbo_default": True} if entry.get("turbo_default") else {}
+        for turbo, side in ((False, entry), (True, entry.get("turbo") or {})):
+            saved = dict(side.get("profiles") or {})
+            if "settings" in side:
+                saved.setdefault("default", side["settings"])
+            shared = result["families"].setdefault(_family_of_key(name, saved), {}).setdefault(SIDES[turbo], {})
+            names = {}
+            for title, settings in saved.items():
+                names[title] = title if shared.get(title, settings) == settings else f"{title} ({name})"
+                shared[names[title]] = settings
+            chosen = side.get("selected") or ""
+            if chosen in names or names and not chosen.startswith("(shipped)"):
+                pins[SIDES[turbo]] = {"name": names.get(chosen) or next(iter(names.values())), "user": True}
+    return result
+
+
+def _family_of_key(name, saved):
+    known = _read(SHIPPED)["models"]
+    if name in known:
+        return known[name]["family"]
+    for path in loader._tagged(loader.MODEL_SOURCES) or []:
+        if key(path) == name:
+            return family(path)
+    if any("start_sigma" in settings for settings in saved.values()):
+        return "minimax_h3"
+    found = families.family_from_text(name)
+    return found.key if found else name
 
 
 def _unversioned(name):
@@ -67,14 +100,27 @@ def _family_of_versions(name, names):
     return sorted((other for other in names if base and other != name and _unversioned(other)[0] == base), key=lambda other: _unversioned(other)[1], reverse=True)
 
 
-def _own(stored, model):
-    """What you saved for a checkpoint. A version without anything of its own has what you saved for the one before it."""
-    name = key(model)
-    if name in stored:
-        return stored[name]
+def family(model):
+    """The family whose profiles a checkpoint can use; one we cannot place is a family of its own."""
+    name, known = key(model), _known(model)
+    if known:
+        return known["family"]
+    tagged = re.fullmatch(r"\[([^\]]+)\]\s+(.+)", str(model))
+    folder = dict(loader.MODEL_SOURCES).get(tagged.group(1)) if tagged else None
+    if folder and folder_paths.get_full_path(folder, tagged.group(2)):
+        return loader._model_family_key(tagged.group(2), folder) or name
+    found = next((found for part in reversed(str(model).replace("\\", "/").split("/")) if (found := families.family_from_text(part))), None)
+    return found.key if found else name
+
+
+def _pins(stored, model):
+    """What is pinned to a checkpoint. A version without pins of its own has those of the one before it."""
+    models, name = stored["models"], key(model)
+    if name in models:
+        return models[name]
     mine = _unversioned(name)[1]
-    before = [other for other in _family_of_versions(name, stored) if _unversioned(other)[1] < mine]
-    return copy.deepcopy(stored[before[0]]) if before else {}
+    before = [other for other in _family_of_versions(name, models) if _unversioned(other)[1] < mine]
+    return copy.deepcopy(models[before[0]]) if before else {}
 
 
 def newer(model):
@@ -90,152 +136,111 @@ def newer(model):
     return {"value": files[others[0]][0], "missing": missing} if others else None
 
 
-def _store(stored, model):
-    """Writes the store; an entry with nothing left goes, unless what an older version has would come back in its place."""
-    name = key(model)
-    if stored.get(name) == {} and not _own({other: entry for other, entry in stored.items() if other != name}, model):
-        stored.pop(name)
-    data_store.write_json(USER, stored)
-
-
-def _side(model, turbo):
-    """What is stored for the checkpoint's normal or turbo profiles."""
-    entry = _own(_read_user(), model)
-    return entry.get("turbo") or {} if turbo else entry
-
-
-def _user(model, turbo=False):
-    entry = _side(model, turbo)
-    profiles = dict(entry.get("profiles") or {})
-    # old shape: one saved profile directly on the model key
-    if "settings" in entry:
-        profiles.setdefault("default", entry["settings"])
-    return profiles
-
-
-def _shipped(model):
-    """The shipped entry of a checkpoint. A version we have not seen yet runs on the profile of the newest one we know."""
-    known, name = _read(SHIPPED), key(model)
+def _known(model):
+    """What we ship about a checkpoint: its makers' profile and where that comes from. A version we have not seen yet has that of the newest one we know."""
+    known, name = _read(SHIPPED)["models"], key(model)
     if name in known:
         return known[name]
     versions = _family_of_versions(name, known)
     if not versions:
-        return None
+        return {}
     entry = known[versions[0]]
-    note = f"carried over from {entry['label']}, this version has none of its own yet; "
-    return {**entry, "assumed": True, "source": note + entry["source"], "variants": [{**variant, "source": note + variant.get("source", entry["source"])} for variant in entry.get("variants", [])]}
+    return {**entry, "assumed": True, "source": f"carried over from {entry['title']}, this version has none of its own yet; {entry['source']}"}
 
 
-def shipped_profiles(model):
-    """The shipped profiles of a checkpoint, its default first; "variants" are other ways to run it, such as without a second pass."""
-    entry = _shipped(model)
-    if not entry:
-        return []
-    main = {name: value for name, value in entry.items() if name not in ("variants", "turbo")}
-    return [{**main, "name": "profile", "user": False}, *({**main, **variant, "user": False} for variant in entry.get("variants", []))]
+def _saved(stored, model, turbo=False):
+    """Your own profiles of the checkpoint's family. Those of a file whose family was unknown when they were carried over stand under its name."""
+    shared = {}
+    for name in (key(model), family(model)):
+        shared.update(stored["families"].get(name, {}).get(SIDES[turbo], {}))
+    return shared
 
 
-def shipped_turbo(model):
-    """The shipped turbo profiles of a checkpoint, its default first, each with its LoRA under the name it has on this machine."""
-    entry = (_shipped(model) or {}).get("turbo")
-    if not entry:
-        return []
+def shipped_profiles(model, turbo=False):
+    """The profiles that came with the pack for the checkpoint's family."""
     found = []
-    for each in ({**entry, "name": "profile"}, *entry.get("variants", [])):
+    for name, each in _read(SHIPPED)["families"].get(family(model), {}).get(SIDES[turbo], {}).items():
         settings = dict(each["settings"])
-        names = {name.lower() for name in (settings["turbo_lora"].rsplit("/", 1)[-1], *each.get("turbo_files", []))}
-        settings["turbo_lora"] = next((path for path in folder_paths.get_filename_list("loras") if path.replace("\\", "/").rsplit("/", 1)[-1].lower() in names), settings["turbo_lora"])
-        found.append({"label": each["label"], "source": each["source"], "settings": settings, "name": each["name"], "user": False})
+        if turbo:
+            # the LoRA under the name it has on this machine
+            names = {file.lower() for file in (settings["turbo_lora"].rsplit("/", 1)[-1], *each.get("turbo_files", []))}
+            settings["turbo_lora"] = next((path for path in folder_paths.get_filename_list("loras") if path.replace("\\", "/").rsplit("/", 1)[-1].lower() in names), settings["turbo_lora"])
+        found.append({"name": name, "label": each["label"], "source": each.get("source", ""), "settings": settings, "user": False})
     return found
 
 
 def profile(model, turbo=False):
-    mine = _user(model, turbo)
-    chosen = _side(model, turbo).get("selected")
-    shipped = shipped_turbo(model) if turbo else shipped_profiles(model)
-    if chosen in mine:
-        return {**mine[chosen], "user": True, "name": chosen}
-    picked = next((entry for entry in shipped if chosen == _pick(entry["name"])), None)
-    if mine and not picked:
-        first = next(iter(mine))
-        return {**mine[first], "user": True, "name": first}
-    return picked or next(iter(shipped), None)
+    """What the checkpoint starts with: the profile pinned to it, else the one its makers advise, else none."""
+    stored, known = _read_user(), _known(model)
+    pin, mine, shipped = _pins(stored, model).get(SIDES[turbo]) or {}, _saved(stored, model, turbo), {each["name"]: each for each in shipped_profiles(model, turbo)}
+    if pin.get("user") and pin["name"] in mine:
+        return {"name": pin["name"], "user": True, "settings": mine[pin["name"]]}
+    if not pin.get("user") and pin.get("name") in shipped:
+        return shipped[pin["name"]]
+    if turbo:
+        return shipped.get(known.get("turbo")) or next(iter(shipped.values()), None)
+    advised = shipped.get(known.get("default"))
+    return advised and {**advised, "source": known["source"], "assumed": bool(known.get("assumed"))}
 
 
-def _pick(name):
-    """How "selected" names a shipped profile."""
-    return SHIPPED_PICK if name == "profile" else f"{SHIPPED_PICK} {name}"
+def _side(stored, model, turbo):
+    return {"profile": profile(model, turbo), "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in _saved(stored, model, turbo).items()],
+            "shipped": shipped_profiles(model, turbo)}
 
 
 def catalogue(model):
-    mine = _user(model)
-    chosen = _side(model, False).get("selected")
-    return {
-        "key": key(model),
-        "selected": chosen if chosen in mine else next(iter(mine), ""),
-        "profiles": [{"name": name, "settings": settings, "user": True} for name, settings in mine.items()],
-        "shipped": shipped_profiles(model),
-        "turbo": {"profile": profile(model, True), "profiles": [{"name": name, "settings": settings} for name, settings in _user(model, True).items()], "shipped": shipped_turbo(model)},
-        "turbo_default": bool(_side(model, False).get("turbo_default")),
-        "newer": newer(model),
-    }
+    stored, name = _read_user(), family(model)
+    return {"key": key(model), "family": families.BY_KEY[name].label if name in families.BY_KEY else name, **_side(stored, model, False), "turbo": _side(stored, model, True),
+            "turbo_default": bool(_pins(stored, model).get("turbo_default")), "newer": newer(model)}
 
 
-def _write(model, name, settings, turbo=False, select=True):
-    stored = _read_user()
-    entry = stored[key(model)] = _own(stored, model)
-    if turbo:
-        entry = entry.setdefault("turbo", {})
-    profiles = entry.setdefault("profiles", {})
-    # fold the old single-profile shape into the named ones
-    if "settings" in entry:
-        profiles.setdefault("default", entry.pop("settings"))
-        entry.pop("label", None)
-    profiles[name] = settings
-    if select:
-        entry["selected"] = name
+def _store(stored):
+    kept = USER.with_name("model_profiles_user.per_model.json")
+    before = data_store.read_json(USER, LEGACY_USER)
+    # the old store stays beside the new one, once
+    if before and "families" not in before and not kept.exists():
+        data_store.write_json(kept, before)
     data_store.write_json(USER, stored)
 
 
-def set_default(model, name="", user=True, turbo=False):
-    """Makes a saved profile, or the shipped one, what the model gets when it is picked, in place of the one before."""
+def _pin(stored, model, turbo, name, user):
+    stored["models"][key(model)] = {**_pins(stored, model), SIDES[turbo]: {"name": name, "user": user}}
+
+
+def save(model, name, settings, turbo=False, pin=False):
+    """Keeps a profile for the whole family. It becomes the checkpoint's default when asked to, or when it has none."""
     stored = _read_user()
-    if user and name not in _user(model, turbo):
-        raise ValueError(f'There is no saved profile "{name}" for this model.')
-    entry = stored[key(model)] = _own(stored, model)
-    if turbo:
-        entry = entry.setdefault("turbo", {})
-    entry["selected"] = name if user else _pick(name or "profile")
-    data_store.write_json(USER, stored)
+    # where it stands already, for a file whose family was unknown before
+    own = stored["families"].get(key(model), {}).get(SIDES[turbo], {})
+    side = own if name in own else stored["families"].setdefault(family(model), {}).setdefault(SIDES[turbo], {})
+    if pin or profile(model, turbo) is None:
+        _pin(stored, model, turbo, name, True)
+    side[name] = settings
+    _store(stored)
+
+
+def set_default(model, name, user=True, turbo=False):
+    """Pins a profile to a checkpoint: what it starts with when it is picked."""
+    stored = _read_user()
+    if name not in (_saved(stored, model, turbo) if user else [each["name"] for each in shipped_profiles(model, turbo)]):
+        raise ValueError(f'There is no profile "{name}" for this family of models.')
+    _pin(stored, model, turbo, name, user)
+    _store(stored)
 
 
 def set_turbo_default(model, on):
     """Whether picking this model turns turbo on."""
     stored = _read_user()
-    entry = stored[key(model)] = _own(stored, model)
-    entry.pop("turbo_default", None)
-    if on:
-        entry["turbo_default"] = True
-    _store(stored, model)
+    stored["models"][key(model)] = {**_pins(stored, model), "turbo_default": bool(on)}
+    _store(stored)
 
 
 def remove(model, name, turbo=False):
-    """Deletes one saved profile, or all of one side without a name; the other side and the model's turbo tick stay."""
+    """Deletes one saved profile for the whole family. A checkpoint it was pinned to goes back to its makers' one."""
     stored = _read_user()
-    entry = stored[key(model)] = _own(stored, model)
-    side = entry.get("turbo") or {} if turbo else entry
-    if name:
-        (side.get("profiles") or {}).pop(name, None)
-    else:
-        side.pop("profiles", None)
-    if side.get("selected") == name:
-        side["selected"] = next(iter(side.get("profiles") or {}), "")
-    if not side.get("profiles"):
-        for field in ("profiles", "selected", "settings", "label"):
-            side.pop(field, None)
-    if not entry.get("turbo"):
-        entry.pop("turbo", None)
-    _store(stored, model)
+    for holder in (key(model), family(model)):
+        stored["families"].get(holder, {}).get(SIDES[turbo], {}).pop(name, None)
+    _store(stored)
 
 
 @PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/default")
@@ -246,7 +251,7 @@ async def default_profile(request):
         set_default(model, str(body.get("name") or ""), bool(body.get("user", True)), bool(body.get("turbo")))
     except ValueError as error:
         return web.json_response({"error": str(error)}, status=400)
-    return web.json_response({**catalogue(model), "profile": profile(model)})
+    return web.json_response(catalogue(model))
 
 
 @PromptServer.instance.routes.post("/samuraiforge/v2/model-profile/turbo-default")
@@ -256,13 +261,13 @@ async def default_turbo(request):
     if not key(model):
         return web.json_response({"error": "Name a model."}, status=400)
     set_turbo_default(model, bool(body.get("on")))
-    return web.json_response({**catalogue(model), "profile": profile(model)})
+    return web.json_response(catalogue(model))
 
 
 @PromptServer.instance.routes.get("/samuraiforge/v2/model-profile")
 async def get_profile(request):
     model = request.query.get("model", "")
-    return web.json_response({**catalogue(model), "profile": profile(model)})
+    return web.json_response(catalogue(model))
 
 
 @PromptServer.instance.routes.post("/samuraiforge/v2/model-profile")
@@ -273,8 +278,8 @@ async def save_profile(request):
     name = str(body.get("name") or "profile").strip() or "profile"
     if not key(body.get("model", "")) or not settings:
         return web.json_response({"error": "A model and at least one sampler setting are required."}, status=400)
-    _write(body["model"], name, settings, turbo, bool(body.get("select", True)))
-    return web.json_response({**catalogue(body["model"]), "profile": profile(body["model"])})
+    save(body["model"], name, settings, turbo, bool(body.get("pin")))
+    return web.json_response(catalogue(body["model"]))
 
 
 @PromptServer.instance.routes.delete("/samuraiforge/v2/model-profile")
@@ -282,4 +287,4 @@ async def delete_profile(request):
     model = request.query.get("model", "")
     name = request.query.get("name", "")
     remove(model, name, request.query.get("turbo") == "1")
-    return web.json_response({**catalogue(model), "profile": profile(model)})
+    return web.json_response(catalogue(model))

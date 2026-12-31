@@ -120,7 +120,7 @@
 
 Other Krea 2 models, encoders and VAEs: [Comfy-Org/Krea-2](https://huggingface.co/Comfy-Org/Krea-2).
 
-**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 Leave **turbo** off: these Krea 2 checkpoints are fast ones already (8 steps).
 
@@ -134,7 +134,7 @@ Leave **turbo** off: these Krea 2 checkpoints are fast ones already (8 steps).
 
 The base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).
 
-**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 12 steps in place of 40
 The **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 6 seconds in place of 40 for 2 MP. Off brings the normal ones back. The **profile** menu then lists the turbo profiles:
@@ -163,7 +163,7 @@ All at strength 1. At CFG 1 a negative prompt does nothing. Put the files into `
 
 Base models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).
 
-**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 ## Turbo: 8 steps in place of 30 to 50
 The **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 10 seconds for 2 MP. Off brings the normal ones back.
@@ -184,7 +184,7 @@ The strength is the **turbo_strength** field under **turbo_lora**; the profile s
 
 Base model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).
 
-**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
+**profile** at the bottom of **Load Image Model** lists the sampling settings for this family of models; each checkpoint starts with its own default. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one, **Make this model's default** pins the one shown. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.
 
 Leave **turbo** off: this model runs in 6 steps already.
 

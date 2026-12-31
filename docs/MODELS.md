@@ -29,6 +29,8 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 
 ## Checkpoint profiles
 
+What each checkpoint starts with. Every profile of a family can be picked for every model of it.
+
 | Checkpoint | Steps | CFG | Sampler / scheduler | Refine | Source |
 | --- | --- | --- | --- | --- | --- |
 | Krea 2 Turbo, Krea 2 Turbo anime, SNOFS Krea 2 Turbo v1.6 | 8 | 1 | euler / simple | 4 at 0.25 | model cards and maker's page; refine tested on Turbo |
@@ -42,10 +44,10 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 | AnimaIka v51 / v52 | 40 | 3.5 | er_sde / simple | 5 at 0.3 | 40 steps tested: fixes stretched limbs |
 | mistoon Anima | 40 | 4.5 | er_sde / simple | 5 at 0.3 | assumed |
 | MiniMax H3 Image (INT4, INT8, BF16) | 6 | 1 | lcm / simple | 3 at 0.5 | model page; lcm tested over euler |
-| Eros Max 8-step Turbo v1.0 (video) | 8, best sound 12 | 1 | lcm / simple, shift 12 / 3, 10% video sparse attention | 3, lcm / simple | maker's notes; second pass assumed |
-| Singularity V3 x Eros, TurboFusion (video) | 8, best sound 12 | 1 | euler / beta57, shift 12 / 3 | 3, euler / beta57 | maker's card; scheduler and second pass assumed |
-| Singularity V3 x Eros, no turbo (video) | 20, best sound 28 | 1 | euler / simple, shift 12 / 3 | 8, euler / simple | makers of its merges and quants; second pass assumed |
-| the same with the LightX2V + Silver turbo LoRA | 8, best sound 12 | 1 | euler / simple, shift 10 / 3, strength 1 | 3, euler / simple | LoRA maker's page; second pass assumed |
+| Eros Max 8-step Turbo v1.0 (video) | 8 | 1 | lcm / simple, shift 12 / 3, 10% video sparse attention | 3, lcm / simple | maker's notes; second pass assumed |
+| Singularity V3 x Eros, TurboFusion (video) | 8 | 1 | euler / beta57, shift 12 / 3 | 3, euler / beta57 | maker's card; scheduler and second pass assumed |
+| Singularity V3 x Eros, no turbo (video) | 20 | 1 | euler / simple, shift 12 / 3 | 8, euler / simple | makers of its merges and quants; second pass assumed |
+| the same with the LightX2V + Silver turbo LoRA | 8 | 1 | euler / simple, shift 10 / 3, strength 1 | 3, euler / simple | LoRA maker's page; second pass assumed |
 | Eros Max raw (video) | 20 | 1 | res_multistep / simple, shift 12 / 3 | 8, res_multistep / simple | assumed (official H3 workflow) |
 | DaSiWa MiniMax H3 Turbo (video) | 8 | 1 | euler / simple, shift 10 / 4 | 3, euler | maker's page |
 | SenseNova Realita x TriPRISM (video) | 8 | 1 | euler / beta57 | 3, euler / beta57 from sigma 0.9035 | maker's page |

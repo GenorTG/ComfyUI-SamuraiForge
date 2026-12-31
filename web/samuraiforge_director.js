@@ -1006,19 +1006,34 @@ function director(node) {
   }
   // the model's profiles, as on the Load Video Model node: one pick sets sampling, passes, sound and speed-ups
   const modelNode = () => upstreamNodes(node).find((entry) => entry.comfyClass === "SAMURAI_V2_H3_MODEL");
-  const profilePick = element("select", FIELD + ";width:auto;max-width:460px", { title: "How the model runs: steps, sampler, one or two passes, where the sound comes from and the speed-ups. Save your own on the Load Video Model node." });
+  const profilePick = element("select", FIELD + ";width:auto;max-width:560px", { title: "How the model runs: steps, sampler, one or two passes, where the sound comes from and the speed-ups. Save your own on the Load Video Model node." });
   profilePick.addEventListener("change", () => { const pick = modelNode()?.samuraiforgeModelPresets?.pick; if (pick) { pick.value = profilePick.value; pick.callback(profilePick.value); refresh(); } });
   const profileState = element("span", "opacity:.75"), profileBack = button("Put back", "Sets everything back to what this profile says", () => profilePick.dispatchEvent(new Event("change")));
   const profileBar = element("div", BAR);
-  profileBar.append(element("b", "", { textContent: "Profile" }), profilePick, profileState, profileBack);
+  const profilePin = button("", "This model starts with this profile whenever it is picked. Other models keep theirs.", () => modelNode()?.samuraiforgeModelPresets.makeDefault.click());
+  profileBar.append(element("b", "", { textContent: "Profile" }), profilePick, profilePin, profileState, profileBack);
+  // one group per sampler, the model's default and your own before them
+  const profileGroups = (names) => {
+    const groups = new Map();
+    for (const name of names) {
+      const parts = name.split(" · "), title = name.startsWith("yours: ") ? "Yours" : name === names[0] && name.endsWith("this model's default") ? "This model" : parts.slice(0, parts.length > 3 && !parts[0].includes(" / ") ? 2 : 1).join(" · ");
+      if (!groups.has(title)) groups.set(title, element("optgroup", "", { label: title }));
+      groups.get(title).append(new Option(name, name));
+    }
+    return [...groups.values()];
+  };
   function paintProfile() {
     const holder = modelNode(), names = holder?.samuraiforgeModelPresets?.pick.options.values || [];
     profileBar.style.display = names.length ? "flex" : "none";
     if (!names.length) return;
-    if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...names.map((name) => new Option(name, name)));
-    profilePick.value = holder.samuraiforgeModelPresets.pick.value;
+    if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...profileGroups(names));
+    const { pick, makeDefault } = holder.samuraiforgeModelPresets;
+    profilePick.value = pick.value;
+    profilePin.textContent = makeDefault.textContent;
+    profilePin.disabled = makeDefault.disabled;
+    profilePin.style.display = pick.value ? "" : "none";
     const changed = changedFrom(holder);
-    profileState.textContent = changed.length ? `changed by hand: ${changed.map((name) => name.replaceAll("_", " ")).join(", ")}` : "as saved";
+    profileState.textContent = changed.length ? `changed by hand: ${changed.map((name) => name.replaceAll("_", " ")).join(", ")}` : pick.value ? "as saved" : "none fits: pick one";
     profileBack.style.display = changed.length ? "" : "none";
   }
   window.addEventListener(PROFILES_SHOWN, paintProfile);
