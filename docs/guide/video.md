@@ -87,7 +87,8 @@ sidebar's Inputs tab: upload or drop a whole batch, add tags and a description. 
 
 **Profile**, at the top of the Director, sets all of this in one pick: steps, sampler, one or two passes, where the sound comes from and
 the speed-ups. *Best sound* is for talking and other voices, *one pass* for a quick look. It says what you changed by hand since, and
-**Put back** undoes that. Save your own on the **Load Video Model** node; its **turbo** switch puts a turbo LoRA on a model without one.
+**Put back** undoes that. The ones named *mix* are for comparing: each step
+layout without sparse attention, with 10% video sparse attention (VSA) and with Sol; use *keep it* on the video seed while you compare. Save your own on the **Load Video Model** node; its **turbo** switch puts a turbo LoRA on a model without one.
 
 **Seeds**, beside it, shows the seed of the writer, the first pass and the second pass.
 
