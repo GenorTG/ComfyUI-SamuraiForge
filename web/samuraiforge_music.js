@@ -68,15 +68,32 @@ function setField(node, name, value) {
 }
 
 export const openFields = (values) => Object.keys(EMPTY).filter((name) => name !== "abc" && name in values && String(values[name]).trim() === String(EMPTY[name]));
+const fieldValues = (node) => Object.fromEntries(Object.keys(EMPTY).filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
+
+// a Director that writes part of its song draws a new writer seed before the run, unless it is told to keep its song
+function newSongs() {
+  for (const node of app.graph?._nodes || []) {
+    if (!DIRECTOR.test(node.type) || node.properties.samuraiforge_new_song === false || !widget(node, "writer")?.value || !openFields(fieldValues(node)).length) continue;
+    const seed = widget(node, "writer_seed");
+    seed.value = 1 + Math.floor(Math.random() * (seed.options.max - 1));
+    seed.callback?.(seed.value);
+  }
+}
 
 function directorPanel(node) {
   const root = box(), state = element("div", {}, HINT), sheet = element("div", { tabIndex: 0 }, "overflow:auto;flex:1;white-space:pre-wrap;user-select:text;line-height:1.45");
   const keep = element("button", { textContent: "Put it all into the fields", title: "Copies the written song into the fields above, so you can change it by hand and make it again" }, PRIMARY);
   const clear = element("button", { textContent: "Everything back to auto", title: "Empties style, lyrics and settings, so the next run writes them from the idea" }, BUTTON);
-  root.append(state, row(keep, clear), sheet);
+  const fresh = element("input", { type: "checkbox" });
+  fresh.onchange = () => { node.properties.samuraiforge_new_song = fresh.checked; };
+  const freshLabel = element("label", { title: "On: every run draws a new writer_seed, so the same idea gives new lyrics each time. Off: writer_seed stays, and the same idea writes the same song" },
+    "display:flex;gap:4px;align-items:center;cursor:pointer", fresh, "New song each run");
+  root.append(state, row(keep, clear, freshLabel), sheet);
+  // the idea holds the whole song as the user tells it: it gets more room than the fields the writer fills
+  const idea = widget(node, "idea");
+  if (idea) idea.options.getMinHeight = () => 220;
   const describe = () => {
-    const values = Object.fromEntries(Object.keys(EMPTY).filter((name) => widget(node, name)).map((name) => [name, widget(node, name).value]));
-    const open = openFields(values).map((name) => LABELS[name].toLowerCase());
+    const open = openFields(fieldValues(node)).map((name) => LABELS[name].toLowerCase());
     state.textContent = !open.length ? "Everything is set by hand." : widget(node, "writer").value ? `Written for you: ${open.join(", ")}.` : `Open, and the writer is off: ${open.join(", ")}.`;
   };
   // an empty field shows in grey what was written for it, and stays open for the next song
@@ -90,6 +107,7 @@ function directorPanel(node) {
     const song = node.properties.samuraiforge_song;
     keep.disabled = !song;
     keep.style.opacity = song ? 1 : 0.5;
+    fresh.checked = node.properties.samuraiforge_new_song !== false;
     sheet.replaceChildren();
     hints(song);
     if (!song) return sheet.append(element("span", { textContent: "The song sheet shows here after a run: title, style, lyrics and settings." }, HINT));
@@ -160,5 +178,12 @@ app.registerExtension({
         this.samuraiforgeSongs?.();
       }
     });
+  },
+  async setup() {
+    const original = app.graphToPrompt;
+    app.graphToPrompt = async function (...args) {
+      newSongs();
+      return original.apply(this, args);
+    };
   },
 });
