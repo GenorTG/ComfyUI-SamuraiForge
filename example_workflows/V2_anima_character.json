@@ -1708,7 +1708,7 @@
     },
     {
       "id": 28,
-      "type": "SAMURAI_V2_IMAGE_REFERENCES",
+      "type": "SAMURAI_V2_IMAGE_CHARACTER",
       "pos": [
         1140,
         86
@@ -1722,137 +1722,36 @@
       "mode": 0,
       "outputs": [
         {
-          "name": "SAMURAI_V2_PIPE",
+          "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "links": [
             21
           ]
-        },
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "name": "image_b",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "name": "image_c",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "name": "image_d",
-          "type": "IMAGE",
-          "links": []
-        },
-        {
-          "name": "mask",
-          "type": "MASK",
-          "links": []
-        },
-        {
-          "name": "mask_b",
-          "type": "MASK",
-          "links": []
-        },
-        {
-          "name": "mask_c",
-          "type": "MASK",
-          "links": []
-        },
-        {
-          "name": "mask_d",
-          "type": "MASK",
-          "links": []
         }
       ],
       "inputs": [
         {
-          "name": "items",
-          "type": "STRING",
-          "link": null
-        },
-        {
-          "name": "mask_mode",
-          "type": "COMBO",
-          "link": null
-        },
-        {
-          "name": "crop_padding",
-          "type": "FLOAT",
-          "link": null
-        },
-        {
-          "name": "mask_grow",
-          "type": "INT",
-          "link": null
-        },
-        {
-          "name": "mask_feather",
-          "type": "INT",
-          "link": null
-        },
-        {
-          "name": "fill_holes",
-          "type": "BOOLEAN",
-          "link": null
-        },
-        {
-          "name": "clear_disconnected",
-          "type": "BOOLEAN",
-          "link": null
-        },
-        {
-          "name": "min_island",
-          "type": "FLOAT",
-          "link": null
-        },
-        {
           "name": "pipe",
           "type": "SAMURAI_V2_PIPE",
           "link": 20
-        },
-        {
-          "name": "extra_images",
-          "type": "COMFY_AUTOGROW_V3",
-          "link": null
-        },
-        {
-          "name": "sam3_checkpoint",
-          "type": "COMBO",
-          "link": null
         }
       ],
       "properties": {
-        "Node name for S&R": "SAMURAI_V2_IMAGE_REFERENCES"
+        "Node name for S&R": "SAMURAI_V2_IMAGE_CHARACTER"
       },
       "widgets_values": [
         "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
-        "no mask",
-        0.15,
-        0,
-        0,
-        false,
-        false,
-        0.5,
-        "auto"
+        "new, from the prompt",
+        "same as the avatar"
       ],
       "widgets_values_named": {
         "items": "[{\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_1.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": true, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_2.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}, {\"kind\": \"image\", \"file\": \"<INPUT_REFERENCE_3.png>\", \"name\": \"\", \"description\": \"\", \"enabled\": false, \"focus\": \"\", \"focus_crop\": true, \"focus_background\": \"keep\", \"focus_padding\": 0.15, \"focus_threshold\": 0.5, \"focus_grow\": 0, \"focus_feather\": 2}]",
-        "mask_mode": "no mask",
-        "crop_padding": 0.15,
-        "mask_grow": 0,
-        "mask_feather": 0,
-        "fill_holes": false,
-        "clear_disconnected": false,
-        "min_island": 0.5,
-        "sam3_checkpoint": "auto"
+        "clothes": "new, from the prompt",
+        "look": "same as the avatar"
       },
       "color": "#7a6230",
-      "bgcolor": "#372c16"
+      "bgcolor": "#372c16",
+      "title": "Same Character"
     },
     {
       "id": 29,
@@ -1979,10 +1878,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# Anima: the same character in new pictures\n1. **02** put the avatar on **Image References**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+        "# Anima: the same character in new pictures\n1. **02** put the avatar on **Same Character**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
       ],
       "widgets_values_named": {
-        "text": "# Anima: the same character in new pictures\n1. **02** put the avatar on **Image References**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+        "text": "# Anima: the same character in new pictures\n1. **02** put the avatar on **Same Character**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -2021,11 +1920,11 @@
       "type": "MarkdownNote",
       "pos": [
         1140,
-        -236
+        -262
       ],
       "size": [
         900,
-        216
+        242
       ],
       "flags": {},
       "order": 18,
@@ -2037,10 +1936,10 @@
         "samuraiforge_guide": true
       },
       "widgets_values": [
-        "# 02 · The character\nUp to **3** pictures, in one of two ways:\n\n- **One character from more sides:** front first, then a side view or a full body.\n- **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP, straight at full size."
+        "# 02 · The character\nUp to **3** pictures, in one of two ways:\n\n- **One character from more sides:** front first, then a side view or a full body.\n- **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP, straight at full size."
       ],
       "widgets_values_named": {
-        "text": "# 02 · The character\nUp to **3** pictures, in one of two ways:\n\n- **One character from more sides:** front first, then a side view or a full body.\n- **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP, straight at full size."
+        "text": "# 02 · The character\nUp to **3** pictures, in one of two ways:\n\n- **One character from more sides:** front first, then a side view or a full body.\n- **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 2 MP, straight at full size."
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -2147,7 +2046,7 @@
       2,
       0,
       28,
-      8,
+      0,
       "SAMURAI_V2_PIPE"
     ],
     [
@@ -2272,7 +2171,7 @@
     },
     {
       "id": 2,
-      "title": "02 References & Format",
+      "title": "02 Character & Format",
       "bounding": [
         1110,
         0,

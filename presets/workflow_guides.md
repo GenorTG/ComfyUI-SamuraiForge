@@ -102,7 +102,7 @@
 
 === start_anima_character
 # Anima: the same character in new pictures
-1. **02** put the avatar on **Image References**.
+1. **02** put the avatar on **Same Character**.
 2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.
 3. Press **Run**. For the next picture change only the words.
 
@@ -344,6 +344,9 @@ Up to **3** pictures, in one of two ways:
 
 - **One character from more sides:** front first, then a side view or a full body.
 - **Two characters in one scene:** one picture each. Say who does what: `the woman from image 1 and the man from image 2 share an umbrella, she wears a blue dress, he wears a grey suit`. Give each one their own clothes, or they get mixed.
+
+- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.
+- **look**: leave it to keep the avatar's style, or redraw the character as anime, 3D or a painting.
 
 **A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.
 

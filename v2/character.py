@@ -11,7 +11,7 @@ from ..console import say
 
 Pipe = io.Custom(PIPE)
 JOB = "person into scene"
-FAMILIES = ("krea2", "moss_image", "minimax_image")
+FAMILIES = ("krea2", "moss_image", "minimax_image", "anima")
 CLOTHES = ["new, from the prompt", "same as the avatar"]
 LOOKS = {"same as the avatar": "", "photo": "a photograph of a real person in a real place", "anime": "an anime illustration: clean line art, flat cel shading, a painted background",
          "3D render": "a 3D animated film render", "painting": "a painting with visible brushwork"}
@@ -21,7 +21,7 @@ HEAD = "head"
 
 def notes(clothes, look, family):
     """What the choices on the node ask of the writer."""
-    picture = {"krea2": "the photo", "moss_image": "image 1"}.get(family, "<Picture 1>")
+    picture = {"krea2": "the photo", "moss_image": "image 1", "anima": "image 1"}.get(family, "<Picture 1>")
     worn = (f"Clothes: exactly the ones {picture} shows. Name each garment with its colour and material as the picture has it."
             if clothes == CLOTHES[1] else
             f"Clothes: new ones. Nothing worn in {picture} comes along; only what the picture really shows on the head itself stays. Every garment the frame shows is named with colour and material, the top under an open jacket or coat too; what the request leaves open you choose.")
@@ -63,7 +63,10 @@ class SameCharacter(io.ComfyNode):
         pipe = ensure_pipe(pipe)
         family = pipe["family"]
         if family not in FAMILIES:
-            raise ValueError("Same Character works with Krea 2, MOSS Image and MiniMax H3 Image; " + ("Anima has no way to read a picture." if family == "anima" else "this pipe is for something else."))
+            raise ValueError("Same Character works with Krea 2, MOSS Image, MiniMax H3 Image and Anima; this pipe is for something else.")
+        if family == "anima" and look == "photo":
+            say("same character: Anima only draws, so the look is anime in place of photo.", "warn")
+            look = "anime"
         pictures = [item for item in image_refs.parse(items) if item.get("enabled") is not False]
         if not pictures:
             raise ValueError("Same Character needs a picture of the character: press + Picture, Library or Saved character.")

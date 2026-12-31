@@ -9,6 +9,7 @@ const MODEL_NODES = ["SAMURAI_V2_IMAGE_MODEL", "SAMURAI_V2_H3_MODEL"];
 const MODES = {
   krea2: ["off", "in-place", "add object", "remove object", "swap background", "restyle", "person into scene", "two people", "two references"],
   moss_image: ["off", "in-place", "person into scene"],
+  anima: ["off", "in-place", "person into scene"],
   minimax_image: ["off", "in-place", "person into scene", "combine references", "character swap", "place or prop"],
 };
 // the stored value stays stable; the menu says what the mode really does

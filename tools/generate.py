@@ -180,7 +180,7 @@ def build(args, comfy, catalogue):
         if args.command == "character" and "clothes" in board:
             board.update(clothes=CLOTHES[args.clothes], look=args.look)
         elif args.command == "character" and (args.clothes != "new" or args.look != "same as the avatar"):
-            raise Refused("--clothes same and --look work with krea, moss and minimax. For anima, write the clothes in the prompt.")
+            raise Refused("--clothes and --look need the Same Character node, which this workflow does not have.")
         board["items"] = json.dumps([{"kind": "image", "name": "", "description": "", "enabled": True, "focus": args.focus, **entry} for entry in pictures[:args.pictures]])
     node(prompt, "IMAGE_PROMPT").update(text=args.prompt, source="raw" if args.raw else "idea")
     shape = node(prompt, "IMAGE_FORMAT")

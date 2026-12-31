@@ -10,7 +10,7 @@ new poses, clothes and places. It works for photos, anime, drawings and 3D.
 ## In three steps
 
 1. Sidebar **Samurai Forge → Templates → Krea 2 (or MOSS, MiniMax H3 Image, Anima) → Same Character**.
-2. Put the avatar on the **Same Character** node (on Anima: **Image References**): **+ Picture**, or **Saved character…**.
+2. Put the avatar on the **Same Character** node: **+ Picture**, or **Saved character…**.
 3. Write the *new picture* in **Image Prompt** and press **Run**.
 
 The node sets the edit job, the edit LoRA and how strongly the avatar is copied. Two choices are yours:

@@ -37,7 +37,7 @@ or a smile can shift.
 
 ## The same character again (`V2_anima_character`)
 
-Put the avatar on **Image References**, write the new picture with every garment in **Image Prompt**, run. Up to 3 pictures: more sides
+Put the avatar on **Same Character**, write the new picture with every garment in **Image Prompt**, run. Up to 3 pictures: more sides
 of one character, or two characters in one scene (*the woman from image 1 and the man from image 2 share an umbrella, she wears a blue
 dress, he wears a grey suit*).
 [How to keep a character, and which model to pick](characters.md)

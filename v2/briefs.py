@@ -46,6 +46,9 @@ _LOOK = {
 
 # the look as a fact the finished prompt is held against; a photograph is what the models draw anyway
 LOOK_FACT = {"anime": "a drawing, cartoon or anime style", "3d": "a 3D render: the prompt says so", "painting": "painted or drawn art: the prompt names the medium"}
+# a prompt that has one of these words names it, and nobody needs to ask the checker
+LOOK_NAMED = {"anime": re.compile(r"(?i)\b(anime|manga|cartoon|comic|drawing|drawn|illustration)\b"), "3d": re.compile(r"(?i)\b(3d|cgi|rendered|render)\b"),
+              "painting": re.compile(r"(?i)\b(painting|painted|watercolou?r|oil|gouache|drawing|drawn|illustration)\b")}
 
 _SEX = """- Say plainly who does what to whom, what enters what, and how both bodies are placed: what each rests on, where hands and legs are, which way each faces.
 - Exact names: penis, shaft, glans, balls, vulva, labia, clitoris, anus. Only the parts this pose and camera show, each once.

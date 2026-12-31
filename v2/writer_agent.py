@@ -250,9 +250,15 @@ def _verdicts(lines):
 
 def _quoted(quote, prompt):
     """Whether the words the checker says show a fact are in the prompt: a small checker calls a fact shown and quotes words of its own."""
-    words = re.findall(r"\w+", quote.lower())
+    words = _telling(quote)
     # "laughing" is shown by "laughs", "photo" by "photograph"
-    return bool(words) and sum(any(said.startswith(word[:5]) for said in prompt) for word in words) * 2 > len(words)
+    return bool(words) and sum(any(said.startswith(word[:5]) for said in prompt) for word in words) * 3 >= len(words) * 2
+
+
+def _telling(text):
+    """The words that carry a fact: "wearing a black coat" is not there because "wearing", "a" and "black" are."""
+    words = re.findall(r"\w+", text.lower())
+    return [word for word in words if word not in _SMALL_WORDS and word not in ("a", "an", "wearing", "wears", "style")] or words
 
 
 def faults(ask, request, draft, facts, names, pictures=False, looks=True):
@@ -269,7 +275,9 @@ def faults(ask, request, draft, facts, names, pictures=False, looks=True):
     verdict = _json(ask(how, f"# Request\n{request}\n\n# Facts\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + f"\n\n# Prompt\n{draft}", verdict), ("facts",)) or {}
     said = " ".join(draft.lower().split())
     words = set(re.findall(r"\w+", said))
-    lines = [(number, quote, "missing" if state == "shown" and not _quoted(quote, words) else state) for number, quote, state in _verdicts(verdict.get("facts", []))]
+    # and it calls one missing that stands there word for word
+    there = lambda number: 0 < number <= len(facts) and words.issuperset(_telling(facts[number - 1]))
+    lines = [(number, quote, "shown" if state != "different" and there(number) else "missing" if state == "shown" and not _quoted(quote, words) else state) for number, quote, state in _verdicts(verdict.get("facts", []))]
     return ([f'the prompt does not say "{lost}": introduce them as "{_called(name, source)}", in the sentence that says who they are, not as a thing or a sign in the scene'
              for name, source in names if (lost := next((part for part in (name, source) if " ".join(part.lower().split()) not in said), ""))]
             + [f'"{facts[number - 1]}" is ' + ("missing" if state == "missing" else f'not what the prompt shows: "{quote}"')

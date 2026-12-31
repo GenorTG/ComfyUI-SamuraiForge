@@ -39,7 +39,7 @@ python tools/generate.py character --family krea --url http://127.0.0.1:8188 \
 | 3D or cartoon figure | `minimax` | `krea`, `moss` |
 | a photo that should become anime | `moss --look anime` | `minimax --look anime` |
 
-`anima` always draws: never use it for a photographic result. It has no `--clothes` or `--look`; write the clothes in the prompt.
+`anima` always draws: never use it for a photographic result. `--look photo` becomes anime there.
 
 **2. Write the prompt.** Describe the *new picture*, not the person: the reference carries the face. Say, in this order:
 

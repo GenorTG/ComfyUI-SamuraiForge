@@ -2425,7 +2425,7 @@ class ImagePromptWriter(io.ComfyNode):
                                     + writer_agent.faults(ask, requested, value, facts, names, bool(picture_count), looks=False))
                         stays = picture_count and context.get("edit_mode", "off") in _PHOTO_STAYS
                         # an edited picture keeps its medium by itself; told to name it, the writer describes the photo anew
-                        known = [briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT and not stays else []
+                        known = [briefs.LOOK_FACT[read["look"]]] if read["look"] in briefs.LOOK_FACT and not stays and not briefs.LOOK_NAMED[read["look"]].search(value) else []
                         view = None
                         if briefs.POV.search(requested):
                             known.append(briefs.POV_FACT)
