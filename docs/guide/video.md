@@ -94,7 +94,7 @@ the sound comes from and the speed-ups. The menu is grouped by sampler and is th
 - **Make this model's default** sets what this model starts with. Other models keep theirs.
 
 The bar says what you changed by hand since, and **Put back** undoes that. Save your own with **Save as…** on the **Load Video Model** node: every
-H3 model can use it. The **turbo** switch there puts a turbo LoRA on a model without one and lists the turbo profiles.
+H3 model can use it. Tick **turbo LoRA** on the bar (the same switch as **turbo** on that node) for a model without turbo: it puts the 8 step LoRA on and lists the turbo profiles. Untick it and the profile from before is back.
 
 **Seeds**, beside it, shows the seed of the writer, the first pass and the second pass.
 

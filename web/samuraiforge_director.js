@@ -1011,7 +1011,18 @@ function director(node) {
   const profileState = element("span", "opacity:.75"), profileBack = button("Put back", "Sets everything back to what this profile says", () => profilePick.dispatchEvent(new Event("change")));
   const profileBar = element("div", BAR);
   const profilePin = button("", "This model starts with this profile whenever it is picked. Other models keep theirs.", () => modelNode()?.samuraiforgeModelPresets.makeDefault.click());
-  profileBar.append(element("b", "", { textContent: "Profile" }), profilePick, profilePin, profileState, profileBack);
+  // the switch of the Load Video Model node, which brings the turbo LoRA and settings of the profile
+  const turboTick = element("input", "", { type: "checkbox" }), turboLabel = element("label", "display:flex;gap:4px;align-items:center;cursor:pointer",
+    { title: "Puts the 8 step turbo LoRA on the model and lists the turbo profiles. For models without turbo: one with turbo built in does not need it. Off brings the profile from before back." });
+  turboLabel.append(turboTick, "turbo LoRA");
+  turboTick.addEventListener("change", () => {
+    const holder = modelNode(), turbo = holder && widget(holder, "turbo");
+    if (!turbo) return;
+    turbo.value = turboTick.checked;
+    turbo.callback(turbo.value, app.canvas, holder);
+    refresh();
+  });
+  profileBar.append(element("b", "", { textContent: "Profile" }), turboLabel, profilePick, profilePin, profileState, profileBack);
   // one group per sampler, the model's default and your own before them
   const profileGroups = (names) => {
     const groups = new Map();
@@ -1029,6 +1040,7 @@ function director(node) {
     if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...profileGroups(names));
     const { pick, makeDefault } = holder.samuraiforgeModelPresets;
     profilePick.value = pick.value;
+    turboTick.checked = Boolean(widget(holder, "turbo")?.value);
     profilePin.textContent = makeDefault.textContent;
     profilePin.disabled = makeDefault.disabled;
     profilePin.style.display = pick.value ? "" : "none";

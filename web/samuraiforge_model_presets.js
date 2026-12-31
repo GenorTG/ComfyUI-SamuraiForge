@@ -550,7 +550,7 @@ app.registerExtension({
       const row = element("div");
       row.style.cssText = "display:flex;gap:4px;width:100%;overflow:hidden";
       row.addEventListener("pointerdown", (event) => event.stopPropagation());
-      node.addDOMWidget("model_profiles", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => 52 });
+      node.addDOMWidget("model_profiles", "samuraiforge_v2", row, { serialize: false, getMinHeight: () => 76 });
       bind(node, row, "model_name", H3_SAMPLING);
       const callback = control.callback;
       control.callback = function () {
