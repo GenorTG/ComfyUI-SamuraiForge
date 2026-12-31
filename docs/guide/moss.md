@@ -30,7 +30,8 @@ template has no second stage. For Hassaku, start the prompt with `masterpiece`.
 
 **Turbo:** put [moss_sft_4step_chk60000_rank_64_lora_comfyui](https://civitai.com/models/3006599?modelVersionId=3501275) (SNOFS) or
 [MOSS_Image_SFT_8_steps_dmd_Latest](https://civitai.com/models/3006599?modelVersionId=3478963) (Hassaku) in `loras` and switch
-**turbo** on **Load Image Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler.
+**turbo** on **Load Image Model** on. Both models have a turbo profile (8 steps, CFG 1) that sets the LoRA, its strength and the sampler. On SNOFS 1.2 the strength is 0.8, because
+its maker advises against full strength.
 
 ## Edit (`V2_moss_edit`)
 

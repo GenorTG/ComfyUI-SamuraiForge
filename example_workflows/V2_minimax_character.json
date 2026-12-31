@@ -1,5 +1,5 @@
 {
-  "last_node_id": 29,
+  "last_node_id": 34,
   "last_link_id": 41,
   "nodes": [
     {
@@ -1652,32 +1652,6 @@
       "widgets_values_named": {}
     },
     {
-      "id": 25,
-      "type": "MarkdownNote",
-      "flags": {},
-      "order": 19,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "samuraiforge_guide": true
-      },
-      "color": "#432",
-      "bgcolor": "#653",
-      "pos": [
-        -940,
-        30
-      ],
-      "size": [
-        900,
-        955
-      ],
-      "widgets_values": [
-        "# MiniMax H3 Image: the same character in new pictures\n1. Put the avatar on **Same Character**: **+ Picture**, or **Saved character…**. More pictures of the same character help: front, side, full body.\n2. **clothes**: *new, from the prompt*, or *same as the avatar*. **look**: leave it, or turn the character into a photo, anime, 3D or a painting.\n3. In **Image Prompt** write the *new picture*: what they do, how much of the body shows and from which side, the clothes, the place, the light. Not the face: the avatar carries that.\n4. Pick the shape on **Image & Video Size** (`3:4` for a portrait, `2:3` for a full body) and press **Run**.\n\nExample: `She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n**Next picture:** change the prompt and run again. Always keep the original avatar: with a result as the next avatar small errors add up and the person drifts.\n\nStart at 4 MP. Faces get less exact far above 9 MP.\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop, a sharper avatar with the face large, another seed |\n| The style changed | set **look**, and use a checkpoint made for that style |\n\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Image & Video Size**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
-      ]
-    },
-    {
       "id": 28,
       "type": "SAMURAI_V2_PREVIEW",
       "pos": [
@@ -1756,6 +1730,180 @@
       ],
       "color": "#7a6230",
       "bgcolor": "#372c16"
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "pos": [
+        -600,
+        30
+      ],
+      "size": [
+        560,
+        190
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Start here",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# MiniMax H3 Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+      ],
+      "widgets_values_named": {
+        "text": "# MiniMax H3 Image: the same character in new pictures\n1. **02** put the avatar on **Same Character**.\n2. **03** describe the *new picture* in **Image Prompt**: pose, clothes, place, light.\n3. Press **Run**. For the next picture change only the words.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Always start from the original avatar.** With a result as the next avatar small errors add up and the person drifts."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 30,
+      "type": "MarkdownNote",
+      "pos": [
+        30,
+        -387
+      ],
+      "size": [
+        900,
+        367
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave **turbo** off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      ],
+      "widgets_values_named": {
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave **turbo** off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 31,
+      "type": "MarkdownNote",
+      "pos": [
+        1140,
+        -236
+      ],
+      "size": [
+        900,
+        216
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Pictures and size",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 02 · The character\nSeveral pictures of the same character help: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 4 to 16 MP, straight at full size. Out of memory: go down to 4."
+      ],
+      "widgets_values_named": {
+        "text": "# 02 · The character\nSeveral pictures of the same character help: front first, then a side view and a full body.\n\n- **clothes**: *new, from the prompt*, or *same as the avatar* for a fixed costume.\n- **look**: leave it to keep the avatar's style, or redraw the character as a photo, anime, 3D or a painting.\n\n**A good avatar:** one person, sharp, the face large and evenly lit, from the front or slightly turned, marks you care about in view. **Saved character…** brings one you keep under **People** in the sidebar.\n\n## Size\n`3:4` for a portrait, `2:3` for a full body: the larger the figure, the better the face. 4 to 16 MP, straight at full size. Out of memory: go down to 4."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 32,
+      "type": "MarkdownNote",
+      "pos": [
+        2230,
+        -348
+      ],
+      "size": [
+        900,
+        328
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Prompt",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **look**. Faces get less exact far above 9 MP |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      ],
+      "widgets_values_named": {
+        "text": "# 03 · The new picture\nDescribe the picture, not the person: the avatar carries the face. In this order: what they do, how much of the body shows and from which side, **every garment**, the place, the light.\n\n`She sits by a cafe window reading a paperback, waist up, three-quarter view, in a dark green wool coat over a white shirt, morning light from the left.`\n\n| You see | Try |\n|---|---|\n| The old clothes came along | name every garment, the top under an open jacket too |\n| The face is only similar | a closer crop (`waist up`), a sharper avatar, another seed |\n| The style changed | set **look**. Faces get less exact far above 9 MP |\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 33,
+      "type": "MarkdownNote",
+      "pos": [
+        4050,
+        -125
+      ],
+      "size": [
+        710,
+        105
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Settings",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 04 · Making it\n6 steps, CFG 1, `lcm` / `simple`, one pass at full size.\n\nAnother picture from the same words: change the `seed`."
+      ],
+      "widgets_values_named": {
+        "text": "# 04 · Making it\n6 steps, CFG 1, `lcm` / `simple`, one pass at full size.\n\nAnother picture from the same words: change the `seed`."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 34,
+      "type": "MarkdownNote",
+      "pos": [
+        4910,
+        -167
+      ],
+      "size": [
+        900,
+        147
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Results",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      ],
+      "widgets_values_named": {
+        "text": "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [

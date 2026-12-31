@@ -35,7 +35,7 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 | Krea 2 Realism Fusion (photographic turbo), FinePorn V6.1 | 8 | 1 | euler / simple | 4 at 0.25 | assumed (Turbo merges) |
 | FinePorn V7 | 8 | 1 | lcm / simple | 8 at 0.25, lcm / simple | tested |
 | Muse by Stable Yogi V4.0 Extended | 16 | 2 | er_sde / beta | 4 at 0.3 | maker's guide (8-20 steps, CFG 1-2.5) |
-| SNOFS Moss 1.1a SFT | 50 | 3.5 | er_sde / simple | 10 at 0.5 | maker's page (sampler, 2 MP or more, plain sentences) and showcase pictures (steps, CFG) |
+| SNOFS Moss 1.1a and 1.2 SFT | 50 | 3.5 | er_sde / simple | 10 at 0.5 | maker's page (sampler, 2 MP or more, plain sentences) and showcase pictures (steps, CFG) |
 | Hassaku MOSS v0.3 (anime) | 48 | 5 | euler / sgm_uniform | 10 at 0.5 | maker's page (40-50 steps, CFG 3-5, 832x1216, `masterpiece` first, negative `worst quality, jpeg artifacts, blurry`) and showcase pictures (sampler) |
 | Dirty-Moss V2 / V3 | 25 | 2.5 | er_sde / simple, shift 5 | 10 at 0.5 | maker's page |
 | Jib Mix Moss V3 B | 25 | 3 | er_sde / simple | 10 at 0.5 | assumed |

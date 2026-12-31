@@ -347,12 +347,68 @@ export function watchDescription(refs, index, field) {
   field.addEventListener("input", (event) => { if (event.isTrusted) describe(refs, index, field.value); });
 }
 
+const IMAGE_NODES = ["SAMURAI_V2_IMAGE_REFERENCES", "SAMURAI_V2_IMAGE_CHARACTER"];
+// what each family makes of the pictures: how many it reads at most and what the prompt calls them. Krea has its own A and B
+const FAMILY_PICTURES = {
+  krea2: { label: "Krea 2", most: 2 },
+  moss_image: { label: "MOSS Image", most: 4, call: (number) => `image ${number}` },
+  anima: { label: "Anima", most: 3, call: (number) => `image ${number}` },
+  minimax_image: { label: "MiniMax H3 Image", most: 16, call: (number) => `picture ${number}` },
+};
+
+/** The model family and edit job a picture list feeds, from the Load Image Model node on its pipe; {} for any other list. */
+export function pictureJob(node) {
+  if (!IMAGE_NODES.includes(node.type)) return {};
+  const graph = node.graph || app.graph;
+  let model = node;
+  for (let depth = 0; depth < 40 && model && model.type !== "SAMURAI_V2_IMAGE_MODEL"; depth += 1) {
+    const link = model.inputs?.find((entry) => entry.name === "pipe" && entry.link != null)?.link;
+    model = link == null ? null : graph?.getNodeById?.((graph.getLink?.(link) ?? graph.links?.get?.(link) ?? graph.links?.[link])?.origin_id);
+  }
+  const family = model && widget(model, "family")?.value;
+  if (!FAMILY_PICTURES[family]) return {};
+  const character = node.type === "SAMURAI_V2_IMAGE_CHARACTER";
+  return { family, character: character || widget(model, "edit_mode")?.value === "person into scene", slots: family === "krea2" && !character, single: family === "krea2" && character };
+}
+
+// A and B are Krea's. In another family's list the old picks become what they meant: the order of the cards, and off
+function orderInstead(node) {
+  const items = read(node);
+  if (!items.some((item) => item.slot)) return;
+  const place = (item) => ({ a: 0, b: 1 })[item.slot] ?? 2;
+  const pictures = items.filter((item) => item.kind === "image").sort((one, two) => place(one) - place(two));
+  for (const item of pictures) {
+    if (item.slot === "none") item.enabled = false;
+    delete item.slot;
+  }
+  write(node, items.map((item) => (item.kind === "image" ? pictures.shift() : item)));
+}
+
+/** What a card's picture is for this model, in its own words: [text, whether it is left out]. */
+function pictureRole(node, index, job) {
+  const items = read(node), item = items[index], { label, most, call } = FAMILY_PICTURES[job.family];
+  if (item.enabled === false) return ["off", true];
+  const number = items.slice(0, index + 1).filter((entry) => entry.kind === "image" && entry.enabled !== false).length;
+  if (job.single) return number === 1 ? ["the character", false] : ["not read: Krea takes one picture of the character", true];
+  if (number > most) return [`not read: ${label} takes ${most}`, true];
+  if (job.character) return [`${call(number)} · ${number === 1 ? "the character" : "the same one again, or someone else"}`, false];
+  return [`${call(number)} · ${number === 1 ? "the one being edited" : "lends something"}`, false];
+}
+
+function pictureHint(job) {
+  if (job.slots) return "Krea 2: image A is the picture being edited, image B lends a person, a place or a thing. The Edit row on Image Prompt says how many the job takes.";
+  if (job.single) return "Krea 2 reads one picture of the character: a sharp one with the face large.";
+  const { label, most, call } = FAMILY_PICTURES[job.family];
+  if (job.character) return `${label}: up to ${most} pictures. The same character from more sides, or a second one: "the man from ${call(2)}". Drag a card to reorder.`;
+  return `${label}: ${call(1)} is edited, up to ${most - 1} more can lend something: "she wears the jacket from ${call(2)}". Drag a card to reorder.`;
+}
+
 // Krea edit pictures are A, B or not used: rows from the old auto order take the free slots in list order
 function kreaSlots(node) {
   const items = read(node);
   let changed = false;
   for (const entry of items) {
-    if (entry.kind !== "image" || entry.slot === "a" || entry.slot === "b" || entry.slot === "none") continue;
+    if (entry.kind !== "image" || (entry.enabled === false && !entry.auto_off) || entry.slot === "a" || entry.slot === "b" || entry.slot === "none") continue;
     entry.slot = ["a", "b"].find((name) => !items.some((other) => other.slot === name)) || "none";
     changed = true;
   }
@@ -376,24 +432,28 @@ export function focusControls(node, item, index, redraw) {
     label.append(caption, control);
     return label;
   };
-  // which edit slot this picture fills: ten rows in the list, one or two in the run
-  const krea = node.type === "SAMURAI_V2_IMAGE_REFERENCES" && app.graph?._nodes?.some((entry) => entry.type === "SAMURAI_V2_KREA_EDIT_PREPARE");
-  if (krea) kreaSlots(node);
-  const slot = element("select");
-  slot.style.cssText = `${CONTROL};flex:1;max-width:100%`;
-  const choices = krea ? [["a", "image A (base)"], ["b", "image B"], ["none", "not used"]]
-    : [["", "used (auto order)"], ["a", "image A (base)"], ["b", "image B"], ["none", "not used"]];
-  for (const [value, title] of choices) slot.append(new Option(title, value));
-  slot.value = read(node)[index]?.slot ?? "";
-  slot.addEventListener("change", () => {
-    const items = read(node);
-    // a Krea edit takes one picture as A and one as B: the picture that had the slot gives it up
-    if (krea && slot.value !== "none") for (const [other, entry] of items.entries()) if (other !== index && entry.slot === slot.value) entry.slot = "none";
-    items[index].slot = slot.value;
-    write(node, items);
-    redraw();
-  });
-  box.append(labelled("Slot", slot));
+  const job = pictureJob(node);
+  if (job.slots) {
+    // which of Krea's two places this picture fills: ten rows in the list, one or two in the run
+    const slot = element("select");
+    slot.style.cssText = `${CONTROL};flex:1;max-width:100%`;
+    for (const [value, title] of [["a", "image A (edited)"], ["b", "image B"], ["none", "not used"]]) slot.append(new Option(title, value));
+    slot.value = item.slot || "none";
+    slot.addEventListener("change", () => {
+      const items = read(node);
+      // one picture is A and one is B: the picture that had the slot gives it up
+      if (slot.value !== "none") for (const [other, entry] of items.entries()) if (other !== index && entry.slot === slot.value) entry.slot = "none";
+      items[index].slot = slot.value;
+      write(node, items);
+      redraw();
+    });
+    box.append(labelled("Krea slot", slot));
+  } else if (job.family) {
+    const [text, out] = pictureRole(node, index, job);
+    const role = element("div", { textContent: text });
+    role.style.cssText = `font:600 12px sans-serif;color:${out ? "#ffb870" : "#9fd6b4"}`;
+    box.append(role);
+  }
   const preset = element("select");
   preset.style.cssText = `${CONTROL};flex:1;max-width:100%`;
   for (const [value, title] of FOCUS) preset.append(new Option(title, value));
@@ -857,6 +917,10 @@ export function referenceBoard(node, options = {}) {
   });
 
   const redraw = () => {
+    const job = pictureJob(node);
+    if (job.slots) kreaSlots(node);
+    else if (job.family) orderInstead(node);
+    root.dataset.job = JSON.stringify(job);
     list.replaceChildren();
     const items = read(node);
     for (const [kind, lane, accept] of LANES.filter(([name]) => kinds.includes(name))) {
@@ -899,7 +963,7 @@ export function referenceBoard(node, options = {}) {
       list.append(group);
     }
     const tags = [["image", "<Picture N>"], ["video", "<Video N>"], ["audio", "<Audio N>"]].filter(([name]) => kinds.includes(name)).map(([, tag]) => tag).join(", ");
-    const note = element("div", { textContent: options.hint || `Slot picks the picture the edit uses; order fills ${tags}. Drag a card to reorder.` });
+    const note = element("div", { textContent: job.family ? pictureHint(job) : `The order fills ${tags}. Drag a card to reorder.` });
     note.style.cssText = "font:11px sans-serif;opacity:.55;text-align:center";
     list.append(note);
   };
@@ -911,7 +975,9 @@ export function referenceBoard(node, options = {}) {
     for (const holder of [store.element, store.inputEl]) if (holder) holder.style.display = "none";
   }
   redraw();
-  return { root, redraw };
+  // the cards say what the model on the pipe makes of them: drawn again when that is another one
+  const follow = () => { if (JSON.stringify(pictureJob(node)) !== root.dataset.job && !root.contains(document.activeElement)) redraw(); };
+  return { root, redraw, follow };
 }
 
 app.registerExtension({

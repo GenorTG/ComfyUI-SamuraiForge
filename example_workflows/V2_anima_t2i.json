@@ -1,5 +1,5 @@
 {
-  "last_node_id": 20,
+  "last_node_id": 25,
   "last_link_id": 36,
   "nodes": [
     {
@@ -113,7 +113,7 @@
           "edit_model": false,
           "edit_mode": "off",
           "turbo": false,
-          "turbo_lora": "(none)",
+          "turbo_lora": "Anima/assets/Turbo-ANIMA-mix.safetensors",
           "turbo_strength": 1.0
         }
       },
@@ -129,7 +129,7 @@
         false,
         "off",
         false,
-        "(none)",
+        "Anima/assets/Turbo-ANIMA-mix.safetensors",
         1.0
       ],
       "color": "#335577",
@@ -146,7 +146,7 @@
         "edit_model": false,
         "edit_mode": "off",
         "turbo": false,
-        "turbo_lora": "(none)",
+        "turbo_lora": "Anima/assets/Turbo-ANIMA-mix.safetensors",
         "turbo_strength": 1.0
       }
     },
@@ -1652,32 +1652,6 @@
       "widgets_values_named": {}
     },
     {
-      "id": 18,
-      "type": "MarkdownNote",
-      "flags": {},
-      "order": 16,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "samuraiforge_guide": true
-      },
-      "color": "#432",
-      "bgcolor": "#653",
-      "pos": [
-        -940,
-        30
-      ],
-      "size": [
-        900,
-        749
-      ],
-      "widgets_values": [
-        "# Anima: text to image\n1. Type tags or a plain description in **Image Prompt**. With `source` on `idea`, the writer turns a description into Anima tags.\n2. Queue.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n## Settings\n40 steps, CFG 3.5, `er_sde` / `simple`, in one run straight at full size: Anima does worse with a split low-size run and refine, so this workflow has no second stage.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
-      ]
-    },
-    {
       "id": 19,
       "type": "SAMURAI_V2_PROMPT_WRITER_REFERENCE",
       "pos": [
@@ -1780,6 +1754,180 @@
       "widgets_values": [],
       "color": "#2f6475",
       "bgcolor": "#152d35"
+    },
+    {
+      "id": 18,
+      "type": "MarkdownNote",
+      "pos": [
+        -600,
+        30
+      ],
+      "size": [
+        560,
+        156
+      ],
+      "flags": {},
+      "order": 15,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Start here",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# Anima: a picture from words\n1. **02** pick a shape on **Image & Video Size**.\n2. **03** type what you want in **Image Prompt**.\n3. Press **Run**. **05** shows it being made, then the result.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03)."
+      ],
+      "widgets_values_named": {
+        "text": "# Anima: a picture from words\n1. **02** pick a shape on **Image & Video Size**.\n2. **03** type what you want in **Image Prompt**.\n3. Press **Run**. **05** shows it being made, then the result.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03)."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 21,
+      "type": "MarkdownNote",
+      "pos": [
+        30,
+        -558
+      ],
+      "size": [
+        900,
+        538
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 12 steps in place of 40\nThe **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 6 seconds in place of 40 for 2 MP. Off brings the normal ones back. The **profile** menu then lists the turbo profiles:\n\n| Profile | LoRA | Settings | For |\n|---|---|---|---|\n| 12 steps, MIX (default) | [Turbo-ANIMA MIX](https://civitai.com/models/2619830) | CFG 1, `er_sde` / `simple` | closest to the look of your checkpoint |\n| 8 steps, MIX | the same | CFG 1 | fastest; with two people one can go missing |\n| 12 steps, official | [Anima Turbo v0.2](https://civitai.com/models/2560840) | CFG 1, `euler` / `simple` | the one by Anima's makers |\n| 8 steps with CFG | [HaDeS Faithful](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) | CFG 3.5, `euler` / `simple` | when you need a negative prompt |\n\n**For changing a picture leave turbo off:** 40 steps keep the pose and small things, turbo draws more of it anew. For new pictures and the same character it is fine.\n\nAll at strength 1. At CFG 1 a negative prompt does nothing. Put the files into `loras`, any subfolder; Civitai asks for a login, so the pack cannot fetch MIX for you.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      ],
+      "widgets_values_named": {
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | AnimaIka_v52 | diffusion_models | [Civitai](https://civitai.com/models/2426265?modelVersionId=3491574) |\n| Text encoder | qwen_0.6b_ace15 | text_encoders | [Hugging Face](https://huggingface.co/Comfy-Org/ACE-Step-1.5/blob/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors) |\n| VAE | wan_2.1_vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/Wan-2.1/blob/main/split_files/vae/wan_2.1_vae.safetensors) |\n\nThe base model is [circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 12 steps in place of 40\nThe **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 6 seconds in place of 40 for 2 MP. Off brings the normal ones back. The **profile** menu then lists the turbo profiles:\n\n| Profile | LoRA | Settings | For |\n|---|---|---|---|\n| 12 steps, MIX (default) | [Turbo-ANIMA MIX](https://civitai.com/models/2619830) | CFG 1, `er_sde` / `simple` | closest to the look of your checkpoint |\n| 8 steps, MIX | the same | CFG 1 | fastest; with two people one can go missing |\n| 12 steps, official | [Anima Turbo v0.2](https://civitai.com/models/2560840) | CFG 1, `euler` / `simple` | the one by Anima's makers |\n| 8 steps with CFG | [HaDeS Faithful](https://huggingface.co/DeVilDoNia/HaDeS-Anima-Turbo) | CFG 3.5, `euler` / `simple` | when you need a negative prompt |\n\n**For changing a picture leave turbo off:** 40 steps keep the pose and small things, turbo draws more of it anew. For new pictures and the same character it is fine.\n\nAll at strength 1. At CFG 1 a negative prompt does nothing. Put the files into `loras`, any subfolder; Civitai asks for a login, so the pack cannot fetch MIX for you.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 22,
+      "type": "MarkdownNote",
+      "pos": [
+        1140,
+        -115
+      ],
+      "size": [
+        450,
+        95
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Size",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 02 · Size\nPick a size at the bottom of **Image & Video Size**, or set `aspect` and `megapixels`. 2 MP, straight at full size."
+      ],
+      "widgets_values_named": {
+        "text": "# 02 · Size\nPick a size at the bottom of **Image & Video Size**, or set `aspect` and `megapixels`. 2 MP, straight at full size."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 23,
+      "type": "MarkdownNote",
+      "pos": [
+        1630,
+        -212
+      ],
+      "size": [
+        900,
+        192
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Prompt",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 03 · What you want\nTags, or a plain description: with **Idea for writer** the writer turns it into Anima tags. Name the show, the character, the `@artist` or the era when you want one.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      ],
+      "widgets_values_named": {
+        "text": "# 03 · What you want\nTags, or a plain description: with **Idea for writer** the writer turns it into Anima tags. Name the show, the character, the `@artist` or the era when you want one.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 24,
+      "type": "MarkdownNote",
+      "pos": [
+        3880,
+        -149
+      ],
+      "size": [
+        450,
+        129
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Settings",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 04 · Making it\n40 steps, CFG 3.5, `er_sde` / `simple` (keep these for edits); with turbo 12 steps, CFG 1. The model's **profile** sets these. One pass at full size: a second pass makes Anima worse.\n\nAnother picture from the same words: change the `seed`."
+      ],
+      "widgets_values_named": {
+        "text": "# 04 · Making it\n40 steps, CFG 3.5, `er_sde` / `simple` (keep these for edits); with turbo 12 steps, CFG 1. The model's **profile** sets these. One pass at full size: a second pass makes Anima worse.\n\nAnother picture from the same words: change the `seed`."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "pos": [
+        4370,
+        -167
+      ],
+      "size": [
+        900,
+        147
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Results",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      ],
+      "widgets_values_named": {
+        "text": "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [

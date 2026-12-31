@@ -1,5 +1,5 @@
 {
-  "last_node_id": 6,
+  "last_node_id": 9,
   "last_link_id": 4,
   "nodes": [
     {
@@ -315,32 +315,6 @@
       "bgcolor": "#172636"
     },
     {
-      "id": 4,
-      "type": "MarkdownNote",
-      "flags": {},
-      "order": 3,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "samuraiforge_guide": true
-      },
-      "color": "#432",
-      "bgcolor": "#653",
-      "pos": [
-        -910,
-        86
-      ],
-      "size": [
-        900,
-        315
-      ],
-      "widgets_values": [
-        "# A song from an idea\n1. Write the song you want in **idea**: what it is about, who sings, the style, the speed, the language.\n2. Queue. The prompt helper writes singer, style, lyrics, speed and key, then the song is made and plays on **Save Song**.\n\n**By hand, or half and half:** whatever you type or set yourself is kept as it is; only what stays empty, 0 or `auto` is written for you. `Put it all into the fields` copies the written song up, so you can change a line and queue again. `Everything back to auto` empties the fields.\n\n- **Another take** of the same song: change `seed`. **Another song** from the same idea: change `writer_seed`.\n- **Who sings:** leave **singer** empty and the writer picks a voice from the idea, shown in grey in the field; or type it: `raspy older man`.\n- **Switch between songs and settings:** **Saved Prompts & Settings** keeps each song under a name, with its idea, lyrics, model settings and seeds. **New** starts an empty one. **Run Report & Versions** lists what was written and used, and keeps every run in the sidebar's Versions tab.\n- **Read before you listen:** switch `sheet_only` on. The words are written, no sound is made.\n- **Your lyrics:** put section tags in square brackets on their own line: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]`. (Round brackets) are backing vocals.\n- **No writer at all:** switch `writer` off and type style and lyrics.\n- **Load Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics.\n\n\n\n**YuE2** is made for English and Chinese songs. Its licence does not allow commercial use.\n- `score` `melody and chords` keeps the song together. `none` is faster and looser.\n- `abc` takes a score you edited or one read from another song.\n- The song ends by itself. `seconds` only sets the longest it may get."
-      ]
-    },
-    {
       "id": 5,
       "type": "SAMURAI_V2_PRESETS",
       "pos": [
@@ -450,6 +424,122 @@
       "color": "#2f6475",
       "bgcolor": "#152d35",
       "widgets_values_named": {}
+    },
+    {
+      "id": 4,
+      "type": "MarkdownNote",
+      "pos": [
+        -570,
+        86
+      ],
+      "size": [
+        560,
+        143
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Start here",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# A song from an idea\n1. Write the song you want in **idea** on the Director: what it is about, who sings, the style, the speed, the language.\n2. Queue. The writer fills in singer, style, lyrics, speed and key; the song plays on **Save Song**.\n\nEach part has its own note above it."
+      ],
+      "widgets_values_named": {
+        "text": "# A song from an idea\n1. Write the song you want in **idea** on the Director: what it is about, who sings, the style, the speed, the language.\n2. Queue. The writer fills in singer, style, lyrics, speed and key; the song plays on **Save Song**.\n\nEach part has its own note above it."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 7,
+      "type": "MarkdownNote",
+      "pos": [
+        30,
+        -59
+      ],
+      "size": [
+        620,
+        95
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 1 · Model\n**Load Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics."
+      ],
+      "widgets_values_named": {
+        "text": "# 1 · Model\n**Load Song Model** shows which files are missing and downloads them. The writer model is picked there too; Gemma 4 12B writes the best lyrics."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 8,
+      "type": "MarkdownNote",
+      "pos": [
+        700,
+        -270
+      ],
+      "size": [
+        820,
+        306
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Song",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 2 · The song\n**By hand, or half and half:** whatever you type or set yourself is kept as it is; only what stays empty, 0 or `auto` is written for you. `Put it all into the fields` copies the written song up, so you can change a line and queue again. `Everything back to auto` empties the fields.\n\n- **Another take** of the same song: change `seed`. **Another song** from the same idea: change `writer_seed`.\n- **Who sings:** leave **singer** empty and the writer picks a voice from the idea, shown in grey in the field; or type it: `raspy older man`.\n- **Read before you listen:** switch `sheet_only` on. The words are written, no sound is made.\n- **Your lyrics:** put section tags in square brackets on their own line: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]`. (Round brackets) are backing vocals.\n- **No writer at all:** switch `writer` off and type style and lyrics.\n\n## This model\n**YuE2** is made for English and Chinese songs. Its licence does not allow commercial use.\n- `score` `melody and chords` keeps the song together. `none` is faster and looser.\n- `abc` takes a score you edited or one read from another song.\n- The song ends by itself. `seconds` only sets the longest it may get."
+      ],
+      "widgets_values_named": {
+        "text": "# 2 · The song\n**By hand, or half and half:** whatever you type or set yourself is kept as it is; only what stays empty, 0 or `auto` is written for you. `Put it all into the fields` copies the written song up, so you can change a line and queue again. `Everything back to auto` empties the fields.\n\n- **Another take** of the same song: change `seed`. **Another song** from the same idea: change `writer_seed`.\n- **Who sings:** leave **singer** empty and the writer picks a voice from the idea, shown in grey in the field; or type it: `raspy older man`.\n- **Read before you listen:** switch `sheet_only` on. The words are written, no sound is made.\n- **Your lyrics:** put section tags in square brackets on their own line: `[Verse 1]`, `[Chorus]`, `[Bridge]`, `[Outro]`. (Round brackets) are backing vocals.\n- **No writer at all:** switch `writer` off and type style and lyrics.\n\n## This model\n**YuE2** is made for English and Chinese songs. Its licence does not allow commercial use.\n- `score` `melody and chords` keeps the song together. `none` is faster and looser.\n- `abc` takes a score you edited or one read from another song.\n- The song ends by itself. `seconds` only sets the longest it may get."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 9,
+      "type": "MarkdownNote",
+      "pos": [
+        1570,
+        -93
+      ],
+      "size": [
+        620,
+        129
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Listen and keep",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 3 · Listen and keep\n**Save Song** plays the result; lyrics and settings are stored inside the file.\n\n**Switch between songs and settings:** **Saved Prompts & Settings** keeps each song under a name, with its idea, lyrics, model settings and seeds. **New** starts an empty one. **Run Report & Versions** lists what was written and used, and keeps every run in the sidebar's Versions tab."
+      ],
+      "widgets_values_named": {
+        "text": "# 3 · Listen and keep\n**Save Song** plays the result; lyrics and settings are stored inside the file.\n\n**Switch between songs and settings:** **Saved Prompts & Settings** keeps each song under a name, with its idea, lyrics, model settings and seeds. **New** starts an empty one. **Run Report & Versions** lists what was written and used, and keeps every run in the sidebar's Versions tab."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [

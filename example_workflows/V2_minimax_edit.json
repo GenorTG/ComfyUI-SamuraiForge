@@ -1,5 +1,5 @@
 {
-  "last_node_id": 28,
+  "last_node_id": 33,
   "last_link_id": 38,
   "nodes": [
     {
@@ -1652,32 +1652,6 @@
       "widgets_values_named": {}
     },
     {
-      "id": 25,
-      "type": "MarkdownNote",
-      "flags": {},
-      "order": 19,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "samuraiforge_guide": true
-      },
-      "color": "#432",
-      "bgcolor": "#653",
-      "pos": [
-        -940,
-        30
-      ],
-      "size": [
-        900,
-        1308
-      ],
-      "widgets_values": [
-        "# MiniMax H3 Image: edit a picture\n**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer looks at the picture and writes the full edit prompt this model wants.\n\n## What to type\nPlain words are enough, several changes at once are fine.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `she sits on the bench now and holds a coffee`\n- `take the headphones off the man on the left`\n\nPut lettering in \"quotes\"; this model is good at it. Say *which* one when there are several people. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **Image References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 16.\n3. Say what comes from which: `she wears the jacket from picture 2`, `put the lamp from picture 3 on the table`.\n4. Pick the job in the **Edit** row of **Image Prompt**:\n\n| Edit | Use it to |\n|---|---|\n| `in-place` | change things in picture 1, with or without other pictures (start here) |\n| `combine references` | build one new picture from several: a person, a place, an outfit |\n| `character swap` | replace a person in picture 1 with the one from picture 2 |\n| `place or prop` | put something into a place from another picture |\n\nThe **description** on a card tells the writer what to take from it: `only the jacket`. **focus** on a card cuts that thing out, so nothing else of the picture is used.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Too much changed | say what stays: `keep her pose and the background` |\n| The wrong thing was taken from picture 2 | fill in its **description** or **focus** |\n| A swapped person looks mixed | `character swap`, and name what they keep: `he still sits and holds the cup` |\n| Too slow or out of memory | a smaller size in **Image & Video Size**; 4 MP is the smallest it likes |\n\n**Final Prompt Report** shows the prompt that was really used. To write it yourself, set `source` on **Image Prompt** to `raw` and call the pictures `<Picture 1>`, `<Picture 2>`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n## Settings\n6 steps, CFG 1, `lcm` / `simple`, in one run straight at 16 MP. Out of memory: pick a smaller size on **Image & Video Size**.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
-      ]
-    },
-    {
       "id": 26,
       "type": "SAMURAI_V2_IMAGE_REFERENCES",
       "pos": [
@@ -1928,6 +1902,180 @@
       "widgets_values": [],
       "color": "#2f6475",
       "bgcolor": "#152d35"
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "pos": [
+        -600,
+        30
+      ],
+      "size": [
+        560,
+        190
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Start here",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# MiniMax H3 Image: change a picture\n1. **02** put the picture on **Image References**.\n2. **03** type the change, several at once are fine.\n3. Press **Run**.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Good at:** many pictures at once, new poses, lettering, very large pictures. **Costs:** the largest files and the most memory."
+      ],
+      "widgets_values_named": {
+        "text": "# MiniMax H3 Image: change a picture\n1. **02** put the picture on **Image References**.\n2. **03** type the change, several at once are fine.\n3. Press **Run**.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Good at:** many pictures at once, new poses, lettering, very large pictures. **Costs:** the largest files and the most memory."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 29,
+      "type": "MarkdownNote",
+      "pos": [
+        30,
+        -387
+      ],
+      "size": [
+        900,
+        367
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave **turbo** off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      ],
+      "widgets_values_named": {
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | binyuan_H3image_edit_V2.0 | diffusion_models | [Civitai](https://civitai.com/models/3053265?modelVersionId=3489707) |\n| Text encoder | qwen3vl_32b_heretic_minimax_h3_nvfp4 | text_encoders | [Hugging Face](https://huggingface.co/Momoking/Qwen3-VL-32B-Heretic-MiniMax-H3-NVFP4) |\n| VAE | minimax_h3_image_vae_fp16 | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MiniMax-H3-Image/blob/main/vae/minimax_h3_image_vae_fp16.safetensors) |\n\nBase model: [Comfy-Org/MiniMax-H3-Image](https://huggingface.co/Comfy-Org/MiniMax-H3-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\nLeave **turbo** off: this model runs in 6 steps already.\n\n## Edit LoRA: leave it on `auto`\n`auto` puts **Reference fidelity E10** on for every job; it keeps faces, clothes and colours closer to your pictures. The model can edit with it `off` too, a little less exact. Other MiniMax edit LoRAs (outpaint, swap by colour) are for special jobs: pick one here only when you do that job.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 30,
+      "type": "MarkdownNote",
+      "pos": [
+        1140,
+        -227
+      ],
+      "size": [
+        900,
+        207
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Pictures and size",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 02 · Your pictures\n**Picture 1 is the one being edited.** Up to 15 more can lend a person, a thing or a place; no other model here takes so many. Drag cards to change the order; each card says what it is used for.\n\n- Name the source in the prompt: `she wears the jacket from picture 2`.\n- **description** on a card tells the writer what to take: `only the jacket`.\n- **focus** cuts that thing out, so nothing else of the picture is used.\n\n## Size\n**Image & Video Size** on `closest to input` keeps the shape of the picture being edited. 4 to 16 MP, straight at full size. Out of memory: go down to 4."
+      ],
+      "widgets_values_named": {
+        "text": "# 02 · Your pictures\n**Picture 1 is the one being edited.** Up to 15 more can lend a person, a thing or a place; no other model here takes so many. Drag cards to change the order; each card says what it is used for.\n\n- Name the source in the prompt: `she wears the jacket from picture 2`.\n- **description** on a card tells the writer what to take: `only the jacket`.\n- **focus** cuts that thing out, so nothing else of the picture is used.\n\n## Size\n**Image & Video Size** on `closest to input` keeps the shape of the picture being edited. 4 to 16 MP, straight at full size. Out of memory: go down to 4."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 31,
+      "type": "MarkdownNote",
+      "pos": [
+        2640,
+        -523
+      ],
+      "size": [
+        900,
+        503
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Prompt",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 03 · What changes\nSay only the change; what you do not mention stays. The **Edit** row picks the job.\n\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n\nSay which one when there are several: `the woman on the left`.\n\n| Edit | Use it to |\n|---|---|\n| in-place | change things in picture 1, with or without other pictures (start here) |\n| combine references | build one new picture from several: a person, a place, an outfit |\n| character swap | replace a person in picture 1 with the one from picture 2 |\n| place or prop | put something into a place from another picture |\n\n| You see | Try |\n|---|---|\n| Too much changed | say what stays: `keep her pose and the background` |\n| The wrong thing came from picture 2 | fill in its **description** or **focus** |\n| A swapped person looks mixed | name what they keep: `he still sits and holds the cup` |\n\nWith **Raw prompt**, call the pictures `<Picture 1>`, `<Picture 2>`.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      ],
+      "widgets_values_named": {
+        "text": "# 03 · What changes\nSay only the change; what you do not mention stays. The **Edit** row picks the job.\n\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n\nSay which one when there are several: `the woman on the left`.\n\n| Edit | Use it to |\n|---|---|\n| in-place | change things in picture 1, with or without other pictures (start here) |\n| combine references | build one new picture from several: a person, a place, an outfit |\n| character swap | replace a person in picture 1 with the one from picture 2 |\n| place or prop | put something into a place from another picture |\n\n| You see | Try |\n|---|---|\n| Too much changed | say what stays: `keep her pose and the background` |\n| The wrong thing came from picture 2 | fill in its **description** or **focus** |\n| A swapped person looks mixed | name what they keep: `he still sits and holds the cup` |\n\nWith **Raw prompt**, call the pictures `<Picture 1>`, `<Picture 2>`.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 32,
+      "type": "MarkdownNote",
+      "pos": [
+        4890,
+        -125
+      ],
+      "size": [
+        450,
+        105
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Settings",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 04 · Making it\n6 steps, CFG 1, `lcm` / `simple`, one pass at full size.\n\nAnother picture from the same words: change the `seed`."
+      ],
+      "widgets_values_named": {
+        "text": "# 04 · Making it\n6 steps, CFG 1, `lcm` / `simple`, one pass at full size.\n\nAnother picture from the same words: change the `seed`."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 33,
+      "type": "MarkdownNote",
+      "pos": [
+        5380,
+        -167
+      ],
+      "size": [
+        900,
+        147
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Results",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      ],
+      "widgets_values_named": {
+        "text": "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [

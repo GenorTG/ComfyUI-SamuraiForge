@@ -14,7 +14,7 @@ text stay hidden, and what it does not know is hidden too. Changed workflows are
     python tools/workflows.py apply ID plan.json          edit: set, director, mode, move, size, title, add, connect, disconnect, remove
     python tools/workflows.py tidy ID                     grow nodes to the height their settings need, push overlapping nodes apart and grow groups around them
     python tools/workflows.py layout ID --like ID         copy node places and sizes from another workflow
-    python tools/workflows.py guide ID                    add or refresh the how-to note on the left of a Samurai Forge workflow
+    python tools/workflows.py guide ID                    add or refresh the how-to notes beside the parts of a Samurai Forge workflow
     python tools/workflows.py widen ID [--type T --width N]  make a node type wider and move what lies to its right over
     python tools/workflows.py template ID out.json        a blank template with your layout and technical settings
     python tools/workflows.py restore ID                  put the last backup back
@@ -1128,19 +1128,18 @@ def arrange_director(data, director):
             x0, y0 = min(b[0] for b in boxes) - 16, min(b[1] for b in boxes) - 46
             data["groups"].append({"title": title, "bounding": [x0, y0, max(b[2] for b in boxes) + 16 - x0, max(b[3] for b in boxes) + 16 - y0],
                                    "color": colour, "font_size": 24, "flags": {}})
-    if guide:
-        guide[0]["pos"] = [-GUIDE_WIDTH - 2 * GAP, top]
 
 
-# ---- the how-to note ----
+# ---- the how-to notes ----
 
 GUIDES = PACK / "presets" / "workflow_guides.md"
-GUIDE_WIDTH = 900
-GUIDE_CHARS = 160   # characters on one line of a note that wide
+GUIDE_WIDTH, GUIDE_LEAST, GUIDE_LEFT = 900, 450, 560
+GUIDE_CHARS = .165   # characters per pixel of a note
 
 
-def guide_height(text):
-    """How tall a note has to be to show this Markdown without scrolling, at ComfyUI's default text size."""
+def guide_height(text, width):
+    """How tall a note this wide has to be to show this Markdown without scrolling, at ComfyUI's default text size."""
+    chars = int(width * GUIDE_CHARS)
     height, previous = 34, None
     # a link shows its text only
     for line in filter(None, (re.sub(r"\]\([^)]*\)", "]", line) for line in text.splitlines())):
@@ -1150,54 +1149,78 @@ def guide_height(text):
             continue
         if previous and not (kind == previous and kind in ("row", "item")):
             height += 13 if previous == "title" else 10
-        height += {"title": 24, "heading": 19}.get(kind) or math.ceil(len(line) / GUIDE_CHARS) * 12 + {"row": 11, "item": 1}.get(kind, 0)
+        height += {"title": 24, "heading": 19}.get(kind) or math.ceil(len(line) / chars) * 12 + {"row": 11, "item": 1}.get(kind, 0)
         previous = kind
     return height
 
 
-def guide_keys(catalogue, data):
-    """The sections of the guide file that fit a workflow, told from its node types, family and reference mode."""
-    kinds = Counter(str(node.get("type")).removeprefix("SAMURAI_V2_") for node in data["nodes"]
-                    if str(node.get("type")).startswith("SAMURAI_V2_"))
+def guide_parts(catalogue, data):
+    """The notes a workflow gets, told from its node types, family and job: [(the nodes a note stands above, its title, its sections of the guide file)].
+    The first one, without nodes, stands left of everything."""
+    kinds = {str(node.get("type")).removeprefix("SAMURAI_V2_") for node in data["nodes"] if str(node.get("type")).startswith("SAMURAI_V2_")}
 
     def setting(kind, name):
         for node in data["nodes"]:
             if node.get("type") == f"SAMURAI_V2_{kind}":
                 return next((value for key, _, _, value in catalogue.mapped(node) or [] if key == name), None)
 
-    if "H3_DIRECTOR" in kinds:
-        return ["h3_director", "h3", "writer"]
     if any(kind.startswith("H3_") for kind in kinds):
-        return ["h3", "writer"]
+        return [((), "Start here", ["start_h3"]), (("H3_MODEL",), "Models", ["model_h3"]), (("H3_DIRECTOR",), "Director", ["director_h3"]),
+                (("VIDEO_CLEANUP", "FRAME_INTERPOLATE", "H3_PREVIEW_SAVE"), "Finish and save", ["finish_h3"]), (("PREVIEW",), "Watch", ["watch_h3"])]
     if "MUSIC_MODEL" in kinds:
         song = next((kind for kind in kinds if kind.startswith("MUSIC_") and kind.endswith("_DIRECTOR")), "")
-        return ["song", song.removeprefix("MUSIC_").removesuffix("_DIRECTOR").lower()]
+        return [((), "Start here", ["start_song"]), (("MUSIC_MODEL",), "Model", ["model_song"]),
+                ((song,), "Song", ["direct_song", song.removeprefix("MUSIC_").removesuffix("_DIRECTOR").lower()]), (("MUSIC_SAVE",), "Listen and keep", ["save_song"])]
     if "IMAGE_MODEL" not in kinds:
         raise Refused("This is not a Samurai Forge generation workflow.")
     family = setting("IMAGE_MODEL", "family")
-    task = {"krea2": "krea", "anima": "anima", "moss_image": "moss", "minimax_image": "minimax"}.get(family)
-    job = "t2i" if not setting("IMAGE_MODEL", "edit_model") else "character" if "IMAGE_CHARACTER" in kinds else "edit"
-    task = f"{task}_{job}"
-    return [task, family, "image_common", "writer"]
+    job = "t2i" if not setting("IMAGE_MODEL", "edit_model") else "character" if "IMAGE_CHARACTER" in kinds or setting("IMAGE_MODEL", "edit_mode") == "person into scene" else "edit"
+    task = {"krea2": "krea", "anima": "anima", "moss_image": "moss", "minimax_image": "minimax"}.get(family) + f"_{job}"
+    pictures = [f"size_{family}"] if job == "t2i" else [f"pictures_{task}", f"size{'edit' if job == 'edit' else 'char'}_{family}"]
+    return [((), "Start here", [f"start_{task}"]),
+            (("IMAGE_MODEL",), "Model", [f"model_{family}", *([f"editlora_{family}"] if job != "t2i" else []), "loras"]),
+            (("IMAGE_REFERENCES", "IMAGE_CHARACTER", "IMAGE_FORMAT"), "Pictures and size" if job != "t2i" else "Size", pictures),
+            (("IMAGE_PROMPT",), "Prompt", [f"prompt_{task}", "writer"]),
+            (("IMAGE_SAMPLING_SETTINGS",), "Settings", [f"render_{family}"]),
+            (("IMAGE_SAVE",), "Results", ["output"])]
 
 
 def add_guide(catalogue, data):
-    """One note as tall as its text, left of the workflow. Only the note this tool made is rewritten; notes of yours are not touched."""
+    """A note above each part of the workflow, and a short one on the left. Only the notes this tool made are rewritten; notes of yours are not touched."""
     parts = re.split(r"^=== (\w+)\n", GUIDES.read_text(encoding="utf-8"), flags=re.M)
     sections = dict(zip(parts[1::2], parts[2::2]))
-    text = "\n".join(sections[key] for key in guide_keys(catalogue, data) if key in sections).strip()
-    note = next((node for node in data["nodes"] if node.get("properties", {}).get("samuraiforge_guide")), None)
-    boxes = [box(node) for node in data["nodes"] if node is not note]
-    boxes += [[x, y, x + width, y + height] for x, y, width, height in (group["bounding"] for group in data.get("groups", []))]
-    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
-    if note is None:
-        data["last_node_id"] = data.get("last_node_id", max(node["id"] for node in data["nodes"])) + 1
-        note = {"id": data["last_node_id"], "type": "MarkdownNote", "flags": {}, "order": len(data["nodes"]), "mode": 0, "inputs": [],
-                "outputs": [], "title": "How to use this workflow", "properties": {"samuraiforge_guide": True},
-                "color": "#432", "bgcolor": "#653"}
-        data["nodes"].append(note)
-    note.update(pos=[left - GUIDE_WIDTH - 2 * GAP, top + TITLE_HEIGHT], size=[GUIDE_WIDTH, guide_height(text)],
-                widgets_values=[text])
+    old = [node for node in data["nodes"] if node.get("properties", {}).get("samuraiforge_guide")]
+    data["nodes"] = [node for node in data["nodes"] if node not in old]
+    groups = [[x, y, x + width, y + height] for x, y, width, height in (group["bounding"] for group in data.get("groups", []))]
+    boxes = [box(node) for node in data["nodes"]] + groups
+    ids = sorted(node["id"] for node in old)
+    for anchors, title, keys in guide_parts(catalogue, data):
+        text = "\n\n".join(sections[key].strip() for key in keys)
+        if anchors:
+            node = next((node for kind in anchors for node in data["nodes"] if node.get("type") == f"SAMURAI_V2_{kind}"), None)
+            if node is None:
+                continue
+            own = box(node)
+            around = next((group for group in groups if group[0] <= own[0] < group[2] and group[1] <= own[1] < group[3]), own)
+            width = min(max(around[2] - around[0] - (60 if around is not own else 0), GUIDE_LEAST), GUIDE_WIDTH)
+            height, left = guide_height(text, width), own[0]
+            bottom = around[1] - GAP
+            # something of yours stands there: above it
+            while hit := [b for b in boxes if b[0] < left + width and b[2] > left and b[1] < bottom and b[3] > bottom - height - TITLE_HEIGHT]:
+                bottom = min(b[1] for b in hit) - GAP
+            pos = [left, bottom - height]
+        else:
+            width = GUIDE_LEFT
+            height = guide_height(text, width)
+            pos = [min(b[0] for b in boxes) - width - 2 * GAP, min(b[1] for b in boxes) + TITLE_HEIGHT]
+        if not ids:
+            data["last_node_id"] = max(data.get("last_node_id", 0), *(node["id"] for node in data["nodes"])) + 1
+            ids = [data["last_node_id"]]
+        # the page takes the named copy over the list
+        data["nodes"].append({"id": ids.pop(0), "type": "MarkdownNote", "pos": pos, "size": [width, height], "flags": {}, "order": len(data["nodes"]), "mode": 0,
+                              "inputs": [], "outputs": [], "title": title, "properties": {"samuraiforge_guide": True},
+                              "widgets_values": [text], "widgets_values_named": {"text": text}, "color": "#432", "bgcolor": "#653"})
+        boxes.append(box(data["nodes"][-1]))
 
 
 def keyed(data):
@@ -1429,7 +1452,7 @@ def run(args):
             print("\n".join(repair(catalogue, data)) or "Sockets, links and values already agree with the definitions.")
         elif args.command == "guide":
             add_guide(catalogue, data)
-            print("How-to note written.")
+            print("How-to notes written.")
         elif args.command == "sync":
             if not args.like:
                 raise Refused("sync needs --like TEMPLATE.json.")

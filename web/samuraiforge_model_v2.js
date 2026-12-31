@@ -278,6 +278,17 @@ function reorder(node, rowWidget, afterWidget) {
   node.widgets.splice(node.widgets.indexOf(afterWidget) + 1, 0, rowWidget);
 }
 
+// what each edit LoRA is for, by a part of its file name
+const EDIT_LORAS = [
+  [/moss_image_edit/i, "MOSS image edit: changes a picture and keeps the rest"],
+  [/snapref/i, "SnapRef: the same character in a new picture"],
+  [/armv5/i, "armV5: recolouring, needs moss_edit_format ai-toolkit"],
+  [/animaedit/i, "AnimaEdit: changes a picture and keeps the rest"],
+  [/AnimeEdit/i, "AnimeEdit: made for another node, does not work here"],
+  [/fidelity/i, "Reference fidelity: keeps faces, clothes and colours, for every job"],
+];
+const editUse = (name) => EDIT_LORAS.find(([pattern]) => pattern.test(name))?.[1] || "";
+
 /** The edit LoRA of a MOSS edit has its own row on the Load Image Model node: which one runs, and whether it is on this machine. */
 function editRow(node) {
   const picked = widget(node, "edit_lora");
@@ -285,14 +296,14 @@ function editRow(node) {
   picked.hidden = true;
   picked.computeSize = () => [0, -4];
   const row = el("div", { className: "pfmodel-edit", hidden: true });
-  const pick = el("select", { className: "pfmodel-select", title: "auto: the family's own edit LoRA, downloaded when it is missing. Or edit with another LoRA." });
+  const pick = el("select", { className: "pfmodel-select", title: "Leave it on auto: it takes the edit LoRA made for the job picked on Image Prompt, and downloads it when it is missing." });
   const state = el("span"), get = button("Download", download, "Download the edit LoRA now; a run does it by itself too");
   row.append(el("span", { textContent: "Edit LoRA" }), pick, state, get);
-  let stock = null, busy = false, failed = "", family = "";
+  let stock = null, busy = false, failed = "", family = "", job = "";
 
   async function ask(method) {
-    const response = await api.fetchApi(method === "POST" ? "/samuraiforge/v2/edit-lora" : `/samuraiforge/v2/edit-lora?family=${family}`,
-      method === "POST" ? { method, body: JSON.stringify({ family }) } : {});
+    const response = await api.fetchApi(method === "POST" ? "/samuraiforge/v2/edit-lora" : `/samuraiforge/v2/edit-lora?family=${family}&mode=${encodeURIComponent(job)}`,
+      method === "POST" ? { method, body: JSON.stringify({ family, mode: job }) } : {});
     const answer = await response.json();
     if (!response.ok) throw new Error(answer.error);
     return answer;
@@ -308,8 +319,10 @@ function editRow(node) {
   function paint() {
     const chosen = widget(node, "family")?.value, now = chosen === AUTO ? familyOf(widget(node, "model")?.value) : chosen;
     const editing = ["moss_image", "minimax_image", "anima"].includes(now) && widget(node, "edit_model")?.value === true;
-    if (now !== family) {
+    const mode = widget(node, "edit_mode")?.value || "off";
+    if (now !== family || mode !== job) {
       family = now;
+      job = mode;
       stock = null;
     }
     if (row.hidden === editing) {
@@ -320,15 +333,18 @@ function editRow(node) {
     if (!editing) return;
     if (!stock && !busy) {
       busy = true;
-      const asked = family;
-      ask("GET").then((answer) => { if (asked === family) stock = answer; }, () => { failed = "could not check the file"; }).finally(() => { busy = false; if (stock) paint(); });
+      const asked = family + job;
+      ask("GET").then((answer) => { if (asked === family + job) stock = answer; }, () => { failed = "could not check the file"; }).finally(() => { busy = false; if (stock || asked !== family + job) paint(); });
     }
     const files = (picked.options.values || []).filter((value) => (value.startsWith(FOLDERS[family]) && (value.includes("/edit/") || /edit/i.test(value.split("/").pop()))) || value === picked.value);
-    pick.replaceChildren(...[...new Set(["auto", "off", ...files])].map((value) => new Option(value.split("/").pop(), value)));
+    pick.replaceChildren(...[...new Set(["auto", "off", ...files])].map((value) => {
+      const file = value === "auto" ? stock?.name : value === "off" ? "" : value, use = editUse(String(file || "").split("/").pop());
+      return new Option(value === "auto" ? `auto${use ? ` → ${use}` : ""}` : `${value.split("/").pop()}${use ? ` · ${use.split(": ")[1]}` : ""}`, value);
+    }));
     pick.value = picked.value;
-    const job = widget(node, "edit_mode")?.value !== "off", missing = picked.value === "auto" && stock && !stock.present;
-    const bad = !job || (picked.value === "off" && family === "moss_image") || failed;
-    state.textContent = failed || (!job ? "not used: no edit job picked on Prompt" : picked.value === "off" ? (family === "moss_image" ? "off: edits need one" : "off") : missing ? (busy ? "downloading…" : "downloads on the first run") : picked.value === "auto" && !stock ? "checking…" : "on");
+    const working = job !== "off", missing = picked.value === "auto" && stock && !stock.present;
+    const bad = !working || (picked.value === "off" && family === "moss_image") || failed;
+    state.textContent = failed || (!working ? "not used: no edit job picked on Prompt" : picked.value === "off" ? (family === "moss_image" ? "off: edits need one" : "off") : missing ? (busy ? "downloading…" : "downloads on the first run") : picked.value === "auto" && !stock ? "checking…" : "on");
     state.className = bad ? "pfmodel-bad" : "";
     get.style.display = missing && !busy ? "" : "none";
   }

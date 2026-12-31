@@ -22,15 +22,18 @@ and LoRAs stay as they are.
 
 <img src="../images/ui/node_model.jpg" width="320" alt="Load Image Model node with its profile menu">
 
-- **Save as…** keeps your current values as your profile for this model.
+- **Save** updates the profile in the menu with the values as they are now. On a profile that came with the pack it makes your own copy.
+- **Save as…** keeps your current values as a new profile for this model.
 - **Set default** chooses which profile is applied; **Delete** removes one of yours.
+- **A newer version of a checkpoint** (V1_1a to V1_2): your profiles and the shipped one carry over by name. When the file of a workflow is
+  gone or a later version is in the folder, a button on the node switches to it and brings its settings.
 - Untick **auto** to stop it changing your settings. **Apply** applies on demand.
 
 Shipped values per checkpoint: [MODELS.md](../MODELS.md).
 
 ### Turbo
 
-For a model you run with a speed LoRA some of the time. Off by default; turbo profiles are yours to make, none are shipped.
+For a model you run with a speed LoRA some of the time. Off by default. MOSS and Anima checkpoints come with turbo profiles; for others make your own:
 
 1. On **Load Image Model**, switch **turbo** on and pick **turbo_lora** and **turbo_strength**.
 2. Set steps, CFG, sampler and the rest on **Image Sampling Settings**.
@@ -40,6 +43,8 @@ For a model you run with a speed LoRA some of the time. Off by default; turbo pr
   profile you get back the values you had before. The **profile** menu, **Set default** and **Delete** act on the side that is on.
 - **turbo by default** is remembered per model: picking that model turns turbo on, picking one without the tick turns it off. This works with **auto** off too.
 - The LoRA goes on before the LoRA Stack, and on **second_model** too. Do not also switch it on in the stack, or it counts twice.
+- **turbo_strength** sits under **turbo_lora**; a turbo profile sets it and shows it in its name. 1 is what these LoRAs are made for. Another value is used only
+  where a maker says so: 0.8 on SNOFS MOSS 1.2, 0.7 for the MOSS DMD LoRA.
 - With turbo off the LoRA is not loaded. Switching turbo loads the model again.
 
 Workflows saved before turbo open with it off. `tools/fit_model_node.py BACKUP_DIR FILE...` moves the nodes below the taller Load Image Model node down

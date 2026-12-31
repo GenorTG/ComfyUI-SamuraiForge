@@ -5,6 +5,7 @@ never auto-added. A missing file is fetched from HuggingFace into the lora folde
 """
 import asyncio
 import os
+import re
 import shutil
 import urllib.request
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 import folder_paths
 from aiohttp import web
 from huggingface_hub import hf_hub_download
+from safetensors import safe_open
 from server import PromptServer
 from ..console import say
 
@@ -100,6 +102,8 @@ def fetch(repo, filename, subfolder):
     if repo.startswith("https://"):
         part = target / (filename + ".part")
         with urllib.request.urlopen(urllib.request.Request(repo, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as answer, part.open("wb") as file:
+            if "text/html" in answer.headers.get("Content-Type", ""):
+                raise OSError("the site sent a login page; download the file in the browser and put it into models/loras")
             shutil.copyfileobj(answer, file, 1 << 20)
         os.replace(part, target / filename)
         folder_paths.cache_helper.clear()
@@ -129,6 +133,13 @@ def turbo(name):
     return present(name)
 
 
+def shift_of(name):
+    """The noise shift a turbo LoRA was trained with, when its file says so ("settings": "8 steps, euler / simple, CFG 3.5, shift 9"); else 0."""
+    with safe_open(folder_paths.get_full_path_or_raise("loras", name), "pt") as file:
+        found = re.search(r"\bshift (\d+(?:\.\d+)?)", (file.metadata() or {}).get("settings", ""))
+    return float(found[1]) if found else 0
+
+
 def ensure(family, mode):
     """Make sure every LoRA this mode needs is on disk; returns the names that could not be fetched."""
     broken = []
@@ -147,20 +158,21 @@ def ensure(family, mode):
 routes = PromptServer.instance.routes
 
 
-def _state(family):
-    name = lora_for(family, "in-place")
+def _state(family, mode):
+    name = lora_for(family, mode if needed(family, mode) else "in-place")
     return {"name": name, "present": bool(name and present(name))}
 
 
 @routes.get("/samuraiforge/v2/edit-lora")
 async def _edit_lora(request):
-    return web.json_response(_state(request.query.get("family", "")))
+    return web.json_response(_state(request.query.get("family", ""), request.query.get("mode", "")))
 
 
 @routes.post("/samuraiforge/v2/edit-lora")
 async def _download_edit_lora(request):
-    family = (await request.json()).get("family", "")
-    broken = await asyncio.to_thread(ensure, family, "in-place")
+    body = await request.json()
+    family, mode = body.get("family", ""), body.get("mode", "")
+    broken = await asyncio.to_thread(ensure, family, mode if needed(family, mode) else "in-place")
     if broken:
         return web.json_response({"error": "The download failed, see the console."}, status=502)
-    return web.json_response(_state(family))
+    return web.json_response(_state(family, mode))

@@ -1,7 +1,7 @@
 {
   "id": "bf6835a5-4e5d-4da7-98e6-8551c2816ca7",
   "revision": 0,
-  "last_node_id": 30,
+  "last_node_id": 35,
   "last_link_id": 39,
   "nodes": [
     {
@@ -108,7 +108,7 @@
         "samuraiforge_role": "model",
         "samuraiforge_v2_widget_values": {
           "family": "moss_image",
-          "model": "[unet] MOSS Image/moss/snofsMossV1_1a_SFT_int8_convrot.safetensors",
+          "model": "[unet] MOSS Image/concept/snofsMossV1_2_SFT_BF16.safetensors",
           "clip": "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
           "vae": "flux2-vae.safetensors",
           "weight_dtype": "auto",
@@ -126,7 +126,7 @@
       },
       "widgets_values": [
         "moss_image",
-        "[unet] MOSS Image/moss/snofsMossV1_1a_SFT_int8_convrot.safetensors",
+        "[unet] MOSS Image/concept/snofsMossV1_2_SFT_BF16.safetensors",
         "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
         "flux2-vae.safetensors",
         "auto",
@@ -142,7 +142,7 @@
       ],
       "widgets_values_named": {
         "family": "moss_image",
-        "model": "[unet] MOSS Image/moss/snofsMossV1_1a_SFT_int8_convrot.safetensors",
+        "model": "[unet] MOSS Image/concept/snofsMossV1_2_SFT_BF16.safetensors",
         "clip": "[te] Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8/qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8.safetensors",
         "vae": "flux2-vae.safetensors",
         "weight_dtype": "auto",
@@ -1701,36 +1701,6 @@
       "bgcolor": "#152d35"
     },
     {
-      "id": 25,
-      "type": "MarkdownNote",
-      "pos": [
-        -940,
-        30
-      ],
-      "size": [
-        900,
-        1454
-      ],
-      "flags": {},
-      "order": 1,
-      "mode": 0,
-      "showAdvanced": null,
-      "inputs": [],
-      "outputs": [],
-      "title": "How to use this workflow",
-      "properties": {
-        "samuraiforge_guide": true
-      },
-      "widgets_values": [
-        "# MOSS Image: edit a picture\n**The short way:** drop your picture on **Image References**, type what changes in **Image Prompt**, press **Run**. The writer looks at the picture and turns your words into the full edit instruction. The edit LoRA is set on **Load Image Model** (`auto`), not in the LoRA list, and downloads by itself the first time.\n\n## What to type\nPlain words are enough. One or two changes at a time work best.\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n- `turn this into a watercolor painting`\n\nPut lettering in \"quotes\". Say *which* one when there are several: `the woman on the left`. What you don't mention stays.\n\n## Using more pictures\n1. **Picture 1 is always the one being edited.** Drag the cards on **Image References** to change the order.\n2. Add the others after it with **+** or **Library…**, or drop them in. The switch on a card turns it off without removing it. Up to 4.\n3. Say what comes from which: `put the jacket from image 2 on her`, `dress the woman in image 1 in the dress from image 2`.\n\nA clear picture of just the thing works best. If it shows a person too, set **focus** on its card to the thing you want, such as `jacket`, so only that is used. The edit LoRA was mainly trained on one picture, so a second one is less certain than a plain edit.\n\n## When it goes wrong\n| You see | Try |\n|---|---|\n| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow skirt` |\n| It changed too much | one change per run, then edit the result again |\n| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |\n| Wrong letters | fewer words, another seed. MiniMax H3 Image is better at lettering |\n| A new pose is ignored | this LoRA hardly moves people; use MiniMax H3 Image or Krea |\n\n**Final Prompt Report** shows the instruction that was really used. To write it yourself, set `source` on **Image Prompt** to `raw` and call the pictures `image 1`, `image 2`.\n\n\n## Models\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_1a_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3517531) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n## Settings\nSNOFS Moss: 50 steps, CFG 3.5, `er_sde` / `simple`, 2 MP or more, plain sentences. In one run straight at full size: MOSS does worse with a split low-size run and refine, so this workflow has no second stage.\n\nEdits: 30 steps, CFG 5, `euler` / `simple`, 2 MP; that is the `edit` profile of SNOFS.\n\nHassaku MOSS (anime): 48 steps, CFG 5, `euler` / `sgm_uniform`, 1 MP (832x1216). Start the prompt with `masterpiece`, as tags or sentences; negative `worst quality, jpeg artifacts, blurry`. Picking a model on **Load Image Model** sets its sampler values.\n\n## Turbo\nSwitch **turbo** on **Load Image Model** on for 8 steps in place of 30 to 50: about ten times faster, a little less fine detail. It brings its LoRA and its settings; switching it off brings the normal ones back. It works for edits too.\n\n- SNOFS and edits: the 4-step v3 LoRA at strength 1, run with 8 steps, CFG 1, `euler` / `normal`. Its maker, [lvladikov](https://huggingface.co/lvladikov/MOSS-SFT-Distill-4step-LoRA), trained it for 4, 6 and 8 steps up to 1824x1024; 4 is the fastest. Keep the strength at 1: more doubles the edges. Above 2 MP write long prompts.\n- Hassaku: the 8-step LoRA by [lodestones](https://huggingface.co/lodestones/MOSS-Image-SFT-8-steps-dmd) at strength 0.7, 8 steps, CFG 1, `euler` / `sgm_uniform`.\n\n\n## How the workflow runs\nThe nodes always run in this order: **Load Image Model** > **LoRA Stack** > **Image References** > **Image & Video Size** > **Image Prompt** > **Image Prompt Writer** > **Image Sampling Settings** > **Encode Image Prompt** > **Generate Image** > **Upscale Before Image Second Pass** > **Image Second Pass** > **Decode Image** > **Save Image** > **Result Preview**. The page warns when a node is off this line.\n\n- **Image & Video Size**: pick a size at the bottom, or set `aspect` and `megapixels`.\n- **Image Sampling Settings**: `second stage` turns the upscale and refine on or off (Krea 2 only).\n- **Result Preview**: live sampling, then the first pass and the final. Pick one, pick another under \"compare with…\", and move the mouse to wipe between them.\n\n\n## Prompt writer\n`source` on **Prompt**: `raw` uses your words as they are; `idea` and `action` are written by the local writer. **Final Prompt Report** shows exactly what is encoded.\n\n| Writer | Use | Get it |\n|---|---|---|\n| Qwen3.8-9B Distill Heretic Q4 (default) | every task, with or without pictures | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) |\n| Qwen3.8-9B Distill Heretic Q8 | best wording, more VRAM | same repo |\n| Gemma 4 E4B Ultra Heretic Q4 / Q8 | keeps closest to the request, with or without pictures | [GGUF](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) |\n| Qwen3.8-4B Distill Heretic Q4 / Q8 | 8–12 GB cards | [GGUF](https://huggingface.co/mradermacher/Qwen3.8-4B-Distill-heretic-GGUF) |\n\nThe writer downloads itself, with its vision file, the first time it is used. Each model gets its maker's own sampling values; **creativity** makes it stick closer to your words or invent more. **Add Hugging Face model…** on the writer adds any other GGUF or safetensors repo.\n\n## LoRAs and presets\n- **LoRA Stack**: the `▸2` button gives a LoRA its own switch and strength for the second pass.\n- **Saved Prompts & Settings** keeps your works: **New** clears the prompt and pictures and keeps the settings, a click on a saved work opens it, and the open one is saved on every run. **Run Report & Versions** lists what ran.\n- **Chat** in the Samurai Forge sidebar can write prompts and fill in this workflow when **Work on my workflow** is on."
-      ],
-      "widgets_values_named": {
-        "text": ""
-      },
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
       "id": 28,
       "type": "SAMURAI_V2_IMAGE_REFERENCES",
       "pos": [
@@ -1981,6 +1951,180 @@
       "widgets_values": [],
       "color": "#2f6475",
       "bgcolor": "#152d35"
+    },
+    {
+      "id": 25,
+      "type": "MarkdownNote",
+      "pos": [
+        -600,
+        30
+      ],
+      "size": [
+        560,
+        190
+      ],
+      "flags": {},
+      "order": 16,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Start here",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# MOSS Image: change a picture\n1. **02** put the picture on **Image References**.\n2. **03** type the change: `change her skirt to yellow`.\n3. Press **Run**.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Good at:** quick, exact changes that leave the rest alone. **Weaker at:** new poses; use MiniMax or Krea for those."
+      ],
+      "widgets_values_named": {
+        "text": "# MOSS Image: change a picture\n1. **02** put the picture on **Image References**.\n2. **03** type the change: `change her skirt to yellow`.\n3. Press **Run**.\n\n**Read the notes from left to right.** Each part of the workflow has its own note above it: what it does, what to set and why. On a finished setup you only touch two things: the pictures (02) and the words (03).\n\n**Good at:** quick, exact changes that leave the rest alone. **Weaker at:** new poses; use MiniMax or Krea for those."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 31,
+      "type": "MarkdownNote",
+      "pos": [
+        30,
+        -682
+      ],
+      "size": [
+        900,
+        662
+      ],
+      "flags": {},
+      "order": 17,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Model",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 10 seconds for 2 MP. Off brings the normal ones back.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture* | carries the person, not the picture |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one cannot keep a face in a new scene, the second does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      ],
+      "widgets_values_named": {
+        "text": "# 01 · Model\n| Part | File | Folder | Get it |\n|---|---|---|---|\n| Model | snofsMossV1_2_SFT | diffusion_models | [Civitai](https://civitai.com/models/3057904?modelVersionId=3538835) |\n| Model, anime | hassakuMoss3 | diffusion_models | [Civitai](https://civitai.com/models/3042737?modelVersionId=3519053) |\n| Text encoder | qwen3.5-9b-heretic-ara-v1_nvfp4_convrot_int8 | text_encoders | [Hugging Face](https://huggingface.co/rockerBOO/Qwen3.5-9B-heretic-ara-v1-nvfp4-convrot-int8) |\n| VAE | flux2-vae | vae | [Hugging Face](https://huggingface.co/Comfy-Org/MOSS-Image/blob/main/vae/flux2-vae.safetensors) |\n| Turbo LoRA for SNOFS and edits (optional) | moss_sft_4step_chk60000_rank_64_lora_comfyui | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3501275) |\n| Turbo LoRA for Hassaku and same character (optional) | MOSS_Image_SFT_8_steps_dmd_Latest | loras | [Civitai](https://civitai.com/models/3006599?modelVersionId=3478963) |\n\nBase models and other encoders: [Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image).\n\n**profile** at the bottom of **Load Image Model** holds the sampling settings of this checkpoint. **Apply** writes them, **Save** updates the one shown with what is set now, **Save as…** makes a new one. When a newer version of your checkpoint is in the folder, a button offers to switch; your profiles come along.\n\n## Turbo: 8 steps in place of 30 to 50\nThe **turbo** switch on **Load Image Model** puts a speed LoRA on and brings its settings: about 10 seconds for 2 MP. Off brings the normal ones back.\n\n- **SNOFS 1.2:** the 4-step LoRA at strength **0.8**, 8 steps, CFG 1, `euler` / `normal`. The maker of the checkpoint asks for less than full strength; at 1 skin and light turn hard. The menu has *full strength* too.\n- **SNOFS 1.1a:** the same LoRA at strength 1.\n- **Hassaku (anime):** the 8-step DMD LoRA at 0.7, the value its maker gives.\n\nThe strength is the **turbo_strength** field under **turbo_lora**; the profile sets it for you and shows it in its name.\n\n## Edit LoRA: leave it on `auto`\n| LoRA | `auto` takes it for | Why |\n|---|---|---|\n| MOSS image edit | changing a picture (*in-place*) | keeps everything you do not name |\n| SnapRef v4 | *same character, new picture* | carries the person, not the picture |\n| armV5 | never | an older one; only recolouring worked in our tests |\n\nThey are not interchangeable: the first one cannot keep a face in a new scene, the second does not leave the rest of a picture alone. MOSS cannot edit with it `off`. The right file downloads by itself.\n\n## LoRA Stack\nYour own style and character LoRAs. Speed and edit LoRAs do **not** belong here: they have their own places on **Load Image Model**."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 32,
+      "type": "MarkdownNote",
+      "pos": [
+        1140,
+        -215
+      ],
+      "size": [
+        900,
+        195
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Pictures and size",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 02 · Your pictures\n**Image 1 is the one being edited.** Up to 3 more can lend a thing. Drag cards to change the order, switch a card off to leave it out; each card says what it is used for.\n\n- Name the source in the prompt: `put the jacket from image 2 on her`.\n- A picture of just the thing works best. If it shows a person too, write `jacket` in **focus** on its card, so only that is cut out.\n- The edit LoRA learned mostly from single pictures, so a second one is less certain than a plain change.\n\n## Size\n**Image & Video Size** on `closest to input` keeps the shape of the picture being edited. 2 MP or more, straight at full size."
+      ],
+      "widgets_values_named": {
+        "text": "# 02 · Your pictures\n**Image 1 is the one being edited.** Up to 3 more can lend a thing. Drag cards to change the order, switch a card off to leave it out; each card says what it is used for.\n\n- Name the source in the prompt: `put the jacket from image 2 on her`.\n- A picture of just the thing works best. If it shows a person too, write `jacket` in **focus** on its card, so only that is cut out.\n- The edit LoRA learned mostly from single pictures, so a second one is less certain than a plain change.\n\n## Size\n**Image & Video Size** on `closest to input` keeps the shape of the picture being edited. 2 MP or more, straight at full size."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 33,
+      "type": "MarkdownNote",
+      "pos": [
+        2640,
+        -431
+      ],
+      "size": [
+        900,
+        411
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Prompt",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 03 · What changes\nSay only the change; what you do not mention stays. The **Edit** row picks the job.\n\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n\nSay which one when there are several: `the woman on the left`.\n\n| You see | Try |\n|---|---|\n| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow one` |\n| Too much changed | one change per run, then edit the result again |\n| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |\n| Wrong letters, or a new pose is ignored | use MiniMax H3 Image |\n\nWith **Raw prompt**, call the pictures `image 1`, `image 2`.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      ],
+      "widgets_values_named": {
+        "text": "# 03 · What changes\nSay only the change; what you do not mention stays. The **Edit** row picks the job.\n\n- `change her skirt to yellow`\n- `make her wear a red headband that says \"hi\"`\n- `remove the man in the background`\n- `make it night, street lamps on`\n\nSay which one when there are several: `the woman on the left`.\n\n| You see | Try |\n|---|---|\n| Nothing changed | another seed, or say it more directly: `replace the blue skirt with a yellow one` |\n| Too much changed | one change per run, then edit the result again |\n| The new thing stands beside the old one | `remove the dog` first, then add the cat in a second run |\n| Wrong letters, or a new pose is ignored | use MiniMax H3 Image |\n\nWith **Raw prompt**, call the pictures `image 1`, `image 2`.\n\n## The prompt writer\nThe buttons on **Image Prompt**: **Idea for writer** lets the writer turn your words into the form this model likes; it looks at your pictures too. **Raw prompt** sends your words unchanged. **Final Prompt Report** shows what the model really got: read it when a picture surprises you.\n\nDefault writer: [Qwen3.8-9B Distill Heretic](https://huggingface.co/mradermacher/Qwen3.8-9B-Distill-uncensored-heretic-GGUF) (Q4); [Gemma 4 E4B](https://huggingface.co/llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF) keeps closest to your words; the 4B fits 8 to 12 GB cards. They download by themselves. Lower **creativity** when it adds too much."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 34,
+      "type": "MarkdownNote",
+      "pos": [
+        4890,
+        -149
+      ],
+      "size": [
+        450,
+        129
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Settings",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 04 · Making it\nThe model's **profile** sets steps, CFG and sampler: 50 / 3.5 for pictures, 30 / 5 for edits, 8 / 1 with turbo. One pass at full size: a second pass makes MOSS worse.\n\nAnother picture from the same words: change the `seed`."
+      ],
+      "widgets_values_named": {
+        "text": "# 04 · Making it\nThe model's **profile** sets steps, CFG and sampler: 50 / 3.5 for pictures, 30 / 5 for edits, 8 / 1 with turbo. One pass at full size: a second pass makes MOSS worse.\n\nAnother picture from the same words: change the `seed`."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
+    },
+    {
+      "id": 35,
+      "type": "MarkdownNote",
+      "pos": [
+        5380,
+        -167
+      ],
+      "size": [
+        900,
+        147
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "title": "Results",
+      "properties": {
+        "samuraiforge_guide": true
+      },
+      "widgets_values": [
+        "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      ],
+      "widgets_values_named": {
+        "text": "# 05 · Results, and keeping your setups\n- **Result Preview** shows the sampling live, then the result. Pick a second picture under \"compare with…\" and move the mouse to wipe between them. *Previous result* is one tab away.\n- **Save Image** sorts files by family, model and day.\n- **Saved Prompts & Settings** keeps a work under a name. **New** clears prompt and pictures and keeps the settings; the open one is saved on every run.\n- **Run Report & Versions** lists what ran, so you can go back to an earlier version."
+      },
+      "color": "#432",
+      "bgcolor": "#653"
     }
   ],
   "links": [

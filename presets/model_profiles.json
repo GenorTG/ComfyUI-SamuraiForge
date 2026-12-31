@@ -174,7 +174,80 @@
    "refine_steps": 5,
    "refine_denoise": 0.3
   },
-  "second_stage": "tested on AnimaIka v52: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "tested on AnimaIka v52: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "12 steps, MIX",
+   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
+   "turbo_files": [
+    "Turbo-ANIMA-mix.safetensors"
+   ],
+   "settings": {
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 5,
+    "refine_denoise": 0.3,
+    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "8 steps",
+     "label": "8 steps, MIX (fastest)",
+     "source": "LoRA maker's page: 8 steps is the least it is made for",
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "official",
+     "label": "12 steps, official v0.2",
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "negative prompt",
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     }
+    }
+   ]
+  }
  },
  "mistoon anima": {
   "label": "mistoon Anima",
@@ -188,7 +261,80 @@
    "refine_steps": 5,
    "refine_denoise": 0.3
   },
-  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "12 steps, MIX",
+   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
+   "turbo_files": [
+    "Turbo-ANIMA-mix.safetensors"
+   ],
+   "settings": {
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 5,
+    "refine_denoise": 0.3,
+    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "8 steps",
+     "label": "8 steps, MIX (fastest)",
+     "source": "LoRA maker's page: 8 steps is the least it is made for",
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "official",
+     "label": "12 steps, official v0.2",
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "negative prompt",
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     }
+    }
+   ]
+  }
  },
  "prism dmad pdmd w6a8 g32": {
   "label": "PRISM DMAD (pack defaults)",
@@ -325,7 +471,80 @@
    "refine_steps": 5,
    "refine_denoise": 0.3
   },
-  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+  "second_stage": "tested: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "12 steps, MIX",
+   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
+   "turbo_files": [
+    "Turbo-ANIMA-mix.safetensors"
+   ],
+   "settings": {
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 5,
+    "refine_denoise": 0.3,
+    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "8 steps",
+     "label": "8 steps, MIX (fastest)",
+     "source": "LoRA maker's page: 8 steps is the least it is made for",
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "official",
+     "label": "12 steps, official v0.2",
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "negative prompt",
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     }
+    }
+   ]
+  }
  },
  "minimaxh3 image w4a8 gptq": {
   "label": "MiniMax H3 Image W4A8 (INT4)",
@@ -445,5 +664,275 @@
    "refine_denoise": 0.5
   },
   "second_stage": "assumed from the other H3 image checkpoints"
+ },
+ "anima base v1.0": {
+  "label": "Anima Base",
+  "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
+  "settings": {
+   "steps": 40,
+   "cfg": 4.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "12 steps, MIX",
+   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
+   "turbo_files": [
+    "Turbo-ANIMA-mix.safetensors"
+   ],
+   "settings": {
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 5,
+    "refine_denoise": 0.3,
+    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "8 steps",
+     "label": "8 steps, MIX (fastest)",
+     "source": "LoRA maker's page: 8 steps is the least it is made for",
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "official",
+     "label": "12 steps, official v0.2",
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "negative prompt",
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     }
+    }
+   ]
+  }
+ },
+ "anima aesthetic v1.1": {
+  "label": "Anima Aesthetic",
+  "source": "Anima model card: 30 to 50 steps, CFG 4 to 5, er_sde as the reasonable default",
+  "settings": {
+   "steps": 40,
+   "cfg": 4.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass",
+  "turbo": {
+   "label": "12 steps, MIX",
+   "source": "LoRA maker's page (n_Arno): start with MIX on a checkpoint without turbo, strength 1, CFG 1, 8 to 12 steps; er_sde + simple tested here on two checkpoints at 2 MP: closest to the 40-step picture, and at 8 steps one of two people went missing now and then",
+   "turbo_files": [
+    "Turbo-ANIMA-mix.safetensors"
+   ],
+   "settings": {
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "refine_steps": 5,
+    "refine_denoise": 0.3,
+    "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "8 steps",
+     "label": "8 steps, MIX (fastest)",
+     "source": "LoRA maker's page: 8 steps is the least it is made for",
+     "turbo_files": [
+      "Turbo-ANIMA-mix.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "er_sde",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo-ANIMA-mix.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "official",
+     "label": "12 steps, official v0.2",
+     "source": "the LoRA page of Anima's makers: CFG 1, 8 to 12 steps, euler looks more neutral than er_sde with it, down to strength 0.7 for more variety",
+     "turbo_files": [
+      "anima-turbo-lora-v0.2.safetensors"
+     ],
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8-12 steps - Anima Turbo v0.2.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "negative prompt",
+     "label": "8 steps with CFG, HaDeS Faithful (negative prompt works)",
+     "source": "LoRA maker's page (HaDeS): trained for 8 steps with CFG 3.5 and shift 9, euler + simple, strength 1; the shift is read from the file",
+     "turbo_files": [
+      "HaDeS-Anima-Turbo-Faithful-8steps-v0.1.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 3.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 5,
+      "refine_denoise": 0.3,
+      "turbo_lora": "Anima/speed/Turbo 8 steps CFG 3.5 - HaDeS Faithful v0.1.safetensors",
+      "turbo_strength": 1.0
+     }
+    }
+   ]
+  }
+ },
+ "anima turbo v1.2b": {
+  "label": "Anima Turbo (distilled checkpoint)",
+  "source": "Anima model card: CFG 1, 8 to 12 steps, euler; no turbo LoRA on top",
+  "settings": {
+   "steps": 10,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "refine_steps": 5,
+   "refine_denoise": 0.3
+  },
+  "second_stage": "assumed from AnimaIka: refine 5 steps at denoise 0.3, the same sampler, scheduler and cfg as the first pass"
+ },
+ "snofsmossv1 2 sft": {
+  "label": "SNOFS Moss 1.2 SFT",
+  "source": "maker's Civitai page for 1.2: er_sde + simple, 2 MP or higher, natural-language prompts; 50 steps and CFG 3.5 are from the showcase pictures of 1.1a",
+  "settings": {
+   "steps": 50,
+   "cfg": 3.5,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "refine_steps": 10,
+   "refine_denoise": 0.5
+  },
+  "second_stage": "assumed from Jib Mix: refine 10 steps at denoise 0.5, the same sampler, scheduler and cfg as the first pass",
+  "variants": [
+   {
+    "name": "edit",
+    "label": "SNOFS Moss 1.2 SFT, edit",
+    "source": "edit LoRA maker's page: euler + simple, 30 steps, CFG 5, about 1 MP. Tested here: right at 1 MP, at 2 MP it draws another picture; use turbo there",
+    "settings": {
+     "steps": 30,
+     "cfg": 5.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "refine_steps": 10,
+     "refine_denoise": 0.5
+    }
+   }
+  ],
+  "turbo": {
+   "label": "8 steps",
+   "source": "maker of the checkpoint: a turbo LoRA not at full strength on 1.2; tested here at 2 MP: 0.8 looks natural, 1.0 is hard and over-sharp. LoRA maker's page (lvladikov): 4, 6 or 8 steps, CFG 1, euler, ComfyUI's normal scheduler",
+   "turbo_files": [
+    "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
+    "moss_sft_4step_rank_64_lora_comfyui.safetensors"
+   ],
+   "settings": {
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler_name": "euler",
+    "scheduler": "normal",
+    "refine_steps": 10,
+    "refine_denoise": 0.5,
+    "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
+    "turbo_strength": 0.8
+   },
+   "variants": [
+    {
+     "name": "full strength",
+     "label": "8 steps, full strength",
+     "source": "LoRA maker's page: strength 1. The maker of the checkpoint advises against it on 1.2; harder light and over-sharp skin in the test here",
+     "turbo_files": [
+      "moss_sft_4step_chk60000_rank_64_lora_comfyui.safetensors",
+      "moss_sft_4step_rank_64_lora_comfyui.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "refine_steps": 10,
+      "refine_denoise": 0.5,
+      "turbo_lora": "MOSS Image/speed/Turbo 4 steps distill - MOSS SFT v3.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "DMD",
+     "label": "8 steps DMD, edits and same character",
+     "source": "LoRA maker's page (lodestones): 8 steps, no CFG, strength 0.7. Tested here at 2 MP on edits and same character: keeps the picture, colours calmer than the 4-step LoRA's",
+     "turbo_files": [
+      "MOSS_Image_SFT_8_steps_dmd_Latest.safetensors"
+     ],
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "sgm_uniform",
+      "refine_steps": 10,
+      "refine_denoise": 0.5,
+      "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
+      "turbo_strength": 0.7
+     }
+    }
+   ]
+  }
  }
 }

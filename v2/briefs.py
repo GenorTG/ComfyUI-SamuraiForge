@@ -45,7 +45,7 @@ _LOOK = {
 }
 
 # the look as a fact the finished prompt is held against; a photograph is what the models draw anyway
-LOOK_FACT = {"anime": "drawn in 2D: the prompt names a drawing, cartoon or anime style", "3d": "a 3D render: the prompt says so", "painting": "painted or drawn art: the prompt names the medium"}
+LOOK_FACT = {"anime": "a drawing, cartoon or anime style", "3d": "a 3D render: the prompt says so", "painting": "painted or drawn art: the prompt names the medium"}
 
 _SEX = """- Say plainly who does what to whom, what enters what, and how both bodies are placed: what each rests on, where hands and legs are, which way each faces.
 - Exact names: penis, shaft, glans, balls, vulva, labia, clitoris, anus. Only the parts this pose and camera show, each once.

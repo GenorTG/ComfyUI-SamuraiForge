@@ -15,6 +15,7 @@ from comfy_api.latest import io
 from comfy import supported_models
 from comfy_extras import nodes_minimax_h3, nodes_moss_image
 from comfy_extras.nodes_easycache import EasyCacheNode
+from comfy_extras.nodes_model_advanced import ModelSamplingAuraFlow
 
 from .. import lora_loader, unified_loader as loader
 from .contracts import schema as nodes_schema, PIPE, edit_mode, new_pipe, ensure_pipe, evolve, family_of_model, picture_allowance, require, second_pass_model, take
@@ -106,7 +107,8 @@ class ImageModel(io.ComfyNode):
                              tooltip="Puts the turbo LoRA below on the model, before the LoRA Stack, and brings this model's turbo sampling settings. Off loads nothing of it and brings the normal settings back."),
             io.Combo.Input("turbo_lora", options=["(none)"] + folder_paths.get_filename_list("loras"), default="(none)", optional=True,
                            tooltip="Speed LoRA for this model, used only while turbo is on. (none) switches the sampling settings alone."),
-            io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True),
+            io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True,
+                           tooltip="How strongly the turbo LoRA works, used only while turbo is on. 1 is what these LoRAs are made for; a turbo profile sets another value only where the maker of the checkpoint says so."),
             io.Combo.Input("edit_lora", options=["auto", "off"] + folder_paths.get_filename_list("loras"), default="auto", optional=True,
                            tooltip="Edits with MOSS Image and MiniMax H3 Image: auto puts the family's edit LoRA on the model and downloads it when it is missing. Pick a file to edit with another one. MOSS cannot edit with it off; MiniMax can, and keeps faces a little less."),
         ], [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"), io.String.Output("info")])
@@ -157,6 +159,10 @@ class ImageModel(io.ComfyNode):
         for lora in loras:
             model_obj, report = _with_lora(model_obj, *lora)
             info += f"\n{lora[0]} LoRA: {report}"
+        shift = edit_loras.shift_of(turbo_lora) if speed else 0
+        if shift:
+            model_obj = ModelSamplingAuraFlow().patch_aura(model_obj, shift)[0]
+            info += f"\nshift {shift:g}, as the turbo LoRA asks for"
         pipe = evolve(new_pipe(family), "models", {"model": model, "clip": clip, "vae": vae, "weight_dtype": weight_dtype,
                                                        "optimize_for": optimize_for, "clip_device": clip_device, "edit_model": bool(edit_model),
                                                        "edit_mode": mode, **speed},
@@ -170,6 +176,8 @@ class ImageModel(io.ComfyNode):
                 loader.NONE, loader.NONE, loader.NONE)[0]
             for lora in loras:
                 stage2 = _with_lora(stage2, *lora)[0]
+            if shift:
+                stage2 = ModelSamplingAuraFlow().patch_aura(stage2, shift)[0]
             pipe["artifacts"]["refine_model"] = stage2
         return io.NodeOutput(pipe, model_obj, clip_obj, vae_obj, info)
 

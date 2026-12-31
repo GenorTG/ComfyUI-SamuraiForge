@@ -1234,13 +1234,16 @@ def _h3_issues(text, mode, context):
     return issues
 
 
-def _unnamed_pictures(text, family, count):
+def _unnamed_pictures(text, family, count, characters=False):
     """The connected pictures an edit prompt never speaks of; the first is the one being edited and may go unsaid."""
     if family not in ("minimax_image", "moss_image", "anima"):
         return []
     text = _picture_tags(text, family)
     names = [f"image {number}" if family != "minimax_image" else f"<Picture {number}>" for number in range(2, count + 1)]
-    return [f'{name} is never named: where the prompt speaks of the thing taken from it, write "the ... from {name}"' for name in names if not re.search(re.escape(name) + r"(?!\d)", text)]
+    told = ('introduce the character it shows as "the ... from {0}"; when it is the same one again, as "the ... from {1} and {0}"' if characters else
+            'where the prompt speaks of the thing taken from it, write "the ... from {0}"')
+    first = "image 1" if family != "minimax_image" else "<Picture 1>"
+    return [f"{name} is never named: " + told.format(name, first) for name in names if not re.search(re.escape(name) + r"(?!\d)", text)]
 
 
 def _starved(answer, request, least=25):
@@ -1668,6 +1671,24 @@ _RING = re.compile(r"(?i)\b(?:rings?|studs?|pierc\w+|hoops?)\b")
 _SEEN = OrderedDict()
 
 
+_GLANCE = ("Say who is in this picture as one short line, at most twenty words: \"woman\" or \"man\", or what it is; the colour and style of the hair or fur; the eye colour; then only what anyone sees at a glance "
+           "on the head: glasses, an eyepatch, a beard, a scar, horns, ears of an animal. Silver, white, grey and blonde hair are different colours. No clothes, no pose, no background, no small marks, nothing you are not sure of.")
+
+
+def _glances(encoder, service, config, images, seed):
+    """Who each picture of characters shows, in a few words, by picture number."""
+    who = {}
+    for number, image in enumerate(images, 1):
+        image = image[:1] if image.ndim == 4 else image.unsqueeze(0)
+        key = _request_key(_GLANCE, _model_label(config), image)
+        if key not in _SEEN:
+            say(f"looking at picture {number}.")
+            _SEEN[key] = seen.recall(key) or " ".join(_write(encoder, service, config, "You describe pictures exactly as asked, with nothing else in the reply.", _GLANCE, [image], None, seed, 80, "low")[0].split()).strip(" .")
+            seen.keep(_SEEN[key], key)
+        who[number] = _SEEN[key]
+    return who
+
+
 def _people(encoder, service, config, images, descriptions, seed):
     """What each reference picture of a person shows, by picture number; a picture is looked at once and its facts serve every part."""
     people = {}
@@ -2073,6 +2094,13 @@ def _agent_task(pipe, prompt, context, preset, requested, system, style_prefix, 
         form["start"] = ("Start with list_facts. The attached picture only shows who the character is. List everything the request asks for, things in the hands too, then the hair, the eyes and at most two more marks "
                          "that are plainly there in the picture; nothing you are not sure of. The character is an adult and is called a woman or a man, never a girl or a boy: that word alone draws someone younger. " + ("Then each garment the picture shows, since the character keeps them." if dressed else
                          "Nothing else of the picture is a fact: what the character wears in it is gone and is never named, not under or over the new clothes either."))
+        if picture_count > 1:
+            first, second = ("<Picture 1>", "<Picture 2>") if family == "minimax_image" else ("image 1", "image 2")
+            form["start"] += (f" There are {picture_count} pictures, in that order; look at each. When they show different people, each of them is a character of the new picture and the list says who is who: "
+                              f"\"the woman from {first}: long red hair\", \"the man from {second}: grey beard\". Each then gets sentences of their own in the prompt, with their own hair, marks and all of their own clothes. "
+                              f"When they show one character from several sides, that is one person: the woman from {first} and {second}.")
+            if read["seen"]:
+                form["start"] += " What they show, checked, for the list and the prompt: " + "; ".join(f"{second.replace('2', str(number))}: {facts}" for number, facts in read["seen"].items()) + "."
         form["start"] += f" The new picture is {_MEDIUM[read['look']]}: the prompt's first sentence says so, in those few words."
     return writer_agent.Task("\n\n".join([system, *rules]), requested, choices, guides, search, check, **form)
 
@@ -2324,6 +2352,9 @@ class ImagePromptWriter(io.ComfyNode):
                 if people:
                     user_text += ("\n\n# What the pictures show, checked\n" + "\n".join(f"<Picture {number}>: {facts}" for number, facts in people.items())
                                   + "\nThese facts are right: take colours, marks and their places from here word for word, and give none of them another colour or place; what is not listed is written as the picture shows it. Where the user's own words differ, the user's words win. Each line belongs to the person in that picture alone: anyone else in the video gets a different face, hair and skin, and none of these marks.")
+        # with several pictures in front of it a small writer describes the first and calls it both
+        read["seen"] = (_glances(encoder, service, writer_model, (pipe["artifacts"].get("reference_images") or [])[:picture_count], int(seed) % (2**32 - 1) or 1)
+                        if not cls.H3 and picture_count > 1 and _character(pipe) else {})
         user_text += _liquid_note(requested, pipe["family"]) + _saliva_note(requested, pipe["family"] == "anima")
         if cls.H3 and mode == "ref2va":
             user_text += _sets_note(context["descriptions"])
@@ -2405,7 +2436,7 @@ class ImagePromptWriter(io.ComfyNode):
                         if stays:
                             # a writer that sees the photo lists what is in it; held to that it describes the photo, which redraws it
                             facts = [" ".join(prompt.get("text", "").split())]
-                        return (validation_issues(value, pipe["family"]) + (view or []) + _unnamed_pictures(value, pipe["family"], picture_count)
+                        return (validation_issues(value, pipe["family"]) + (view or []) + _unnamed_pictures(value, pipe["family"], picture_count, bool(_character(pipe)))
                                 + (tag_writer.faults(ask, requested, given, facts, names) if "tags" in given
                                    else writer_agent.faults(ask, requested, value, facts + known, names, bool(picture_count or view is not None))))
 

@@ -45,7 +45,7 @@ class ImageReferences(io.ComfyNode):
     def define_schema(cls):
         return nodes_schema("IMAGE", "REFERENCES", "Image References",
             description="Pictures for an image edit, in order, each with a name and a description: one for a single edit, two for Krea 2 "
-                        "multi-reference, more for MOSS Image and MiniMax H3 Image. Focus (SAM3) and the mask settings are optional; "
+                        "multi-reference, up to 4 for MOSS Image, 3 for Anima and 16 for MiniMax H3 Image. Focus (SAM3) and the mask settings are optional; "
                         "the pictures and their descriptions also go into the pipe, so the writer and the encoder see them.",
             inputs=[Pipe.Input("pipe", optional=True),
                     io.String.Input("items", default="[]", multiline=True),
@@ -92,6 +92,9 @@ class ImageReferences(io.ComfyNode):
         ordered = listed
         if any(slot in ("a", "b") for slot in slots):
             ordered = [item for slot in ("a", "b") for item in listed if str(item.get("slot") or "") == slot]
+            if pipe["family"] != "krea2":
+                # A and B are Krea's: elsewhere a pick left from a Krea list only says who comes first
+                ordered += [item for item in listed if item.get("slot") not in ("a", "b")]
         # a job for one picture gets one: the writer, Krea Edit Settings and the encoder all read what this node passes on
         allowance = picture_allowance(pipe) or None
         ordered = ordered[:allowance]

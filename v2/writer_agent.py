@@ -138,7 +138,7 @@ def run(turn, task):
     guides = {guide.name: guide for guide in task.guides}
     tools = _tools(task)
     messages = [{"role": "system", "content": task.how}, {"role": "user", "content": _opening(task)}]
-    steps, best, handed, looked, facts, names, briefed, last = [], None, 0, 0, [], [], False, ""
+    steps, best, handed, looked, facts, names, briefed, relisted, last = [], None, 0, 0, [], [], False, False, ""
     for _ in range(TURNS):
         reply = turn(messages, tools)
         name, given, wrong = tool_calls.parse(reply, tools)
@@ -153,20 +153,32 @@ def run(turn, task):
             facts = list(dict.fromkeys(facts + _texts(given["facts"])))
             names = list(dict.fromkeys(names + _names(given["names"])))
             left = _unlisted(task.request, facts + [word for pair in names for word in pair]) if not briefed else []
+            # the camera picks are long and count against nobody's list
+            asked = _unlisted(task.request.split("\nCamera, chosen by the user")[0], [])
+            off = len([word for word in asked if word in left]) * 2 > len(asked)
+            if off and relisted:
+                # the same list again: the request stands for itself
+                facts, left = [task.request], []
             steps.append({"list_facts": facts, "names": [_called(*pair) for pair in names]})
-            result = "Noted:\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + "\n"
-            # asked for the list again, a small writer hands the same one in: the words themselves do as well
-            result += f"No fact has these words of the request: {', '.join(left)}. What they show, or name, is in the prompt too." if left else "Go on."
-            if not briefed:
-                # how to write is told when it is time to write: up front it only competes with the task
-                result += f"\n\n# How to write the prompt you submit\n{task.system}"
-                briefed = True
-            if names and task.spellings:
-                result += f"\n\n{task.spellings(names)}".rstrip()
-            elif names:
-                result += "\n\nThe prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + ". The image model knows what they look like: give no hair, face, body or clothes of theirs that the request does not give."
-            # a small writer that reads this far has forgotten what it did and lists the facts again
-            result += "\n\nThe facts are listed. " + ("Next: search_tags." if task.search else "Next: submit_prompt.")
+            if off and not relisted:
+                # with a picture attached a small writer lists what it sees there; the check would then hold the prompt to that and never miss what was asked
+                relisted, facts, names = True, [], []
+                steps[-1] = {"not the request": steps[-1]["list_facts"]}
+                result = f"That is not what the request asks for. Its words are: {task.request}\nCall list_facts again with only what these words ask for, in these words."
+            else:
+                result = "Noted:\n" + "\n".join(f"{number}. {fact}" for number, fact in enumerate(facts, 1)) + "\n"
+                # asked for the list again, a small writer hands the same one in: the words themselves do as well
+                result += f"No fact has these words of the request: {', '.join(left)}. What they show, or name, is in the prompt too." if left else "Go on."
+                if not briefed:
+                    # how to write is told when it is time to write: up front it only competes with the task
+                    result += f"\n\n# How to write the prompt you submit\n{task.system}"
+                    briefed = True
+                if names and task.spellings:
+                    result += f"\n\n{task.spellings(names)}".rstrip()
+                elif names:
+                    result += "\n\nThe prompt introduces each name in these words: " + "; ".join(_called(*pair) for pair in names) + ". The image model knows what they look like: give no hair, face, body or clothes of theirs that the request does not give."
+                # a small writer that reads this far has forgotten what it did and lists the facts again
+                result += "\n\nThe facts are listed. " + ("Next: search_tags." if task.search else "Next: submit_prompt.")
         elif not facts:
             steps.append({"no facts": name})
             result = "Call list_facts first."
