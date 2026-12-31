@@ -42,7 +42,10 @@ Songs have no second stage; the directors set these when steps, CFG, sampler and
 | AnimaIka v51 / v52 | 40 | 3.5 | er_sde / simple | 5 at 0.3 | 40 steps tested: fixes stretched limbs |
 | mistoon Anima | 40 | 4.5 | er_sde / simple | 5 at 0.3 | assumed |
 | MiniMax H3 Image (INT4, INT8, BF16) | 6 | 1 | lcm / simple | 3 at 0.5 | model page; lcm tested over euler |
-| Eros Max 8-step Turbo v1.0 (video) | 8 | 1 | lcm / simple, shift 12 / 3 | 3, lcm / simple | maker's notes; 10% sparse attention advised |
+| Eros Max 8-step Turbo v1.0 (video) | 8, best sound 12 | 1 | lcm / simple, shift 12 / 3, 10% video sparse attention | 3, lcm / simple | maker's notes; second pass assumed |
+| Singularity V3 x Eros, TurboFusion (video) | 8, best sound 12 | 1 | euler / beta57, shift 12 / 3 | 3, euler / beta57 | maker's card; scheduler and second pass assumed |
+| Singularity V3 x Eros, no turbo (video) | 20, best sound 28 | 1 | euler / simple, shift 12 / 3 | 8, euler / simple | makers of its merges and quants; second pass assumed |
+| the same with the LightX2V + Silver turbo LoRA | 8, best sound 12 | 1 | euler / simple, shift 10 / 3, strength 1 | 3, euler / simple | LoRA maker's page; second pass assumed |
 | Eros Max raw (video) | 20 | 1 | res_multistep / simple, shift 12 / 3 | 8, res_multistep / simple | assumed (official H3 workflow) |
 | DaSiWa MiniMax H3 Turbo (video) | 8 | 1 | euler / simple, shift 10 / 4 | 3, euler | maker's page |
 | SenseNova Realita x TriPRISM (video) | 8 | 1 | euler / beta57 | 3, euler / beta57 from sigma 0.9035 | maker's page |
@@ -53,6 +56,8 @@ Things that matter more than they look:
   smear. Resolution decides small detail, not the quantisation; its VAE works on 16-pixel cells.
 - **MOSS, Anima and MiniMax H3 Image** run once, straight at full size: their templates have no Latent Upscale and no Refine.
   Only **Krea 2** draws in two passes. The nodes stay in the pack; when MOSS is refined anyway, it needs the high 0.50 denoise.
+- **Sound of MiniMax H3 video.** Take it from the first pass: the second starts it again from about 70% noise with 3 steps. Speech wants
+  12 steps or more (ComfyUI's H3 guide), so each video checkpoint has a *best sound* profile. Never put a turbo LoRA on a file that has turbo baked in.
 - **Eros Max v1.0** can flicker without sparse attention: **Speed & Memory Settings** `sparse_attention` on, `keep_percent` 10.
 - **Size grid:** `divisible_by` (default 32) rounds every size; the video Format offers 32 and 64.
 

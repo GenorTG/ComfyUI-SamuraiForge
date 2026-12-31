@@ -77,13 +77,25 @@ sidebar's Inputs tab: upload or drop a whole batch, add tags and a description. 
 | --- | --- | --- |
 | Video | aspect, size preset, second pass, upscaler | 0.5 → 1 MP |
 | Sampling | first and second pass | 8 steps, CFG 1, `lcm` / `simple`, shift 12 / 3; second pass 3 steps from sigma 0.9035 |
-| Speed and memory | sparse attention, backend, chunks | Sol on the first pass, `comfy kitchen int8` |
+| Speed and memory | sparse attention, backend, chunks | video sparse attention 10%, `comfy kitchen int8` |
 | Joining parts | how one clip runs into the next | continue, 22 replayed frames |
 | Prompt writer | model, sampling, API | local 9B, thinking, agentic writing |
 | Run and preview | seeds, live preview | |
 
 <p><img src="../images/ui/director_video.jpg" width="400" alt="Video settings"> <img src="../images/ui/director_sampling.jpg" width="400" alt="Sampling settings"></p>
 <p><img src="../images/ui/director_speed.jpg" width="400" alt="Speed settings"> <img src="../images/ui/director_joining.jpg" width="400" alt="Joining settings"></p>
+
+**Profile**, at the top of the Director, sets all of this in one pick: steps, sampler, one or two passes, where the sound comes from and
+the speed-ups. *Best sound* is for talking and other voices, *one pass* for a quick look. It says what you changed by hand since, and
+**Put back** undoes that. Save your own on the **Load Video Model** node; its **turbo** switch puts a turbo LoRA on a model without one.
+
+**Seeds**, beside it, shows the seed of the writer, the first pass and the second pass.
+
+| You want | Do |
+| --- | --- |
+| the same video again | **Lock this run** |
+| the same prompts, another take | **Writer** on *its own*, video seed on *new one each run* |
+| new prompts, the same noise | **Writer** on *its own* with another number, video seed on *keep it* |
 
 `0.5 → 1 MP` is quick; `1 → 2 MP` is the full look. The second pass uses the first pass's sampler and scheduler unless
 you pick others.

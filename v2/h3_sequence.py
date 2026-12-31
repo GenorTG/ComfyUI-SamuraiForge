@@ -427,6 +427,18 @@ def save_first_pass(working, node_id, index):
         PromptServer.instance.send_sync("samuraiforge.v2.clip", {"node": str(node_id), "index": index, "video": saved, "prompt_id": PromptServer.instance.last_prompt_id}, PromptServer.instance.client_id)
 
 
+def own_seed(pipe, name, index):
+    """The seed the Director gives the writer or the second pass apart from the video seed, counted up per part like it; None without one."""
+    seed = pipe["settings"].get("seeds", {}).get(name)
+    return None if seed is None else (seed + (index if pipe["settings"]["parts"]["seed_policy"] == "increment" else 0)) % 2**64
+
+
+def second_seed(pipe, seed, index):
+    """The second pass's seed: its own, or the first pass's plus 7."""
+    own = own_seed(pipe, "second_pass", index)
+    return (seed + 7) % 2**64 if own is None else own
+
+
 def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0, first_pass_file=False):
     """Encodes and samples one part: its latents by name."""
     from . import h3
@@ -466,7 +478,7 @@ def render(pipe, working, seed, keep_first_pass, node_id=None, label="", index=0
             save_first_pass(working, node_id, index)
         working = h3.H3LatentUpscale.execute(working).args[0]
         t2 = time.perf_counter()
-        working = h3.refine_sample(working, **dict(sampling["refine"], seed=(seed + 7) % 2**64))
+        working = h3.refine_sample(working, **dict(sampling["refine"], seed=second_seed(pipe, seed, index)))
         t_refine = time.perf_counter() - t2
     tensors["video"], tensors["audio"] = (value.cpu() for value in working["artifacts"]["latent"]["samples"].unbind())
     say(f"{label + ' ' if label else ''}render: encode {t_encode:.1f}s, first pass {t_sample:.1f}s" + (f", refine {t_refine:.1f}s" if t_refine else ""), "done")
@@ -565,7 +577,9 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
     seeds = [part.get("seed", (sampling["first"]["seed"] + (index if policy == "increment" else 0)) % 2**64) for index, part in enumerate(plan)]
     if runs:
         asked = h3_runs.whole(pipe, joined)
-        round_id = h3_runs.round_of(runs, asked, seeds)
+        # own writer and second pass seeds make another video as much as the video seed does
+        made_with = [*seeds, *(f"{name} {value}" for name, value in sorted(pipe["settings"].get("seeds", {}).items()))]
+        round_id = h3_runs.round_of(runs, asked, made_with)
     rendered, abandoned = 0, False
     # a planned clip is written out when its turn comes, from how the clip before it really ended
     drafting, before = pipe["settings"]["parts"].get("drafting"), {}
@@ -602,7 +616,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         if saved is None and max_parts and rendered >= max_parts:
             break
         sent_back = 0
-        edited, writer_seed, stop, change, abandoned, retried = None, seed, False, "", False, False
+        written_with = own_seed(pipe, "writer", index)
+        edited, writer_seed, stop, change, abandoned, retried = None, seed if written_with is None else written_with, False, "", False, False
         while True:
             if saved is None:
                 status(f"Part {index + 1}/{len(plan)}: rendering")
@@ -646,7 +661,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
                     PromptServer.instance.send_sync("samuraiforge.v2.prompt", {"node": str(node_id), "index": index, "text": prompted["artifacts"]["text"], "prompt_id": PromptServer.instance.last_prompt_id},
                                                     PromptServer.instance.client_id)
                 sampled, tensors = render(pipe, prompted, seed, keep_first, node_id, label=f"Part {index + 1}/{len(plan)}", index=index, first_pass_file=first_pass_files)
-                record = {"take": uuid.uuid4().hex, "seed": seed, "text": prompted["artifacts"]["text"],
+                record = {"take": uuid.uuid4().hex, "seed": seed, "seeds": {"writer": writer_seed, **({"second pass": second_seed(pipe, seed, index)} if second_pass else {})}, "text": prompted["artifacts"]["text"],
                           "writer": prompted["artifacts"]["writer"], "approved": not review,
                           "width": sampled["settings"]["format"]["width"], "height": sampled["settings"]["format"]["height"]}
                 if runs:
@@ -748,7 +763,8 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         clips.append({**decoded, "artifacts": {**{name: decoded["artifacts"][name] for name in ("audio", "text", "writer", "take")},
                                                "images": ending, "memory": memory, "scene_color": scene_color}})
         source = "rendered" if fresh else "saved take"
-        report.append(f"Part {index + 1}/{len(plan)}: {'new scene, ' if cut else ''}{source}, {part.get('source', 'raw')}, seed {record['seed']}, "
+        report.append(f"Part {index + 1}/{len(plan)}: {'new scene, ' if cut else ''}{source}, {part.get('source', 'raw')}, seed {record['seed']}"
+                      + "".join(f", {name} seed {value}" for name, value in record.get("seeds", {}).items()) + ", "
                       f"{decoded['artifacts']['images'].shape[0] - overlap} new frames"
                       + ("; auto LoRAs: " + ", ".join(f"{entry['name']} {entry['strength']}" for entry in picked) if picked else ""))
         if stop:
@@ -763,7 +779,7 @@ def run_sequence(node_id, pipe, max_parts, save_first_pass, resume, writer_model
         h3_runs.unfinished[run_name.strip()] = uuid.uuid4().hex
         report.append(f"Stopped after part {len(clips)} of {len(plan)}; queue again to go on.")
     elif runs:
-        h3_runs.finish(runs, round_id, asked, seeds)
+        h3_runs.finish(runs, round_id, asked, made_with)
         if not rendered:
             report.append(f"Every part came from the saved takes of run '{run_name.strip()}'. For new ones change the seed.")
     status(report[-1])

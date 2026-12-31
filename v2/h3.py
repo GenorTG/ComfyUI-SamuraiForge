@@ -29,7 +29,7 @@ from .. import frame_buffer, minimax_decode, video_save, unified_loader as loade
 from . import live
 from .performance import chunk_attention, chunk_feed_forward, sol_model
 from .contracts import schema as nodes_schema, PIPE, new_pipe, ensure_pipe, evolve, require, second_pass_model, take
-from .image import CLOSEST, SAME, closest_aspect, pick_random, snap
+from .image import _with_lora, CLOSEST, SAME, closest_aspect, pick_random, snap
 from .shared import SAVE_FOLDER, expand_tokens, free_vram, retry_unloaded
 from .upscale import find_h3_model
 # the sequence nodes use these same encode/sample/upscale/refine/decode/join services
@@ -77,21 +77,39 @@ class H3Model(io.ComfyNode):
             Pipe.Input("pipe", optional=True),
             # last, after the widgets older workflows saved; the node's own menu filters model_name with it
             io.Combo.Input("family", options=["minimax_h3", "all"], default="minimax_h3", optional=True,
-                           tooltip="Which files model_name lists: MiniMax H3 models only, or every model file.")],
+                           tooltip="Which files model_name lists: MiniMax H3 models only, or every model file."),
+            io.Boolean.Input("turbo", default=False, optional=True,
+                             tooltip="Puts the turbo LoRA below on the model, before the LoRA Stack, and brings this model's turbo settings. For checkpoints without a turbo baked in; take the same LoRA out of the LoRA Stack."),
+            io.Combo.Input("turbo_lora", options=["(none)"] + folder_paths.get_filename_list("loras"), default="(none)", optional=True,
+                           tooltip="Speed LoRA for this model, used only while turbo is on."),
+            io.Float.Input("turbo_strength", default=1.0, min=-10, max=10, step=0.05, optional=True,
+                           tooltip="How strongly the turbo LoRA works, used only while turbo is on. 1 is what these LoRAs are made for.")],
             [Pipe.Output("pipe"), io.Model.Output("model"), io.Clip.Output("clip"), io.Vae.Output("vae"),
              io.Vae.Output("audio_vae"), io.Vae.Output("decode_vae", tooltip="The decode VAE, or the video VAE when decode_vae_name is same.")])
 
     @classmethod
+    def validate_inputs(cls, turbo=False, turbo_lora="(none)"):
+        # an unused turbo LoRA that is not on this machine does not stop the run
+        if turbo and turbo_lora != "(none)" and folder_paths.get_full_path("loras", turbo_lora) is None:
+            return f'The turbo LoRA "{turbo_lora}" is not in the loras folder. Pick another one or turn turbo off.'
+        return True
+
+    @classmethod
     def execute(cls, model_name, clip_name, vae_name, audio_vae_name, decode_vae_name="same", weight_dtype="default", optimize_for="balanced", pipe=None,
-                family="minimax_h3"):
+                family="minimax_h3", turbo=False, turbo_lora="(none)", turbo_strength=1.0):
         pipe = checked(pipe) if pipe is not None else new_pipe("minimax_h3")
         model, clip, vae, audio_vae, decoder, _, _ = loader.SAMURAI_Loader().load(
             model_name, "auto", weight_dtype, optimize_for, clip_name, loader.NONE, loader.NONE, loader.NONE,
             "minimax", "default", vae_name, audio_vae_name,
             loader.NONE if decode_vae_name == "same" else decode_vae_name)
         decoder = decoder or vae
+        speed = {}
+        if turbo and turbo_lora != "(none)":
+            model, report = _with_lora(model, "turbo", turbo_lora, turbo_strength)
+            speed = {"turbo_lora": turbo_lora, "turbo_strength": turbo_strength}
+            say(f"turbo LoRA: {report}")
         result = evolve(pipe, section="models", settings={"model": model_name, "clip": clip_name, "vae": vae_name,
-            "audio_vae": audio_vae_name, "decode_vae": decode_vae_name, "weight_dtype": weight_dtype, "optimize_for": optimize_for},
+            "audio_vae": audio_vae_name, "decode_vae": decode_vae_name, "weight_dtype": weight_dtype, "optimize_for": optimize_for, **speed},
             artifacts={"model": model, "clip": clip, "vae": vae, "audio_vae": audio_vae, "decode_vae": decoder}, invalidate=DIRTY)
         return io.NodeOutput(result, model, clip, vae, audio_vae, decoder)
 

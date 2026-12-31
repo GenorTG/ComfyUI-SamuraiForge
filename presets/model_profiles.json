@@ -350,13 +350,14 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
+   "start_sigma": 0.9035,
+   "audio_from": "first pass"
   }
  },
  "minimax h3 singularityv3 x 10erosmaxraw ref2va turbofusion8s pruned": {
-  "label": "SingularityV3 x 10ErosMax TurboFusion 8-step",
+  "label": "Singularity Turbo: two passes, 8 + 3",
   "assumed": true,
-  "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; scheduler and second pass are not given, so beta57 and a 3 step second pass from sigma 0.9035",
+  "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; beta57 from the maker's PRISM merges; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -368,8 +369,111 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
-  }
+   "start_sigma": 0.9035,
+   "second_pass": true,
+   "audio_from": "first pass",
+   "sol_attention": false,
+   "sparse_attention": false
+  },
+  "variants": [
+   {
+    "name": "best sound",
+    "label": "Singularity Turbo: best sound, one pass, 12 steps",
+    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "beta57",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   },
+   {
+    "name": "best sound two passes",
+    "label": "Singularity Turbo: best sound, two passes, 12 + 3",
+    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "beta57",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   },
+   {
+    "name": "one pass",
+    "label": "Singularity Turbo: one pass, 8 steps",
+    "source": "the maker's model card: TurboFusion baked in, 8 steps, euler, video shift 12 / audio shift 3, no turbo LoRA on top",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "beta57",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   },
+   {
+    "name": "fast",
+    "label": "Singularity Turbo: faster, two passes, 8 + 3",
+    "source": "as the two-pass profile, with Sol attention in the second pass only, where it cannot touch the sound",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "beta57",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": true,
+     "sol_when": "second pass only",
+     "sol_tau": 1.3,
+     "sol_start_percent": 0.2,
+     "sol_end_percent": 1.0,
+     "sol_extra_tokens": 256,
+     "sparse_attention": false
+    }
+   }
+  ]
  },
  "sensenova realita v1 x triprism turbofusion realism pruned": {
   "label": "SenseNova Realita x TriPRISM TurboFusion",
@@ -385,13 +489,14 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
+   "start_sigma": 0.9035,
+   "audio_from": "first pass"
   }
  },
  "10eros max 8stepturbo v1.0 hybrid activation learned hq": {
-  "label": "Eros Max 8-step Turbo v1.0",
-  "source": "maker's notes and workflow: LCM + simple, 8 steps, video shift 12 / audio shift 3, second pass 3 steps; second-pass values are an assumption, except the simple scheduler: linear_quadratic there left slanted bands in the video",
+  "label": "Eros Turbo: two passes, 8 + 3",
   "assumed": true,
+  "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -403,13 +508,123 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
-  }
+   "start_sigma": 0.9035,
+   "second_pass": true,
+   "audio_from": "first pass",
+   "sol_attention": false,
+   "sparse_attention": true,
+   "keep_percent": 10.0,
+   "vsa_start": 0.2,
+   "vsa_end": 1.0
+  },
+  "variants": [
+   {
+    "name": "best sound",
+    "label": "Eros Turbo: best sound, one pass, 12 steps",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "best sound two passes",
+    "label": "Eros Turbo: best sound, two passes, 12 + 3",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "one pass",
+    "label": "Eros Turbo: one pass, 8 steps",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "euler",
+    "label": "Eros Turbo: euler, two passes, 8 + 3",
+    "source": "the maker's card names euler / simple as reliable too; dense attention",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   }
+  ]
  },
  "10eros max 8stepturbo v1.0 hybrid hq": {
-  "label": "Eros Max 8-step Turbo v1.0 (int8 checkpoint)",
-  "source": "maker's notes and workflow: LCM + simple, 8 steps, video shift 12 / audio shift 3, second pass 3 steps; second-pass values are an assumption, except the simple scheduler: linear_quadratic there left slanted bands in the video",
+  "label": "Eros Turbo: two passes, 8 + 3",
   "assumed": true,
+  "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; second pass 3 steps, its start assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
   "settings": {
    "steps": 8,
    "cfg": 1.0,
@@ -421,8 +636,118 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
-  }
+   "start_sigma": 0.9035,
+   "second_pass": true,
+   "audio_from": "first pass",
+   "sol_attention": false,
+   "sparse_attention": true,
+   "keep_percent": 10.0,
+   "vsa_start": 0.2,
+   "vsa_end": 1.0
+  },
+  "variants": [
+   {
+    "name": "best sound",
+    "label": "Eros Turbo: best sound, one pass, 12 steps",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "best sound two passes",
+    "label": "Eros Turbo: best sound, two passes, 12 + 3",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound; ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+    "assumed": true,
+    "settings": {
+     "steps": 12,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "one pass",
+    "label": "Eros Turbo: one pass, 8 steps",
+    "source": "the maker's notes: LCM / simple, 8 to 12 steps, video shift 12 / audio shift 3, with 10% VSA from 0.2 for the best motion and sound",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "lcm",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": true,
+     "keep_percent": 10.0,
+     "vsa_start": 0.2,
+     "vsa_end": 1.0
+    }
+   },
+   {
+    "name": "euler",
+    "label": "Eros Turbo: euler, two passes, 8 + 3",
+    "source": "the maker's card names euler / simple as reliable too; dense attention",
+    "assumed": true,
+    "settings": {
+     "steps": 8,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 3,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   }
+  ]
  },
  "dasiwa minimax h3 ref2va v5xs pruned graviton turbo runtime mixed": {
   "label": "DaSiWa MiniMax H3 Turbo (distilled)",
@@ -439,7 +764,8 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
+   "start_sigma": 0.9035,
+   "audio_from": "first pass"
   }
  },
  "fineporn v7": {
@@ -628,7 +954,8 @@
    "refine_cfg": 1.0,
    "refine_sampler": "same as first pass",
    "refine_scheduler": "same as first pass",
-   "start_sigma": 0.9035
+   "start_sigma": 0.9035,
+   "audio_from": "first pass"
   },
   "variants": [
    {
@@ -646,7 +973,8 @@
      "refine_cfg": 1.0,
      "refine_sampler": "same as first pass",
      "refine_scheduler": "same as first pass",
-     "start_sigma": 0.9035
+     "start_sigma": 0.9035,
+     "audio_from": "first pass"
     },
     "source": "as with the second pass, but 25 steps, which ComfyUI's H3 guide advises for better motion; no second pass"
    }
@@ -930,6 +1258,201 @@
       "refine_denoise": 0.5,
       "turbo_lora": "MOSS Image/speed/Turbo 8 steps DMD - MOSS SFT.safetensors",
       "turbo_strength": 0.7
+     }
+    }
+   ]
+  }
+ },
+ "minimax h3 singularityv3 x 10erosmaxraw ref2va pruned": {
+  "label": "Singularity: two passes, 20 + 8",
+  "assumed": true,
+  "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3; the second pass has the turbo profile's 3 of 8 steps scaled to 20; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+  "settings": {
+   "steps": 20,
+   "cfg": 1.0,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "shift_video": 12.0,
+   "shift_audio": 3.0,
+   "refine_steps": 8,
+   "refine_cfg": 1.0,
+   "refine_sampler": "same as first pass",
+   "refine_scheduler": "same as first pass",
+   "start_sigma": 0.9035,
+   "second_pass": true,
+   "audio_from": "first pass",
+   "sol_attention": false,
+   "sparse_attention": false
+  },
+  "variants": [
+   {
+    "name": "best sound",
+    "label": "Singularity: best sound, one pass, 28 steps",
+    "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3",
+    "assumed": true,
+    "settings": {
+     "steps": 28,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 8,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   },
+   {
+    "name": "one pass",
+    "label": "Singularity: one pass, 20 steps",
+    "source": "the makers of its merges and quants: 20 to 29 steps, euler / simple, video shift 12 / audio shift 3",
+    "assumed": true,
+    "settings": {
+     "steps": 20,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 8,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": false,
+     "audio_from": "first pass",
+     "sol_attention": false,
+     "sparse_attention": false
+    }
+   },
+   {
+    "name": "fast",
+    "label": "Singularity: faster, two passes, 20 + 8",
+    "source": "as the two-pass profile, with Sol attention in the second pass only, where it cannot touch the sound",
+    "assumed": true,
+    "settings": {
+     "steps": 20,
+     "cfg": 1.0,
+     "sampler_name": "euler",
+     "scheduler": "simple",
+     "shift_video": 12.0,
+     "shift_audio": 3.0,
+     "refine_steps": 8,
+     "refine_cfg": 1.0,
+     "refine_sampler": "same as first pass",
+     "refine_scheduler": "same as first pass",
+     "start_sigma": 0.9035,
+     "second_pass": true,
+     "audio_from": "first pass",
+     "sol_attention": true,
+     "sol_when": "second pass only",
+     "sol_tau": 1.3,
+     "sol_start_percent": 0.2,
+     "sol_end_percent": 1.0,
+     "sol_extra_tokens": 256,
+     "sparse_attention": false
+    }
+   }
+  ],
+  "turbo": {
+   "label": "LightX2V + Silver, two passes, 8 + 3",
+   "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; second pass assumed; sound from the first pass: the second one starts it again from about 70% noise and has only a few steps for it",
+   "settings": {
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler_name": "euler",
+    "scheduler": "simple",
+    "shift_video": 10.0,
+    "shift_audio": 3.0,
+    "refine_steps": 3,
+    "refine_cfg": 1.0,
+    "refine_sampler": "same as first pass",
+    "refine_scheduler": "same as first pass",
+    "start_sigma": 0.9035,
+    "second_pass": true,
+    "audio_from": "first pass",
+    "sol_attention": false,
+    "sparse_attention": false,
+    "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+    "turbo_strength": 1.0
+   },
+   "variants": [
+    {
+     "name": "best sound",
+     "label": "LightX2V + Silver, best sound, one pass, 12 steps",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; 12 steps because ComfyUI's H3 guide: speech and timbre need 12 or more steps, at 8 the sound is often the weak link",
+     "settings": {
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "refine_steps": 3,
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "start_sigma": 0.9035,
+      "second_pass": false,
+      "audio_from": "first pass",
+      "sol_attention": false,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "like the turbo file",
+     "label": "LightX2V + Silver, with the Turbo file's settings, 8 + 3",
+     "source": "the settings of the Singularity Turbo file, to compare the two: euler / beta57, shift 12 / 3",
+     "settings": {
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "refine_steps": 3,
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "start_sigma": 0.9035,
+      "second_pass": true,
+      "audio_from": "first pass",
+      "sol_attention": false,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0
+     }
+    },
+    {
+     "name": "four steps",
+     "label": "PDMD + DMAD, quick look, one pass, 4 steps",
+     "source": "the LoRA maker's page: 4 steps, euler / simple, shift 12 / 3; at 4 steps expect rough sound",
+     "settings": {
+      "steps": 4,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "refine_steps": 3,
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "start_sigma": 0.9035,
+      "second_pass": false,
+      "audio_from": "first pass",
+      "sol_attention": false,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_PDMD_DMAD_4step_r256_add_fro1_turbo_lora.safetensors",
+      "turbo_strength": 1.0
      }
     }
    ]

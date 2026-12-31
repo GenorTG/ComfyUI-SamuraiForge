@@ -151,7 +151,7 @@ Optionally decodes and saves the first pass before the refine pass.
 Loads the MiniMax H3 video model with its clip, video VAE, audio VAE and decode VAE.
 
 **Required:** `model_name`, `clip_name`, `vae_name`, `audio_vae_name`, `decode_vae_name`, `weight_dtype`, `optimize_for`  
-**Optional:** `pipe`, `family`  
+**Optional:** `pipe`, `family`, `turbo`, `turbo_lora`, `turbo_strength`  
 **Outputs:** `pipe`, `model`, `clip`, `vae`, `audio_vae`, `decode_vae`
 
 ### `SAMURAI_V2_H3_PREVIEW_SAVE` — Save Video

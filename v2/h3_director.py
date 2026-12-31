@@ -14,7 +14,7 @@ from server import PromptServer
 
 from .contracts import schema, PIPE, ensure_pipe, evolve
 from .h3 import H3References, H3SamplingSettings, H3UpscaleSettings, checked, video_at_24, _frame_format, format_video
-from .h3_sequence import H3Continuity, H3Parts, H3Sequence, layout, part_pipe, run_sequence, writer_brief, written
+from .h3_sequence import H3Continuity, H3Parts, H3Sequence, layout, own_seed, part_pipe, run_sequence, writer_brief, written
 from .image import ImageFormat
 from .performance import H3Speedup, Performance, PreviewSettings
 from .prompting import NEGATIVE_TARGETS, WRITER_OPTIONS, H3Prompt, H3PromptWriter, _store_prompt, _writer_choice, writer_held
@@ -375,7 +375,7 @@ class H3Director(io.ComfyNode):
                                   "and every setting for rendering, joining, writing and review.",
                       inputs=[Pipe.Input("pipe", optional=True),
                               io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff, control_after_generate=True,
-                                           tooltip="The first part's seed; later parts count up from it unless a part has its own."),
+                                           tooltip="The video seed: noise of the first pass, and the writer's and second pass's seed too unless the Seeds bar gives them their own. Later parts count up from it."),
                               io.String.Input("parts_json", default='[{"text":"", "seconds":5}]', multiline=True, tooltip="Not read any more: every run plans its own clips. Kept so that saved workflows load."),
                               io.String.Input("story", default="", multiline=True, tooltip="What holds for every part: who is who, the look, the place."),
                               io.String.Input("settings", default="{}", multiline=True, tooltip="The timeline's clips and every setting the node's panel shows, as JSON."),
@@ -399,6 +399,9 @@ class H3Director(io.ComfyNode):
     def execute(cls, pipe=None, seed=0, parts_json='[{"text":"", "seconds":5}]', story="", settings="{}", notes="{}", items="[]",
                 sam3_checkpoint="auto", writer_model=None, first_frame=None, last_frame=None, source_video=None, source_audio=None, resume=None):
         saved, notes = json.loads(settings), json.loads(notes)
+        # kept as text: a 64-bit seed does not survive a browser number
+        own_seeds = {name: int(value) % 2**64 for name, value in saved.get("seeds", {}).items() if str(value).strip()}
+        writer_seed = own_seeds.get("writer", seed)
         pipe = checked(ensure_pipe(pipe, family="minimax_h3"))
         # the Director owns every generation setting: its saved sections always win over anything upstream
         if saved.get("performance"):
@@ -475,7 +478,7 @@ class H3Director(io.ComfyNode):
         if referenced:
             # a set of pictures of one person takes the places the single pictures and the remembered frames leave
             places = LIMITS["image"] - int(saved.get("continuity", {}).get("memory_frames") or 0)
-            spread = h3_plan.spread_people(pipe, referenced, places, saved.get("auto", {}).get("script", ""), seed, writer_model, load) if any(people.pictures(item) for item in referenced) else referenced
+            spread = h3_plan.spread_people(pipe, referenced, places, saved.get("auto", {}).get("script", ""), writer_seed, writer_model, load) if any(people.pictures(item) for item in referenced) else referenced
             pipe = ReferenceManager.execute(pipe, items=json.dumps(spread), sam3_checkpoint=sam3_checkpoint).args[0]
         opening = first_frame
         if opening is None and edit_source is not None:
@@ -508,6 +511,7 @@ class H3Director(io.ComfyNode):
         pipe = _store_prompt(pipe, "idea", "", "" if target == "writer only" else negative,
                              "" if target == "encoder only" else negative, soundscape=notes.get("soundscape", ""), music=notes.get("music", "N/A"))
 
+        pipe = evolve(pipe, section="seeds", settings=own_seeds)
         pipe = H3SamplingSettings.execute(pipe, seed=seed, **settings_for(H3SamplingSettings, saved.get("sampling", {}))).args[0]
         upscale = settings_for(H3UpscaleSettings, saved.get("upscale", {}))
         if pipe["settings"]["format"].get("single_pass"):
@@ -527,7 +531,7 @@ class H3Director(io.ComfyNode):
             # one prompt for every part, sent as written: a swap LoRA's own template, or the user's edit after its LoRA's trigger
             script = auto.get("script", "").strip()
             if kind in ("character", "head"):
-                details = script.rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, seed, writer_model)
+                details = script.rstrip(".") or h3_plan.describe(pipe, load(character)[0][:1], DESCRIBE if kind == "character" else DESCRIBE_HEAD, writer_seed, writer_model)
                 details = chat_checked(node_id, auto, kind, details, script)
                 text = (CHARACTER_SWAP if kind == "character" else HEAD_SWAP).replace("{details}", details)
             elif not script:
@@ -535,7 +539,7 @@ class H3Director(io.ComfyNode):
             else:
                 words = script
                 if auto.get("edit_writer", True):
-                    words = h3_plan.describe(pipe, None, EDIT_WORDS[kind].format(words=json.dumps(script)), seed, writer_model, video=load(edit_source)[0])
+                    words = h3_plan.describe(pipe, None, EDIT_WORDS[kind].format(words=json.dumps(script)), writer_seed, writer_model, video=load(edit_source)[0])
                     say(f"Director edit: the writer worded the edit from 16 frames of the video: {len(words.split())} words.")
                 text = f"{EDIT_TRIGGERS[kind]} {chat_checked(node_id, auto, kind, words, script)}"
             pipe = with_swap_lora(pipe, kind, seed)
@@ -548,7 +552,7 @@ class H3Director(io.ComfyNode):
             script = auto.get("script", "").strip()
             if not script:
                 raise ValueError("Write the video prompt in the Director first.")
-            script, picked = h3_plan.randomized(pipe, script, seed, writer_model)
+            script, picked = h3_plan.randomized(pipe, script, writer_seed, writer_model)
             if picked:
                 auto = dict(auto, script=script)
                 # the picks are the user's own words: under the node, never in the console
@@ -561,7 +565,7 @@ class H3Director(io.ComfyNode):
             # one clip is planned too, unless the user has it written straight from their words
             alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
             planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", False) else
-                       h3_plan.plan(node_id, typed, auto, about, seed, writer_model))
+                       h3_plan.plan(node_id, typed, auto, about, writer_seed, writer_model))
             plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
             pipe = fill_blanks(pipe, referenced, planned)
             if node_id is not None:
@@ -582,7 +586,9 @@ class H3Director(io.ComfyNode):
             report, prompts, before = [], [], {}
             for index, part in enumerate(plan):
                 working, overlap = part_pipe(pipe, index, None)
-                seed = part.get("seed", (pipe["settings"]["sampling"]["first"]["seed"] + index) % 2**64)
+                seed = own_seed(pipe, "writer", index)
+                if seed is None:
+                    seed = part.get("seed", (pipe["settings"]["sampling"]["first"]["seed"] + index) % 2**64)
                 if pipe["settings"]["parts"].get("drafting"):
                     part = h3_plan.draft(pipe, part, index, before, writer_model, seed)
                 prompted = written(working, part, writer_brief(pipe, index, prompts, overlap), writer_model, seed)

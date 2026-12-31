@@ -8,14 +8,24 @@ const SAMPLING = "SAMURAI_V2_IMAGE_SAMPLING_SETTINGS";
 const H3_NODE = "SAMURAI_V2_H3_MODEL";
 const H3_SAMPLING = "SAMURAI_V2_H3_SAMPLING_SETTINGS";
 const H3_UPSCALE = "SAMURAI_V2_H3_UPSCALE_SETTINGS";
+const SPEEDUP = "SAMURAI_V2_H3_SPEEDUP";
+const PERFORMANCE = "SAMURAI_V2_PERFORMANCE";
 const TAG = /\[[a-z]+\]\s+/gi;
+
+/** Sent when a video model's profile menu may show something else. */
+export const PROFILES_SHOWN = "samuraiforge-profiles-shown";
 
 // A model only brings its sampling values: size, format, upscalers and prompts stay the user's.
 const FIELDS = new Map([
   [NODE, ["turbo_lora", "turbo_strength"]],
   [SAMPLING, ["steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler"]],
   [H3_SAMPLING, ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"]],
+  [H3_UPSCALE, ["audio_from"]],
+  [SPEEDUP, ["sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend"]],
+  [PERFORMANCE, ["sparse_attention", "keep_percent", "vsa_start", "vsa_end"]],
 ]);
+// a video profile holds the whole way a model is run: these too
+const VIDEO = [H3_SAMPLING, H3_UPSCALE, SPEEDUP, PERFORMANCE];
 
 const CSS = `
 .pfmp-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex:1 1 auto}
@@ -76,8 +86,8 @@ function matchesFor(store, current, turbo) {
 // Prefer the capture role so two encodes or two sampling nodes stay apart;
 // fall back to the only node of that type, and skip ambiguous ones.
 function targetOf(nodes, saved) {
-  // a Director holds its sampling settings on its own panel
-  const typed = nodes.flatMap((entry) => [entry, entry.samuraiforgeSampling]).filter((entry) => entry && typeOf(entry) === saved.type);
+  // a Director holds these settings on its own panel
+  const typed = nodes.flatMap((entry) => [entry, ...(entry.samuraiforgeSettings || [])]).filter((entry) => entry && typeOf(entry) === saved.type);
   if (saved.role) {
     const roled = typed.filter((entry) => entry.properties?.samuraiforge_role === saved.role);
     if (roled.length === 1) return roled[0];
@@ -138,7 +148,7 @@ function profileEntry(profile, current, type = SAMPLING, isDefault = false) {
   const strength = profile.turbo && widgets.turbo_strength != null ? ` · LoRA strength ${widgets.turbo_strength}` : "";
   const label = (profile.label || profile.name || "profile") + strength;
   const name = (profile.turbo ? `turbo: ${label}` : profile.user ? `yours: ${label}` : `profile: ${label}${profile.assumed ? " (assumed)" : ""}`) + (isDefault ? " · default" : "");
-  return [name, { profile: { name: profile.name || "", label: profile.label || profile.name || "profile", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: profile.second_pass, nodes: [{ type, widgets }, ...(profile.turbo ? [{ type: NODE, widgets }] : [])] }];
+  return [name, { profile: { name: profile.name || "", label: profile.label || profile.name || "profile", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: widgets.second_pass ?? profile.second_pass, nodes: [...(type === H3_SAMPLING ? VIDEO : [type]).map((each) => ({ type: each, widgets })), ...(profile.turbo ? [{ type: NODE, widgets }] : [])] }];
 }
 
 async function fetchProfile(node, current) {
@@ -182,7 +192,17 @@ function currentSettings(node, turbo) {
   const target = targetOf(node.graph?._nodes || [], { type: sampling });
   if (!target) return null;
   const read = (holder, type) => FIELDS.get(type).map((name) => [name, widget(holder, name)?.value]);
-  return Object.fromEntries([...read(target, sampling), ...(turbo ? read(node, NODE) : [])].filter(([, value]) => value != null));
+  const rest = sampling === H3_SAMPLING ? VIDEO.slice(1).flatMap((type) => { const holder = targetOf(node.graph._nodes, { type }); return holder ? read(holder, type) : []; }) : [];
+  const upscale = sampling === H3_SAMPLING && targetOf(node.graph._nodes, { type: H3_UPSCALE });
+  return Object.fromEntries([...read(target, sampling), ...rest, ["second_pass", upscale ? widget(upscale, "enabled")?.value : null], ...(turbo ? read(node, NODE) : [])].filter(([, value]) => value != null));
+}
+
+/** The fields that no longer stand as the profile in the menu has them. */
+export function changedFrom(node) {
+  const controls = node.samuraiforgeModelPresets, picked = controls?.matches.find(([name]) => name === controls.pick.value)?.[1];
+  const now = picked && currentSettings(node, turboOn(node)), saved = picked?.nodes[0].widgets;
+  return now ? Object.keys(now).filter((name) => saved[name] != null && saved[name] !== now[name] && !(name.startsWith("sol_") && name !== "sol_attention" && !now.sol_attention)
+    && !(["keep_percent", "vsa_start", "vsa_end"].includes(name) && !now.sparse_attention)) : [];
 }
 
 // Turbo was switched, by hand or by picking a model: bring this side's profile. The values left behind are kept on the node:
@@ -281,6 +301,7 @@ function refresh(node) {
   controls.use.hidden = matches.length === 0;
   showButtons(controls);
   controls.showPick?.(real && names.length > 0);
+  if (controls.sampling === H3_SAMPLING) window.dispatchEvent(new CustomEvent(PROFILES_SHOWN));
   if (changed) node.setDirtyCanvas?.(true, true);
   // keep a fresh confirmation visible; otherwise say whether this checkpoint has a profile at all
   if (controls.field === "model") { if (!matches.length && controls.shownFor !== current) controls.status.hidden = true; return; }

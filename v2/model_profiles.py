@@ -27,6 +27,9 @@ USER = data_store.path("model_profiles_user.json")
 LEGACY_USER = DIR / "model_profiles_user.json"
 FIELDS = ("steps", "cfg", "sampler_name", "scheduler", "refine_steps", "refine_denoise", "refine_cfg", "refine_sampler", "refine_scheduler")
 H3_FIELDS = ("shift_video", "shift_audio", "start_sigma")
+# the rest of a video setup: one or two passes, the pass the sound comes from, and what is skipped for speed
+VIDEO_FIELDS = ("second_pass", "audio_from", "sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens",
+                "sparse_attention", "keep_percent", "vsa_start", "vsa_end", "attention_backend")
 TURBO_FIELDS = ("turbo_lora", "turbo_strength")
 # stands in "selected" when the shipped profile is the default although there are saved ones
 SHIPPED_PICK = "(shipped)"
@@ -266,7 +269,7 @@ async def get_profile(request):
 async def save_profile(request):
     body = await request.json()
     turbo = bool(body.get("turbo"))
-    settings = {name: body["settings"][name] for name in FIELDS + H3_FIELDS + (TURBO_FIELDS if turbo else ()) if name in body.get("settings", {})}
+    settings = {name: body["settings"][name] for name in FIELDS + H3_FIELDS + VIDEO_FIELDS + (TURBO_FIELDS if turbo else ()) if name in body.get("settings", {})}
     name = str(body.get("name") or "profile").strip() or "profile"
     if not key(body.get("model", "")) or not settings:
         return web.json_response({"error": "A model and at least one sampler setting are required."}, status=400)

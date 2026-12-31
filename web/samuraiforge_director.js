@@ -9,6 +9,7 @@ import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { Stamps, stampNow, tellChat } from "./samuraiforge_works.js";
 import { graphOf, inGraph, queuedFrom } from "./samuraiforge_runs.js";
 import { BUTTON, C, DARK, FIELD as BASE, HINT, keepFocus, ON, PANEL, PICKED, pressable, PRIMARY } from "./samuraiforge_theme.js";
+import { changedFrom, PROFILES_SHOWN } from "./samuraiforge_model_presets.js";
 import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
 
@@ -21,7 +22,13 @@ const SOURCE = {
   performance: "SAMURAI_V2_PERFORMANCE", speedup: "SAMURAI_V2_H3_SPEEDUP", preview: "SAMURAI_V2_PREVIEW_SETTINGS",
 };
 const STORED = ["parts_json", "story", "settings", "notes", "items", "sam3_checkpoint"];
-const SAMPLING = ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"];
+// what a model profile sets, by the section that holds it
+const PROFILED = {
+  sampling: ["steps", "cfg", "sampler_name", "scheduler", "shift_video", "shift_audio", "refine_steps", "refine_cfg", "refine_sampler", "refine_scheduler", "start_sigma"],
+  upscale: ["enabled", "audio_from"],
+  speedup: ["sol_attention", "sol_when", "sol_tau", "sol_start_percent", "sol_end_percent", "sol_extra_tokens", "attention_backend"],
+  performance: ["sparse_attention", "keep_percent", "vsa_start", "vsa_end"],
+};
 const fields = (section, ...names) => names.map((name) => [section, name]);
 // the settings page, top to bottom. `from` names the node that holds a section instead when one sits before the Director;
 // an optional section is applied only while its box is ticked; `more` fields show on request
@@ -98,6 +105,7 @@ const SHOWN = {
 const KINDS = { image: ["Picture", "image/*"], video: ["Video", "video/*"], audio: ["Voice", "audio/*"] };
 const USED = "#5fd38a";
 const FIELD = `${BASE};width:100%`;
+const BAR = "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none;padding:4px 6px;border:1px solid var(--border-color,#555);border-radius:5px;background:rgba(0,0,0,.15)";
 // what a scene makes, and the inputs each one reads; the Director shows only those
 const MODES = [
   ["t2v", "Text to video", "Only words: the writer plans the parts from your prompt."],
@@ -949,13 +957,75 @@ function director(node) {
     else setLengths(wanted().seconds, value);
   });
   const cutInto = element("span", "opacity:.75");
-  const seedField = element("input", FIELD + ";width:150px", { type: "number", min: 0, step: 1, title: spec("seed")?.tip || "First part's seed; the rest count up from it" });
-  seedField.addEventListener("change", () => { put("seed", Math.max(0, Math.floor(Number(seedField.value) || 0))); });
-  const topBar = element("div", "display:flex;gap:10px;align-items:center;flex-wrap:wrap;flex:none;padding:4px 6px;border:1px solid var(--border-color,#555);border-radius:5px;background:rgba(0,0,0,.15)");
-  topBar.append(element("span", "opacity:.75", { textContent: "Seed" }), seedField,
-    element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
+  const seedField = element("input", FIELD + ";width:150px", { type: "number", min: 0, step: 1, title: "The video seed: the noise of the first pass. The writer and the second pass follow it unless they have their own." });
+  seedField.addEventListener("change", () => { put("seed", Math.max(0, Math.floor(Number(seedField.value) || 0))); paintSeeds(); });
+  const seedMode = element("select", FIELD + ";width:auto", { title: "What happens to the video seed when you press Generate. A new one is drawn before the run starts, so the number shown is the one the run used." });
+  for (const [value, label] of [["fixed", "keep it"], ["randomize", "new one each run"], ["increment", "+1 after each run"], ["decrement", "-1 after each run"]]) seedMode.append(new Option(label, value));
+  seedMode.addEventListener("change", () => { put("control_after_generate", seedMode.value); });
+  // a seed that follows the video seed, or has a number of its own
+  const ownSeed = (name, label, follows, title) => {
+    const how = element("select", FIELD + ";width:auto", { title }), number = element("input", FIELD + ";width:150px", { inputMode: "numeric", title: `${label} seed, kept until you change it` });
+    how.append(new Option(follows, ""), new Option("its own", "own"));
+    how.addEventListener("change", () => { set("seeds", name, how.value ? String(seedNow(name)) : ""); paintSeeds(); });
+    number.addEventListener("input", () => { number.value = number.value.replace(/\D/g, ""); if (number.value) { set("seeds", name, number.value); paintSeeds(); } });
+    const holder = element("span", "display:inline-flex;gap:5px;align-items:center");
+    holder.append(element("span", "opacity:.75", { textContent: label }), how, number);
+    holder.paint = () => {
+      const own = section("seeds")[name] || "";
+      how.value = own ? "own" : "";
+      number.style.display = own ? "" : "none";
+      if (document.activeElement !== number) number.value = own;
+    };
+    return holder;
+  };
+  const seedNow = (name) => {
+    const own = section("seeds")[name], video = BigInt(String(Math.floor(Number(text("seed")) || 0)));
+    return own ? BigInt(own) : name === "second_pass" ? BigInt.asUintN(64, video + 7n) : video;
+  };
+  const writerSeed = ownSeed("writer", "Writer", "same as video", "The seed of everything the writer does: the plan, the prompts, random words and random pictures. Give it its own to keep the same prompts while the video seed changes.");
+  const secondSeed = ownSeed("second_pass", "Second pass", "video + 7", "The noise of the second pass. Give it its own to keep it while the video seed changes.");
+  const oneSeed = button("Lock this run", "Keeps all seeds as they are now: the next run writes the same prompts and makes the same video", () => {
+    put("control_after_generate", "fixed");
+    paintSeeds();
+  });
+  const seedNote = element("span", "opacity:.7;flex:1 1 100%");
+  const seedBar = element("div", BAR);
+  seedBar.append(element("b", "", { textContent: "Seeds" }), element("span", "opacity:.75", { textContent: "Video" }), seedField, seedMode, oneSeed, writerSeed, secondSeed, seedNote);
+  function paintSeeds() {
+    if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
+    const behavior = widget(node, "control_after_generate");
+    seedMode.style.display = oneSeed.style.display = behavior ? "" : "none";
+    if (behavior) seedMode.value = behavior.value;
+    oneSeed.disabled = behavior?.value === "fixed";
+    secondSeed.style.display = get("upscale", "enabled") ? "inline-flex" : "none";
+    writerSeed.paint();
+    secondSeed.paint();
+    const counts = get("parts", "seed_policy") !== "fixed" && wanted().count > 1;
+    seedNote.textContent = `Clip 1: writer ${seedNow("writer")} · first pass ${seedNow("video")}${get("upscale", "enabled") ? ` · second pass ${seedNow("second_pass")}` : " · no second pass"}`
+      + (counts ? ". Each later clip adds 1 to every one of them." : wanted().count > 1 ? ". Every clip uses these." : ".");
+  }
+  // the model's profiles, as on the Load Video Model node: one pick sets sampling, passes, sound and speed-ups
+  const modelNode = () => upstreamNodes(node).find((entry) => entry.comfyClass === "SAMURAI_V2_H3_MODEL");
+  const profilePick = element("select", FIELD + ";width:auto;max-width:460px", { title: "How the model runs: steps, sampler, one or two passes, where the sound comes from and the speed-ups. Save your own on the Load Video Model node." });
+  profilePick.addEventListener("change", () => { const pick = modelNode()?.samuraiforgeModelPresets?.pick; if (pick) { pick.value = profilePick.value; pick.callback(profilePick.value); refresh(); } });
+  const profileState = element("span", "opacity:.75"), profileBack = button("Put back", "Sets everything back to what this profile says", () => profilePick.dispatchEvent(new Event("change")));
+  const profileBar = element("div", BAR);
+  profileBar.append(element("b", "", { textContent: "Profile" }), profilePick, profileState, profileBack);
+  function paintProfile() {
+    const holder = modelNode(), names = holder?.samuraiforgeModelPresets?.pick.options.values || [];
+    profileBar.style.display = names.length ? "flex" : "none";
+    if (!names.length) return;
+    if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...names.map((name) => new Option(name, name)));
+    profilePick.value = holder.samuraiforgeModelPresets.pick.value;
+    const changed = changedFrom(holder);
+    profileState.textContent = changed.length ? `changed by hand: ${changed.map((name) => name.replaceAll("_", " ")).join(", ")}` : "as saved";
+    profileBack.style.display = changed.length ? "" : "none";
+  }
+  window.addEventListener(PROFILES_SHOWN, paintProfile);
+  const topBar = element("div", BAR);
+  topBar.append(element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
     element("span", "opacity:.75", { textContent: "Clips" }), count, cutInto);
-  toolbar.append(topBar, full);
+  toolbar.append(topBar, full, seedBar, profileBar);
   const ask = (label, read, write) => {
     const holder = element("label", "display:flex;gap:6px;align-items:center;cursor:pointer");
     const input = element("input", "", { type: "checkbox" });
@@ -1028,10 +1098,11 @@ function director(node) {
     if (document.activeElement !== length) length.value = want.seconds;
     if (document.activeElement !== count) count.value = editing ? auto().edit_clips || "" : want.count;
     count.placeholder = editing ? "auto" : "";
-    if (document.activeElement !== seedField) seedField.value = text("seed") || 0;
+    paintSeeds();
+    paintProfile();
     cutInto.textContent = editing ? json("items", []).some((item) => item.role === "source" && item.keep) ? "of the trimmed video" : "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
     for (const holder of [...asks, chatCheck, checkModel, skipSingle]) holder.paint();
-    planState.textContent = editing ? "Every part uses the same prompt, sent as written." : "Each run plans the clips from its seed; the same seed with the same prompt keeps its plan.";
+    planState.textContent = editing ? "Every part uses the same prompt, sent as written." : "Each run plans the clips from the writer seed; the same writer seed with the same prompt keeps its plan.";
   }
   const track = timeline(actions);
 
@@ -1862,19 +1933,19 @@ function director(node) {
     redrawTimeline();
   }
 
-  // model profiles write the sampling settings as if they sat on a node of their own
-  node.samuraiforgeSampling = {
-    comfyClass: SOURCE.sampling, inputs: [],
-    widgets: SAMPLING.map((name) => ({
-      name, type: spec("sampling", name)?.options ? "combo" : "number", options: { values: spec("sampling", name)?.options },
-      get value() { return get("sampling", name); }, set value(next) { set("sampling", name, next); }, callback: () => refresh(),
+  // model profiles write these settings as if they sat on nodes of their own
+  node.samuraiforgeSettings = Object.entries(PROFILED).map(([key, names]) => ({
+    comfyClass: SOURCE[key], inputs: [],
+    widgets: names.map((name) => ({
+      name, get type() { return spec(key, name)?.options ? "combo" : "number"; }, options: { get values() { return spec(key, name)?.options; } },
+      get value() { return get(key, name); }, set value(next) { set(key, name, next); }, callback: () => refresh(),
     })),
     // a profile made for one pass, or for two, switches the second one
     secondPass(on) {
       secondPass(on);
       refresh();
     },
-  };
+  }));
 
   for (const name of STORED) {
     const stored = widget(node, name);
@@ -1958,6 +2029,8 @@ function director(node) {
       own("Story and sound", "notes.music", "Music that is not in the scene; N/A is none", get("notes", "music") || "N/A", (value) => set("notes", "music", value || "N/A"));
       own("Story and sound", "notes.negative_goes_to", "Who reads the negative", get("notes", "negative_goes_to") || "writer and encoder", (value) => set("notes", "negative_goes_to", value), ["writer and encoder", "encoder only", "writer only"]);
       list.push({ group: "Run", name: "seed", tooltip: "The first clip's seed; the same seed and idea keep the same plan", value: Number(text("seed")) || 0, whole: true, write: (value) => put("seed", value), options: { min: 0, max: Number.MAX_SAFE_INTEGER }, shown: true });
+      own("Run", "seeds.writer", "The writer's own seed: the same one keeps the plan and prompts while the video seed changes; empty follows the video seed", section("seeds").writer || "", (value) => set("seeds", "writer", String(value).replace(/\D/g, "")));
+      own("Run", "seeds.second_pass", "The second pass's own seed; empty is the video seed plus 7", section("seeds").second_pass || "", (value) => set("seeds", "second_pass", String(value).replace(/\D/g, "")));
       own("Run", "run.run_name", "The finished clips of a run are kept under this name and reused when it runs again; empty keeps none", get("run", "run_name") || "", (value) => set("run", "run_name", value));
       flag("Questions during a run", "ask_plan", "The run waits and asks the user about the plan before anything renders", "auto", false);
       flag("Questions during a run", "ask_prompts", "The run waits and asks about each prompt before its clip renders", "auto", false);
@@ -2077,7 +2150,7 @@ function director(node) {
   const connected = node.onConnectionsChange;
   node.onConnectionsChange = function () { const result = connected?.apply(this, arguments); requestAnimationFrame(refresh); return result; };
   const removed = node.onRemoved;
-  node.onRemoved = function () { stop(); window.removeEventListener(CHANGED, profilesChanged); sized.disconnect(); document.removeEventListener("keydown", escape, true); overlay?.remove(); directors.delete(self); return removed?.apply(this, arguments); };
+  node.onRemoved = function () { stop(); window.removeEventListener(CHANGED, profilesChanged); window.removeEventListener(PROFILES_SHOWN, paintProfile); sized.disconnect(); document.removeEventListener("keydown", escape, true); overlay?.remove(); directors.delete(self); return removed?.apply(this, arguments); };
   refresh();
   return self;
 }
