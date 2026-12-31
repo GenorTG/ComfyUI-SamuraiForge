@@ -1067,6 +1067,8 @@ function director(node) {
     ask("each finished part", () => section("run").review ?? false, (value) => set("run", "review", value))];
   const skipSingle = ask("One clip: skip the plan", () => auto().skip_single ?? false, (value) => set("auto", "skip_single", value));
   skipSingle.title = "With one clip there is nothing to share out: its prompt is written straight from your words, without a plan first";
+  const rawWords = ask("One clip: my exact words", () => auto().raw ?? false, (value) => set("auto", "raw", value));
+  rawWords.title = "No plan and no writer: the video model gets your text as you typed it. For prompts you write in full yourself";
   const chatCheck = ask("Chat check", () => auto().chat_check ?? false, (value) => set("auto", "chat_check", value));
   // who checks: the Director's own writer unless another model is picked here
   const checkModel = element("select", FIELD + ";width:auto;max-width:260px", { title: "The model that does the chat check. A local one loads while the run waits and is closed before it goes on." });
@@ -1105,7 +1107,7 @@ function director(node) {
   }
   avoidTarget.addEventListener("change", () => set("notes", "negative_goes_to", avoidTarget.value));
   writing.append(line(scriptTitle), modeHint, slots, script, avoid, line(avoidTarget),
-    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, checkModel, skipSingle),
+    line(element("span", "opacity:.85", { textContent: "Ask me about:" }), ...asks, element("span", "opacity:.35", { textContent: "|" }), chatCheck, checkModel, skipSingle, rawWords),
     storeRow, line(go, planState));
   function paintWriting(model = read()) {
     const want = wanted(), editing = mode() === "edit";
@@ -1128,7 +1130,7 @@ function director(node) {
     paintSeeds();
     paintProfile();
     cutInto.textContent = editing ? json("items", []).some((item) => item.role === "source" && item.keep) ? "of the trimmed video" : "of the video's own length" : `→ ${+(want.seconds / want.count).toFixed(2)} s each`;
-    for (const holder of [...asks, chatCheck, checkModel, skipSingle]) holder.paint();
+    for (const holder of [...asks, chatCheck, checkModel, skipSingle, rawWords]) holder.paint();
     planState.textContent = editing ? "Every part uses the same prompt, sent as written." : "Each run plans the clips from the writer seed; the same writer seed with the same prompt keeps its plan.";
   }
   const track = timeline(actions);
@@ -2064,6 +2066,7 @@ function director(node) {
       flag("Questions during a run", "review", "The run waits and asks about each finished clip", "run", false);
       flag("Questions during a run", "chat_check", "A model checks the plan and prompts before they are used", "auto", false);
       flag("Questions during a run", "skip_single", "With one clip no plan is made first", "auto", false);
+      flag("Questions during a run", "raw", "One clip only: the video model gets the user's text as typed, without plan or writer", "auto", false);
       if (fixed) {
         if (["vfx", "style"].includes(editKind())) flag("Edit", "edit_writer", "The writer watches the video and words the full instruction from the idea; off sends the idea as typed", "auto", true);
         list.push({ group: "Edit", name: "auto.edit_clips", tooltip: "Into how many clips the edited video is cut; 0 picks it by length", value: Number(auto().edit_clips) || 0, whole: true, write: (value) => set("auto", "edit_clips", value), options: { min: 0, max: 200 }, shown: true });

@@ -564,7 +564,10 @@ class H3Director(io.ComfyNode):
                            artifacts={name: frame for name, frame in (("opening_frame", first_frame), ("closing_frame", last_frame)) if frame is not None})
             # one clip is planned too, unless the user has it written straight from their words
             alone = h3_plan.clip_lengths(float(auto.get("seconds", 60)), float(auto.get("slice", 8)))
-            planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", False) else
+            if auto.get("raw") and len(alone) > 1:
+                raise ValueError("Your words can go to the video model as they are for one clip only: shorten the video to one clip, or untick 'One clip: my exact words'.")
+            planned = ({"parts": [{"text": script, "seconds": alone[0], "source": "raw", "exact": True}]} if auto.get("raw") else
+                       {"parts": [{"text": script, "seconds": alone[0], "source": "idea"}]} if len(alone) == 1 and auto.get("skip_single", False) else
                        h3_plan.plan(node_id, typed, auto, about, writer_seed, writer_model))
             plan_story, parts_json = h3_plan.story_of(planned), json.dumps(planned["parts"])
             pipe = fill_blanks(pipe, referenced, planned)
