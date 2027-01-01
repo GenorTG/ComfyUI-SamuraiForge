@@ -32,7 +32,7 @@ The lower half of the node is the profile list. Click a row to use that profile;
 - **A newer version of a checkpoint** (V1_1a to V1_2): your profiles and the shipped one carry over by name. When the file of a workflow is
   gone or a later version is in the folder, a button on the node switches to it and brings its settings.
 - **Auto: on** brings a model's default profile along when you pick the model. Off, the settings stay as they are.
-- **In the Director, a video profile is also three separate picks** under the profile: *Sampler*, *Steps* (one or two passes) and *Speed-up* (none, Sol, Sol fast, VSA). Each writes only its own settings, so they mix freely; *own values* shows when the settings fit none of the choices.
+- **In the Director, a video profile is also three separate picks** under the profile: *Sampler*, *Steps* (one or two passes) and *Speed-up* (none, Sol fast, VSA). Each writes only its own settings, so they mix freely; anything finer is set in the settings themselves, and the pick then shows *own values*.
 
 **Load Video Model** has the same list; there a profile also holds the passes, the sound and the speed-ups.
 

@@ -547,12 +547,6 @@
        "sampler_name": "lcm",
        "scheduler": "simple"
       }
-     },
-     "res_multistep / simple": {
-      "settings": {
-       "sampler_name": "res_multistep",
-       "scheduler": "simple"
-      }
      }
     },
     "steps": {
@@ -564,22 +558,6 @@
       },
       "note": "for turbo models"
      },
-     "10 + 4, two passes": {
-      "settings": {
-       "steps": 10,
-       "refine_steps": 4,
-       "second_pass": true
-      },
-      "note": "for turbo models"
-     },
-     "12 + 3, two passes": {
-      "settings": {
-       "steps": 12,
-       "refine_steps": 3,
-       "second_pass": true
-      },
-      "note": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps"
-     },
      "6 + 2, two passes": {
       "settings": {
        "steps": 6,
@@ -588,46 +566,11 @@
       },
       "note": "for turbo models; about a quarter less sampling than 8 + 3, the picture a little softer"
      },
-     "8, one pass": {
-      "settings": {
-       "steps": 8,
-       "second_pass": false
-      },
-      "note": "for turbo models"
-     },
-     "12, one pass": {
-      "settings": {
-       "steps": 12,
-       "second_pass": false
-      },
-      "note": "for turbo models; ComfyUI's H3 guide: speech and timbre need 12 or more steps"
-     },
      "20 + 8, two passes": {
       "settings": {
        "steps": 20,
        "refine_steps": 8,
        "second_pass": true
-      },
-      "note": "for models without turbo"
-     },
-     "20, one pass": {
-      "settings": {
-       "steps": 20,
-       "second_pass": false
-      },
-      "note": "for models without turbo"
-     },
-     "25, one pass": {
-      "settings": {
-       "steps": 25,
-       "second_pass": false
-      },
-      "note": "for models without turbo"
-     },
-     "28, one pass": {
-      "settings": {
-       "steps": 28,
-       "second_pass": false
       },
       "note": "for models without turbo"
      }
@@ -638,18 +581,6 @@
        "sol_attention": false,
        "sparse_attention": false
       }
-     },
-     "Sol": {
-      "settings": {
-       "sol_attention": true,
-       "sol_when": "both passes",
-       "sol_tau": 1.3,
-       "sol_start_percent": 0.2,
-       "sol_end_percent": 1.0,
-       "sol_extra_tokens": 256,
-       "sparse_attention": false
-      },
-      "note": "sparse attention for any checkpoint, close to the picture without it"
      },
      "Sol fast": {
       "settings": {
@@ -662,18 +593,6 @@
        "sparse_attention": false
       },
       "note": "measured on an RTX 5080: sampling a third faster than without sparse attention, the same video by eye"
-     },
-     "Sol in the second pass only": {
-      "settings": {
-       "sol_attention": true,
-       "sol_when": "second pass only",
-       "sol_tau": 1.3,
-       "sol_start_percent": 0.2,
-       "sol_end_percent": 1.0,
-       "sol_extra_tokens": 256,
-       "sparse_attention": false
-      },
-      "note": "the first pass, which forms the layout, stays exact"
      },
      "VSA 10%": {
       "settings": {
