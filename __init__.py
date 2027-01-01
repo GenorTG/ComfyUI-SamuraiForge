@@ -2305,7 +2305,7 @@ class SAMURAI_PromptEnhancer:
         # a reply is far shorter than this; a looping one must not run on, grammar sampling is slow
         limit = min(max_tokens, 3072)
 
-        def generate(call, budget, **kwargs):
+        def generate(call, budget, loops=True, **kwargs):
             # streamed so the progress bar moves and cancelling the queue stops the writer
             progress = comfy_utils.ProgressBar(budget)
             parts, finish, started = [], None, time.time()
@@ -2316,7 +2316,7 @@ class SAMURAI_PromptEnhancer:
                     finish = choice.get("finish_reason") or finish
                     progress.update_absolute(min(count, budget), budget)
                     console.update(1)
-                    if not count % 64 and _hard_loop("".join(parts)):
+                    if loops and not count % 64 and _hard_loop("".join(parts)):
                         finish = "loop"
                         break
             say(f"writer pass: {len(parts)} tokens in {time.time() - started:.1f}s.")
@@ -2346,7 +2346,8 @@ class SAMURAI_PromptEnhancer:
             # again under the grammar. A reply that repeats itself is dropped and written again with another seed.
             for attempt in range(3):
                 held = {"grammar": LlamaGrammar.from_json_schema(json.dumps(_all_required(schema)))} if attempt and schema else {}
-                reply, finish = generate(call, limit, **held, **request,
+                # a JSON reply repeats by its nature (four clips of one pose are twelve times the same sentence): only its length ends it
+                reply, finish = generate(call, limit, not schema, **held, **request,
                                          **{**kwargs, "seed": seed + 7919 * attempt})
                 if not schema and reply.strip() and finish not in ("length", "loop"):
                     return reply.strip()
