@@ -65,7 +65,8 @@ const CHOICES = {
   "continuity.memory_frames": [[0, "off"], [1, "first frame"], [2, "first and last"], [3, "first, middle and last"]],
 };
 // where the Director starts out differently from the node a setting comes from
-const OWN_DEFAULTS = { "continuity.memory_frames": 3 };
+// 5 replayed frames joined a sprint as smoothly as 22 and the part sampled about a fifth faster
+const OWN_DEFAULTS = { "continuity.memory_frames": 3, "continuity.carried_frames": 5 };
 const LABELS = {
   "format.divisible_by": "divisible by", "writer.writer_llm": "writer model", "writer.llm_quantization": "quantization",
   "writer.llm_context_size": "context size", "writer.llm_local_path": "model path", "writer.llm_mmproj_path": "vision file", "upscale.enabled": "second pass",
@@ -279,7 +280,7 @@ function director(node) {
       widget(node, "items").value = JSON.stringify(assets);
     }
     const clips = section("timeline").clips || [];
-    const continuity = { mode: get("continuity", "mode") || "continue", carried_frames: Number(get("continuity", "carried_frames")) || 22 };
+    const continuity = { mode: get("continuity", "mode") || "continue", carried_frames: Number(get("continuity", "carried_frames")) || 5 };
     const leading = clips.find((clip) => clip.use === "continue");
     const fallback = Number(get("format", "seconds")) || 5;
     const lead = leading ? Math.round(leading.length * FPS) : 0;

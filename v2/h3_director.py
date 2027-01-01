@@ -454,7 +454,7 @@ class H3Director(io.ComfyNode):
             # the standard VFX Edit LoRA was trained without a picture; for a restyle the picture is the style
             referenced = [dict(character, ref=True)] if character is not None and kind != "vfx" else []
             # the source runs the whole length as a guide from frame 0, its sound with it
-            auto, carried = saved.get("auto", {}), saved.get("continuity", {}).get("carried_frames", 22)
+            auto, carried = saved.get("auto", {}), saved.get("continuity", {}).get("carried_frames", 5)
             pieces = load_stretches(edit_source) if edit_source.get("keep") else [load(edit_source)]
             parts_of = stretch_lengths([rendered_frames(end - start) for start, end in edit_source["keep"]] if edit_source.get("keep") else [pieces[0][0].shape[0]], auto, carried)
             if edit_source.get("keep"):
@@ -580,7 +580,7 @@ class H3Director(io.ComfyNode):
             # a plan whose clips were added or removed on the page has no outline for them: its clips are written as they stand
             drafting = drafting if drafting and len(drafting["clips"]) == len(pipe["settings"]["parts"]["plan"]) else None
             pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], outline=len(pipe["settings"]["parts"]["plan"]) > 1 or bool(plan_story), drafting=drafting))
-        pipe = H3Continuity.execute(pipe, **settings_for(H3Continuity, {"memory_frames": 3, **saved.get("continuity", {})})).args[0]
+        pipe = H3Continuity.execute(pipe, **settings_for(H3Continuity, {"memory_frames": 3, "carried_frames": 5, **saved.get("continuity", {})})).args[0]
         lead_frames = 0 if lead is None else lead.shape[0]
         plan, held = pin_clips(pipe, clips, lead_frames, load, {"first_frame": first_frame, "last_frame": last_frame})
         pipe = evolve(pipe, section="parts", settings=dict(pipe["settings"]["parts"], plan=plan), artifacts={"timeline_media": held})
