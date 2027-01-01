@@ -33,12 +33,15 @@ function carried(count, available) {
 
 // the same numbers the render uses: every part's first new frame, new frames and replayed frames
 export function layout(parts, continuity, lead, fallback) {
-  let start = 0, previous = lead;
+  let start = 0, previous = lead, surplus = 0;
   return parts.map((part, index) => {
     const carries = previous > 1 && (index === 0 || ((continuity.mode ?? "continue") === "continue" && !part.new_scene));
     let overlap = carries ? carried(continuity.carried_frames ?? 22, previous) : 0;
     if (overlap <= 1) overlap = 0;
-    const frames = align(Math.max(5, Math.ceil((Number(part.seconds ?? fallback) || 5) * FPS) + overlap));
+    // a part comes out up to 16 frames longer than asked, so the next one asks for that much less
+    const asked = Math.ceil((Number(part.seconds ?? fallback) || 5) * FPS);
+    const frames = align(Math.max(5, asked - surplus + overlap));
+    surplus += frames - overlap - asked;
     const span = { start, frames: frames - overlap, overlap };
     start += span.frames;
     previous = frames;

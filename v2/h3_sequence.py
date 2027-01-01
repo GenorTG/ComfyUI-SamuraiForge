@@ -251,21 +251,29 @@ def anchor_color(images, anchor, overlap):
     return images
 
 
-def part_frames(seconds, overlap):
-    """The frames a part renders: the seconds it asks for on top of the replayed ones, on H3's 17k + 5 grid."""
-    return core.align_frame_count(max(5, math.ceil(seconds * 24) + overlap))
+def lead_frames(pipe):
+    """The length of the video the first part goes on from, 0 without one."""
+    lead = pipe["artifacts"].get("lead_video")
+    if lead is None and pipe["settings"].get("references", {}).get("mode") == "continue":
+        lead = pipe["artifacts"].get("reference_video")
+    return 0 if lead is None else lead.shape[0]
 
 
 def layout(pipe, lead=0):
-    """(first new frame, new frames, replayed frames) of every planned part. `lead` is the length of a video the first part goes on from."""
+    """(first new frame, new frames, replayed frames) of every planned part. `lead` is the length of a video the first part goes on from.
+    A part renders on H3's 17k + 5 grid, so it comes out up to 16 frames longer than asked: the next part asks for that much less.
+    Without this a continued part, its replayed frames on top, lands one frame past a grid step and renders a whole step more,
+    which sampled about 30% slower for nothing the plan asked for."""
     from . import h3
     continuity = pipe["settings"].get("continuity", {})
-    result, start, previous = [], 0, lead
+    result, start, previous, surplus = [], 0, lead, 0
     for index, part in enumerate(pipe["settings"]["parts"]["plan"]):
         carries = previous > 1 and (index == 0 or continuity.get("mode", "continue") == "continue" and not part.get("new_scene"))
         overlap = h3.carried_count(pipe, previous) if carries else 0
         overlap = max(0, overlap)
-        frames = part_frames(part["seconds"], overlap)
+        asked = math.ceil(part["seconds"] * 24)
+        frames = core.align_frame_count(max(5, asked - surplus + overlap))
+        surplus += frames - overlap - asked
         result.append((start, frames - overlap, overlap))
         start, previous = start + frames - overlap, frames
     return result
@@ -338,8 +346,8 @@ def part_pipe(pipe, index, previous):
         if source is None:
             source = h3.video_at_24(require(pipe, "reference_video"), pipe["artifacts"].get("reference_video_fps", pipe["artifacts"].get("continue_fps", 24)))
     overlap = h3.carried_count(pipe, source.shape[0]) if source is not None and source.shape[0] > 1 else 0
-    # the replayed frames come on top, so a part delivers the seconds it asks for
-    frames = part_frames(plan[index]["seconds"], overlap)
+    # the replayed frames come on top of the new ones the layout gives this part
+    frames = layout(pipe, lead_frames(pipe))[index][1] + overlap
     guides = []
     for guide in plan[index].get("guides", []):
         held = pipe["artifacts"]["timeline_media"][guide["media"]]
