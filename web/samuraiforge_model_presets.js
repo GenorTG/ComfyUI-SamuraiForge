@@ -184,6 +184,7 @@ async function fetchProfile(node, current) {
       controls.turboBuiltIn = data.turbo_built_in;
       controls.newer = data.newer;
       controls.family = data.family;
+      controls.parts = data.parts || {};
     }
   } catch { /* no profile service: the saved-settings path still works */ }
   controls.fetching = null;
@@ -219,6 +220,17 @@ export function changedFrom(node, picked = node.samuraiforgeModelPresets?.matche
   if (picked && picked.turbo !== turboOn(node)) return ["turbo"];
   return now ? Object.keys(now).filter((name) => saved[name] != null && saved[name] !== now[name] && !(name.startsWith("sol_") && name !== "sol_attention" && !now.sol_attention)
     && !(["keep_percent", "vsa_start", "vsa_end"].includes(name) && !now.sparse_attention)) : [];
+}
+
+/** The choice of one part of a profile (sampler, steps or speed-up) that stands in the workflow now, or "". */
+export function partOf(node, choices) {
+  const now = currentSettings(node, false) || {};
+  return Object.keys(choices).find((name) => Object.entries(choices[name].settings).every(([field, value]) => now[field] === value)) || "";
+}
+
+/** Writes one such choice; the rest of the profile stays. */
+export function setPart(node, settings) {
+  for (const [name, value] of Object.entries(settings)) setField(node, name, value);
 }
 
 // Turbo or Edit was switched by hand: this model's default for that.

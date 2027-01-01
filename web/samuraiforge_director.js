@@ -9,7 +9,7 @@ import { upstreamNodes } from "./samuraiforge_v2_presets.js";
 import { Stamps, stampNow, tellChat } from "./samuraiforge_works.js";
 import { graphOf, inGraph, queuedFrom } from "./samuraiforge_runs.js";
 import { BUTTON, C, DARK, FIELD as BASE, HINT, keepFocus, ON, PANEL, PICKED, pressable, PRIMARY } from "./samuraiforge_theme.js";
-import { changedFrom, PROFILES_SHOWN } from "./samuraiforge_model_presets.js";
+import { changedFrom, partOf, PROFILES_SHOWN, setPart } from "./samuraiforge_model_presets.js";
 import { adopt, CHANGED, fetchProfiles, openProfiles } from "./samuraiforge_api_profiles.js";
 import { ASSET, FPS, TRACK_OF, clock, element, layout, partAt, partMode, timeline } from "./samuraiforge_timeline.js";
 
@@ -1024,6 +1024,14 @@ function director(node) {
     refresh();
   });
   profileBar.append(element("b", "", { textContent: "Profile" }), turboLabel, profilePick, profilePin, profileState, profileBack);
+  // a profile in three parts, each set on its own: what the model's makers advise stays one pick above
+  const partBar = element("div", BAR);
+  const partPicks = Object.entries({ sampler: "Sampler", steps: "Steps", speed: "Speed-up" }).map(([part, label]) => {
+    const pick = element("select", FIELD + ";width:auto");
+    pick.addEventListener("change", () => { const choice = modelNode()?.samuraiforgeModelPresets?.parts[part]?.[pick.value]; if (choice) { setPart(modelNode(), choice.settings); refresh(); } });
+    partBar.append(element("span", "opacity:.75", { textContent: label }), pick);
+    return [part, pick];
+  });
   // one group per sampler, the model's default and your own before them
   const profileGroups = (names) => {
     const groups = new Map();
@@ -1036,6 +1044,15 @@ function director(node) {
   };
   function paintProfile() {
     const holder = modelNode(), names = holder?.samuraiforgeModelPresets?.pick.options.values || [];
+    const parts = holder?.samuraiforgeModelPresets?.parts || {};
+    partBar.style.display = Object.keys(parts).length ? "flex" : "none";
+    for (const [part, pick] of partPicks) {
+      const choices = parts[part] || {}, now = holder ? partOf(holder, choices) : "";
+      // own values fit none of the choices
+      pick.replaceChildren(...(now ? [] : [new Option("own values", "")]), ...Object.entries(choices).map(([name, { note }]) => Object.assign(new Option(name, name), { title: note || "" })));
+      pick.value = now;
+      pick.title = choices[now]?.note || "";
+    }
     profileBar.style.display = names.length ? "flex" : "none";
     if (!names.length) return;
     if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...profileGroups(names));
@@ -1053,7 +1070,7 @@ function director(node) {
   const topBar = element("div", BAR);
   topBar.append(element("span", "opacity:.75", { textContent: "Video length (s)" }), length,
     element("span", "opacity:.75", { textContent: "Clips" }), count, cutInto);
-  toolbar.append(topBar, full, seedBar, profileBar);
+  toolbar.append(topBar, full, seedBar, profileBar, partBar);
   const ask = (label, read, write) => {
     const holder = element("label", "display:flex;gap:6px;align-items:center;cursor:pointer");
     const input = element("input", "", { type: "checkbox" });

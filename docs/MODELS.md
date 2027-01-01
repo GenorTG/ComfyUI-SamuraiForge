@@ -46,7 +46,7 @@ What each checkpoint starts with. Every profile of a family can be picked for ev
 | MiniMax H3 Image (INT4, INT8, BF16) | 6 | 1 | lcm / simple | 3 at 0.5 | model page; lcm tested over euler |
 | Eros Max 8-step Turbo v1.0 (video) | 8 | 1 | lcm / simple, shift 12 / 3, 10% video sparse attention | 3, lcm / simple | maker's notes; second pass assumed |
 | Singularity V3 x Eros, TurboFusion (video) | 8 | 1 | euler / beta57, shift 12 / 3 | 3, euler / beta57 | maker's card; scheduler and second pass assumed |
-| the same with the *Sol fast* profile | 8 | 1 | euler / beta57, Sol attention at sparseness 2.0 from 20% on both passes | 3, euler / beta57 | tested on an RTX 5080: sampling a third faster, the same video by eye; *6 + 2 Sol fast* halves it and is a little softer |
+| the same with the speed-up *Sol fast* | 8 | 1 | euler / beta57, Sol attention at sparseness 2.0 from 20% on both passes | 3, euler / beta57 | tested on an RTX 5080: sampling a third faster, the same video by eye; steps *6 + 2* on top halve it and are a little softer |
 | Singularity V3 x Eros, no turbo (video) | 20 | 1 | euler / simple, shift 12 / 3 | 8, euler / simple | makers of its merges and quants; second pass assumed |
 | the same with the LightX2V + Silver turbo LoRA | 8 | 1 | euler / simple, shift 10 / 3, strength 1 | 3, euler / simple | LoRA maker's page; second pass assumed |
 | Eros Max raw (video) | 20 | 1 | res_multistep / simple, shift 12 / 3 | 8, res_multistep / simple | assumed (official H3 workflow) |

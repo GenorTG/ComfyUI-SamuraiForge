@@ -1,7 +1,7 @@
 """Sampler settings as named profiles: one list per model family, and for each checkpoint which of them it starts with.
 
 presets/model_profiles.json is shipped: "families" holds the profiles, normal and turbo, "models" the checkpoints we know with the
-profile their makers advise. models/SamuraiForge/model_profiles_user.json has the same two parts for what you save and pin. A profile holds
+profile their makers advise. A family's "parts" are choices that each set a few of a profile's settings (sampler, steps, speed-up), to mix by hand. models/SamuraiForge/model_profiles_user.json has the same two parts for what you save and pin. A profile holds
 every sampler setting and names no checkpoint, so any model of the family can run on it; a turbo profile holds its turbo LoRA too.
 Applying one never touches prompts, LoRAs or anything else in the workflow.
 
@@ -198,7 +198,7 @@ def _side(stored, model, turbo):
 def catalogue(model):
     stored, name = _read_user(), family(model)
     return {"key": key(model), "family": families.BY_KEY[name].label if name in families.BY_KEY else name, **_side(stored, model, False), "turbo": _side(stored, model, True),
-            "turbo_built_in": bool(_known(model).get("turbo_built_in")), "newer": newer(model)}
+            "turbo_built_in": bool(_known(model).get("turbo_built_in")), "newer": newer(model), "parts": _read(SHIPPED)["families"].get(name, {}).get("parts", {})}
 
 
 def _store(stored):
