@@ -164,7 +164,7 @@ function profileEntry(profile, current, type = SAMPLING, isDefault = false) {
   const widgets = profile.settings || profile;
   const strength = profile.turbo && widgets.turbo_strength != null ? ` · LoRA strength ${widgets.turbo_strength}` : "";
   const label = (profile.label || profile.name || "profile") + strength;
-  const name = (profile.turbo ? "turbo: " : "") + (profile.user ? `yours: ${label}` : label) + (isDefault ? ` · ${defaultName(profile.turbo, profile.edit)}` : "");
+  const name = (profile.turbo ? "turbo: " : "") + label + (isDefault ? ` · ${defaultName(profile.turbo, profile.edit)}` : "");
   return [name, { turbo: Boolean(profile.turbo), profile: { name: profile.name || "", label: profile.label || profile.name || "profile", user: Boolean(profile.user), isDefault }, settings: { models: { model: current } }, source: profile.source, secondPass: widgets.second_pass ?? profile.second_pass, nodes: [...(type === H3_SAMPLING ? VIDEO : [type]).map((each) => ({ type: each, widgets })), ...(profile.turbo ? [{ type: NODE, widgets }] : [])] }];
 }
 

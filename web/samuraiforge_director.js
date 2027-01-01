@@ -1033,10 +1033,10 @@ function director(node) {
     return [part, pick];
   });
   // one group per sampler, the model's default and your own before them
-  const profileGroups = (names) => {
+  const profileGroups = (names, matches) => {
     const groups = new Map();
     for (const name of names) {
-      const parts = name.split(" · "), title = /^(turbo: )?yours: /.test(name) ? "Yours" : /this model's (turbo )?default$/.test(name) ? "This model" : parts.slice(0, parts.length > 3 && !parts[0].includes(" / ") ? 2 : 1).join(" · ");
+      const parts = name.split(" · "), title = matches.find(([key]) => key === name)?.[1].profile?.user ? "Yours" : /this model's (turbo )?default$/.test(name) ? "This model" : parts.slice(0, parts.length > 3 && !parts[0].includes(" / ") ? 2 : 1).join(" · ");
       if (!groups.has(title)) groups.set(title, element("optgroup", "", { label: title }));
       groups.get(title).append(new Option(name, name));
     }
@@ -1055,7 +1055,7 @@ function director(node) {
     }
     profileBar.style.display = names.length ? "flex" : "none";
     if (!names.length) return;
-    if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...profileGroups(names));
+    if ([...profilePick.options].map((option) => option.value).join("\0") !== names.join("\0")) profilePick.replaceChildren(...profileGroups(names, holder.samuraiforgeModelPresets.matches));
     const { pick, makeDefault } = holder.samuraiforgeModelPresets;
     profilePick.value = pick.value;
     turboTick.checked = Boolean(widget(holder, "turbo")?.value);

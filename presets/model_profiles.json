@@ -348,6 +348,126 @@
   },
   "minimax_h3": {
    "profiles": {
+    "euler beta57 8+3 sol fast": {
+     "label": "euler / beta57 · 8 + 3, two passes · Sol fast",
+     "source": "for turbo models; measured on an RTX 5080: sampling a third faster than without sparse attention, the same video by eye",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sparse_attention": false,
+      "sol_when": "both passes",
+      "sol_tau": 2.0,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256
+     }
+    },
+    "euler beta57 8+3 dense": {
+     "label": "euler / beta57 · 8 + 3, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
+    "euler beta57 6+2 sol fast": {
+     "label": "euler / beta57 · 6 + 2, two passes · Sol fast",
+     "source": "for turbo models; half the sampling time of 8 + 3 without sparse attention, the picture a little softer",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 6,
+      "sampler_name": "euler",
+      "scheduler": "beta57",
+      "refine_steps": 2,
+      "second_pass": true,
+      "sol_attention": true,
+      "sparse_attention": false,
+      "sol_when": "both passes",
+      "sol_tau": 2.0,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256
+     }
+    },
+    "lcm simple 8+3 sol fast": {
+     "label": "lcm / simple · 8 + 3, two passes · Sol fast",
+     "source": "for turbo models; measured on an RTX 5080: sampling a third faster than without sparse attention, the same video by eye",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sparse_attention": false,
+      "sol_when": "both passes",
+      "sol_tau": 2.0,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256
+     }
+    },
+    "lcm simple 8+3 dense": {
+     "label": "lcm / simple · 8 + 3, two passes · no sparse attention",
+     "source": "for turbo models",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 12.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": false,
+      "sparse_attention": false
+     }
+    },
     "lcm simple 8+3 vsa": {
      "label": "lcm / simple · 8 + 3, two passes · VSA 10%",
      "source": "for turbo models; 10% sparse attention is made for checkpoints trained with it, on others the picture may break up",
@@ -372,9 +492,9 @@
       "vsa_end": 1.0
      }
     },
-    "euler beta57 8+3 dense": {
-     "label": "euler / beta57 · 8 + 3, two passes · no sparse attention",
-     "source": "for turbo models",
+    "euler simple 20+8 sol fast": {
+     "label": "euler / simple · 20 + 8, two passes · Sol fast",
+     "source": "for models without turbo; measured on an RTX 5080: sampling a third faster than without sparse attention, the same video by eye",
      "settings": {
       "refine_cfg": 1.0,
       "refine_sampler": "same as first pass",
@@ -384,13 +504,18 @@
       "shift_audio": 3.0,
       "start_sigma": 0.9035,
       "audio_from": "first pass",
-      "steps": 8,
+      "steps": 20,
       "sampler_name": "euler",
-      "scheduler": "beta57",
-      "refine_steps": 3,
+      "scheduler": "simple",
+      "refine_steps": 8,
       "second_pass": true,
-      "sol_attention": false,
-      "sparse_attention": false
+      "sol_attention": true,
+      "sparse_attention": false,
+      "sol_when": "both passes",
+      "sol_tau": 2.0,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256
      }
     },
     "euler simple 20+8 dense": {
@@ -458,6 +583,34 @@
     }
    },
    "turbo": {
+    "LightX2V 8+3 sol fast": {
+     "label": "LightX2V + Silver · euler / simple · 8 + 3, two passes · Sol fast",
+     "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models; measured on an RTX 5080: sampling a third faster than without sparse attention, the same video by eye",
+     "settings": {
+      "refine_cfg": 1.0,
+      "refine_sampler": "same as first pass",
+      "refine_scheduler": "same as first pass",
+      "cfg": 1.0,
+      "shift_video": 10.0,
+      "shift_audio": 3.0,
+      "start_sigma": 0.9035,
+      "audio_from": "first pass",
+      "steps": 8,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "refine_steps": 3,
+      "second_pass": true,
+      "sol_attention": true,
+      "sparse_attention": false,
+      "turbo_lora": "MiniMax H3/assets/minimax_h3_LightX2V_Silver_ref2v_8step_50-50_fro0995_turbo_lora.safetensors",
+      "turbo_strength": 1.0,
+      "sol_when": "both passes",
+      "sol_tau": 2.0,
+      "sol_start_percent": 0.2,
+      "sol_end_percent": 1.0,
+      "sol_extra_tokens": 256
+     }
+    },
     "LightX2V 8+3 dense": {
      "label": "LightX2V + Silver · euler / simple · 8 + 3, two passes · no sparse attention",
      "source": "the LoRA maker's page: 8 steps, euler / simple, shift 10 / 3, CFG 1, strength 1; for turbo models",
